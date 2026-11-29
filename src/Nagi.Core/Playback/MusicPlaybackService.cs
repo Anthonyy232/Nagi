@@ -9,6 +9,7 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
+// Awaits keep the caller's context: state has no locks and events are raised on the UI context.
 public partial class MusicPlaybackService : IMusicPlaybackService
 {
     private readonly IAudioPlayer _audioPlayer;
