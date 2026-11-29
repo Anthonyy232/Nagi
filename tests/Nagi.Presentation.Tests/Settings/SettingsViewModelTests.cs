@@ -37,7 +37,7 @@ public class SettingsViewModelTests : IDisposable
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
-    private readonly IDispatcherService _dispatcher = Substitute.For<IDispatcherService>();
+    private readonly ImmediateDispatcher _dispatcher = new();
     private readonly ILastFmAuthService _lastFm = Substitute.For<ILastFmAuthService>();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
@@ -53,9 +53,6 @@ public class SettingsViewModelTests : IDisposable
         _accounts = TestSettings.Accounts(_settings, _credentials, _lastFm);
         _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
-        _dispatcher.HasThreadAccess.Returns(true);
-        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return true; });
-        _dispatcher.EnqueueAsync(Arg.Any<Func<Task>>()).Returns(call => call.Arg<Func<Task>>()());
         _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
             new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _timeProvider),
