@@ -191,7 +191,7 @@ public sealed class LibraryArtwork
                     return bytes;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Failed to read artist image at '{ImagePath}'.", imagePath);
             }
@@ -211,7 +211,7 @@ public sealed class LibraryArtwork
                 foreach (var path in _fileSystem.GetFiles(_pathConfig.ArtistImageCachePath, $"{artistId}.*"))
                     _fileSystem.DeleteFile(path);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Failed to delete images for removed artist {ArtistId}.", artistId);
             }
@@ -261,7 +261,7 @@ public sealed class LibraryArtwork
                 {
                     _fileSystem.DeleteFile(path);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     _logger.LogWarning(ex, "Failed to delete unreferenced cover art {FilePath}.", path);
                 }

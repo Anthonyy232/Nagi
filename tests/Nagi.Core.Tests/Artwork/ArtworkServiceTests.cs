@@ -248,6 +248,20 @@ public class ArtworkServiceTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task RescanFolder_ArtistFolderImageCannotBeRead_UsesTheAlbumFolderImage()
+    {
+        var (folder, artist, _) = await SeedUpToDateSongAsync();
+        _fileSystem.GetFiles(FolderPath, "*.*").Returns(new[] { ArtistImagePath });
+        _fileSystem.ReadAllBytesAsync(ArtistImagePath).ThrowsAsync(new IOException("File is locked"));
+        SetupArtistImageAt(AlbumArtistImagePath);
+
+        await _library.Folders.RescanFolderForMusicAsync(folder.Id);
+
+        (await GetArtistLocalImagePathAsync(artist.Id)).Should().Be(Path.Combine(ArtistImageCachePath, $"{artist.Id}.local.jpg"));
+        await _imageProcessor.Received(1).ProcessImageBytesAsync(ImageBytes);
+    }
+
+    [Fact]
     public async Task RescanFolder_ImageProcessingThrows_SkipsThatArtistAndContinues()
     {
         var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
