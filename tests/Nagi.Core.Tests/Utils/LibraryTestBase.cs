@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
@@ -39,6 +40,7 @@ public abstract class LibraryTestBase : IDisposable
     protected readonly IAlbumCoverService _albumCoverService = Substitute.For<IAlbumCoverService>();
     protected readonly IImageProcessor _imageProcessor;
     private readonly ProviderPipelineProvider _pipelines;
+    protected readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
 
     protected LibraryTestBase(bool useFileDatabase = false)
     {
@@ -46,7 +48,6 @@ public abstract class LibraryTestBase : IDisposable
         _fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => PathCanonicalizer.Normalize(call.Arg<string>()));
         _metadataService = Substitute.For<IMetadataService>();
         _lastFmService = Substitute.For<ILastFmMetadataService>();
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _pathConfig = Substitute.For<IPathConfiguration>();
         _settingsService = TestSettings.Create();
         _replayGainService = Substitute.For<IReplayGainService>();
@@ -55,11 +56,9 @@ public abstract class LibraryTestBase : IDisposable
         _theAudioDbService = Substitute.For<ITheAudioDbService>();
         _imageProcessor = Substitute.For<IImageProcessor>();
         _httpMessageHandler = new TestHttpMessageHandler();
+        _httpClientFactory = _httpMessageHandler.CreateFactory();
 
         _dbHelper = new DbContextFactoryTestHelper(useFileDatabase);
-
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
 
         _pathConfig.AlbumArtCachePath.Returns("C:\\cache\\albumart");
         _pathConfig.ArtistImageCachePath.Returns("C:\\cache\\artistimages");
@@ -91,7 +90,8 @@ public abstract class LibraryTestBase : IDisposable
             _settingsService,
             _replayGainService,
             _imageProcessor,
-            _pipelines);
+            _pipelines,
+            _time);
     }
 
     public void Dispose()
@@ -109,5 +109,5 @@ public abstract class LibraryTestBase : IDisposable
             new ArtistMetadataService(_lastFmService, _musicBrainzService, _fanartTvService, _theAudioDbService,
                 _deezerService, Substitute.For<IWikipediaService>(), _settingsService, _artistMetadataLogger),
             _albumCoverService, _httpClientFactory, _pathConfig, _settingsService, _replayGainService,
-            _imageProcessor, _pipelines);
+            _imageProcessor, _pipelines, _time);
 }

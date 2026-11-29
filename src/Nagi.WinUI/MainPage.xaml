@@ -170,11 +170,11 @@
                                                 <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.ListeningPaneTitle, Mode=OneWay}" />
                                                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Text="{x:Bind ViewModel.SidebarQueue.TrackCountText, Mode=OneWay}"
+                                                           Text="{x:Bind ViewModel.Queue.TrackCountText, Mode=OneWay}"
                                                            Visibility="{x:Bind GetQueueDetailVisibility(ViewModel.IsHistoryVisible, ViewModel.QueueDisplaySettings.ShowTrackCount), Mode=OneWay}" />
                                                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Text="{x:Bind ViewModel.SidebarQueue.TotalDurationText, Mode=OneWay}"
+                                                           Text="{x:Bind ViewModel.Queue.TotalDurationText, Mode=OneWay}"
                                                            ToolTipService.ToolTip="{x:Bind resources:Strings.QueuePanel_ShowTotalDuration}"
                                                            Visibility="{x:Bind GetQueueDetailVisibility(ViewModel.IsHistoryVisible, ViewModel.QueueDisplaySettings.ShowTotalDuration), Mode=OneWay}" />
                                             </StackPanel>
@@ -227,7 +227,7 @@
                                         </Grid>
                                         <InfoBar Grid.Row="1"
                                                  IsClosable="False"
-                                                 IsOpen="{x:Bind ViewModel.SidebarQueue.HasLoadError, Mode=OneWay}"
+                                                 IsOpen="{x:Bind ViewModel.Queue.HasLoadError, Mode=OneWay}"
                                                  Message="{x:Bind resources:Strings.QueuePanel_LoadError}"
                                                  Severity="Error"
                                                  Visibility="{x:Bind ViewModel.IsHistoryVisible, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
@@ -244,7 +244,7 @@
                                                       DragItemsCompleted="QueueListView_DragItemsCompleted"
                                                       DragItemsStarting="QueueListView_DragItemsStarting"
                                                       ItemContainerStyle="{StaticResource PaddedListViewItemStyle}"
-                                                      ItemsSource="{x:Bind ViewModel.SidebarQueue, Converter={StaticResource IncrementalLoadingConverter}}"
+                                                      ItemsSource="{x:Bind ViewModel.Queue, Converter={StaticResource IncrementalLoadingConverter}}"
                                                       SelectionMode="Single"
                                                       VirtualizingStackPanel.VirtualizationMode="Recycling">
                                                 <ListView.Footer>
@@ -252,9 +252,9 @@
                                                                   Height="16"
                                                                   Margin="0,8"
                                                                   HorizontalAlignment="Center"
-                                                                  IsActive="{x:Bind ViewModel.SidebarQueue.ShowMoreLoading, Mode=OneWay}"
+                                                                  IsActive="{x:Bind ViewModel.Queue.ShowMoreLoading, Mode=OneWay}"
                                                                   IsHitTestVisible="False"
-                                                                  Visibility="{x:Bind ViewModel.SidebarQueue.ShowMoreLoading, Mode=OneWay}" />
+                                                                  Visibility="{x:Bind ViewModel.Queue.ShowMoreLoading, Mode=OneWay}" />
                                                 </ListView.Footer>
                                                 <ListView.ItemTemplate>
                                                     <DataTemplate x:DataType="player:QueueEntry">
@@ -322,7 +322,7 @@
                                                         VerticalAlignment="Center"
                                                         IsHitTestVisible="False"
                                                         Spacing="8"
-                                                        Visibility="{x:Bind ViewModel.SidebarQueue.ShowEmptyState, Mode=OneWay}">
+                                                        Visibility="{x:Bind ViewModel.Queue.ShowEmptyState, Mode=OneWay}">
                                                 <FontIcon FontSize="28"
                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                           Glyph="&#xE8D6;" />
@@ -339,9 +339,9 @@
                                                           Height="32"
                                                           HorizontalAlignment="Center"
                                                           VerticalAlignment="Center"
-                                                          IsActive="{x:Bind ViewModel.SidebarQueue.ShowInitialLoading, Mode=OneWay}"
+                                                          IsActive="{x:Bind ViewModel.Queue.ShowInitialLoading, Mode=OneWay}"
                                                           IsHitTestVisible="False"
-                                                          Visibility="{x:Bind ViewModel.SidebarQueue.ShowInitialLoading, Mode=OneWay}" />
+                                                          Visibility="{x:Bind ViewModel.Queue.ShowInitialLoading, Mode=OneWay}" />
                                         </Grid>
                                         <Grid Grid.Row="2"
                                               RowDefinitions="Auto,Auto,*"

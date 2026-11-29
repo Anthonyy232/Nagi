@@ -32,7 +32,7 @@ public class ReplayGainServiceTests
             cancellation.Cancel();
             return Task.FromCanceled<(double LoudnessLufs, double Peak)?>(cancellation.Token);
         });
-        using var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
             NullLogger<ReplayGainService>.Instance);
 
         Func<Task> analyze = () => service.ScanLibraryAsync(cancellationToken: cancellation.Token);
@@ -71,7 +71,7 @@ public class ReplayGainServiceTests
             firstAnalysisStarted.SetResult();
             return releaseFirstAnalysis.Task;
         });
-        using var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
             NullLogger<ReplayGainService>.Instance);
 
         var firstPass = service.ScanLibraryAsync();
@@ -99,7 +99,7 @@ public class ReplayGainServiceTests
         var analyzer = Substitute.For<ILoudnessAnalyzer>();
         analyzer.AnalyzeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(double LoudnessLufs, double Peak)?>(null));
-        using var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
             NullLogger<ReplayGainService>.Instance);
 
         await service.ScanLibraryAsync();
@@ -121,7 +121,7 @@ public class ReplayGainServiceTests
         analyzer.AnalyzeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(double LoudnessLufs, double Peak)?>((-14, 0.5)));
         var metadata = Substitute.For<IMetadataService>();
-        using var service = new ReplayGainService(database.ContextFactory, analyzer, metadata,
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata,
             NullLogger<ReplayGainService>.Instance);
 
         await service.ScanLibraryAsync();

@@ -12,12 +12,12 @@ public partial class TrayIconViewModel : ObservableObject
     private readonly IAppInfoService _appInfoService;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<TrayIconViewModel> _logger;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ITrayPopupService _trayPopupService;
     private readonly IWindowService _windowService;
 
     public TrayIconViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ITrayPopupService trayPopupService,
         IWindowService windowService,
         IAppInfoService appInfoService,

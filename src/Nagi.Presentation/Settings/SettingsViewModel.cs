@@ -22,7 +22,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
     private bool _isLoaded;
 
     public SettingsViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IAppInfoService appInfoService,
         IAutoLaunchService autoLaunchService,
         IDispatcherService dispatcherService,

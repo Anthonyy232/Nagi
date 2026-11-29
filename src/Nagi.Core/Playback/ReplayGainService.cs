@@ -17,7 +17,6 @@ public class ReplayGainService : IReplayGainService
     private readonly Lock _passLock = new();
     private bool _isPassRunning;
     private bool _isAnotherRoundRequested;
-    private bool _disposed;
 
     public ReplayGainService(
         IDbContextFactory<MusicDbContext> contextFactory,
@@ -169,12 +168,5 @@ public class ReplayGainService : IReplayGainService
 
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_Complete, processed), Percentage = 100 });
         _logger.LogInformation("ReplayGain scan complete. Processed {Count} songs.", processed);
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _dbLock.Dispose();
-        _disposed = true;
     }
 }

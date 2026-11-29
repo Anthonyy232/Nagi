@@ -34,15 +34,12 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
     public ListenBrainzScrobblerServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _credentials = Substitute.For<ICredentialLockerService>();
         _settingsService = TestSettings.Create();
         _httpMessageHandler = new TestHttpMessageHandler();
+        _httpClientFactory = _httpMessageHandler.CreateFactory();
         _logger = Substitute.For<ILogger<ListenBrainzScrobblerService>>();
         _dbHelper = new DbContextFactoryTestHelper();
-
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
 
         SetToken(Token);
         _appInfoService.GetAppName().Returns("Nagi");

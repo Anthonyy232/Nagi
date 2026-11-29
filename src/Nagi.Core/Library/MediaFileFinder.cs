@@ -86,7 +86,7 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
                 FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)) &&
                 Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Failed to enumerate artist images in directory '{Directory}'.", directory);
         }
@@ -105,7 +105,7 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
             foreach (var path in fileSystem.GetFiles(directory, pattern))
                 files.TryAdd(Path.GetFileNameWithoutExtension(path), path);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Failed to list {Pattern} files in '{Directory}'.", pattern, directory);
         }
@@ -126,7 +126,7 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
                 .OrderBy(candidate => candidate.Priority)
                 .FirstOrDefault().Path;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogDebug(ex, "Failed to enumerate cover art in directory '{Directory}'.", directory);
             return null;

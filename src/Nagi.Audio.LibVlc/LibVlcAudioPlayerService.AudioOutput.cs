@@ -45,7 +45,6 @@ public sealed partial class LibVlcAudioPlayerService
 
     public async Task<bool> SetAudioOutputDeviceAsync(string deviceId)
     {
-        ArgumentNullException.ThrowIfNull(deviceId);
         await EnsureInitializedAsync().ConfigureAwait(false);
         await _vlcOperationLock.WaitAsync().ConfigureAwait(false);
         try

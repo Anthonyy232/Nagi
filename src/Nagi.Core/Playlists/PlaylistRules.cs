@@ -79,7 +79,7 @@ internal sealed class PlaylistRules(
         {
             DeleteCover(playlistId);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Failed to delete cached cover for deleted playlist {PlaylistId}.", playlistId);
         }

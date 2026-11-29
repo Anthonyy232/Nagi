@@ -25,7 +25,7 @@ public class DiscordPresenceService : IDisposable
     private readonly ILogger<DiscordPresenceService> _logger;
     private readonly IMusicPlaybackService _playbackService;
     private readonly IAlbumCoverService _albumCoverService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly Func<string, DiscordIpcClient> _createClient;
     private readonly Lock _clientLock = new();
     private DiscordIpcClient? _client;
@@ -46,14 +46,14 @@ public class DiscordPresenceService : IDisposable
     private long? _lastPositionCheck;
 
     public DiscordPresenceService(IConfiguration configuration, ILogger<DiscordPresenceService> logger,
-        IMusicPlaybackService playbackService, IAlbumCoverService albumCoverService, ISettingsService settingsService)
+        IMusicPlaybackService playbackService, IAlbumCoverService albumCoverService, SettingsService settingsService)
         : this(configuration, logger, playbackService, albumCoverService, settingsService,
             appId => new DiscordIpcClient(appId, logger))
     {
     }
 
     internal DiscordPresenceService(IConfiguration configuration, ILogger<DiscordPresenceService> logger,
-        IMusicPlaybackService playbackService, IAlbumCoverService albumCoverService, ISettingsService settingsService,
+        IMusicPlaybackService playbackService, IAlbumCoverService albumCoverService, SettingsService settingsService,
         Func<string, DiscordIpcClient> createClient)
     {
         _logger = logger;

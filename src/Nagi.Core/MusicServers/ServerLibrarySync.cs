@@ -14,7 +14,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly IFileSystemService _fileSystem;
     private readonly IImageProcessor _imageProcessor;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly LibraryImporter _importer;
     private readonly IArtworkService _artwork;
     private readonly LibraryArtwork _libraryArtwork;
@@ -27,7 +27,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         IDbContextFactory<MusicDbContext> contextFactory,
         IFileSystemService fileSystem,
         IImageProcessor imageProcessor,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         LibraryImporter importer,
         IArtworkService artwork,
         LibraryArtwork libraryArtwork,

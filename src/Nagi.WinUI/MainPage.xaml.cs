@@ -37,19 +37,19 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
 
     private void QueueListView_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
-        if (!e.Items.OfType<QueueEntry>().All(ViewModel.SidebarQueue.CanMove))
+        if (!e.Items.OfType<QueueEntry>().All(ViewModel.Queue.CanMove))
         {
             e.Cancel = true;
             return;
         }
-        _queueDragVersion = ViewModel.SidebarQueue.Version;
+        _queueDragVersion = ViewModel.Queue.Version;
         e.Data.RequestedOperation = DataPackageOperation.Move;
     }
 
     private void QueueListView_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs e)
     {
         if (e.DropResult == DataPackageOperation.Move && e.Items is [QueueEntry entry, ..])
-            ViewModel.SidebarQueue.CompleteReorder(entry, _queueDragVersion);
+            ViewModel.Queue.CompleteReorder(entry, _queueDragVersion);
     }
 
     private void QueueEntry_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) =>
@@ -73,7 +73,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     private readonly IDispatcherService _dispatcherService;
     private readonly NavigationService _navigationService;
     private readonly ILogger<MainPage> _logger;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ISmartPlaylistService _smartPlaylistService;
     private readonly IMusicNavigationService _musicNavigationService;
     private IReadOnlyList<SmartPlaylist> _pinnedPlaylists = [];
@@ -88,7 +88,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     private TrayIconUserControl? _trayIcon;
 
     public MainPage(PlayerViewModel viewModel,
-        GlobalOperationViewModel globalOperation, ISettingsService settingsService,
+        GlobalOperationViewModel globalOperation, SettingsService settingsService,
         ISmartPlaylistService smartPlaylistService, IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
         NavigationService navigationService, InsightsViewModel insights, TrayIconViewModel trayIcon,
@@ -209,7 +209,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to read the dropped files.");
+            _logger.LogError(ex, "Failed to queue the dropped files.");
         }
         finally
         {

@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
-using Nagi.Core.Platform;
 
 namespace Nagi.Core.Listening;
 
@@ -26,7 +25,7 @@ public class StatisticsService : IStatisticsService
     private static readonly EntityKind<Song> Songs = new(
         (_, listens) => listens.Select(listen => new Credit { EntityId = listen.SongId, Listen = listen }),
         (context, pattern) => context.Songs
-            .Where(song => EF.Functions.Like(song.Title.ToLower(), pattern, LikePatternHelper.EscapeCharacter))
+            .Where(song => LikePatternHelper.Matches(song.Title, pattern))
             .Select(song => song.Id),
         (context, ids, ct) => context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct));
 
@@ -34,7 +33,7 @@ public class StatisticsService : IStatisticsService
         (context, listens) => listens.Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
             (listen, songArtist) => new Credit { EntityId = songArtist.ArtistId, Listen = listen }),
         (context, pattern) => context.Artists
-            .Where(artist => EF.Functions.Like(artist.Name.ToLower(), pattern, LikePatternHelper.EscapeCharacter))
+            .Where(artist => LikePatternHelper.Matches(artist.Name, pattern))
             .Select(artist => artist.Id),
         (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => ids.Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct));
 
@@ -42,7 +41,7 @@ public class StatisticsService : IStatisticsService
         (context, listens) => listens.Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
             (listen, song) => new Credit { EntityId = song.AlbumId!.Value, Listen = listen }),
         (context, pattern) => context.Albums
-            .Where(album => EF.Functions.Like(album.Title.ToLower(), pattern, LikePatternHelper.EscapeCharacter))
+            .Where(album => LikePatternHelper.Matches(album.Title, pattern))
             .Select(album => album.Id),
         (context, ids, ct) => context.Albums.AsNoTracking().Where(album => ids.Contains(album.Id)).ToDictionaryAsync(album => album.Id, ct));
 
@@ -50,7 +49,7 @@ public class StatisticsService : IStatisticsService
         (context, listens) => listens.Join(context.Songs, listen => listen.SongId, song => song.Id, (listen, song) => new { listen, song })
             .SelectMany(row => row.song.Genres, (row, genre) => new Credit { EntityId = genre.Id, Listen = row.listen }),
         (context, pattern) => context.Genres
-            .Where(genre => EF.Functions.Like(genre.Name.ToLower(), pattern, LikePatternHelper.EscapeCharacter))
+            .Where(genre => LikePatternHelper.Matches(genre.Name, pattern))
             .Select(genre => genre.Id),
         (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
 
@@ -105,10 +104,8 @@ public class StatisticsService : IStatisticsService
             : totals.OrderByDescending(row => row.DurationTicks).ThenBy(row => row.Id);
 
         // A search filters the full ranking rather than ranking only the matches, so each item keeps its place.
-        var normalizedTerm = TextNormalizer.Normalize(searchTerm);
-        var matching = normalizedTerm is null
-            ? null
-            : kind.Matching(dbContext, LikePatternHelper.CreateContainsPattern(normalizedTerm.ToLowerInvariant()));
+        var pattern = LikePatternHelper.SearchPattern(searchTerm);
+        var matching = pattern is null ? null : kind.Matching(dbContext, pattern);
         var rows = matching is null
             ? ranked.Select(row => new { Row = row, Matches = true })
             : ranked.Select(row => new { Row = row, Matches = matching.Contains(row.Id) });

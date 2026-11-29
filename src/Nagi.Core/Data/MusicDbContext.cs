@@ -42,20 +42,12 @@ public class MusicDbContext : DbContext
     public DbSet<SmartPlaylistRule> SmartPlaylistRules { get; set; } = null!;
     public DbSet<MusicServer> MusicServers { get; set; } = null!;
 
-    public Task BackfillSortKeysAsync(CancellationToken cancellationToken = default)
+    public static async Task ApplyPendingMigrationsAsync(IDbContextFactory<MusicDbContext> contextFactory)
     {
-        // Uses the same Unicode normalization as new writes, without tracking the library in memory.
-        return Database.ExecuteSqlRawAsync("""
-            UPDATE Artists SET SortName = nagi_sort_key(Name) WHERE SortName = '';
-            UPDATE Albums
-            SET SortTitle = nagi_sort_key(Title),
-                PrimaryArtistSortName = nagi_sort_key(PrimaryArtistName)
-            WHERE SortTitle = '' OR PrimaryArtistSortName = '';
-            UPDATE Songs
-            SET SortTitle = nagi_sort_key(Title),
-                PrimaryArtistSortName = nagi_sort_key(PrimaryArtistName)
-            WHERE SortTitle = '' OR PrimaryArtistSortName = '';
-            """, cancellationToken);
+        await using var dbContext = await contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        // Migrating takes a lock and a transaction even when there is nothing to apply.
+        var pending = await dbContext.Database.GetPendingMigrationsAsync().ConfigureAwait(false);
+        if (pending.Any()) await dbContext.Database.MigrateAsync().ConfigureAwait(false);
     }
 
     [DbFunction("json_extract", IsBuiltIn = true)]
@@ -218,6 +210,14 @@ public class MusicDbContext : DbContext
 
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
+
+        // lower() is the Unicode-aware one SqliteConnectionInterceptor registers; LIKE alone folds ASCII only.
+        modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
+            .HasTranslation(arguments => new LikeExpression(
+                new SqlFunctionExpression("lower", [arguments[0]], true, [true], typeof(string), arguments[0].TypeMapping),
+                arguments[1],
+                new SqlConstantExpression(LikePatternHelper.EscapeCharacter, arguments[1].TypeMapping),
+                null));
 
         modelBuilder.Entity<SmartPlaylist>(entity =>
         {

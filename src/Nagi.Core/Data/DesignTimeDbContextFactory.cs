@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.Data.Sqlite;
 
 namespace Nagi.Core.Data;
 
@@ -8,12 +7,9 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<MusicDbCon
 {
     public MusicDbContext CreateDbContext(string[] args)
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var appDataRoot = Path.Combine(localAppData, "Nagi");
-        var databasePath = Path.Combine(appDataRoot, "nagi.db");
-        Directory.CreateDirectory(appDataRoot);
+        // model only; the app migrates its own database
         var optionsBuilder = new DbContextOptionsBuilder<MusicDbContext>();
-        optionsBuilder.UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString());
+        optionsBuilder.UseSqlite("Data Source=:memory:");
         return new MusicDbContext(optionsBuilder.Options);
     }
 }

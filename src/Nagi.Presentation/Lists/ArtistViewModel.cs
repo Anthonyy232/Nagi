@@ -33,6 +33,7 @@ public partial class ArtistViewModelItem : ObservableObject
 public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollectionViewModel
 {
     private readonly Dictionary<Guid, ArtistViewModelItem> _artistLookup = new();
+    private readonly ILibraryReader _libraryReader;
     private readonly IArtworkService _artwork;
     private readonly IUIService _uiService;
     private readonly IMusicPlaybackService _musicPlaybackService;
@@ -42,14 +43,15 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
         ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
         IArtworkService artwork,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IMusicPlaybackService musicPlaybackService,
         IDispatcherService dispatcherService,
         IMusicNavigationService musicNavigationService,
         IUIService uiService,
         ILogger<ArtistViewModel> logger)
-        : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
+        : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
+        _libraryReader = libraryReader;
         _artwork = artwork;
         _uiService = uiService;
         _musicPlaybackService = musicPlaybackService;

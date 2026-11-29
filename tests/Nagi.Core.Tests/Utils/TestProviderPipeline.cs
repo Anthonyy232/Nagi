@@ -9,7 +9,7 @@ namespace Nagi.Core.Tests.Utils;
 /// </summary>
 internal static class TestProviderPipeline
 {
-    public static ProviderPipelineProvider Build(string providerId, int retries = 0) =>
+    public static ProviderPipelineProvider Build(string providerId) =>
         new(
             new[]
             {
@@ -21,9 +21,7 @@ internal static class TestProviderPipeline
                         PermitsPerWindow = 1000,
                         Window = TimeSpan.FromSeconds(1),
                         MaxConcurrent = 4,
-                        MaxRetries = retries,
-                        BaseRetryDelay = TimeSpan.FromMilliseconds(20),
-                        MaxRetryDelay = TimeSpan.FromMilliseconds(100),
+                        MaxRetries = 0,
                     },
                 },
             },

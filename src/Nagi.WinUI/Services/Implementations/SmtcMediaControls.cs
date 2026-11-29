@@ -131,7 +131,6 @@ public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
 
     public async Task SetNowPlayingAsync(Song song)
     {
-        ArgumentNullException.ThrowIfNull(song);
         var smtc = GetControls();
         if (_isDisposed || smtc is null) return;
         var version = Interlocked.Increment(ref _displayVersion);

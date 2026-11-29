@@ -17,7 +17,7 @@ public class BackupRestoreService : IBackupRestoreService
     private const string SettingsFileName = "settings.json";
 
     private readonly IPathConfiguration _pathConfiguration;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IMusicPlaybackService _playback;
     private readonly ILibraryReset _libraryReset;
     private readonly IDispatcherService _dispatcher;
@@ -25,7 +25,7 @@ public class BackupRestoreService : IBackupRestoreService
 
     public BackupRestoreService(
         IPathConfiguration pathConfiguration,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IMusicPlaybackService playback,
         ILibraryReset libraryReset,
         IDispatcherService dispatcher,
@@ -68,7 +68,7 @@ public class BackupRestoreService : IBackupRestoreService
                 }).ConfigureAwait(false);
 
                 await File.WriteAllTextAsync(Path.Combine(stagingPath, SettingsFileName),
-                    await _settingsService.ExportAsync().ConfigureAwait(false)).ConfigureAwait(false);
+                    _settingsService.Export()).ConfigureAwait(false);
 
                 var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
                 var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
@@ -270,7 +270,7 @@ public class BackupRestoreService : IBackupRestoreService
                 {
                     try
                     {
-                        await _settingsService.ImportAsync(settingsSnapshot).ConfigureAwait(false);
+                        _settingsService.Import(settingsSnapshot);
                         restoredCount++;
                     }
                     catch (JsonException ex)

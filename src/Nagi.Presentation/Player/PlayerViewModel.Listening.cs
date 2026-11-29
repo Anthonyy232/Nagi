@@ -123,19 +123,19 @@ public partial class PlayerViewModel
     }
 
     [RelayCommand]
-    private Task PlayQueueEntryAsync(QueueEntry entry) => SidebarQueue.PlayAsync(entry);
+    private Task PlayQueueEntryAsync(QueueEntry entry) => Queue.PlayAsync(entry);
 
     [RelayCommand]
-    private void MoveQueueEntryUp(QueueEntry entry) => SidebarQueue.Move(entry, -1);
+    private void MoveQueueEntryUp(QueueEntry entry) => Queue.Move(entry, -1);
 
     [RelayCommand]
-    private void MoveQueueEntryDown(QueueEntry entry) => SidebarQueue.Move(entry, 1);
+    private void MoveQueueEntryDown(QueueEntry entry) => Queue.Move(entry, 1);
 
     [RelayCommand]
-    private Task RemoveQueueEntryAsync(QueueEntry entry) => SidebarQueue.RemoveAsync(entry);
+    private Task RemoveQueueEntryAsync(QueueEntry entry) => Queue.RemoveAsync(entry);
 
     [RelayCommand]
-    private void ReloadQueue() => SidebarQueue.Refresh(reloadMetadata: true);
+    private void ReloadQueue() => Queue.Refresh(reloadMetadata: true);
 
     [RelayCommand]
     private Task PlayHistoryNextAsync(RecentListenEntry? entry) => entry is null ? Task.CompletedTask : RunActionAsync(() => _playbackService.PlayNextAsync([entry.Listen.SongId]));

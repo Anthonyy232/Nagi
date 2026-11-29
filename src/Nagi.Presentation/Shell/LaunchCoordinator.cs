@@ -3,24 +3,38 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
+using Nagi.Core.Presence;
+using Nagi.Core.Scrobbling;
+using Nagi.Presentation.MusicServers;
+using Nagi.Presentation.Player;
+using Nagi.Presentation.Settings;
 using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Shell;
 
 /// <summary>
-///     Runs the app's launch: starts the services, shows the main shell or onboarding and then the windows the
-///     settings ask for. Files and commands that this launch or a later one asks for wait until the services are up.
+///     Runs the app's launch: starts the services in the order they depend on each other, shows the main shell or
+///     onboarding and then the windows the settings ask for, and stops the services when the main window closes. Files
+///     and commands that this launch or a later one asks for wait until the services are up.
 /// </summary>
 public sealed class LaunchCoordinator
 {
     private readonly ConcurrentQueue<string> _queuedFiles = new();
-    private readonly IServiceProvider _services;
     private readonly IWindowService _windowService;
     private readonly WindowBehavior _windowBehavior;
     private readonly IApplicationLifecycle _applicationLifecycle;
     private readonly ILibraryReader _libraryReader;
+    private readonly ILibraryFolderService _libraryFolderService;
+    private readonly LibraryFolderWatcher _libraryFolderWatcher;
     private readonly IMusicPlaybackService _playbackService;
+    private readonly IEqualizerService _equalizerService;
+    private readonly ScrobbleCoordinator _scrobbleCoordinator;
+    private readonly DiscordPresenceService _discordPresenceService;
+    private readonly TrayIconViewModel _trayIconViewModel;
+    private readonly PlayerViewModel _playerViewModel;
+    private readonly SettingsViewModel _settingsViewModel;
     private readonly ThemeCoordinator _themeCoordinator;
+    private readonly MusicServerPrompts _musicServerPrompts;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<LaunchCoordinator> _logger;
     private volatile bool _isActivatedExternally;
@@ -28,17 +42,30 @@ public sealed class LaunchCoordinator
     private bool _isReady;
     private bool _isPlayingQueuedFiles;
 
-    public LaunchCoordinator(IServiceProvider services, IWindowService windowService, WindowBehavior windowBehavior,
-        IApplicationLifecycle applicationLifecycle, ILibraryReader libraryReader, IMusicPlaybackService playbackService,
-        ThemeCoordinator themeCoordinator, IDispatcherService dispatcherService, ILogger<LaunchCoordinator> logger)
+    public LaunchCoordinator(IWindowService windowService, WindowBehavior windowBehavior,
+        IApplicationLifecycle applicationLifecycle, ILibraryReader libraryReader,
+        ILibraryFolderService libraryFolderService, LibraryFolderWatcher libraryFolderWatcher,
+        IMusicPlaybackService playbackService, IEqualizerService equalizerService,
+        ScrobbleCoordinator scrobbleCoordinator, DiscordPresenceService discordPresenceService,
+        TrayIconViewModel trayIconViewModel, PlayerViewModel playerViewModel, SettingsViewModel settingsViewModel,
+        ThemeCoordinator themeCoordinator, MusicServerPrompts musicServerPrompts, IDispatcherService dispatcherService,
+        ILogger<LaunchCoordinator> logger)
     {
-        _services = services;
         _windowService = windowService;
         _windowBehavior = windowBehavior;
         _applicationLifecycle = applicationLifecycle;
         _libraryReader = libraryReader;
+        _libraryFolderService = libraryFolderService;
+        _libraryFolderWatcher = libraryFolderWatcher;
         _playbackService = playbackService;
+        _equalizerService = equalizerService;
+        _scrobbleCoordinator = scrobbleCoordinator;
+        _discordPresenceService = discordPresenceService;
+        _trayIconViewModel = trayIconViewModel;
+        _playerViewModel = playerViewModel;
+        _settingsViewModel = settingsViewModel;
         _themeCoordinator = themeCoordinator;
+        _musicServerPrompts = musicServerPrompts;
         _dispatcherService = dispatcherService;
         _logger = logger;
     }
@@ -84,18 +111,66 @@ public sealed class LaunchCoordinator
         _windowBehavior.ShowWhileLoading();
 
         // A launch that opens a file plays it instead of the last session.
-        await AppServices.StartAsync(_services, databaseReady, restoreSession: _queuedFiles.IsEmpty, _logger);
+        await StartServicesAsync(databaseReady, restoreSession: _queuedFiles.IsEmpty);
         if (_windowService.IsExiting) return;
         _isReady = true;
 
         await ShowMainContentAsync();
         if (_windowService.IsExiting) return;
         _themeCoordinator.Start();
-        AppServices.StartAfterMainContent(_services);
+        _musicServerPrompts.Start();
 
         _ = PlayQueuedFilesAsync();
         _windowBehavior.ShowWhenLoaded(_isActivatedExternally);
         await RunPendingCommandAsync();
+    }
+
+    /// <summary>
+    ///     Saves the playback session and finalizes listen history. The caller disposes the provider afterwards.
+    /// </summary>
+    public async Task StopAsync()
+    {
+        _logger.LogInformation("Shutting down services.");
+
+        _playerViewModel.Cleanup();
+        _trayIconViewModel.Cleanup();
+        _discordPresenceService.Stop();
+
+        try
+        {
+            await _playbackService.SavePlaybackStateAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error saving application state.");
+        }
+
+        // Finalize listen history before disposing the database service provider.
+        await _playbackService.DisposeAsync();
+    }
+
+    private async Task StartServicesAsync(Task databaseReady, bool restoreSession)
+    {
+        _logger.LogDebug("Starting core services initialization.");
+
+        // Start non-EF services while database migration is still running.
+        _discordPresenceService.Start();
+        _trayIconViewModel.Initialize();
+        var equalizerTask = _equalizerService.InitializeAsync();
+
+        // Playback and settings both need EF ready. Scrobbling queries ListenHistory, including columns
+        // added by recent migrations, so start it only after database migration has completed.
+        await databaseReady;
+        _scrobbleCoordinator.Start();
+        // Off this thread: each one's first query builds its plan before it first yields.
+        _ = Task.Run(_libraryFolderWatcher.Start);
+        _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
+        var playbackTask = _playbackService.InitializeAsync(restoreSession);
+        var settingsTask = _settingsViewModel.LoadSettingsAsync();
+
+        await Task.WhenAll(equalizerTask, playbackTask, settingsTask);
+
+        _logger.LogInformation("Core services initialized successfully.");
     }
 
     /// <summary>

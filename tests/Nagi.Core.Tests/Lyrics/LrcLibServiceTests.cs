@@ -23,13 +23,10 @@ public class LrcLibServiceTests : IAsyncDisposable
     public LrcLibServiceTests()
     {
         _httpHandler = new TestHttpMessageHandler();
-        var httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("https://lrclib.net") };
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
         _logger = Substitute.For<ILogger<LrcLibService>>();
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LrcLib);
-        _service = new LrcLibService(httpClientFactory, _pipelines, _logger);
+        _service = new LrcLibService(_httpHandler.CreateFactory(), _pipelines, _logger);
     }
 
     public async ValueTask DisposeAsync()

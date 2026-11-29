@@ -3,7 +3,8 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
-public sealed class EqualizerService(IAudioPlayer audioPlayer, ISettingsService settingsService,
+// Awaits keep the caller's context: settings and bands are read from the UI context.
+public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService settingsService,
     ILogger<EqualizerService> logger) : IEqualizerService
 {
     private Task? _initialization;

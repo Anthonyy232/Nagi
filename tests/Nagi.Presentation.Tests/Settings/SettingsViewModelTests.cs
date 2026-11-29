@@ -37,11 +37,11 @@ public class SettingsViewModelTests : IDisposable
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
-    private readonly IDispatcherService _dispatcher = Substitute.For<IDispatcherService>();
+    private readonly ImmediateDispatcher _dispatcher = new();
     private readonly ILastFmAuthService _lastFm = Substitute.For<ILastFmAuthService>();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
-    private readonly IFFmpegService _ffmpeg = Substitute.For<IFFmpegService>();
+    private readonly ILoudnessAnalyzer _loudness = Substitute.For<ILoudnessAnalyzer>();
     private readonly IReplayGainService _replayGain = Substitute.For<IReplayGainService>();
     private readonly GlobalOperationViewModel _operation = new();
     private readonly SettingsViewModel _viewModel;
@@ -53,19 +53,16 @@ public class SettingsViewModelTests : IDisposable
         _accounts = TestSettings.Accounts(_settings, _credentials, _lastFm);
         _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
-        _dispatcher.HasThreadAccess.Returns(true);
-        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return true; });
-        _dispatcher.EnqueueAsync(Arg.Any<Func<Task>>()).Returns(call => call.Arg<Func<Task>>()());
         _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
             new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _timeProvider),
-            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _ffmpeg, _replayGain, _operation, _dispatcher,
+            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _loudness, _replayGain, _operation, _dispatcher,
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, Substitute.For<IMusicServerService>(), _operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
             new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _accounts, _dispatcher,
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
-            new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(), _dispatcher,
+            new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
             new DataManagementSettingsViewModel(_ui, Substitute.For<IPlaylistExportService>(),
                 _backup, _lifecycle, _appDataReset,
@@ -408,7 +405,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ReplayGain_UsesGlobalCancelAndReleasesOperationState()
     {
-        _ffmpeg.IsFFmpegInstalledAsync().Returns(true);
+        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         CancellationToken scanToken = default;
         _replayGain.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -463,7 +460,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Normalization_StaysOffAndSaysWhyWhenAnotherLibraryOperationBlocksItsScan()
     {
-        _ffmpeg.IsFFmpegInstalledAsync().Returns(true);
+        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         using var otherOperation = _operation.TryBegin("Rescanning");
 
@@ -480,7 +477,7 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(true)]
     public async Task Normalization_BackingOutOfFFmpegSetupOrTheConfirmation_LeavesItOffAndPutsTheSwitchBack(bool ffmpegInstalled)
     {
-        _ffmpeg.IsFFmpegInstalledAsync().Returns(ffmpegInstalled);
+        _loudness.IsAvailableAsync().Returns(ffmpegInstalled);
         var switchNotifications = 0;
         _viewModel.Audio.PropertyChanged += (_, e) =>
         {
@@ -499,10 +496,23 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Normalization_FFmpegSetupCheckAgain_AsksTheAnalyzerAgainAndContinuesOnceFound()
+    {
+        _loudness.IsAvailableAsync().Returns(false, true);
+        _ui.ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
+
+        _viewModel.Audio.IsVolumeNormalizationEnabled = true;
+
+        await _loudness.Received(2).IsAvailableAsync();
+        await _ui.Received(1).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
+    }
+
+    [Fact]
     public async Task Normalization_DisableSupersedesPendingEnableCheck()
     {
         var ffmpeg = new TaskCompletionSource<bool>();
-        _ffmpeg.IsFFmpegInstalledAsync().Returns(ffmpeg.Task);
+        _loudness.IsAvailableAsync().Returns(ffmpeg.Task);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         var context = new QueuedContext();
         var previous = SynchronizationContext.Current;
@@ -563,22 +573,14 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(true)]
     public async Task DelayedLanguageList_DoesNotSaveLanguageOrUpdateDisposedView(bool dispose)
     {
-        var languages = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // continuation runs inside SetResult
+        var languages = new TaskCompletionSource<IReadOnlyList<string>>();
         _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
         _settings.Set(AppSettings.Language, "ja");
         await _viewModel.LoadSettingsAsync();
         var originalSelection = _viewModel.Appearance.SelectedLanguage;
         if (dispose) _viewModel.Dispose();
-        var dispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call =>
-        {
-            call.Arg<Action>()();
-            dispatched.TrySetResult();
-            return true;
-        });
-
         languages.SetResult(new[] { "ja-JP", "JA-jp", "en-US" });
-        await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         if (dispose) _viewModel.Appearance.SelectedLanguage.Should().BeSameAs(originalSelection);
         else

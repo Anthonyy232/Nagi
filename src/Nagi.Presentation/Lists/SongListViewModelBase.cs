@@ -21,6 +21,7 @@ namespace Nagi.Presentation.Lists;
 /// </summary>
 public abstract partial class SongListViewModelBase : PagedListViewModelBase<Song>
 {
+    protected readonly ILibraryReader _libraryReader;
     protected readonly IListeningService _listening;
     protected readonly IMusicPlaybackService _playbackService;
     protected readonly IPlaylistService _playlistService;
@@ -44,13 +45,14 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILogger logger,
         IReadOnlyList<SongSortOrder> sortOrders,
         Setting<SongSortOrder>? sortOrderSetting)
-        : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
+        : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
+        _libraryReader = libraryReader;
         Sort = sortOrderSetting is null
             ? new SortOrderSelection<SongSortOrder>(sortOrders, sortOrders[0], SaveSortOrderAsync, OnSortOrderChangedAsync, logger)
             : new SortOrderSelection<SongSortOrder>(sortOrders, sortOrderSetting, settingsService, OnSortOrderChangedAsync, logger);
@@ -188,7 +190,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
             return;
         }
 
-        var ids = await LoadAllSongIdsAsync(Sort.Current, token).ConfigureAwait(false);
+        var ids = await LoadAllSongIdsAsync(Sort.Current, token);
         token.ThrowIfCancellationRequested();
         StoreFullSongIds(ids, generation);
     }
@@ -230,7 +232,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
         try
         {
-            var ids = await loadTask.ConfigureAwait(false);
+            var ids = await loadTask;
             lock (_fullSongIdsLock)
             {
                 if (_isDisposed || generation != _fullSongIdGeneration)
@@ -441,7 +443,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     {
         try
         {
-            return (await _libraryReader.GetArtistsForSongAsync(song.Id).ConfigureAwait(false)).ToList();
+            return (await _libraryReader.GetArtistsForSongAsync(song.Id)).ToList();
         }
         catch (Exception ex)
         {

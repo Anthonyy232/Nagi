@@ -19,8 +19,9 @@ public sealed class LibraryImporter
     private readonly IPathConfiguration _pathConfig;
     private readonly LibraryArtwork _artwork;
     private readonly LibraryNotifier _notifier;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<LibraryImporter> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public LibraryImporter(
         IDbContextFactory<MusicDbContext> contextFactory,
@@ -28,8 +29,9 @@ public sealed class LibraryImporter
         IPathConfiguration pathConfig,
         LibraryArtwork artwork,
         LibraryNotifier notifier,
-        ISettingsService settingsService,
-        ILogger<LibraryImporter> logger)
+        SettingsService settingsService,
+        ILogger<LibraryImporter> logger,
+        TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _fileSystem = fileSystem;
@@ -38,6 +40,7 @@ public sealed class LibraryImporter
         _notifier = notifier;
         _settingsService = settingsService;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -57,7 +60,8 @@ public sealed class LibraryImporter
             context.ChangeTracker.AutoDetectChangesEnabled = false;
             var caches = await LoadCachesAsync(context, cancellationToken).ConfigureAwait(false);
             return new SongImport(context, caches, folderId, existingPaths, keepMediaAssets,
-                _settingsService.Get(CoreSettings.ArtistSplitCharacters), _settingsService.Get(CoreSettings.GenreSplitCharacters));
+                _settingsService.Get(CoreSettings.ArtistSplitCharacters), _settingsService.Get(CoreSettings.GenreSplitCharacters),
+                _timeProvider);
         }
         catch
         {
@@ -259,7 +263,7 @@ public sealed class LibraryImporter
             {
                 _fileSystem.DeleteFile(lrcPath);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Failed to delete cached LRC file {LrcPath}.", lrcPath);
             }
@@ -322,7 +326,8 @@ internal sealed class SongImport(
     IReadOnlySet<string> existingPaths,
     Func<string, bool> keepMediaAssets,
     string artistSplitCharacters,
-    string genreSplitCharacters) : IAsyncDisposable
+    string genreSplitCharacters,
+    TimeProvider timeProvider) : IAsyncDisposable
 {
     /// <summary>
     ///     The covers songs used before they were read again, which may be unused once the import is done.
@@ -670,7 +675,7 @@ internal sealed class SongImport(
 
         if (existingSong == null)
         {
-            song.DateAddedToLibrary = DateTime.UtcNow;
+            song.DateAddedToLibrary = timeProvider.GetUtcNow().UtcDateTime;
             context.Songs.Add(song);
         }
 

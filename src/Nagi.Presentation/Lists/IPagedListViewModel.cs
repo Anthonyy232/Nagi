@@ -11,11 +11,7 @@ public interface IPagedListViewModel : INotifyPropertyChanged
     int CurrentPage { get; }
     int TotalPages { get; }
     PageSizeSelection PageSize { get; }
-
-    int TotalItemCount { get; }
     bool CanPaginate { get; }
-    bool HasNextPage { get; }
-    bool HasPreviousPage { get; }
     IAsyncRelayCommand NextPageCommand { get; }
     IAsyncRelayCommand PreviousPageCommand { get; }
 }

@@ -18,7 +18,6 @@ public class LastFmAuthServiceTests : IDisposable
     private const string ApiSecret = "test-api-secret";
     private readonly IApiKeyService _apiKeyService;
     private readonly LastFmAuthService _authService;
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly TestHttpMessageHandler _httpMessageHandler;
     private readonly ILogger<LastFmAuthService> _logger;
 
@@ -26,16 +25,12 @@ public class LastFmAuthServiceTests : IDisposable
 
     public LastFmAuthServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _apiKeyService = Substitute.For<IApiKeyService>();
         _httpMessageHandler = new TestHttpMessageHandler();
         _logger = Substitute.For<ILogger<LastFmAuthService>>();
 
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LastFm);
-        _authService = new LastFmAuthService(_httpClientFactory, _pipelines, _apiKeyService, _logger);
+        _authService = new LastFmAuthService(_httpMessageHandler.CreateFactory(), _pipelines, _apiKeyService, _logger);
     }
 
     public void Dispose()
@@ -147,6 +142,8 @@ public class LastFmAuthServiceTests : IDisposable
 
         result!.Value.AuthUrl.Should().Contain("api_key=rotated-key");
         _httpMessageHandler.Requests.Should().HaveCount(2);
+        HttpUtility.ParseQueryString(_httpMessageHandler.Requests[1].RequestUri!.Query)["api_sig"]
+            .Should().Be("d39d471571a7499d1f4fe5a33516568c");
     }
 
     [Fact]

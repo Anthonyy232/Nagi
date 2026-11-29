@@ -3,7 +3,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.Tests.Utils;
-using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.OnlineProviders;
@@ -11,12 +10,6 @@ namespace Nagi.Core.Tests.OnlineProviders;
 public class AlbumCoverSourceTests : IDisposable
 {
     private readonly TestHttpMessageHandler _httpHandler = new();
-    private readonly IHttpClientFactory _httpClientFactory = Substitute.For<IHttpClientFactory>();
-
-    public AlbumCoverSourceTests()
-    {
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(_httpHandler, disposeHandler: false));
-    }
 
     public void Dispose()
     {
@@ -33,7 +26,7 @@ public class AlbumCoverSourceTests : IDisposable
             ]}
             """));
         await using var pipelines = TestProviderPipeline.Build(ServiceProviderIds.CoverArtArchive);
-        var service = new CoverArtArchiveService(_httpClientFactory, pipelines, NullLogger<CoverArtArchiveService>.Instance);
+        var service = new CoverArtArchiveService(_httpHandler.CreateFactory(), pipelines, NullLogger<CoverArtArchiveService>.Instance);
 
         var result = await service.GetReleaseGroupCoverUrlAsync("group-id");
 
@@ -46,7 +39,7 @@ public class AlbumCoverSourceTests : IDisposable
     {
         _httpHandler.RespondSequence((HttpStatusCode.NotFound, ""));
         await using var pipelines = TestProviderPipeline.Build(ServiceProviderIds.CoverArtArchive);
-        var service = new CoverArtArchiveService(_httpClientFactory, pipelines, NullLogger<CoverArtArchiveService>.Instance);
+        var service = new CoverArtArchiveService(_httpHandler.CreateFactory(), pipelines, NullLogger<CoverArtArchiveService>.Instance);
 
         var result = await service.GetReleaseCoverUrlAsync("release-id");
 
@@ -63,7 +56,7 @@ public class AlbumCoverSourceTests : IDisposable
             ]}
             """));
         await using var pipelines = TestProviderPipeline.Build(ServiceProviderIds.AppleMusic);
-        var service = new AppleMusicService(_httpClientFactory, pipelines, NullLogger<AppleMusicService>.Instance);
+        var service = new AppleMusicService(_httpHandler.CreateFactory(), pipelines, NullLogger<AppleMusicService>.Instance);
 
         var result = await service.GetAlbumCoverUrlAsync("OK Computer", "Radiohead");
 

@@ -32,14 +32,17 @@ public sealed class MusicServerPrompts : IDisposable
         _ui = ui;
         _dispatcher = dispatcher;
         _logger = logger;
-        _playback.ServerSongFailed += OnServerSongFailed;
-        _musicServers.SignInRejected += OnSignInRejected;
     }
 
     /// <summary>
-    ///     Starts syncing every server now and every half hour, once the main content can show the prompts.
+    ///     Starts syncing every server now and every half hour, and the prompts, once the main content can show them.
     /// </summary>
-    public void Start() => _musicServers.StartPeriodicSync();
+    public void Start()
+    {
+        _playback.ServerSongFailed += OnServerSongFailed;
+        _musicServers.SignInRejected += OnSignInRejected;
+        _musicServers.StartPeriodicSync();
+    }
 
     public void Dispose()
     {

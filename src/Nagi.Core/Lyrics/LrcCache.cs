@@ -46,10 +46,10 @@ internal static class LrcCache
     }
 
     /// <summary>
-    ///     Whether a path in the cache was written before names carried the identity hash. Such a file may belong to
-    ///     another song with the same tags, so it isn't safe to reuse. Databases from those versions still hold them.
+    ///     Whether a path in the cache doesn't carry the song's identity hash: it was written before names had one, or
+    ///     for a file path the song has since left. Such a file may belong to another song, so it isn't safe to reuse.
     /// </summary>
-    public static bool IsLegacy(string cacheRoot, string path, string audioIdentity)
+    public static bool IsStale(string cacheRoot, string path, string audioIdentity)
     {
         if (!Contains(cacheRoot, path)) return false;
 

@@ -35,6 +35,7 @@ public sealed class AlbumViewModelItem
 
 public partial class AlbumViewModel : PagedListViewModelBase<Album>, ICollectionViewModel
 {
+    private readonly ILibraryReader _libraryReader;
     private readonly IArtworkService _artwork;
     private readonly IMusicPlaybackService _musicPlaybackService;
     private readonly IMusicNavigationService _musicNavigationService;
@@ -43,9 +44,10 @@ public partial class AlbumViewModel : PagedListViewModelBase<Album>, ICollection
     public AlbumViewModel(ILibraryReader libraryReader, ILibraryNotifier libraryNotifier, IArtworkService artwork,
         IMusicPlaybackService musicPlaybackService,
         IMusicNavigationService musicNavigationService,
-        ISettingsService settingsService, IDispatcherService dispatcherService, IUIService uiService, ILogger<AlbumViewModel> logger)
-        : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
+        SettingsService settingsService, IDispatcherService dispatcherService, IUIService uiService, ILogger<AlbumViewModel> logger)
+        : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
+        _libraryReader = libraryReader;
         _artwork = artwork;
         _musicPlaybackService = musicPlaybackService;
         _musicNavigationService = musicNavigationService;

@@ -19,7 +19,7 @@ public partial class AtlMetadataService : IMetadataService
     private readonly IImageProcessor _imageProcessor;
     private readonly ILogger<AtlMetadataService> _logger;
     private readonly IPathConfiguration _pathConfig;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
 
     static AtlMetadataService()
     {
@@ -30,7 +30,7 @@ public partial class AtlMetadataService : IMetadataService
     }
 
     public AtlMetadataService(IImageProcessor imageProcessor, IFileSystemService fileSystem,
-        IPathConfiguration pathConfig, ILogger<AtlMetadataService> logger, ISettingsService settingsService)
+        IPathConfiguration pathConfig, ILogger<AtlMetadataService> logger, SettingsService settingsService)
     {
         _imageProcessor = imageProcessor;
         _fileSystem = fileSystem;

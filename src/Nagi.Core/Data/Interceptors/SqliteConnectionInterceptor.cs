@@ -36,7 +36,7 @@ public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
         sqlite.CreateFunction<string, string>("nagi_sort_key", SortKeyHelper.Normalize, isDeterministic: true);
         sqlite.CreateFunction("nagi_directory_path", (string path) => Path.GetDirectoryName(path) ?? string.Empty,
             isDeterministic: true);
-        // SQLite's built-in lower() folds only ASCII, so smart playlist rules would miss accented capitals.
+        // SQLite's built-in lower() folds only ASCII, so searches and smart playlist rules would miss accented capitals.
         sqlite.CreateFunction("lower", (string? value) => value?.ToLowerInvariant(), isDeterministic: true);
         using var cmd = connection.CreateCommand();
         cmd.CommandText =

@@ -1,0 +1,15 @@
+name: Set up .NET
+description: Installs the .NET SDK with the NuGet cache.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: 11.0.x
+        cache: true
+        cache-dependency-path: |
+          **/*.csproj
+          **/Directory.Build.props
+          **/Directory.Packages.props
+          **/NuGet.config

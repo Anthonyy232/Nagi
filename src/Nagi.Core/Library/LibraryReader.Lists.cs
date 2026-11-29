@@ -73,8 +73,8 @@ public partial class LibraryReader
         Paging.Sanitize(ref pageNumber, ref pageSize);
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var query = context.Artists.AsNoTracking();
-        if (SearchPattern(searchTerm) is { } term)
-            query = query.Where(a => EF.Functions.Like(a.Name, term, LikePatternHelper.EscapeCharacter));
+        if (LikePatternHelper.SearchPattern(searchTerm) is { } term)
+            query = query.Where(a => LikePatternHelper.Matches(a.Name, term));
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
         var items = await SortArtists(context, query, sortOrder)
@@ -88,10 +88,10 @@ public partial class LibraryReader
         Paging.Sanitize(ref pageNumber, ref pageSize);
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var query = context.Albums.AsNoTracking();
-        if (SearchPattern(searchTerm) is { } term)
-            query = query.Where(al => EF.Functions.Like(al.Title, term, LikePatternHelper.EscapeCharacter)
-                                      || EF.Functions.Like(al.ArtistName, term, LikePatternHelper.EscapeCharacter)
-                                      || al.AlbumArtists.Any(aa => EF.Functions.Like(aa.Artist.Name, term, LikePatternHelper.EscapeCharacter)));
+        if (LikePatternHelper.SearchPattern(searchTerm) is { } term)
+            query = query.Where(al => LikePatternHelper.Matches(al.Title, term)
+                                      || LikePatternHelper.Matches(al.ArtistName, term)
+                                      || al.AlbumArtists.Any(aa => LikePatternHelper.Matches(aa.Artist.Name, term)));
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
         var items = await SortAlbums(query.Include(al => al.AlbumArtists).ThenInclude(aa => aa.Artist), sortOrder)
@@ -167,13 +167,10 @@ public partial class LibraryReader
     private static IQueryable<Folder> SubFolders(MusicDbContext context, Guid parentFolderId, string? searchTerm)
     {
         var folders = context.Folders.AsNoTracking().Where(f => f.ParentFolderId == parentFolderId);
-        return SearchPattern(searchTerm) is { } term
-            ? folders.Where(f => EF.Functions.Like(f.Name, term, LikePatternHelper.EscapeCharacter))
+        return LikePatternHelper.SearchPattern(searchTerm) is { } term
+            ? folders.Where(f => LikePatternHelper.Matches(f.Name, term))
             : folders;
     }
-
-    private static string? SearchPattern(string? searchTerm) =>
-        TextNormalizer.Normalize(searchTerm) is { } term ? LikePatternHelper.CreateContainsPattern(term) : null;
 
     private bool IgnoreArticles => _settingsService.Get(CoreSettings.IgnoreLeadingArticlesOnSort);
 

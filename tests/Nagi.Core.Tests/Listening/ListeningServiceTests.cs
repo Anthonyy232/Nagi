@@ -36,6 +36,7 @@ public class ListeningServiceTests : LibraryTestBase
         historyEntry!.SongId.Should().Be(song.Id);
         historyEntry.ContextType.Should().Be(PlaybackContextType.Album);
         historyEntry.ContextId.Should().Be(playbackContext.ContextId);
+        historyEntry.ListenTimestampUtc.Should().Be(_time.GetUtcNow().UtcDateTime);
         historyEntry.ListenDurationTicks.Should().Be(0);
         historyEntry.EndReason.Should().Be(PlaybackEndReason.PausedAndAbandoned);
         historyEntry.IsEligibleForScrobbling.Should().BeFalse();
@@ -129,7 +130,7 @@ public class ListeningServiceTests : LibraryTestBase
         }
 
         var id = (await _library.Listening.StartListenSessionAsync(song.Id, new PlaybackContext(PlaybackContextType.Library, null)))!.Value;
-        var beforeEligible = DateTime.UtcNow;
+        _time.Advance(TimeSpan.FromMinutes(1));
         if (eligibilityFirst)
             await _library.Listening.MarkListenAsEligibleForScrobblingAsync(id);
         await _library.Listening.FinalizeListenSessionAsync(id, TimeSpan.FromMinutes(3), PlaybackEndReason.Skipped);
@@ -142,7 +143,7 @@ public class ListeningServiceTests : LibraryTestBase
         var updatedSong = await assertContext.Songs.SingleAsync();
         updatedSong.PlayCount.Should().Be(6);
         updatedSong.SkipCount.Should().Be(2);
-        updatedSong.LastPlayedDate.Should().BeOnOrAfter(beforeEligible);
+        updatedSong.LastPlayedDate.Should().Be(_time.GetUtcNow().UtcDateTime);
         updatedSong.TotalListenTimeTicks.Should().Be(TimeSpan.FromMinutes(3).Ticks);
     }
 
@@ -240,11 +241,12 @@ public class ListeningServiceTests : LibraryTestBase
     public async Task Rediscovery_UsesEstablishedListeningHistoryAndPrioritizesOldFavorites()
     {
         var folder = new Folder { Name = "Music", Path = "C:\\Music" };
-        var old = DateTime.UtcNow.AddDays(-120);
+        var now = _time.GetUtcNow().UtcDateTime;
+        var old = now.AddDays(-120);
         Song[] songs = [
             new() { Folder = folder, Title = "Favorite", FilePath = "C:\\Music\\1.mp3", PlayCount = 3, LastPlayedDate = old, IsLoved = true },
             new() { Folder = folder, Title = "Popular", FilePath = "C:\\Music\\2.mp3", PlayCount = 20, LastPlayedDate = old },
-            new() { Folder = folder, Title = "Recent", FilePath = "C:\\Music\\3.mp3", PlayCount = 100, LastPlayedDate = DateTime.UtcNow, IsLoved = true },
+            new() { Folder = folder, Title = "Recent", FilePath = "C:\\Music\\3.mp3", PlayCount = 100, LastPlayedDate = now, IsLoved = true },
             new() { Folder = folder, Title = "Unheard", FilePath = "C:\\Music\\4.mp3", IsLoved = true }
         ];
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -263,7 +265,7 @@ public class ListeningServiceTests : LibraryTestBase
     {
         var folder = new Folder { Name = "Music", Path = "C:\\Music" };
         var song = new Song { Folder = folder, Title = "Same song", ArtistName = "Artist", FilePath = "C:\\Music\\1.mp3" };
-        var time = DateTime.UtcNow;
+        var time = _time.GetUtcNow().UtcDateTime;
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Songs.Add(song);

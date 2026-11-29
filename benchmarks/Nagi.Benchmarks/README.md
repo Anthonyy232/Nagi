@@ -17,6 +17,6 @@ Query fixtures contain ten tracks per album, fifty tracks per primary artist, tw
 
 Both suites use temporary file-backed SQLite databases. Connection pooling is disabled for isolated cleanup, so absolute query timings include opening a connection and may differ from the application's pooled connections. Scan setup warms the audio files and database; `InitialScan` clears library rows rather than the operating system's filesystem cache. Its managed allocation figure is cumulative allocation per scan, not peak resident memory.
 
-Online metadata, artwork processing and ReplayGain analysis are disabled or substituted. These benchmarks measure scanning and database queries; they do not measure WinUI layout, scrolling, network services or background loudness analysis.
+They run the app's own file system and settings services with default settings. Online metadata and ReplayGain analysis are substituted, and the synthetic files carry no artwork. These benchmarks measure scanning and database queries; they do not measure WinUI layout, scrolling, network services or background loudness analysis.
 
 For a code regression comparison, run the same harness and synthetic datasets against both revisions, hold the SDK and dependency versions constant, and run sequentially on the same machine. Short jobs can reveal large changes, but small differences require longer repeated runs. Keep correctness checks enabled: a scan or search returning fewer rows is not a valid speed improvement.

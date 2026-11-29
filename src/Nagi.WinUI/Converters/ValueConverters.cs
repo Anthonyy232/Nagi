@@ -36,15 +36,11 @@ public class TimeSpanToTimeStringConverter : IValueConverter
 
 public class BooleanToInverseBooleanConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language)
-    {
-        if (value is bool b) return !b;
-        return value;
-    }
+    public object Convert(object value, Type targetType, object parameter, string language) => value is not true;
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)
     {
-        return Convert(value, targetType, parameter, language);
+        throw new NotImplementedException();
     }
 }
 
@@ -82,8 +78,7 @@ public class BooleanToVisibilityConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)
     {
-        var isVisible = value is Visibility.Visible;
-        return Invert ? !isVisible : isVisible;
+        throw new NotImplementedException();
     }
 }
 

@@ -1,4 +1,3 @@
-using System.Threading.Channels;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
@@ -33,7 +32,7 @@ public class LyricsPageViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Lyrics_ShowTimedLinesOrPlainText(bool timed)
+    public async Task Lyrics_ShowTimedLinesOrPlainText(bool timed)
     {
         var song = new Song { Title = "Song" };
         const string raw = "[00:02.00]First";
@@ -43,6 +42,7 @@ public class LyricsPageViewModelTests
         _playback.CurrentTrack.Returns(song);
 
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
 
         viewModel.HasLyrics.Should().Be(timed);
         viewModel.HasUnsyncedLyrics.Should().Be(!timed);
@@ -53,7 +53,7 @@ public class LyricsPageViewModelTests
     }
 
     [Fact]
-    public void NewTimedLyrics_SignalTheReplacementBeforeTheirFirstCurrentLine()
+    public async Task NewTimedLyrics_SignalTheReplacementBeforeTheirFirstCurrentLine()
     {
         var song = new Song { Title = "Song" };
         LyricLine[] lines = [new(TimeSpan.FromSeconds(1), "First"), new(TimeSpan.FromSeconds(3), "Second")];
@@ -71,25 +71,27 @@ public class LyricsPageViewModelTests
             if (e.PropertyName == nameof(LyricsPageViewModel.CurrentLine))
                 events.Add($"line {viewModel.CurrentLineIndex}");
         };
-        dispatcher.Drain();
+        await viewModel.PendingLoad;
+        await dispatcher.DrainAsync();
 
         events.Should().Equal("replaced at -1", "line 1");
     }
 
     [Fact]
-    public void QueuedReset_FromOldTrack_CannotClearNewLyrics()
+    public async Task QueuedReset_FromOldTrack_CannotClearNewLyrics()
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var oldSong = ConfigureSong("Old");
         ChangeTrack(oldSong);
-        dispatcher.Actions.Reader.TryRead(out var oldReset).Should().BeTrue();
+        dispatcher.TryDequeue(out var oldReset).Should().BeTrue();
 
         var nextSong = ConfigureSong("Next");
         ChangeTrack(nextSong);
-        dispatcher.Drain();
-        oldReset!();
+        await viewModel.PendingLoad;
+        await dispatcher.DrainAsync();
+        await oldReset!();
 
         viewModel.SongTitle.Should().Be("Next");
         viewModel.LyricLines.Should().ContainSingle().Which.Text.Should().Be("Next");
@@ -102,12 +104,12 @@ public class LyricsPageViewModelTests
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var oldSong = new Song { Title = "Old" };
         var pending = new TaskCompletionSource<SongLyrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _lyrics.GetLyricsAsync(oldSong, Arg.Any<CancellationToken>()).Returns(pending.Task);
         ChangeTrack(oldSong);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var next = new TaskCompletionSource<SongLyrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (dispose) viewModel.Dispose();
         else
@@ -115,12 +117,12 @@ public class LyricsPageViewModelTests
             var nextSong = new Song { Title = "Next" };
             _lyrics.GetLyricsAsync(nextSong, Arg.Any<CancellationToken>()).Returns(next.Task);
             ChangeTrack(nextSong);
-            dispatcher.Drain();
+            await dispatcher.DrainAsync();
         }
 
         pending.SetException(new IOException("Old fetch failed"));
-        var failedUpdate = await dispatcher.ReadAsync();
-        failedUpdate();
+        var failedUpdate = await dispatcher.NextAsync();
+        await failedUpdate();
 
         viewModel.IsLoading.Should().BeTrue();
         viewModel.CanEditLyrics.Should().BeFalse();
@@ -128,21 +130,23 @@ public class LyricsPageViewModelTests
     }
 
     [Fact]
-    public void QueuedPosition_FromOldLyrics_CannotSeekTheNewTrackDisplay()
+    public async Task QueuedPosition_FromOldLyrics_CannotSeekTheNewTrackDisplay()
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         ChangeTrack(ConfigureSong("Old"));
-        dispatcher.Drain();
+        await viewModel.PendingLoad;
+        await dispatcher.DrainAsync();
         _playback.CurrentPosition.Returns(TimeSpan.FromMinutes(4));
         _playback.PositionChanged += Raise.Event<Action>();
-        dispatcher.Actions.Reader.TryRead(out var oldPosition).Should().BeTrue();
+        dispatcher.TryDequeue(out var oldPosition).Should().BeTrue();
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(3));
         ChangeTrack(ConfigureSong("Next"));
-        dispatcher.Drain();
+        await viewModel.PendingLoad;
+        await dispatcher.DrainAsync();
 
-        oldPosition!();
+        await oldPosition!();
 
         viewModel.CurrentPosition.Should().Be(TimeSpan.FromSeconds(3));
     }
@@ -231,6 +235,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: false);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", false).Returns(new LyricsEdit(LyricsEditAction.Save, "First\nSecond"));
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -243,6 +248,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: true);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", true).Returns(new LyricsEdit(LyricsEditAction.Remove));
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -256,6 +262,7 @@ public class LyricsPageViewModelTests
     {
         PlayingSongWithLyrics("Old", cached: true);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", true).Returns((LyricsEdit?)null);
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -269,6 +276,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: false);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", false).Returns(new LyricsEdit(LyricsEditAction.Save, "New"));
         _lyrics.SaveLyricsAsync(song, "New").Returns(Task.FromException(new IOException("Disk full")));
 
@@ -324,20 +332,6 @@ public class LyricsPageViewModelTests
 
     private LyricsPageViewModel CreateViewModel(IDispatcherService? dispatcher = null) => new(
         _playback, dispatcher ?? new ImmediateDispatcher(), _lyrics, _library, _romanization,
-        Substitute.For<ISettingsService>(), Substitute.For<IRomanizationPackManager>(), _ui,
+        TestSettings.Create(), Substitute.For<IRomanizationPackManager>(), _ui,
         NullLogger<LyricsPageViewModel>.Instance);
-
-    private sealed class QueuedDispatcher : IDispatcherService
-    {
-        public Channel<Action> Actions { get; } = Channel.CreateUnbounded<Action>();
-        public bool HasThreadAccess => false;
-        public bool TryEnqueue(Action action) => Actions.Writer.TryWrite(action);
-        public Task EnqueueAsync(Func<Task> function) => function();
-        public Task<T> EnqueueAsync<T>(Func<T> function) => Task.FromResult(function());
-        public Task<Action> ReadAsync() => Actions.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
-        public void Drain()
-        {
-            while (Actions.Reader.TryRead(out var action)) action();
-        }
-    }
 }

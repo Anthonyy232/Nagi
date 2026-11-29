@@ -48,7 +48,7 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
         IPlaylistService playlistService,
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IDispatcherService dispatcherService,
         IUIService uiService,
         ILogger<ArtistViewViewModel> logger)

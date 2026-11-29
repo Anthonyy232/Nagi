@@ -64,6 +64,17 @@ public class ImageSharpProcessorTests
     }
 
     [Fact]
+    public async Task SaveCoverArtAndExtractColorsAsync_WhenTheCacheCannotBeListed_SavesTheImage()
+    {
+        _fileSystem.GetFiles(AlbumArtPath, Arg.Any<string>()).Returns(_ => throw new DirectoryNotFoundException());
+
+        var (uri, _, _) = await _imageProcessor.SaveCoverArtAndExtractColorsAsync(CreateTestImageBytes());
+
+        uri.Should().EndWith(".fetched.jpg");
+        _fileSystem.Received(1).MoveFile(Arg.Any<string>(), uri!, true);
+    }
+
+    [Fact]
     public async Task SaveCoverArtAndExtractColorsAsync_WithDistinctLargePngs_SavesEveryConcurrentImage()
     {
         var pictures = Enumerable.Range(0, 4).Select(index =>

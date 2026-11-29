@@ -1,58 +1,32 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-    <!-- =============================================================== -->
-    <!-- == Project Properties                                          == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net$(NetVersion)-windows$(WindowsSdkVersion)</TargetFramework>
         <TargetPlatformMinVersion>$(WindowsTargetPlatformMinVersion)</TargetPlatformMinVersion>
-        <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <Platforms>x64;ARM64</Platforms>
         <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
         <UseWinUI>true</UseWinUI>
         <EnableMsixTooling>true</EnableMsixTooling>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-        <Configurations>Debug;Release</Configurations>
         <AssemblyName>Nagi</AssemblyName>
         <Product>Nagi</Product>
         <ApplicationIcon>Assets\AppLogo.ico</ApplicationIcon>
         <StartupObject>Nagi.WinUI.Program</StartupObject>
-        <ProjectGuid>57ABC68F-E3A9-42BD-ABDF-CE1B7E2ACE95</ProjectGuid>
     </PropertyGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="Nagi.WinUI.Tests" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Packaged (MSIX) Configuration                               == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <WindowsPackageType>MSIX</WindowsPackageType>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <PublishProfile>win-$(Platform).pubxml</PublishProfile>
-        <ApplicationDisplayVersion>$(AppxPackageVersion)</ApplicationDisplayVersion>
-        <ApplicationVersion>$(AppxPackageVersion.Replace('.', ''))</ApplicationVersion>
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
     </PropertyGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Build Configuration: Debug                                  == -->
-    <!-- =============================================================== -->
-    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-        <PublishReadyToRun>false</PublishReadyToRun>
-        <PublishTrimmed>false</PublishTrimmed>
-        <Optimize>false</Optimize>
-    </PropertyGroup>
-
-    <!-- =============================================================== -->
-    <!-- == Build Configuration: Release                                == -->
-    <!-- =============================================================== -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-        <Optimize>true</Optimize>
         <PublishReadyToRun>true</PublishReadyToRun>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
@@ -62,9 +36,6 @@
         <PublishReadyToRunExclude Include="SixLabors.ImageSharp.dll" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == MSIX Publishing Properties                                  == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <!--
             Exclude Language from auto resource package splitting.
@@ -76,28 +47,15 @@
             correct for sideloaded MSIX where language packs are not separately distributed.
         -->
         <AppxBundleAutoResourcePackageQualifiers>Scale|DXFeatureLevel</AppxBundleAutoResourcePackageQualifiers>
-        <AppxPackageSigningEnabled>False</AppxPackageSigningEnabled>
-        <PackageCertificateThumbprint></PackageCertificateThumbprint>
-        <GenerateTemporaryStoreCertificate>False</GenerateTemporaryStoreCertificate>
-        <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-        <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-        <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
-        <GenerateTestArtifacts>True</GenerateTestArtifacts>
         <AppxBundle>Always</AppxBundle>
-        <AppxBundlePlatforms>x64|arm64</AppxBundlePlatforms>
-        <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+        <AppxBundlePlatforms>x64|ARM64</AppxBundlePlatforms>
     </PropertyGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Package & Project References                                == -->
-    <!-- =============================================================== -->
     <ItemGroup>
-        <!-- Project References -->
         <ProjectReference Include="..\Nagi.Core\Nagi.Core.csproj" />
         <ProjectReference Include="..\Nagi.Presentation\Nagi.Presentation.csproj" />
         <ProjectReference Include="..\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" />
 
-        <!-- Core SDKs and Build Tools -->
         <!-- Reference only the runtime and WinUI components, excluding unused AI/ML components. -->
         <PackageReference Include="Microsoft.WindowsAppSDK.Runtime">
             <TreatAsUsed>true</TreatAsUsed>
@@ -107,11 +65,8 @@
         </PackageReference>
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
 
-        <!-- Application Services (DI, Configuration) -->
-        <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
 
-        <!-- UI Controls and Media -->
         <PackageReference Include="CommunityToolkit.WinUI.Controls.ColorPicker" />
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
         <PackageReference Include="CommunityToolkit.WinUI.Media" />
@@ -124,16 +79,10 @@
 
     <ItemGroup>
         <VlcWindowsX64IncludeFiles Include="&#xD;&#xA;		    libvlc.dll;&#xD;&#xA;		    libvlccore.dll;&#xD;&#xA;		    plugins\logger\libconsole_logger_plugin.dll;&#xD;&#xA;		    plugins\misc\libxml_plugin.dll;&#xD;&#xA;		    plugins\misc\libgnutls_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\access\libfilesystem_plugin.dll;&#xD;&#xA;		    plugins\access\libhttps_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\demux\libmp4_plugin.dll;&#xD;&#xA;		    plugins\demux\libmkv_plugin.dll;&#xD;&#xA;		    plugins\demux\libwav_plugin.dll;&#xD;&#xA;		    plugins\demux\libogg_plugin.dll;&#xD;&#xA;		    plugins\demux\libflacsys_plugin.dll;&#xD;&#xA;		    plugins\demux\libasf_plugin.dll;&#xD;&#xA;		    plugins\demux\libplaylist_plugin.dll;&#xD;&#xA;		    plugins\demux\libes_plugin.dll;&#xD;&#xA;		    plugins\demux\librawaud_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\codec\libavcodec_plugin.dll;&#xD;&#xA;		    plugins\codec\libmpg123_plugin.dll;&#xD;&#xA;		    plugins\codec\libflac_plugin.dll;&#xD;&#xA;		    plugins\codec\libvorbis_plugin.dll;&#xD;&#xA;		    plugins\codec\libopus_plugin.dll;&#xD;&#xA;		    plugins\codec\libaraw_plugin.dll;&#xD;&#xA;		    plugins\codec\libadpcm_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\audio_output\libmmdevice_plugin.dll;&#xD;&#xA;		    plugins\audio_output\libwasapi_plugin.dll;&#xD;&#xA;		    plugins\audio_output\libwaveout_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libaudio_format_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libtrivial_channel_mixer_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libsamplerate_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libscaletempo_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libnormvol_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libcompressor_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libequalizer_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libmono_plugin.dll;&#xD;&#xA;		    plugins\audio_filter\libgain_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\packetizer\libpacketizer_mpegaudio_plugin.dll;&#xD;&#xA;		    plugins\packetizer\libpacketizer_mlp_plugin.dll;&#xD;&#xA;		    plugins\packetizer\libpacketizer_flac_plugin.dll;&#xD;&#xA;		    plugins\packetizer\libpacketizer_a52_plugin.dll;&#xD;&#xA;		    plugins\packetizer\libpacketizer_dts_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\meta_engine\libtaglib_plugin.dll;&#xD;&#xA;&#xD;&#xA;		    plugins\stream_filter\libprefetch_plugin.dll;&#xD;&#xA;		    plugins\stream_filter\libcache_read_plugin.dll;&#xD;&#xA;		    plugins\stream_filter\librecord_plugin.dll;" />
-        <VlcWindowsX86IncludeFiles Include="@(VlcWindowsX64IncludeFiles)" />
         <VlcWindowsArm64IncludeFiles Include="@(VlcWindowsX64IncludeFiles)" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == File/Folder Exclusions & Inclusions                         == -->
-    <!-- =============================================================== -->
-
     <ItemGroup>
-        <!-- MSIX Assets -->
         <Content Include="Assets\SplashScreen.scale-200.png" />
         <Content Include="Assets\Square150x150Logo.scale-200.png" />
         <Content Include="Assets\Square44x44Logo.scale-200.png" />
@@ -143,7 +92,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Application Content -->
         <Content Include="Assets\ScrollEdgeNoise.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>

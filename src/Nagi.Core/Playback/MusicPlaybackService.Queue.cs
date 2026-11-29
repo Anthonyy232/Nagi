@@ -45,7 +45,7 @@ public partial class MusicPlaybackService
     {
         var queueEdit = _queueCts.Token;
         var request = _requestCts.Token;
-        var requested = inputPaths?.Where(path => !string.IsNullOrWhiteSpace(path)).ToList() ?? [];
+        var requested = inputPaths.Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
         // Walking a folder can touch many files, so only that goes to the thread pool; plain files
         // stay in call order with other adds.
         var paths = requested.Any(_fileSystem.DirectoryExists)

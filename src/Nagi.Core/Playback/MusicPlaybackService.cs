@@ -9,6 +9,7 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
+// Awaits keep the caller's context: state has no locks and events are raised on the UI context.
 public partial class MusicPlaybackService : IMusicPlaybackService
 {
     private readonly IAudioPlayer _audioPlayer;
@@ -20,7 +21,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private readonly IMetadataService _metadataService;
     private readonly IFileSystemService _fileSystem;
     private readonly IMusicServerService _musicServers;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IPlaybackStateStore _playbackStateStore;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _pendingOperationsLock = new();
@@ -42,7 +43,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private readonly HashSet<Task> _pendingOperations = new();
 
     public MusicPlaybackService(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IPlaybackStateStore playbackStateStore,
         IAudioPlayer audioPlayer,
         ISystemMediaControls mediaControls,
@@ -187,7 +188,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayInternalAsync(IEnumerable<Guid> songIds, int startIndex, bool? startShuffled, PlaybackContext? context, CancellationToken request, IReadOnlyList<Guid>? shuffleOrder = null, ShuffleMode mode = ShuffleMode.Random)
     {
-        var requestedIds = songIds?.ToList() ?? [];
+        var requestedIds = songIds.ToList();
         var requestedStartId = startIndex >= 0 && startIndex < requestedIds.Count ? requestedIds[startIndex] : Guid.Empty;
         var idList = requestedIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (idList.Count == 0) return;

@@ -30,7 +30,7 @@ public class LrcService : ILrcService, IDisposable
     public LrcService(
         IFileSystemService fileSystemService,
         IEnumerable<ILyricsProvider> providers,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IPathConfiguration pathConfig,
         IDbContextFactory<MusicDbContext> contextFactory,
         IMusicServerService musicServers,
@@ -53,13 +53,13 @@ public class LrcService : ILrcService, IDisposable
 
         if (!string.IsNullOrWhiteSpace(song.LrcFilePath))
         {
-            var isLegacyCachePath = LrcCache.IsLegacy(_pathConfig.LrcCachePath, song.LrcFilePath, LrcCache.Identity(song));
-            if (!isLegacyCachePath && _fileSystemService.FileExists(song.LrcFilePath))
+            var isStaleCachePath = LrcCache.IsStale(_pathConfig.LrcCachePath, song.LrcFilePath, LrcCache.Identity(song));
+            if (!isStaleCachePath && _fileSystemService.FileExists(song.LrcFilePath))
                 return await ReadLyricsFileAsync(song.LrcFilePath).ConfigureAwait(false) ?? LyricsParser.Parse(song.Lyrics);
 
             forceOnlineRefresh = true;
             _logger.LogInformation("Ignoring {Reason} lyrics path while refreshing song {SongId}.",
-                isLegacyCachePath ? "legacy collision-prone cache" : "missing",
+                isStaleCachePath ? "stale cache" : "missing",
                 song.Id);
         }
 
@@ -159,14 +159,11 @@ public class LrcService : ILrcService, IDisposable
 
     public Task SaveLyricsAsync(Song song, string lrcContent)
     {
-        ArgumentNullException.ThrowIfNull(song);
-        ArgumentException.ThrowIfNullOrWhiteSpace(lrcContent);
         return WriteLyricsCacheAsync(song, lrcContent, true);
     }
 
     public async Task<bool> RemoveCachedLyricsAsync(Song song)
     {
-        ArgumentNullException.ThrowIfNull(song);
         if (!HasCachedLyrics(song)) return false;
 
         var removedPath = song.LrcFilePath!;
@@ -191,7 +188,6 @@ public class LrcService : ILrcService, IDisposable
 
     public bool HasCachedLyrics(Song song)
     {
-        ArgumentNullException.ThrowIfNull(song);
         return LrcCache.Contains(_pathConfig.LrcCachePath, song.LrcFilePath);
     }
 

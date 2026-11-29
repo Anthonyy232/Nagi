@@ -13,6 +13,7 @@ public class PlaylistService : IPlaylistService
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly PlaylistRules _rules;
     private readonly ILogger<PlaylistService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public PlaylistService(
         IDbContextFactory<MusicDbContext> contextFactory,
@@ -20,17 +21,21 @@ public class PlaylistService : IPlaylistService
         IImageProcessor imageProcessor,
         IPathConfiguration pathConfig,
         ILibraryNotifier libraryNotifier,
-        ILogger<PlaylistService> logger)
+        ILogger<PlaylistService> logger,
+        TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _rules = new PlaylistRules(fileSystem, imageProcessor, pathConfig, logger);
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         libraryNotifier.Changed += OnLibraryChanged;
     }
 
     public event EventHandler<PlaylistUpdatedEventArgs>? PlaylistUpdated;
 
     public event EventHandler? PlaylistsChanged;
+
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public async Task<IEnumerable<Playlist>> GetAllPlaylistsAsync(CancellationToken token = default)
     {
@@ -90,6 +95,7 @@ public class PlaylistService : IPlaylistService
         CancellationToken cancellationToken)
     {
         bool changed;
+        var utcNow = UtcNow;
         await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             var songIds = await context.Songs.Where(s => s.FolderId == folderId && s.RemoteId != null)
@@ -108,7 +114,7 @@ public class PlaylistService : IPlaylistService
                     {
                         ServerFolderId = folderId,
                         RemoteId = listed.RemoteId,
-                        DateCreated = listed.CreatedUtc ?? DateTime.UtcNow
+                        DateCreated = listed.CreatedUtc ?? utcNow
                     };
                     context.Playlists.Add(playlist);
                 }
@@ -135,7 +141,7 @@ public class PlaylistService : IPlaylistService
 
                 foreach (var gone in entries.Values) playlist.PlaylistSongs.Remove(gone);
                 if (!playlistChanged && entries.Count == 0) continue;
-                playlist.DateModified = DateTime.UtcNow;
+                playlist.DateModified = utcNow;
                 changed = true;
             }
 
@@ -153,11 +159,12 @@ public class PlaylistService : IPlaylistService
         var normalizedName = PlaylistRules.NormalizeName(name);
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
         await PlaylistRules.ThrowIfNameTakenAsync(OwnNames(context, exceptId: null), normalizedName).ConfigureAwait(false);
+        var utcNow = UtcNow;
         var playlist = new Playlist
         {
             Name = normalizedName,
-            DateCreated = DateTime.UtcNow,
-            DateModified = DateTime.UtcNow
+            DateCreated = utcNow,
+            DateModified = utcNow
         };
 
         if (!string.IsNullOrEmpty(coverImageUri))
@@ -363,7 +370,7 @@ public class PlaylistService : IPlaylistService
     /// </summary>
     private async Task SaveChangesAsync(MusicDbContext context, Playlist playlist)
     {
-        playlist.DateModified = DateTime.UtcNow;
+        playlist.DateModified = UtcNow;
         await context.SaveChangesAsync().ConfigureAwait(false);
         PlaylistUpdated?.Invoke(this, new PlaylistUpdatedEventArgs(playlist.Id, playlist.CoverImageUri, playlist.DateModified));
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);

@@ -21,13 +21,14 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private readonly IImageProcessor _imageProcessor;
     private readonly IPathConfiguration _pathConfig;
     private readonly IReplayGainService _replayGainService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly LibraryImporter _importer;
     private readonly IArtworkService _artwork;
     private readonly LibraryArtwork _libraryArtwork;
     private readonly LibraryNotifier _notifier;
     private readonly LibraryWriteLock _writeLock;
     private readonly ILogger<LibraryFolderService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public LibraryFolderService(
         IDbContextFactory<MusicDbContext> contextFactory,
@@ -36,13 +37,14 @@ public sealed class LibraryFolderService : ILibraryFolderService
         IImageProcessor imageProcessor,
         IPathConfiguration pathConfig,
         IReplayGainService replayGainService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         LibraryImporter importer,
         IArtworkService artwork,
         LibraryArtwork libraryArtwork,
         LibraryNotifier notifier,
         LibraryWriteLock writeLock,
-        ILogger<LibraryFolderService> logger)
+        ILogger<LibraryFolderService> logger,
+        TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _fileSystem = fileSystem;
@@ -57,6 +59,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         _notifier = notifier;
         _writeLock = writeLock;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -642,7 +645,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             {
                 pipelineCts.Cancel();
                 channel.Writer.TryComplete(ex);
-                _logger.LogError(ex, "Consumer failed in streaming metadata extraction for folder {FolderId}", folderId);
                 throw;
             }
         }, pipelineToken);
@@ -876,7 +878,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 Name = Path.GetFileName(path),
                 Path = path,
                 ParentFolderId = parentId,
-                LastModifiedDate = DateTime.UtcNow
+                LastModifiedDate = _timeProvider.GetUtcNow().UtcDateTime
             };
             context.Folders.Add(folder);
             foldersByPath.Add(path, folder);

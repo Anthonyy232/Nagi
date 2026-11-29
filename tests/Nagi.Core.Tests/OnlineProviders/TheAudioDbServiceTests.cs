@@ -23,10 +23,6 @@ public class TheAudioDbServiceTests : IDisposable
     public TheAudioDbServiceTests()
     {
         _httpHandler = new TestHttpMessageHandler();
-        var httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("https://www.theaudiodb.com") };
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _apiKeyService = Substitute.For<IApiKeyService>();
         _apiKeyService.GetApiKeyAsync("theaudiodb", Arg.Any<CancellationToken>()).Returns("123");
 
@@ -34,7 +30,7 @@ public class TheAudioDbServiceTests : IDisposable
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.TheAudioDb);
 
-        _service = new TheAudioDbService(httpClientFactory, _pipelines, _apiKeyService, _logger);
+        _service = new TheAudioDbService(_httpHandler.CreateFactory(), _pipelines, _apiKeyService, _logger);
     }
 
     public void Dispose()

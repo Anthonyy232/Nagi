@@ -12,10 +12,10 @@ namespace Nagi.Presentation.Lists;
 /// </summary>
 public sealed class PageSizeSelection : ObservableObject, IDisposable
 {
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IDispatcherService _dispatcherService;
 
-    public PageSizeSelection(ISettingsService settingsService, IDispatcherService dispatcherService)
+    public PageSizeSelection(SettingsService settingsService, IDispatcherService dispatcherService)
     {
         _settingsService = settingsService;
         _dispatcherService = dispatcherService;

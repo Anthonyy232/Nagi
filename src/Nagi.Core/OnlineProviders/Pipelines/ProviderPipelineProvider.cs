@@ -14,6 +14,7 @@ namespace Nagi.Core.OnlineProviders.Pipelines;
 public sealed class ProviderPipelineProvider : IAsyncDisposable
 {
     private readonly ILogger<ProviderPipelineProvider> _logger;
+    private readonly TimeProvider _timeProvider;
     private readonly Dictionary<string, ProviderEntry> _providers;
     // TokenBucketRateLimiter owns a background replenishment timer; we must dispose every
     // instance we created or the timers leak past the singleton's lifetime.
@@ -21,9 +22,11 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
 
     public ProviderPipelineProvider(
         IEnumerable<ProviderPolicy> policies,
-        ILogger<ProviderPipelineProvider> logger)
+        ILogger<ProviderPipelineProvider> logger,
+        TimeProvider? timeProvider = null)
     {
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _providers = policies.ToDictionary(p => p.ProviderId, BuildEntry, StringComparer.Ordinal);
     }
 
@@ -66,7 +69,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
     {
         var stateProvider = new CircuitBreakerStateProvider();
 
-        var breakerPipeline = new ResiliencePipelineBuilder<HttpResponseMessage>()
+        var breakerPipeline = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = _timeProvider }
             .AddCircuitBreaker(new CircuitBreakerStrategyOptions<HttpResponseMessage>
             {
                 MinimumThroughput = policy.CircuitBreaker.MinimumThroughput,
@@ -106,7 +109,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
     private ResiliencePipeline<HttpResponseMessage> BuildChannelPipeline(
         string providerId, ChannelPolicy channelPolicy)
     {
-        var builder = new ResiliencePipelineBuilder<HttpResponseMessage>();
+        var builder = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = _timeProvider };
 
         // Polly requires MaxRetryAttempts >= 1; omit the strategy to disable retries.
         if (channelPolicy.MaxRetries > 0)
@@ -153,6 +156,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
             QueueLimit = int.MaxValue,
         });
 
+        // Real time only: no TimeProvider hook, and even manual TryReplenish counts Stopwatch time.
         var tokenBucket = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
         {
             TokenLimit = channelPolicy.PermitsPerWindow,
@@ -184,7 +188,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
         => HttpStatusClassification.IsTransient(response.StatusCode)
            || response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 
-    private static bool TryGetRetryAfter(HttpResponseMessage response, out TimeSpan retryAfter)
+    private bool TryGetRetryAfter(HttpResponseMessage response, out TimeSpan retryAfter)
     {
         retryAfter = TimeSpan.Zero;
         var header = response.Headers.RetryAfter;
@@ -197,7 +201,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
             }
             if (header.Date is { } date)
             {
-                var diff = date - DateTimeOffset.UtcNow;
+                var diff = date - _timeProvider.GetUtcNow();
                 if (diff > TimeSpan.Zero)
                 {
                     retryAfter = diff;

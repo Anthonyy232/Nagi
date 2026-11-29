@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Settings;
@@ -16,6 +17,8 @@ namespace Nagi.Presentation.Tests.Insights;
 
 public class InsightsViewModelTests
 {
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
     [Theory]
     [InlineData("ru-RU", 1, "Воспроизведений: 1")]
     [InlineData("es-ES", 2, "Reproducciones: 2")]
@@ -114,92 +117,24 @@ public class InsightsViewModelTests
         viewModel.HasData.Should().BeTrue();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SwitchingCategory_OldResponseDoesNotOverwriteCurrentLoadingState(bool oldRequestFails)
-    {
-        var statistics = Substitute.For<IStatisticsService>();
-        var songs = new TaskCompletionSource<StatisticsPage<SongStats>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var artists = new TaskCompletionSource<StatisticsPage<ArtistStats>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        statistics.GetTopSongsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Any<int>(),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(songs.Task);
-        statistics.GetTopArtistsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Any<int>(),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(artists.Task);
-        var viewModel = CreateViewModel(statistics);
-
-        var oldLoad = viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
-        var currentLoad = viewModel.Artists.OpenSeeAllCommand.ExecuteAsync(null);
-        try
-        {
-            if (oldRequestFails) songs.SetException(new IOException("Old request failed"));
-            else songs.SetResult(new StatisticsPage<SongStats>(Array.Empty<SongStats>(), 200));
-            await oldLoad;
-
-            viewModel.SeeAll.Category.Should().BeSameAs(viewModel.Artists);
-            viewModel.SeeAll.IsLoading.Should().BeTrue();
-            viewModel.SeeAll.TotalPages.Should().Be(1);
-        }
-        finally
-        {
-            artists.TrySetResult(new StatisticsPage<ArtistStats>(Array.Empty<ArtistStats>(), 0));
-            await currentLoad;
-        }
-        viewModel.SeeAll.IsLoading.Should().BeFalse();
-    }
-
     [Fact]
-    public async Task ClosingOverlay_IgnoresLateResponse()
+    public async Task Dispose_CancelsTheLoadInFlight()
     {
         var statistics = Substitute.For<IStatisticsService>();
-        var response = new TaskCompletionSource<StatisticsPage<SongStats>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        statistics.GetTopSongsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Any<int>(),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(response.Task);
+        var response = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var token = CancellationToken.None;
+        statistics.GetTotalListenTimeAsync(Arg.Any<TimeRange>(), Arg.Do<CancellationToken>(ct => token = ct))
+            .Returns(response.Task);
+        StubRankings(statistics, playedSongs: 1);
         var viewModel = CreateViewModel(statistics);
+        var load = viewModel.LoadInsightsAsync();
 
-        var load = viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
-        await viewModel.SeeAll.CloseCommand.ExecuteAsync(null);
-        response.SetResult(new StatisticsPage<SongStats>(
-            new[] { new SongStats(new Song { Title = "Stale song" }, 1, TimeSpan.Zero, 1) }, 200));
+        viewModel.Dispose();
+
+        token.IsCancellationRequested.Should().BeTrue();
+        response.SetResult(TimeSpan.FromMinutes(1));
         await load;
-
-        viewModel.SeeAll.IsOpen.Should().BeFalse();
-        viewModel.SeeAll.IsLoading.Should().BeFalse();
-        viewModel.SeeAll.TotalPages.Should().Be(1);
-        viewModel.SeeAll.Items.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task FailedNextPage_PreservesDisplayedPageAndAllowsRetryAndPreviousPage()
-    {
-        var statistics = Substitute.For<IStatisticsService>();
-        var first = new SongStats(new Song { Title = "First page" }, 1, TimeSpan.Zero, 1);
-        var second = new SongStats(new Song { Title = "Second page" }, 1, TimeSpan.Zero, 26);
-        statistics.GetTopSongsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Is(0),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new StatisticsPage<SongStats>(new[] { first }, 50));
-        statistics.GetTopSongsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Is<int>(offset => offset > 0),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<StatisticsPage<SongStats>>(new IOException("Page unavailable")));
-        var viewModel = CreateViewModel(statistics);
-        await viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
-
-        await viewModel.SeeAll.NextPageCommand.ExecuteAsync(null);
-
-        viewModel.SeeAll.CurrentPage.Should().Be(1);
-        viewModel.SeeAll.Items.Should().ContainSingle().Which.Should().BeOfType<TopSongItem>().Which.Title.Should().Be("First page");
-        viewModel.SeeAll.IsLoading.Should().BeFalse();
-
-        statistics.GetTopSongsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Is<int>(offset => offset > 0),
-            Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new StatisticsPage<SongStats>(new[] { second }, 50));
-        await viewModel.SeeAll.NextPageCommand.ExecuteAsync(null);
-        viewModel.SeeAll.CurrentPage.Should().Be(2);
-        viewModel.SeeAll.Items.Should().ContainSingle().Which.Should().BeOfType<TopSongItem>().Which.Title.Should().Be("Second page");
-
-        await viewModel.SeeAll.PreviousPageCommand.ExecuteAsync(null);
-        viewModel.SeeAll.CurrentPage.Should().Be(1);
-        viewModel.SeeAll.Items.Should().ContainSingle().Which.Should().BeOfType<TopSongItem>().Which.Title.Should().Be("First page");
+        viewModel.HasData.Should().BeFalse();
     }
 
     [Fact]
@@ -221,24 +156,16 @@ public class InsightsViewModelTests
     }
 
     [Fact]
-    public async Task SeeAll_LoadsTheSavedPageSizeAndFollowsItWhenAnotherListChangesIt()
+    public async Task LoadInsights_CoversTheSelectedRangeUpToNow()
     {
         var statistics = Substitute.For<IStatisticsService>();
         StubRankings(statistics, playedSongs: 0);
-        var settings = TestSettings.Create();
-        settings.Set(AppSettings.SongsPerPage, 100);
-        var viewModel = CreateViewModel(statistics, settings);
+        var viewModel = CreateViewModel(statistics);
+        var now = _time.GetUtcNow().UtcDateTime;
 
-        await viewModel.Albums.OpenSeeAllCommand.ExecuteAsync(null);
-        viewModel.SeeAll.PageSize.Selected!.Value.Should().Be(100);
-        settings.Set(AppSettings.SongsPerPage, 250);
+        await viewModel.LoadInsightsAsync();
 
-        Received.InOrder(() =>
-        {
-            statistics.GetTopAlbumsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), 0, 100, Arg.Any<string?>(), Arg.Any<CancellationToken>());
-            statistics.GetTopAlbumsAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), 0, 250, Arg.Any<string?>(), Arg.Any<CancellationToken>());
-        });
-        viewModel.SeeAll.PageSize.Selected!.Value.Should().Be(250);
+        await statistics.Received(1).GetTotalListenTimeAsync(new TimeRange(now.AddDays(-30), now), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -249,8 +176,7 @@ public class InsightsViewModelTests
         var ui = Substitute.For<IUIService>();
         ui.ShowConfirmationDialogAsync(default!, default!, default, default, default).ReturnsForAnyArgs(true);
         listening.ClearListenHistoryAsync().Returns(Task.FromException(new IOException("Database locked")));
-        var viewModel = new InsightsViewModel(statistics, new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
-            listening, ui, TestSettings.Create(), NullLogger<InsightsViewModel>.Instance);
+        var viewModel = CreateViewModel(statistics, listening: listening, ui: ui);
 
         await viewModel.ResetListenHistoryCommand.ExecuteAsync(null);
 
@@ -274,7 +200,8 @@ public class InsightsViewModelTests
             .Returns(new StatisticsPage<GenreStats>([], 0));
     }
 
-    private static InsightsViewModel CreateViewModel(IStatisticsService statistics, ISettingsService? settings = null)
+    private InsightsViewModel CreateViewModel(IStatisticsService statistics, SettingsService? settings = null,
+        IListeningService? listening = null, IUIService? ui = null)
     {
         if (settings is null)
         {
@@ -282,8 +209,9 @@ public class InsightsViewModelTests
             settings.Set(AppSettings.SongsPerPage, 25);
         }
 
-        return new InsightsViewModel(statistics, new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
-            Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
-            NullLogger<InsightsViewModel>.Instance);
+        return new InsightsViewModel(statistics,
+            Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
+            listening ?? Substitute.For<IListeningService>(), ui ?? Substitute.For<IUIService>(), settings,
+            NullLogger<InsightsViewModel>.Instance, _time);
     }
 }

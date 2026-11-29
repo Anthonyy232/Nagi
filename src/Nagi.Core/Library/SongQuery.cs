@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
-using Nagi.Core.Platform;
 
 namespace Nagi.Core.Library;
 
@@ -14,29 +13,27 @@ internal static class SongQuery
     /// </summary>
     public static IQueryable<Song> Matching(MusicDbContext context, IQueryable<Song> songs, string? searchTerm)
     {
-        if (TextNormalizer.Normalize(searchTerm) is not { } normalizedTerm) return songs;
+        if (LikePatternHelper.SearchPattern(searchTerm) is not { } term) return songs;
 
-        var term = LikePatternHelper.CreateContainsPattern(normalizedTerm);
         var artistIds = context.Artists
-            .Where(artist => EF.Functions.Like(artist.Name, term, LikePatternHelper.EscapeCharacter))
+            .Where(artist => LikePatternHelper.Matches(artist.Name, term))
             .Select(artist => artist.Id);
         var songArtistIds = context.SongArtists.Where(sa => artistIds.Contains(sa.ArtistId)).Select(sa => sa.SongId);
         var albumIds = context.Albums
-            .Where(album => EF.Functions.Like(album.Title, term, LikePatternHelper.EscapeCharacter)
-                            || EF.Functions.Like(album.ArtistName, term, LikePatternHelper.EscapeCharacter))
+            .Where(album => LikePatternHelper.Matches(album.Title, term) || LikePatternHelper.Matches(album.ArtistName, term))
             .Select(album => (Guid?)album.Id)
             .Union(context.AlbumArtists.Where(aa => artistIds.Contains(aa.ArtistId)).Select(aa => (Guid?)aa.AlbumId));
         var genreSongIds = context.Genres
-            .Where(genre => EF.Functions.Like(genre.Name, term, LikePatternHelper.EscapeCharacter))
+            .Where(genre => LikePatternHelper.Matches(genre.Name, term))
             .SelectMany(genre => genre.Songs).Select(song => song.Id);
 
         return songs
             .Where(s =>
-                EF.Functions.Like(s.Title, term, LikePatternHelper.EscapeCharacter)
-                || EF.Functions.Like(s.ArtistName, term, LikePatternHelper.EscapeCharacter)
+                LikePatternHelper.Matches(s.Title, term)
+                || LikePatternHelper.Matches(s.ArtistName, term)
                 || songArtistIds.Contains(s.Id)
                 || albumIds.Contains(s.AlbumId)
-                || (s.Year != null && EF.Functions.Like(s.Year.ToString(), term, LikePatternHelper.EscapeCharacter))
+                || (s.Year != null && LikePatternHelper.Matches(s.Year.ToString(), term))
                 || genreSongIds.Contains(s.Id)
             );
     }

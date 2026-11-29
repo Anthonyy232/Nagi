@@ -33,7 +33,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     private double? _pendingPlayerTintIntensity;
 
     public AppearanceSettingsViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         IAppInfoService appInfoService,
         IApplicationLifecycle applicationLifecycle,
@@ -231,7 +231,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         var initialSelection = SelectedLanguage;
         try
         {
-            var languageCodes = await _appInfoService.GetAvailableLanguagesAsync().ConfigureAwait(false);
+            var languageCodes = await _appInfoService.GetAvailableLanguagesAsync();
             var candidates = languageCodes.Select(code =>
                 {
                     try
@@ -244,17 +244,13 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
                 .OfType<LanguageModel>()
                 .ToList();
 
-            if (candidates.Count == 0) return;
-            _dispatcherService.TryEnqueue(() =>
+            if (candidates.Count == 0 || _isDisposed) return;
+            var selection = ReferenceEquals(SelectedLanguage, initialSelection) ? currentLangCode : SelectedLanguage?.Code;
+            ApplyWithoutSaving(() =>
             {
-                if (_isDisposed) return;
-                var selection = ReferenceEquals(SelectedLanguage, initialSelection) ? currentLangCode : SelectedLanguage?.Code;
-                ApplyWithoutSaving(() =>
-                {
-                    AvailableLanguages.ReplaceRange(AvailableLanguages.Concat(candidates)
-                        .DistinctBy(language => language.Code, StringComparer.OrdinalIgnoreCase));
-                    SelectedLanguage = ResolveSelectedLanguage(selection ?? string.Empty);
-                });
+                AvailableLanguages.ReplaceRange(AvailableLanguages.Concat(candidates)
+                    .DistinctBy(language => language.Code, StringComparer.OrdinalIgnoreCase));
+                SelectedLanguage = ResolveSelectedLanguage(selection ?? string.Empty);
             });
         }
         catch (Exception ex)

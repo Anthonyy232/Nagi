@@ -9,7 +9,7 @@ namespace Nagi.Core.OnlineProviders;
 internal sealed class OnlineLookupGate : IDisposable
 {
     private readonly Lock _lock = new();
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly Setting<bool> _enabled;
     private readonly Setting<List<ServiceProviderSetting>> _providers;
     private readonly ProviderCapabilities? _capabilities;
@@ -20,7 +20,7 @@ internal sealed class OnlineLookupGate : IDisposable
     /// <param name="capabilities">
     ///     What an enabled source must be able to do for the lookup to run, or null to run with any enabled source.
     /// </param>
-    public OnlineLookupGate(ISettingsService settingsService, Setting<bool> enabled,
+    public OnlineLookupGate(SettingsService settingsService, Setting<bool> enabled,
         Setting<List<ServiceProviderSetting>> providers, ProviderCapabilities? capabilities = null)
     {
         _settingsService = settingsService;

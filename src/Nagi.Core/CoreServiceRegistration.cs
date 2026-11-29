@@ -38,7 +38,7 @@ public static class CoreServiceRegistration
             options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = pathConfig.DatabasePath }.ToString());
         });
 
-        services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<SettingsService>();
         services.AddSettings(typeof(CoreSettings));
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ILibraryReader, LibraryReader>();
@@ -104,7 +104,6 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppDataReset, AppDataReset>();
         services.AddSingleton<IStatisticsService, StatisticsService>();
 
-        services.AddSingleton<IFFmpegService, FFmpegService>();
         services.AddSingleton<ILoudnessAnalyzer, FFmpegLoudnessAnalyzer>();
         services.AddSingleton<IReplayGainService, ReplayGainService>();
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
@@ -73,36 +74,38 @@ public sealed class TopGenreItem : InsightsRankedItem
 /// <param name="Start">The start of the range for a given end, or null for all time.</param>
 public sealed record InsightsTimeRange(string Label, Func<DateTime, DateTime>? Start);
 
-public partial class InsightsViewModel : ObservableObject
+public partial class InsightsViewModel : ObservableObject, IDisposable
 {
     private const int TopCount = 10;
 
     private static readonly InsightsTimeRange Last30Days = new(Strings.Insights_TimeRange_Last30Days, now => now.AddDays(-30));
 
     private readonly IStatisticsService _statisticsService;
-    private readonly IDispatcherService _dispatcherService;
     private readonly IMusicNavigationService _navigationService;
     private readonly IListeningService _listening;
     private readonly IUIService _uiService;
     private readonly ILogger<InsightsViewModel> _logger;
+    private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _loadCts;
     private InsightsTimeRange _selectedTimeRange = Last30Days;
 
     public InsightsViewModel(
         IStatisticsService statisticsService,
+        ILibraryNotifier libraryNotifier,
         IDispatcherService dispatcherService,
         IMusicNavigationService navigationService,
         IListeningService listening,
         IUIService uiService,
-        ISettingsService settingsService,
-        ILogger<InsightsViewModel> logger)
+        SettingsService settingsService,
+        ILogger<InsightsViewModel> logger,
+        TimeProvider? timeProvider = null)
     {
         _statisticsService = statisticsService;
-        _dispatcherService = dispatcherService;
         _navigationService = navigationService;
         _listening = listening;
         _uiService = uiService;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         Songs = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopSongs, SortMetric.PlayCount,
             async (range, metric, offset, limit, searchTerm, ct) => ToItems(
@@ -152,7 +155,8 @@ public partial class InsightsViewModel : ObservableObject
                     Command = GoToGenreCommand
                 }), logger);
         Categories = [Songs, Artists, Albums, Genres];
-        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, settingsService, dispatcherService, logger);
+        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, libraryNotifier, settingsService, dispatcherService,
+            logger);
     }
 
     public static IReadOnlyList<InsightsTimeRange> TimeRanges { get; } =
@@ -179,7 +183,7 @@ public partial class InsightsViewModel : ObservableObject
     private async Task ReloadForTimeRangeAsync()
     {
         if (SeeAll.IsOpen)
-            await SeeAll.CloseCommand.ExecuteAsync(null);
+            SeeAll.CloseCommand.Execute(null);
         await LoadInsightsAsync();
     }
 
@@ -232,40 +236,33 @@ public partial class InsightsViewModel : ObservableObject
                 category => category.LoadAsync(range, 0, TopCount, null, ct));
             var sourcesTask = _statisticsService.GetPlaybackSourceDistributionAsync(range, ct);
 
-            await Task.WhenAll(topItemTasks.Values.Append<Task>(totalTimeTask).Append(listeningPatternsTask).Append(sourcesTask))
-                .ConfigureAwait(false);
+            await Task.WhenAll(topItemTasks.Values.Append<Task>(totalTimeTask).Append(listeningPatternsTask).Append(sourcesTask));
 
             ct.ThrowIfCancellationRequested();
 
-            await _dispatcherService.EnqueueAsync(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                TotalListenTimeText = FormatListenTime(totalTimeTask.Result);
-                UniqueSongsPlayed = topItemTasks[Songs].Result.TotalCount;
-                PeakHourText = FormatHour(listeningPatternsTask.Result.PeakHour);
-                MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(listeningPatternsTask.Result.MostActiveDay);
+            TotalListenTimeText = FormatListenTime(totalTimeTask.Result);
+            UniqueSongsPlayed = topItemTasks[Songs].Result.TotalCount;
+            PeakHourText = FormatHour(listeningPatternsTask.Result.PeakHour);
+            MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(listeningPatternsTask.Result.MostActiveDay);
 
-                foreach (var (category, items) in topItemTasks)
-                    category.TopItems.ReplaceRange(items.Result.Items);
+            foreach (var (category, items) in topItemTasks)
+                category.TopItems.ReplaceRange(items.Result.Items);
 
-                var sources = sourcesTask.Result.ToList();
-                var totalCount = sources.Sum(s => s.Count);
-                SourceSegments = new ObservableRangeCollection<SourceSegment>(totalCount > 0
-                    ? sources
-                        .OrderByDescending(s => s.Count)
-                        .Select(s => new SourceSegment
-                        {
-                            Label = FormatContextType(s.Type),
-                            Percentage = Math.Round(s.Count * 100.0 / totalCount, 1),
-                            PercentageText = Math.Round(s.Count * 100.0 / totalCount, 1).ToString("F1", CultureInfo.CurrentCulture) + "%",
-                            ContextType = s.Type
-                        })
-                    : Enumerable.Empty<SourceSegment>());
+            var sources = sourcesTask.Result.ToList();
+            var totalCount = sources.Sum(s => s.Count);
+            SourceSegments = new ObservableRangeCollection<SourceSegment>(totalCount > 0
+                ? sources
+                    .OrderByDescending(s => s.Count)
+                    .Select(s => new SourceSegment
+                    {
+                        Label = FormatContextType(s.Type),
+                        Percentage = Math.Round(s.Count * 100.0 / totalCount, 1),
+                        PercentageText = Math.Round(s.Count * 100.0 / totalCount, 1).ToString("F1", CultureInfo.CurrentCulture) + "%",
+                        ContextType = s.Type
+                    })
+                : Enumerable.Empty<SourceSegment>());
 
-                HasData = UniqueSongsPlayed > 0 || Songs.TopItems.Count > 0;
-
-                return Task.CompletedTask;
-            });
+            HasData = UniqueSongsPlayed > 0 || Songs.TopItems.Count > 0;
         }
         catch (OperationCanceledException)
         {
@@ -274,11 +271,11 @@ public partial class InsightsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load listening insights");
-            await _dispatcherService.EnqueueAsync(() => { if (!ct.IsCancellationRequested) HasData = false; return Task.CompletedTask; });
+            if (!ct.IsCancellationRequested) HasData = false;
         }
         finally
         {
-            await _dispatcherService.EnqueueAsync(() => { if (!ct.IsCancellationRequested) IsLoading = false; return Task.CompletedTask; });
+            if (!ct.IsCancellationRequested) IsLoading = false;
         }
     }
 
@@ -326,12 +323,7 @@ public partial class InsightsViewModel : ObservableObject
         {
             var result = await category.LoadAsync(BuildTimeRange(), 0, TopCount, null, ct);
             ct.ThrowIfCancellationRequested();
-            await _dispatcherService.EnqueueAsync(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                category.TopItems.ReplaceRange(result.Items);
-                return Task.CompletedTask;
-            });
+            category.TopItems.ReplaceRange(result.Items);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { _logger.LogError(ex, "Failed to reload {Category}", category.Title); }
@@ -340,9 +332,17 @@ public partial class InsightsViewModel : ObservableObject
     private static StatisticsPage<InsightsRankedItem> ToItems<TStats>(StatisticsPage<TStats> page, Func<TStats, InsightsRankedItem> create) =>
         new(page.Items.Select(create).ToList(), page.TotalCount);
 
+    public void Dispose()
+    {
+        var cts = Interlocked.Exchange(ref _loadCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        SeeAll.Dispose();
+    }
+
     private TimeRange BuildTimeRange()
     {
-        var now = DateTime.UtcNow;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         return new TimeRange(SelectedTimeRange.Start?.Invoke(now), now);
     }
 

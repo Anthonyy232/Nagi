@@ -18,11 +18,11 @@ public abstract class SettingsSectionViewModel : ObservableObject, IDisposable
     private readonly ConcurrentDictionary<Setting, string> _propertyNames = new();
     protected readonly IDispatcherService _dispatcherService;
     protected readonly ILogger _logger;
-    protected readonly ISettingsService _settingsService;
+    protected readonly SettingsService _settingsService;
     protected bool _isInitializing;
     protected bool _isDisposed;
 
-    protected SettingsSectionViewModel(ISettingsService settingsService, IDispatcherService dispatcherService,
+    protected SettingsSectionViewModel(SettingsService settingsService, IDispatcherService dispatcherService,
         ILogger logger)
     {
         _settingsService = settingsService;

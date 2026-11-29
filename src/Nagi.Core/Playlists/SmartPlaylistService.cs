@@ -12,8 +12,9 @@ public class SmartPlaylistService : ISmartPlaylistService
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly PlaylistRules _rules;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<SmartPlaylistService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public event EventHandler<PlaylistUpdatedEventArgs>? PlaylistUpdated;
 
@@ -24,16 +25,20 @@ public class SmartPlaylistService : ISmartPlaylistService
         IFileSystemService fileSystem,
         IPathConfiguration pathConfig,
         IImageProcessor imageProcessor,
-        ISettingsService settingsService,
-        ILogger<SmartPlaylistService> logger)
+        SettingsService settingsService,
+        ILogger<SmartPlaylistService> logger,
+        TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _rules = new PlaylistRules(fileSystem, imageProcessor, pathConfig, logger);
         _settingsService = settingsService;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     private bool IgnoreArticles => _settingsService.Get(CoreSettings.IgnoreLeadingArticlesOnSort);
+
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public async Task<SmartPlaylist> CreateSmartPlaylistAsync(SmartPlaylist playlist) =>
         (await SaveSmartPlaylistAsync(playlist, isNew: true).ConfigureAwait(false))!;
@@ -63,7 +68,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         playlist.Rules = ToStoredRules(draft.Rules, playlist.Id);
         if (isNew)
         {
-            playlist.DateModified = DateTime.UtcNow;
+            playlist.DateCreated = playlist.DateModified = UtcNow;
             context.SmartPlaylists.Add(playlist);
             await context.SaveChangesAsync().ConfigureAwait(false);
             PlaylistsChanged?.Invoke(this, EventArgs.Empty);
@@ -204,8 +209,9 @@ public class SmartPlaylistService : ISmartPlaylistService
             };
         }
 
-        var query = SongQuery.ExcludeHeavyFields(context, SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, IgnoreArticles, searchTerm, sortOrder));
-        var totalCount = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, searchTerm).CountAsync(token).ConfigureAwait(false);
+        var utcNow = UtcNow;
+        var query = SongQuery.ExcludeHeavyFields(context, SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, utcNow, IgnoreArticles, searchTerm, sortOrder));
+        var totalCount = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, utcNow, searchTerm).CountAsync(token).ConfigureAwait(false);
 
         var pagedData = await query
             .Skip((pageNumber - 1) * pageSize)
@@ -222,10 +228,10 @@ public class SmartPlaylistService : ISmartPlaylistService
     }
 
     // SQLite's random() can't be seeded, so the matching ids are put in a fixed order and shuffled here.
-    private static async Task<List<Guid>> GetShuffledIdsAsync(MusicDbContext context, SmartPlaylist smartPlaylist,
+    private async Task<List<Guid>> GetShuffledIdsAsync(MusicDbContext context, SmartPlaylist smartPlaylist,
         string? searchTerm, int? shuffleSeed, CancellationToken token)
     {
-        var ids = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, searchTerm)
+        var ids = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, UtcNow, searchTerm)
             .Select(s => s.Id)
             .ToListAsync(token).ConfigureAwait(false);
         ids.Sort();
@@ -242,7 +248,7 @@ public class SmartPlaylistService : ISmartPlaylistService
             Rules = ToStoredRules(smartPlaylist.Rules, smartPlaylist.Id)
         };
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        return await SmartPlaylistQueryBuilder.BuildCountQuery(context, stored).CountAsync(token).ConfigureAwait(false);
+        return await SmartPlaylistQueryBuilder.BuildCountQuery(context, stored, UtcNow).CountAsync(token).ConfigureAwait(false);
     }
 
     public async Task<List<Guid>> GetMatchingSongIdsAsync(Guid smartPlaylistId, string? searchTerm = null, SongSortOrder? sortOrder = null, int? shuffleSeed = null, CancellationToken token = default)
@@ -258,7 +264,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         if ((sortOrder ?? smartPlaylist.SortOrder) == SongSortOrder.Random)
             return await GetShuffledIdsAsync(context, smartPlaylist, searchTerm, shuffleSeed, token).ConfigureAwait(false);
 
-        return await SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, IgnoreArticles, searchTerm, sortOrder)
+        return await SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, UtcNow, IgnoreArticles, searchTerm, sortOrder)
             .Select(s => s.Id)
             .ToListAsync(token).ConfigureAwait(false);
     }
@@ -271,9 +277,10 @@ public class SmartPlaylistService : ISmartPlaylistService
             .ToListAsync().ConfigureAwait(false);
 
         var counts = new Dictionary<Guid, int>(smartPlaylists.Count);
+        var utcNow = UtcNow;
         foreach (var smartPlaylist in smartPlaylists)
         {
-            counts[smartPlaylist.Id] = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist)
+            counts[smartPlaylist.Id] = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, utcNow)
                 .CountAsync().ConfigureAwait(false);
         }
         return counts;
@@ -296,7 +303,7 @@ public class SmartPlaylistService : ISmartPlaylistService
     /// </summary>
     private async Task SaveChangesAsync(MusicDbContext context, SmartPlaylist playlist)
     {
-        playlist.DateModified = DateTime.UtcNow;
+        playlist.DateModified = UtcNow;
         await context.SaveChangesAsync().ConfigureAwait(false);
         PlaylistUpdated?.Invoke(this, new PlaylistUpdatedEventArgs(playlist.Id, playlist.CoverImageUri, playlist.DateModified));
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);

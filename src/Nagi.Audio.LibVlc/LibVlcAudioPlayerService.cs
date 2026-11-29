@@ -13,7 +13,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private readonly IAppInfoService _appInfoService;
     private readonly IDispatcherService _dispatcherService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<LibVlcAudioPlayerService> _logger;
     private readonly CancellationTokenSource _disposeCts = new();
     private readonly SemaphoreSlim _vlcOperationLock = new(1, 1);
@@ -56,7 +56,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
     public LibVlcAudioPlayerService(
         IDispatcherService dispatcherService,
         IAppInfoService appInfoService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<LibVlcAudioPlayerService> logger)
     {
         _dispatcherService = dispatcherService;

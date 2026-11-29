@@ -239,10 +239,8 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_AfterProviderOutage_RetriesAndFindsLyrics(string providerId)
     {
         using var handler = new TestHttpMessageHandler();
-        using var client = new HttpClient(handler);
         await using var pipeline = TestProviderPipeline.Build(providerId);
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(client);
+        var factory = handler.CreateFactory();
         var onlineService = new LrcLibService(factory, pipeline, Substitute.For<ILogger<LrcLibService>>());
         var netEaseService = new NetEaseLyricsService(factory, pipeline, Substitute.For<ILogger<NetEaseLyricsService>>());
         using var service = new LrcService(_fileSystem, [onlineService, netEaseService], _settingsService,
@@ -501,22 +499,22 @@ public class LrcServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetLyricsAsync_WithLegacyCachePath_InvalidatesAndRefreshesCollisionProneFile()
+    public async Task GetLyricsAsync_WithACachePathLackingTheSongsHash_FetchesAgain()
     {
         const string cacheRoot = @"C:\cache\lrc";
-        const string legacyPath = @"C:\cache\lrc\Artist - Album - Song.lrc";
+        const string stalePath = @"C:\cache\lrc\Artist - Album - Song.lrc";
         var song = await SeedAsync(new Song
         {
             Title = "Song",
             PrimaryArtistName = "Artist",
             FilePath = @"C:\Music\Song.flac",
-            LrcFilePath = legacyPath,
+            LrcFilePath = stalePath,
             LyricsLastCheckedUtc = DateTime.UtcNow,
             Duration = TimeSpan.FromMinutes(3),
             Album = new Album { Title = "Album" }
         });
         _pathConfig.LrcCachePath.Returns(cacheRoot);
-        _fileSystem.FileExists(legacyPath).Returns(true);
+        _fileSystem.FileExists(stalePath).Returns(true);
         _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(Found("[00:01.00]Fresh Lyrics"));
@@ -526,8 +524,8 @@ public class LrcServiceTests : IDisposable
         var result = await _lrcService.GetLyricsAsync(song);
 
         result!.Lines.Single().Text.Should().Be("Fresh Lyrics");
-        await _fileSystem.DidNotReceive().ReadAllTextAsync(legacyPath);
-        (await StoredAsync(song)).LrcFilePath.Should().NotBeNull().And.NotBe(legacyPath).And.EndWith(".lrc");
+        await _fileSystem.DidNotReceive().ReadAllTextAsync(stalePath);
+        (await StoredAsync(song)).LrcFilePath.Should().NotBeNull().And.NotBe(stalePath).And.EndWith(".lrc");
     }
 
     [Fact]

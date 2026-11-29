@@ -193,7 +193,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
                 playlist.Name, songs.Count, filePath);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Failed to export playlist {PlaylistId} to {FilePath}", playlist.Id, filePath);
             return false;
@@ -259,6 +259,6 @@ public class M3uPlaylistExportService : IPlaylistExportService
             "Batch imported {Count} playlists: {Matched} matched, {Unmatched} unmatched, {Failed} failed",
             importedCount, totalMatched, totalUnmatched, failedCount);
 
-        return new BatchImportResult(importedCount > 0, importedCount, totalMatched, totalUnmatched, failedCount);
+        return new BatchImportResult(importedCount, totalMatched, totalUnmatched, failedCount);
     }
 }

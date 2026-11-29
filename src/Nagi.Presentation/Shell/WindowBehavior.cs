@@ -15,13 +15,13 @@ public sealed class WindowBehavior
 {
     private readonly IWindowService _windowService;
     private readonly IApplicationLifecycle _applicationLifecycle;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IMusicPlaybackService _playbackService;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<WindowBehavior> _logger;
 
     public WindowBehavior(IWindowService windowService, IApplicationLifecycle applicationLifecycle,
-        ISettingsService settingsService, IMusicPlaybackService playbackService, IDispatcherService dispatcherService,
+        SettingsService settingsService, IMusicPlaybackService playbackService, IDispatcherService dispatcherService,
         ILogger<WindowBehavior> logger)
     {
         _windowService = windowService;

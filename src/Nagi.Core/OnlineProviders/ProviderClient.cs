@@ -15,17 +15,17 @@ internal enum BodyStatus
     KeyRejected
 }
 
-/// <summary>A read response, or a rejection of the API key the request was sent with.</summary>
-internal readonly record struct ProviderReply<T>(ServiceResult<T> Result, bool KeyRejected = false) where T : class
+/// <summary>A read response, or a rejection of the API keys the request was sent with.</summary>
+internal readonly record struct ProviderReply<TResult>(TResult Result, bool KeyRejected = false)
 {
-    public static implicit operator ProviderReply<T>(ServiceResult<T> result) => new(result);
+    public static implicit operator ProviderReply<TResult>(TResult result) => new(result);
 }
 
 /// <summary>
-///     Sends the requests of one provider through its pipeline, with the provider's API key if it has one, and turns
-///     every outcome into a <see cref="ServiceResult{T}" />. A 404 means not found; any other failure status, an open
-///     circuit, a transport error or a timeout is a retryable error. A rejected key is fetched again and the request
-///     retried once.
+///     Sends the requests of one provider through its pipeline, with the provider's API keys if it has any. Rejected
+///     keys are fetched again and the request retried once. The JSON and byte requests turn every outcome into a
+///     <see cref="ServiceResult{T}" />: a 404 means not found; any other failure status, an open circuit, a transport
+///     error or a timeout is a retryable error.
 /// </summary>
 internal sealed class ProviderClient
 {
@@ -34,17 +34,17 @@ internal sealed class ProviderClient
     private readonly ProviderPipelineProvider _pipelines;
     private readonly ILogger _logger;
     private readonly IApiKeyService? _apiKeys;
-    private readonly string? _apiKeyName;
+    private readonly string[] _apiKeyNames;
 
     public ProviderClient(ProviderPolicy policy, HttpClient httpClient, ProviderPipelineProvider pipelines, ILogger logger,
-        IApiKeyService? apiKeys = null, string? apiKeyName = null)
+        IApiKeyService? apiKeys = null, params string[] apiKeyNames)
     {
         _policy = policy;
         _httpClient = httpClient;
         _pipelines = pipelines;
         _logger = logger;
         _apiKeys = apiKeys;
-        _apiKeyName = apiKeyName;
+        _apiKeyNames = apiKeyNames;
     }
 
     private string ProviderId => _policy.ProviderId;
@@ -58,13 +58,13 @@ internal sealed class ProviderClient
     /// <param name="url">Builds the URL around the provider's API key.</param>
     public Task<ServiceResult<T>> GetJsonAsync<TBody, T>(Func<string, string> url, Func<TBody, ServiceResult<T>> map,
         string operation, CancellationToken cancellationToken, Func<TBody, BodyStatus>? checkBody = null) where T : class =>
-        SendJsonAsync(apiKey => new HttpRequestMessage(HttpMethod.Get, url(apiKey!)), map, operation, cancellationToken, checkBody);
+        SendJsonAsync(keys => new HttpRequestMessage(HttpMethod.Get, url(keys[0])), map, operation, cancellationToken, checkBody);
 
     /// <param name="checkBody">
     ///     For a provider that reports failures in the body: the body is then read whatever the status, and this
     ///     decides what it means.
     /// </param>
-    public Task<ServiceResult<T>> SendJsonAsync<TBody, T>(Func<string?, HttpRequestMessage> request,
+    public Task<ServiceResult<T>> SendJsonAsync<TBody, T>(Func<string[], HttpRequestMessage> request,
         Func<TBody, ServiceResult<T>> map, string operation, CancellationToken cancellationToken,
         Func<TBody, BodyStatus>? checkBody = null) where T : class =>
         SendAsync(request, async (response, ct) =>
@@ -72,8 +72,8 @@ internal sealed class ProviderClient
             if (checkBody is null)
             {
                 if (response.StatusCode == HttpStatusCode.NotFound) return ServiceResult<T>.FromSuccessNotFound();
-                if (_apiKeyName is not null && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                    return new ProviderReply<T>(ServiceResult<T>.FromTemporaryError(), KeyRejected: true);
+                if (_apiKeyNames.Length > 0 && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    return KeyRejected<T>();
                 if (!response.IsSuccessStatusCode) return Failed<T>(response.StatusCode, operation);
             }
 
@@ -88,7 +88,7 @@ internal sealed class ProviderClient
                 case BodyStatus.NotFound:
                     return ServiceResult<T>.FromSuccessNotFound();
                 case BodyStatus.KeyRejected:
-                    return new ProviderReply<T>(ServiceResult<T>.FromTemporaryError(), KeyRejected: true);
+                    return KeyRejected<T>();
                 case BodyStatus.Failed:
                     _logger.LogWarning("{ProviderId} reported a failure ({StatusCode}) for {Operation}",
                         ProviderId, response.StatusCode, operation);
@@ -96,7 +96,7 @@ internal sealed class ProviderClient
             }
 
             return response.IsSuccessStatusCode ? map(body) : Failed<T>(response.StatusCode, operation);
-        }, operation, cancellationToken);
+        }, ServiceResult<T>.FromTemporaryError(), operation, cancellationToken);
 
     public Task<ServiceResult<byte[]>> GetBytesAsync(Uri url, string operation, CancellationToken cancellationToken) =>
         SendAsync(_ => new HttpRequestMessage(HttpMethod.Get, url), async (response, ct) =>
@@ -104,56 +104,70 @@ internal sealed class ProviderClient
             if (response.StatusCode == HttpStatusCode.NotFound) return ServiceResult<byte[]>.FromSuccessNotFound();
             if (!response.IsSuccessStatusCode) return Failed<byte[]>(response.StatusCode, operation);
             return ServiceResult<byte[]>.FromSuccess(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
-        }, operation, cancellationToken);
+        }, ServiceResult<byte[]>.FromTemporaryError(), operation, cancellationToken);
 
-    /// <param name="request">Builds the request around the API key, which is null for a provider without one.</param>
-    public async Task<ServiceResult<T>> SendAsync<T>(Func<string?, HttpRequestMessage> request,
-        Func<HttpResponseMessage, CancellationToken, Task<ProviderReply<T>>> read, string operation,
-        CancellationToken cancellationToken) where T : class
+    /// <param name="request">Builds the request around the API keys, in the order the provider names them.</param>
+    /// <param name="fallback">The result when the keys are unavailable or the request fails before a reply.</param>
+    public async Task<TResult> SendAsync<TResult>(Func<string[], HttpRequestMessage> request,
+        Func<HttpResponseMessage, CancellationToken, Task<ProviderReply<TResult>>> read, TResult fallback,
+        string operation, CancellationToken cancellationToken)
     {
-        // Checked before the key too, so a failing provider doesn't cost a key request.
-        if (_pipelines.IsCircuitOpen(ProviderId)) return ServiceResult<T>.FromTemporaryError();
+        // Checked before the keys too, so a failing provider doesn't cost a key request.
+        if (_pipelines.IsCircuitOpen(ProviderId)) return fallback;
 
-        string? apiKey = null;
-        if (_apiKeyName is not null)
+        var keys = await GetApiKeysAsync(refresh: false, cancellationToken).ConfigureAwait(false);
+        if (keys is null)
         {
-            apiKey = await _apiKeys!.GetApiKeyAsync(_apiKeyName, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(apiKey))
-            {
-                _logger.LogWarning("{ProviderId} API key is not available; skipping {Operation}.", ProviderId, operation);
-                return ServiceResult<T>.FromTemporaryError();
-            }
+            _logger.LogWarning("{ProviderId} API keys are not available; skipping {Operation}.", ProviderId, operation);
+            return fallback;
         }
 
-        var reply = await SendOnceAsync(request, apiKey, read, operation, cancellationToken).ConfigureAwait(false);
+        var reply = await SendOnceAsync(request, keys, read, fallback, operation, cancellationToken).ConfigureAwait(false);
         if (!reply.KeyRejected) return reply.Result;
 
-        _logger.LogWarning("{ProviderId} rejected its API key; fetching it again for {Operation}.", ProviderId, operation);
-        apiKey = await _apiKeys!.RefreshApiKeyAsync(_apiKeyName!, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(apiKey)) return ServiceResult<T>.FromTemporaryError();
+        _logger.LogWarning("{ProviderId} rejected its API keys; fetching them again for {Operation}.", ProviderId, operation);
+        keys = await GetApiKeysAsync(refresh: true, cancellationToken).ConfigureAwait(false);
+        if (keys is null)
+        {
+            _logger.LogWarning("{ProviderId} API keys are not available after a refresh; giving up {Operation}.",
+                ProviderId, operation);
+            return fallback;
+        }
 
-        reply = await SendOnceAsync(request, apiKey, read, operation, cancellationToken).ConfigureAwait(false);
+        reply = await SendOnceAsync(request, keys, read, fallback, operation, cancellationToken).ConfigureAwait(false);
+        if (reply.KeyRejected)
+            _logger.LogWarning("{ProviderId} rejected its API keys again; giving up {Operation}.", ProviderId, operation);
         return reply.Result;
     }
 
-    private async Task<ProviderReply<T>> SendOnceAsync<T>(Func<string?, HttpRequestMessage> request, string? apiKey,
-        Func<HttpResponseMessage, CancellationToken, Task<ProviderReply<T>>> read, string operation,
-        CancellationToken cancellationToken) where T : class =>
-        await _pipelines.ExecuteWithFallbackAsync<ProviderReply<T>>(ProviderId,
+    private async Task<string[]?> GetApiKeysAsync(bool refresh, CancellationToken cancellationToken)
+    {
+        var keys = await Task.WhenAll(_apiKeyNames.Select(name => refresh
+            ? _apiKeys!.RefreshApiKeyAsync(name, cancellationToken)
+            : _apiKeys!.GetApiKeyAsync(name, cancellationToken))).ConfigureAwait(false);
+        return keys.Any(string.IsNullOrEmpty) ? null : Array.ConvertAll(keys, key => key!);
+    }
+
+    private async Task<ProviderReply<TResult>> SendOnceAsync<TResult>(Func<string[], HttpRequestMessage> request,
+        string[] keys, Func<HttpResponseMessage, CancellationToken, Task<ProviderReply<TResult>>> read, TResult fallback,
+        string operation, CancellationToken cancellationToken) =>
+        await _pipelines.ExecuteWithFallbackAsync<ProviderReply<TResult>>(ProviderId,
             async ct =>
             {
                 // A retry sends the request again, which needs a new message.
-                using var message = request(apiKey);
+                using var message = request(keys);
                 _logger.LogDebug("Requesting {Operation} from {ProviderId}", operation, ProviderId);
                 return await _httpClient.SendAsync(message, ct).ConfigureAwait(false);
             },
-            (response, ct) => new ValueTask<ProviderReply<T>>(read(response, ct)),
-            fallback: ServiceResult<T>.FromTemporaryError(),
-            _logger, operation, cancellationToken).ConfigureAwait(false);
+            (response, ct) => new ValueTask<ProviderReply<TResult>>(read(response, ct)),
+            fallback, _logger, operation, cancellationToken).ConfigureAwait(false);
 
-    private ProviderReply<T> Failed<T>(HttpStatusCode statusCode, string operation) where T : class
+    private ServiceResult<T> Failed<T>(HttpStatusCode statusCode, string operation) where T : class
     {
         _logger.LogWarning("{ProviderId} returned {StatusCode} for {Operation}", ProviderId, statusCode, operation);
         return ServiceResult<T>.FromTemporaryError();
     }
+
+    private static ProviderReply<ServiceResult<T>> KeyRejected<T>() where T : class =>
+        new(ServiceResult<T>.FromTemporaryError(), KeyRejected: true);
 }

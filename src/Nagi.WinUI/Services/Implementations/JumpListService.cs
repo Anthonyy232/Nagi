@@ -17,11 +17,11 @@ public sealed class JumpListService : IDisposable
     private const string ShuffleAllArgument = "--shuffle-all";
     private const string MiniPlayerArgument = "--mini-player";
 
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly ILogger<JumpListService> _logger;
 
-    public JumpListService(ISettingsService settingsService, DispatcherQueue dispatcherQueue,
+    public JumpListService(SettingsService settingsService, DispatcherQueue dispatcherQueue,
         ILogger<JumpListService> logger)
     {
         _settingsService = settingsService;

@@ -21,7 +21,7 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
         IAppleMusicService appleMusic,
         IDeezerService deezer,
         ILastFmMetadataService lastFm,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<AlbumCoverService> logger)
     {
         _coverArtArchive = coverArtArchive;

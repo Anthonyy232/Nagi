@@ -22,7 +22,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     private readonly IEqualizerService _equalizer;
     private readonly IAudioPlayer _audioPlayer;
     private readonly IUIService _uiService;
-    private readonly IFFmpegService _ffmpegService;
+    private readonly ILoudnessAnalyzer _loudnessAnalyzer;
     private readonly IReplayGainService _replayGainService;
     private readonly GlobalOperationViewModel _globalOperation;
     private readonly TimeProvider _timeProvider;
@@ -36,9 +36,9 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     public AudioSettingsViewModel(
         IEqualizerService equalizer,
         IAudioPlayer audioPlayer,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
-        IFFmpegService ffmpegService,
+        ILoudnessAnalyzer loudnessAnalyzer,
         IReplayGainService replayGainService,
         GlobalOperationViewModel globalOperation,
         IDispatcherService dispatcherService,
@@ -49,7 +49,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         _equalizer = equalizer;
         _audioPlayer = audioPlayer;
         _uiService = uiService;
-        _ffmpegService = ffmpegService;
+        _loudnessAnalyzer = loudnessAnalyzer;
         _replayGainService = replayGainService;
         _globalOperation = globalOperation;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -337,12 +337,11 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         try
         {
-            var ffmpegInstalled = await _ffmpegService.IsFFmpegInstalledAsync();
+            var ffmpegInstalled = await _loudnessAnalyzer.IsAvailableAsync();
             if (!IsCurrent()) return;
             if (!ffmpegInstalled)
             {
-                ffmpegInstalled = await _uiService.ShowFFmpegSetupDialogAsync(
-                    () => _ffmpegService.IsFFmpegInstalledAsync(forceRecheck: true));
+                ffmpegInstalled = await _uiService.ShowFFmpegSetupDialogAsync(_loudnessAnalyzer.IsAvailableAsync);
                 if (!IsCurrent()) return;
                 if (!ffmpegInstalled)
                 {

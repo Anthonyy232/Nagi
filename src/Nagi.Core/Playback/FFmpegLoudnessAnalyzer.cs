@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
@@ -10,23 +11,11 @@ public sealed class FFmpegLoudnessAnalyzer(ILogger<FFmpegLoudnessAnalyzer> logge
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var startInfo = new ProcessStartInfo("ffmpeg")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        string[] arguments =
-        [
+        using var meter = new Ebur128Meter();
+        using var process = StartFFmpeg(
             "-v", "error", "-nostdin", "-i", filePath, "-map", "0:a:0",
             "-f", Ebur128Meter.FFmpegSampleFormat, "-ac", Ebur128Meter.Channels.ToString(CultureInfo.InvariantCulture),
-            "-ar", Ebur128Meter.SampleRate.ToString(CultureInfo.InvariantCulture), "-vn", "-sn", "-dn", "pipe:1"
-        ];
-        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-
-        using var meter = new Ebur128Meter();
-        using var process = Process.Start(startInfo)!;
+            "-ar", Ebur128Meter.SampleRate.ToString(CultureInfo.InvariantCulture), "-vn", "-sn", "-dn", "pipe:1");
         try
         {
             // Drain stderr concurrently so decoder errors cannot block the audio pipe.
@@ -56,5 +45,40 @@ public sealed class FFmpegLoudnessAnalyzer(ILogger<FFmpegLoudnessAnalyzer> logge
             // the token may already be cancelled; the killed process still has to be reaped
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         }
+    }
+
+    public async Task<bool> IsAvailableAsync()
+    {
+        Process process;
+        try
+        {
+            process = StartFFmpeg("-version");
+        }
+        // missing from PATH or blocked by policy
+        catch (Win32Exception)
+        {
+            return false;
+        }
+
+        using (process)
+        {
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            return process.ExitCode == 0;
+        }
+    }
+
+    private static Process StartFFmpeg(params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo("ffmpeg")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        return Process.Start(startInfo)!;
     }
 }

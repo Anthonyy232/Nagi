@@ -1,14 +1,14 @@
 ﻿<UserControl x:Class="Nagi.WinUI.Controls.CompactPlayerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:library="using:Nagi.Core.Library"
              xmlns:local="using:Nagi.WinUI.Controls"
+             xmlns:player="using:Nagi.Presentation.Player"
              xmlns:resources="using:Nagi.Presentation.Resources"
              xmlns:uihelpers="using:Nagi.WinUI.Helpers"
              x:Name="Root">
 
     <UserControl.Resources>
-        <DataTemplate x:Key="QueueItemTemplate" x:DataType="library:Song">
+        <DataTemplate x:Key="QueueItemTemplate" x:DataType="player:QueueEntry">
             <StackPanel>
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
                            Text="{x:Bind Title}"
@@ -18,11 +18,11 @@
                                    ArtistName="{x:Bind ArtistName}"
                                    Command="{Binding ViewModel.GoToArtistCommand, ElementName=Root}"
                                    FontSize="{StaticResource CaptionTextBlockFontSize}"
-                                   Song="{x:Bind}" />
+                                   Song="{x:Bind Song}" />
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate x:Key="OnImageQueueItemTemplate" x:DataType="library:Song">
+        <DataTemplate x:Key="OnImageQueueItemTemplate" x:DataType="player:QueueEntry">
             <StackPanel>
                 <TextBlock Foreground="{StaticResource MediaOnImageTextPrimaryBrush}"
                            Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -34,7 +34,7 @@
                                    Command="{Binding ViewModel.GoToArtistCommand, ElementName=Root}"
                                    FontSize="{StaticResource CaptionTextBlockFontSize}"
                                    Foreground="{StaticResource MediaOnImageControlSecondaryBrush}"
-                                   Song="{x:Bind}" />
+                                   Song="{x:Bind Song}" />
             </StackPanel>
         </DataTemplate>
 
@@ -197,7 +197,7 @@
                   uihelpers:ScrollEdgeFade.IsEnabled="True"
                   ItemContainerStyle="{StaticResource PaddedListViewItemStyle}"
                   ItemTemplate="{StaticResource QueueItemTemplate}"
-                  ItemsSource="{x:Bind ViewModel.CurrentQueue, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.Queue, Mode=OneWay, Converter={StaticResource IncrementalLoadingConverter}}"
                   SelectionMode="None"
                   Visibility="Collapsed">
             <ListView.ItemsPanel>

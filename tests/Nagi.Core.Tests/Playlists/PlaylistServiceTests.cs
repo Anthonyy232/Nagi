@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Platform;
@@ -16,13 +17,14 @@ public class PlaylistServiceTests : IDisposable
     private readonly DbContextFactoryTestHelper _dbHelper = new();
     private readonly IFileSystemService _fileSystem = Substitute.For<IFileSystemService>();
     private readonly IPathConfiguration _pathConfig = Substitute.For<IPathConfiguration>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly PlaylistService _playlistService;
 
     public PlaylistServiceTests()
     {
         _pathConfig.PlaylistImageCachePath.Returns(@"C:\cache\playlistimages");
         _playlistService = new PlaylistService(_dbHelper.ContextFactory, _fileSystem, Substitute.For<IImageProcessor>(),
-            _pathConfig, Substitute.For<ILibraryNotifier>(), Substitute.For<ILogger<PlaylistService>>());
+            _pathConfig, Substitute.For<ILibraryNotifier>(), Substitute.For<ILogger<PlaylistService>>(), _time);
     }
 
     public void Dispose() => _dbHelper.Dispose();
@@ -30,7 +32,9 @@ public class PlaylistServiceTests : IDisposable
     [Fact]
     public async Task RenamePlaylistAsync_EmitsPersistedModificationDate()
     {
+        var created = _time.GetUtcNow().UtcDateTime;
         var playlist = await _playlistService.CreatePlaylistAsync("Original name");
+        _time.Advance(TimeSpan.FromMinutes(1));
         PlaylistUpdatedEventArgs? update = null;
         _playlistService.PlaylistUpdated += (_, args) => update = args;
 
@@ -41,7 +45,9 @@ public class PlaylistServiceTests : IDisposable
         var persisted = await context.Playlists.FindAsync(playlist.Id);
         update.Should().NotBeNull();
         update!.PlaylistId.Should().Be(playlist.Id);
-        update.DateModified.Should().Be(persisted!.DateModified);
+        persisted!.DateCreated.Should().Be(created);
+        persisted.DateModified.Should().Be(_time.GetUtcNow().UtcDateTime);
+        update.DateModified.Should().Be(persisted.DateModified);
     }
 
     [Fact]
@@ -159,7 +165,7 @@ public class PlaylistServiceTests : IDisposable
         var entries = await context.PlaylistSongs.OrderBy(x => x.Order).ToListAsync();
         entries.Select(x => x.SongId).Should().Equal(songs[0].Id, songs[2].Id, songs[1].Id);
         entries.Select(x => x.Order).Should().Equal(1, 1.5, 2);
-        (await context.Playlists.FindAsync(playlist.Id))!.DateModified.Should().BeAfter(playlist.DateModified);
+        (await context.Playlists.FindAsync(playlist.Id))!.DateModified.Should().Be(_time.GetUtcNow().UtcDateTime);
     }
 
     [Theory]
@@ -193,7 +199,7 @@ public class PlaylistServiceTests : IDisposable
     [Fact]
     public async Task UpdatePlaylistCoverAsync_WhenSelectedFileIsMissing_PreservesExistingCover()
     {
-        var modified = DateTime.UtcNow.AddDays(-1);
+        var modified = _time.GetUtcNow().UtcDateTime.AddDays(-1);
         var playlist = new Playlist
         {
             Name = "Playlist",

@@ -17,9 +17,8 @@ namespace Nagi.Presentation.Lists;
 /// </summary>
 public abstract partial class PagedListViewModelBase<TItem> : SearchableViewModelBase, IPagedListViewModel, IDisposable
 {
-    protected readonly ILibraryReader _libraryReader;
     protected readonly ILibraryNotifier _libraryNotifier;
-    protected readonly ISettingsService _settingsService;
+    protected readonly SettingsService _settingsService;
 
     private readonly Lock _loadLock = new();
     private readonly Debouncer _libraryChangeDebouncer = new(TimeSpan.FromSeconds(1));
@@ -67,14 +66,12 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     private int FetchSize => IsPaged ? PageSize.Size : Paging.MaxPageSize;
 
     protected PagedListViewModelBase(
-        ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IDispatcherService dispatcherService,
         ILogger logger)
         : base(dispatcherService, logger)
     {
-        _libraryReader = libraryReader;
         _libraryNotifier = libraryNotifier;
         _settingsService = settingsService;
         PageSize = new PageSizeSelection(settingsService, dispatcherService);
@@ -223,7 +220,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
             {
                 var auxTask = stepsPage ? Task.CompletedTask : OnAuxiliaryLoadAsync(token);
                 var pageTask = LoadValidPageAsync(pageToLoad, pageSize, token);
-                await Task.WhenAll(auxTask, pageTask).ConfigureAwait(false);
+                await Task.WhenAll(auxTask, pageTask);
                 token.ThrowIfCancellationRequested();
 
                 return pageTask.Result;
@@ -259,13 +256,13 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
 
     private async Task<PagedResult<TItem>> LoadValidPageAsync(int pageNumber, int pageSize, CancellationToken token)
     {
-        var result = await LoadPageItemsAsync(pageNumber, pageSize, token).ConfigureAwait(false);
+        var result = await LoadPageItemsAsync(pageNumber, pageSize, token);
         token.ThrowIfCancellationRequested();
         // Deletions can leave the requested page past the end; show the last page that remains.
         var totalPages = Math.Max(1, result.TotalPages);
         if (pageNumber > totalPages && result.TotalCount > 0)
         {
-            result = await LoadPageItemsAsync(totalPages, pageSize, token).ConfigureAwait(false);
+            result = await LoadPageItemsAsync(totalPages, pageSize, token);
             token.ThrowIfCancellationRequested();
         }
         return result;
@@ -297,7 +294,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
                 {
                     ApplyPagedResult(result, append: true, token);
                     return Task.CompletedTask;
-                }).WaitAsync(token).ConfigureAwait(false);
+                }).WaitAsync(token);
                 if (!result.HasNextPage) break;
                 pageNumber++;
             }

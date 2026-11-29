@@ -14,64 +14,46 @@ namespace Nagi.Core.Scrobbling;
 internal readonly record struct LastFmReply(HttpResponseMessage Response, string Body, string ApiKey);
 
 /// <summary>
-///     Sends Last.fm's signed calls, the ones sign-in and scrobbling make, through the Last.fm pipeline. When Last.fm
-///     rejects the API key or the signature, the key and secret are fetched again and the call is sent once more.
+///     Sends Last.fm's signed calls, the ones sign-in and scrobbling make, signed with the API key and secret. An error
+///     code in the body that rejects the key or the signature counts as a rejected key.
 /// </summary>
 internal sealed class LastFmSignedClient
 {
-    private readonly HttpClient _httpClient;
-    private readonly ProviderPipelineProvider _pipelines;
-    private readonly IApiKeyService _apiKeys;
-    private readonly ILogger _logger;
+    private readonly ProviderClient _client;
 
     public LastFmSignedClient(HttpClient httpClient, ProviderPipelineProvider pipelines, IApiKeyService apiKeys,
         ILogger logger)
     {
-        _httpClient = httpClient;
-        _pipelines = pipelines;
-        _apiKeys = apiKeys;
-        _logger = logger;
+        _client = new ProviderClient(ProviderCatalog.LastFm.Policy, httpClient, pipelines, logger, apiKeys,
+            ApiKeyNames.LastFm, ApiKeyNames.LastFmSecret);
     }
 
     /// <param name="parameters">
     ///     The call's parameters, without the API key and signature. A "format" parameter isn't signed, as Last.fm
     ///     requires.
     /// </param>
-    /// <param name="fallback">The result when the keys can't be fetched or the call fails before a reply.</param>
-    public async Task<T> SendAsync<T>(HttpMethod method, IReadOnlyDictionary<string, string> parameters,
+    /// <param name="fallback">
+    ///     The result when the circuit is open, the keys can't be fetched, the refreshed keys are rejected again or the
+    ///     call fails before a reply.
+    /// </param>
+    public Task<T> SendAsync<T>(HttpMethod method, IReadOnlyDictionary<string, string> parameters,
         Func<LastFmReply, T> read, T fallback, CancellationToken cancellationToken = default)
     {
-        var operation = $"call to '{parameters["method"]}'";
-        var keys = await GetKeysAsync(refresh: false, cancellationToken).ConfigureAwait(false);
-        for (var attempt = 0; keys is { } current; attempt++)
-        {
-            var signed = Sign(parameters, current.ApiKey, current.ApiSecret);
-            var retry = attempt == 0;
-            var (result, keyRejected) = await _pipelines.ExecuteWithFallbackAsync(
-                ProviderCatalog.LastFm.Policy.ProviderId,
-                async ct =>
-                {
-                    _logger.LogDebug("Calling Last.fm method '{Method}'.", parameters["method"]);
-                    // A retry sends the request again, which needs a new message.
-                    using var request = CreateRequest(method, signed);
-                    return await _httpClient.SendAsync(request, ct).ConfigureAwait(false);
-                },
-                async (response, ct) =>
-                {
-                    var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                    return retry && ErrorCode(body) is { } code && LastFmApiHelper.IsKeyError(code)
-                        ? (fallback, true)
-                        : (read(new LastFmReply(response, body, current.ApiKey)), false);
-                },
-                (fallback, false), _logger, operation, cancellationToken).ConfigureAwait(false);
-            if (!keyRejected) return result;
-
-            _logger.LogWarning("Last.fm rejected its API key or secret; fetching them again for {Operation}.", operation);
-            keys = await GetKeysAsync(refresh: true, cancellationToken).ConfigureAwait(false);
-        }
-
-        _logger.LogError("Cannot make the Last.fm {Operation}; the API key or secret is unavailable.", operation);
-        return fallback;
+        // Set by the request builder before each read; the sign-in link needs the key the reply was signed with.
+        var apiKey = "";
+        return _client.SendAsync(keys =>
+            {
+                apiKey = keys[0];
+                return CreateRequest(method, Sign(parameters, keys[0], keys[1]));
+            },
+            async (response, ct) =>
+            {
+                var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                return ErrorCode(body) is { } code && LastFmApiHelper.IsKeyError(code)
+                    ? new ProviderReply<T>(fallback, KeyRejected: true)
+                    : read(new LastFmReply(response, body, apiKey));
+            },
+            fallback, $"call to '{parameters["method"]}'", cancellationToken);
     }
 
     /// <summary>
@@ -100,19 +82,6 @@ internal sealed class LastFmSignedClient
 
         var query = string.Join('&', parameters.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}"));
         return new HttpRequestMessage(method, $"{LastFmApiHelper.BaseUrl}?{query}");
-    }
-
-    private async Task<(string ApiKey, string ApiSecret)?> GetKeysAsync(bool refresh, CancellationToken cancellationToken)
-    {
-        Task<string?> Get(string name) => refresh
-            ? _apiKeys.RefreshApiKeyAsync(name, cancellationToken)
-            : _apiKeys.GetApiKeyAsync(name, cancellationToken);
-
-        var apiKeyTask = Get(ApiKeyNames.LastFm);
-        var apiSecretTask = Get(ApiKeyNames.LastFmSecret);
-        var apiKey = await apiKeyTask.ConfigureAwait(false);
-        var apiSecret = await apiSecretTask.ConfigureAwait(false);
-        return string.IsNullOrEmpty(apiKey) || string.IsNullOrEmpty(apiSecret) ? null : (apiKey, apiSecret);
     }
 
     // Last.fm answers in JSON or XML, as the call asked, and reports an error in the body whatever the status.
