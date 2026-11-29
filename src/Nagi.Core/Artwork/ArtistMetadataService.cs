@@ -23,7 +23,7 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
         ITheAudioDbService theAudioDbService,
         IDeezerService deezerService,
         IWikipediaService wikipediaService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<ArtistMetadataService> logger)
     {
         _lastFmService = lastFmService;

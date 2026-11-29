@@ -7,6 +7,7 @@ using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
+using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -18,7 +19,6 @@ public class AppDataResetTests : IDisposable
     private readonly PathConfiguration _paths = new(Directory.CreateTempSubdirectory("Nagi-reset-").FullName);
     private readonly Dictionary<string, object> _storedSettings = new() { ["AppVolume"] = 0.5 };
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
-    private readonly ISettingsService _settings = Substitute.For<ISettingsService>();
     private readonly IScrobblingAccounts _accounts = Substitute.For<IScrobblingAccounts>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly ILibraryReset _libraryReset = Substitute.For<ILibraryReset>();
@@ -28,8 +28,8 @@ public class AppDataResetTests : IDisposable
     {
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(_storedSettings);
-        _reset = new AppDataReset(_playback, _settings, _accounts, _autoLaunch, _libraryReset, store, _paths,
-            new FileSystemService(), NullLogger<AppDataReset>.Instance);
+        _reset = new AppDataReset(_playback, TestSettings.Create(_storedSettings), _accounts, _autoLaunch, _libraryReset,
+            store, _paths, new FileSystemService(), NullLogger<AppDataReset>.Instance);
 
         File.WriteAllText(_paths.PlaybackStateFilePath, "{}");
         foreach (var folder in _paths.LibraryCacheFolders.Append(_paths.RomanizationPacksPath))
@@ -45,6 +45,10 @@ public class AppDataResetTests : IDisposable
     [Fact]
     public async Task Reset_ClearsTheQueueAccountsSettingsAndLibrary_AndDeletesTheSessionAndPacks()
     {
+        var storedSettingCounts = new List<int>();
+        _accounts.DisconnectListenBrainzAsync().Returns(_ => RecordStoredSettingCount(storedSettingCounts));
+        _libraryReset.ClearAllLibraryDataAsync().Returns(_ => RecordStoredSettingCount(storedSettingCounts));
+
         await _reset.ResetAsync();
 
         Received.InOrder(() =>
@@ -52,10 +56,10 @@ public class AppDataResetTests : IDisposable
             _playback.ClearQueueAsync();
             _accounts.DisconnectLastFmAsync();
             _accounts.DisconnectListenBrainzAsync();
-            _settings.ResetToDefaults();
             _libraryReset.ClearAllLibraryDataAsync();
             _autoLaunch.SetEnabledAsync(false);
         });
+        storedSettingCounts.Should().Equal(1, 0);
         File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
         Directory.Exists(_paths.RomanizationPacksPath).Should().BeFalse();
     }
@@ -73,7 +77,7 @@ public class AppDataResetTests : IDisposable
     [Fact]
     public async Task Reset_WhenTheServicesFail_DeletesEveryDataFileButTheLogs()
     {
-        _libraryReset.ClearAllLibraryDataAsync().ThrowsAsync(new IOException("locked"));
+        _playback.ClearQueueAsync().ThrowsAsync(new IOException("locked"));
         using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         { DataSource = _paths.DatabasePath, Pooling = true }.ToString()))
         {
@@ -103,5 +107,11 @@ public class AppDataResetTests : IDisposable
 
         File.ReadAllText(_paths.DatabasePath).Should().Be("locked database");
         foreach (var suffix in journals) File.ReadAllText(_paths.DatabasePath + suffix).Should().Be(suffix);
+    }
+
+    private Task RecordStoredSettingCount(List<int> counts)
+    {
+        counts.Add(_storedSettings.Count);
+        return Task.CompletedTask;
     }
 }

@@ -12,7 +12,7 @@ public class SmartPlaylistService : ISmartPlaylistService
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly PlaylistRules _rules;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<SmartPlaylistService> _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -25,7 +25,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         IFileSystemService fileSystem,
         IPathConfiguration pathConfig,
         IImageProcessor imageProcessor,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<SmartPlaylistService> logger,
         TimeProvider? timeProvider = null)
     {

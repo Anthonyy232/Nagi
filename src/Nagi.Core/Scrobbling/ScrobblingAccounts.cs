@@ -10,7 +10,7 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
     private const string ListenBrainzTokenResource = "Nagi/ListenBrainz";
     private const string ListenBrainzTokenUserName = "token";
 
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ICredentialLockerService _credentials;
     private readonly ILastFmAuthService _lastFmAuth;
     private readonly ILogger<ScrobblingAccounts> _logger;
@@ -18,7 +18,7 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
     // Bumped when a Last.fm sign-in starts or ends, so a reply that arrives after the user cancelled is ignored.
     private int _lastFmSignInVersion;
 
-    public ScrobblingAccounts(ISettingsService settingsService, ICredentialLockerService credentials,
+    public ScrobblingAccounts(SettingsService settingsService, ICredentialLockerService credentials,
         ILastFmAuthService lastFmAuth, ILogger<ScrobblingAccounts> logger, TimeProvider? timeProvider = null)
     {
         _settingsService = settingsService;

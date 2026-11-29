@@ -36,7 +36,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     public AudioSettingsViewModel(
         IEqualizerService equalizer,
         IAudioPlayer audioPlayer,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILoudnessAnalyzer loudnessAnalyzer,
         IReplayGainService replayGainService,

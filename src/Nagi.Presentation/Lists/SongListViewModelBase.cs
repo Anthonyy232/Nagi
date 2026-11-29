@@ -44,7 +44,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILogger logger,
         IReadOnlyList<SongSortOrder> sortOrders,

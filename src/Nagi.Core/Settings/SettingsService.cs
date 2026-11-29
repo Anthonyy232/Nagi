@@ -4,7 +4,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Settings;
 
-public sealed class SettingsService : ISettingsService
+public sealed class SettingsService
 {
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
@@ -18,6 +18,9 @@ public sealed class SettingsService : ISettingsService
         _logger = logger;
     }
 
+    /// <summary>
+    ///     Raised on the thread that changed the setting, only when its effective value changed.
+    /// </summary>
     public event Action<Setting>? SettingChanged;
 
     public T Get<T>(Setting<T> setting)
@@ -42,6 +45,9 @@ public sealed class SettingsService : ISettingsService
         if (!Equals(previous, stored)) SettingChanged?.Invoke(setting);
     }
 
+    /// <summary>
+    ///     Returns every setting to its default. <see cref="Backup.IAppDataReset" /> resets the rest of the app.
+    /// </summary>
     public void ResetToDefaults()
     {
         var previous = _settings.Select(setting => (Setting: setting, Value: StoredFormOf(setting))).ToList();
@@ -52,6 +58,10 @@ public sealed class SettingsService : ISettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
+    /// <summary>
+    ///     Captures every stored setting, for a backup. Account credentials live in the operating system's
+    ///     credential store and are not included.
+    /// </summary>
     public string Export()
     {
         var snapshot = new Dictionary<string, StoredSetting>();
@@ -62,6 +72,11 @@ public sealed class SettingsService : ISettingsService
         return JsonSerializer.Serialize(snapshot);
     }
 
+    /// <summary>
+    ///     Replaces every stored setting with a snapshot from <see cref="Export" />, without raising
+    ///     <see cref="SettingChanged" />: it takes full effect after a restart. Throws
+    ///     <see cref="JsonException" /> without changing anything if the snapshot isn't valid.
+    /// </summary>
     public void Import(string snapshot)
     {
         Dictionary<string, object> values;

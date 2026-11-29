@@ -13,12 +13,12 @@ public partial class LibraryReader : ILibraryReader
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly IFileSystemService _fileSystem;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
 
     public LibraryReader(
         IDbContextFactory<MusicDbContext> contextFactory,
         IFileSystemService fileSystem,
-        ISettingsService settingsService)
+        SettingsService settingsService)
     {
         _contextFactory = contextFactory;
         _fileSystem = fileSystem;

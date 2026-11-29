@@ -45,7 +45,7 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILogger<FolderSongListViewModel> logger)
         : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, AppSettings.FolderViewSortOrder)

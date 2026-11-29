@@ -25,7 +25,7 @@ public partial class GenreViewViewModel : DetailSongListViewModelBase<GenreViewN
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILogger<GenreViewViewModel> logger)
         : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, AppSettings.GenreViewSortOrder)

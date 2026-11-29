@@ -21,7 +21,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private readonly IImageProcessor _imageProcessor;
     private readonly IPathConfiguration _pathConfig;
     private readonly IReplayGainService _replayGainService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly LibraryImporter _importer;
     private readonly IArtworkService _artwork;
     private readonly LibraryArtwork _libraryArtwork;
@@ -37,7 +37,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         IImageProcessor imageProcessor,
         IPathConfiguration pathConfig,
         IReplayGainService replayGainService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         LibraryImporter importer,
         IArtworkService artwork,
         LibraryArtwork libraryArtwork,

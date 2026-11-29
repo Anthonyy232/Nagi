@@ -19,7 +19,7 @@ public sealed class LibraryImporter
     private readonly IPathConfiguration _pathConfig;
     private readonly LibraryArtwork _artwork;
     private readonly LibraryNotifier _notifier;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<LibraryImporter> _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -29,7 +29,7 @@ public sealed class LibraryImporter
         IPathConfiguration pathConfig,
         LibraryArtwork artwork,
         LibraryNotifier notifier,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<LibraryImporter> logger,
         TimeProvider? timeProvider = null)
     {

@@ -73,7 +73,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     private readonly IDispatcherService _dispatcherService;
     private readonly NavigationService _navigationService;
     private readonly ILogger<MainPage> _logger;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ISmartPlaylistService _smartPlaylistService;
     private readonly IMusicNavigationService _musicNavigationService;
     private IReadOnlyList<SmartPlaylist> _pinnedPlaylists = [];
@@ -88,7 +88,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     private TrayIconUserControl? _trayIcon;
 
     public MainPage(PlayerViewModel viewModel,
-        GlobalOperationViewModel globalOperation, ISettingsService settingsService,
+        GlobalOperationViewModel globalOperation, SettingsService settingsService,
         ISmartPlaylistService smartPlaylistService, IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
         NavigationService navigationService, InsightsViewModel insights, TrayIconViewModel trayIcon,

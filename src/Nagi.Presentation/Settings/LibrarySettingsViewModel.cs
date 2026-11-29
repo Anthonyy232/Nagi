@@ -26,7 +26,7 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
     private CancellationTokenSource? _metadataRescanCts;
 
     public LibrarySettingsViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILibraryFolderService libraryFolders,
         IMusicServerService musicServers,

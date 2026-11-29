@@ -42,7 +42,7 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
         ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
         IArtworkService artwork,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IMusicPlaybackService musicPlaybackService,
         IDispatcherService dispatcherService,
         IMusicNavigationService musicNavigationService,

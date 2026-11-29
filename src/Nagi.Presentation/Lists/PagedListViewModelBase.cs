@@ -19,7 +19,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
 {
     protected readonly ILibraryReader _libraryReader;
     protected readonly ILibraryNotifier _libraryNotifier;
-    protected readonly ISettingsService _settingsService;
+    protected readonly SettingsService _settingsService;
 
     private readonly Lock _loadLock = new();
     private readonly Debouncer _libraryChangeDebouncer = new(TimeSpan.FromSeconds(1));
@@ -69,7 +69,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     protected PagedListViewModelBase(
         ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IDispatcherService dispatcherService,
         ILogger logger)
         : base(dispatcherService, logger)

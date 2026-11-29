@@ -20,7 +20,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private readonly IMetadataService _metadataService;
     private readonly IFileSystemService _fileSystem;
     private readonly IMusicServerService _musicServers;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IPlaybackStateStore _playbackStateStore;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _pendingOperationsLock = new();
@@ -42,7 +42,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private readonly HashSet<Task> _pendingOperations = new();
 
     public MusicPlaybackService(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IPlaybackStateStore playbackStateStore,
         IAudioPlayer audioPlayer,
         ISystemMediaControls mediaControls,

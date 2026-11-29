@@ -23,7 +23,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private readonly ILrcService _lrcService;
     private readonly IMusicPlaybackService _playbackService;
     private readonly IRomanizationPackManager _romanizationPackManager;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IUIService _uiService;
     private static readonly TimeSpan _seekTimeOffset = TimeSpan.FromSeconds(0.2);
     private readonly Lock _lyricsFetchLock = new();
@@ -48,7 +48,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         ILrcService lrcService,
         ILibraryReader libraryReader,
         ILyricRomanizationService lyricRomanizationService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IRomanizationPackManager romanizationPackManager,
         IUIService uiService,
         ILogger<LyricsPageViewModel> logger)

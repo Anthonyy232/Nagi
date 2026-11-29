@@ -20,7 +20,7 @@ public sealed class ScrobbleCoordinator : IDisposable
 
     private readonly IMusicPlaybackService _playback;
     private readonly IReadOnlyList<Destination> _destinations;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IScrobblingAccounts _accounts;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ScrobbleCoordinator> _logger;
@@ -33,7 +33,7 @@ public sealed class ScrobbleCoordinator : IDisposable
     public ScrobbleCoordinator(
         IMusicPlaybackService playback,
         IEnumerable<IListenSubmitter> submitters,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IScrobblingAccounts accounts,
         ILogger<ScrobbleCoordinator> logger,
         TimeProvider? timeProvider = null)

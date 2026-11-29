@@ -19,12 +19,12 @@ public sealed class ThemeCoordinator
     ];
 
     private readonly IThemeService _themeService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IMusicPlaybackService _playbackService;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<ThemeCoordinator> _logger;
 
-    public ThemeCoordinator(IThemeService themeService, ISettingsService settingsService,
+    public ThemeCoordinator(IThemeService themeService, SettingsService settingsService,
         IMusicPlaybackService playbackService, IDispatcherService dispatcherService, ILogger<ThemeCoordinator> logger)
     {
         _themeService = themeService;

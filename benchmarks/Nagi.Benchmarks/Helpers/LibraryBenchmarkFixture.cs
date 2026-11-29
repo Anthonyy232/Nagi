@@ -49,7 +49,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         services.AddSingleton<IAlbumCoverService>(Substitute.For<IAlbumCoverService>());
 
         services.AddSingleton<ISettingsStore, MemorySettingsStore>();
-        services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<SettingsService>();
 
         services.AddSingleton<IReplayGainService>(Substitute.For<IReplayGainService>());
         services.AddSingleton(new ProviderPipelineProvider([], NullLogger<ProviderPipelineProvider>.Instance));

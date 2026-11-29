@@ -22,7 +22,7 @@ public static class TestSettings
     /// <summary>
     ///     The real scrobbling accounts, over a credential store that accepts every sign-in unless one is given.
     /// </summary>
-    public static ScrobblingAccounts Accounts(ISettingsService settings, ICredentialLockerService? credentials = null,
+    public static ScrobblingAccounts Accounts(SettingsService settings, ICredentialLockerService? credentials = null,
         ILastFmAuthService? lastFmAuth = null, TimeProvider? time = null) =>
         new(settings, credentials ?? AcceptingCredentials(), lastFmAuth ?? Substitute.For<ILastFmAuthService>(),
             NullLogger<ScrobblingAccounts>.Instance, time);
@@ -37,7 +37,7 @@ public static class TestSettings
     /// <summary>
     ///     Enables only the providers in <paramref name="ids" />, ranked in that order above the disabled ones.
     /// </summary>
-    public static void EnableOnly(this ISettingsService settings, Setting<List<ServiceProviderSetting>> providers,
+    public static void EnableOnly(this SettingsService settings, Setting<List<ServiceProviderSetting>> providers,
         params string[] ids) =>
         settings.Set(providers, providers.Default
             .OrderBy(provider => Array.IndexOf(ids, provider.Id) is var index and >= 0 ? index : ids.Length)

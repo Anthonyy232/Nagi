@@ -332,6 +332,6 @@ public class LyricsPageViewModelTests
 
     private LyricsPageViewModel CreateViewModel(IDispatcherService? dispatcher = null) => new(
         _playback, dispatcher ?? new ImmediateDispatcher(), _lyrics, _library, _romanization,
-        Substitute.For<ISettingsService>(), Substitute.For<IRomanizationPackManager>(), _ui,
+        TestSettings.Create(), Substitute.For<IRomanizationPackManager>(), _ui,
         NullLogger<LyricsPageViewModel>.Instance);
 }

@@ -186,7 +186,7 @@ public class InsightsSeeAllViewModelTests
         return met.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private static InsightsViewModel CreateViewModel(FakeStatistics statistics, ISettingsService? settings = null)
+    private static InsightsViewModel CreateViewModel(FakeStatistics statistics, SettingsService? settings = null)
     {
         if (settings is null)
         {
