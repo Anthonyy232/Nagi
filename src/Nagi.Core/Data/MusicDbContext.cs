@@ -42,6 +42,14 @@ public class MusicDbContext : DbContext
     public DbSet<SmartPlaylistRule> SmartPlaylistRules { get; set; } = null!;
     public DbSet<MusicServer> MusicServers { get; set; } = null!;
 
+    public static async Task ApplyPendingMigrationsAsync(IDbContextFactory<MusicDbContext> contextFactory)
+    {
+        await using var dbContext = await contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        // Migrating takes a lock and a transaction even when there is nothing to apply.
+        var pending = await dbContext.Database.GetPendingMigrationsAsync().ConfigureAwait(false);
+        if (pending.Any()) await dbContext.Database.MigrateAsync().ConfigureAwait(false);
+    }
+
     [DbFunction("json_extract", IsBuiltIn = true)]
     public static string? JsonExtract(string? json, string path) => throw new NotSupportedException();
 

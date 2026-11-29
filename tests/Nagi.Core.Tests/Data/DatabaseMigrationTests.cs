@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
@@ -151,6 +152,32 @@ public class DatabaseMigrationTests
                 ["b"] = ("", "ärtist"),
                 ["c"] = ("", "Ärtist, The")
             });
+    }
+
+    [Fact]
+    public async Task ApplyPendingMigrations_OnAnUpToDateDatabase_DoesNotTakeTheMigrationLock()
+    {
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = $"nagi-tests-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared
+        }.ToString();
+        // Keeps the in-memory database alive between contexts.
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync();
+        var log = new List<string>();
+        await using var services = new ServiceCollection()
+            .AddDbContextFactory<MusicDbContext>(options => options.UseSqlite(connectionString).LogTo(log.Add))
+            .BuildServiceProvider();
+        var contextFactory = services.GetRequiredService<IDbContextFactory<MusicDbContext>>();
+        await MusicDbContext.ApplyPendingMigrationsAsync(contextFactory);
+        log.Should().Contain(line => line.Contains("__EFMigrationsLock"));
+        log.Clear();
+
+        await MusicDbContext.ApplyPendingMigrationsAsync(contextFactory);
+
+        log.Should().NotContain(line => line.Contains("__EFMigrationsLock"));
     }
 
     [Fact]

@@ -1,14 +1,15 @@
 using Windows.ApplicationModel.Activation;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Nagi.Core.Backup;
+using Nagi.Core.Data;
 using Nagi.Core.Platform;
 using Nagi.Presentation.Logging;
 using Nagi.Presentation.Shell;
-using Nagi.Presentation;
 using Nagi.WinUI.Helpers;
 using Nagi.WinUI.Pages;
 using Nagi.WinUI.Services;
@@ -55,7 +56,9 @@ public partial class App : Application
                 .AddJsonFile("appsettings.json", optional: true)
                 .Build();
             Services = new ServiceCollection().AddNagiApp(configuration).BuildServiceProvider();
-            var databaseReady = AppServices.StartDatabase(Services);
+            // Migrates while the window is created.
+            var databaseReady = Task.Run(() => MusicDbContext.ApplyPendingMigrationsAsync(
+                Services.GetRequiredService<IDbContextFactory<MusicDbContext>>()));
             ViewModelPage.Initialize(Services.GetRequiredService<IServiceScopeFactory>());
             Services.GetRequiredService<ILogger<App>>().LogInformation("Application starting up.");
 
@@ -101,7 +104,7 @@ public partial class App : Application
         try
         {
             _window.SaveWindowState();
-            await AppServices.StopAsync(services, services.GetRequiredService<ILogger<App>>());
+            await services.GetRequiredService<LaunchCoordinator>().StopAsync();
         }
         catch (Exception ex)
         {
