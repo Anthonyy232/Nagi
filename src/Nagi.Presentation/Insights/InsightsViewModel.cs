@@ -91,7 +91,6 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
 
     public InsightsViewModel(
         IStatisticsService statisticsService,
-        ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
         IDispatcherService dispatcherService,
         IMusicNavigationService navigationService,
@@ -156,8 +155,8 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
                     Command = GoToGenreCommand
                 }), logger);
         Categories = [Songs, Artists, Albums, Genres];
-        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, libraryReader, libraryNotifier, settingsService,
-            dispatcherService, logger);
+        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, libraryNotifier, settingsService, dispatcherService,
+            logger);
     }
 
     public static IReadOnlyList<InsightsTimeRange> TimeRanges { get; } =

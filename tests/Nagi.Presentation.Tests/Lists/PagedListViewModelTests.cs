@@ -255,7 +255,7 @@ public class PagedListViewModelTests
     private sealed class TestViewModel(SettingsService settings,
         Func<int, int, CancellationToken, Task<PagedResult<int>>> load,
         IDispatcherService? dispatcher = null)
-        : PagedListViewModelBase<int>(Substitute.For<ILibraryReader>(), Substitute.For<ILibraryNotifier>(), settings,
+        : PagedListViewModelBase<int>(Substitute.For<ILibraryNotifier>(), settings,
             dispatcher ?? new ImmediateDispatcher(), NullLogger.Instance)
     {
         public List<int> Items { get; } = [];

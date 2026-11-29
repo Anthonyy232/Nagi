@@ -21,6 +21,7 @@ namespace Nagi.Presentation.Lists;
 /// </summary>
 public abstract partial class SongListViewModelBase : PagedListViewModelBase<Song>
 {
+    protected readonly ILibraryReader _libraryReader;
     protected readonly IListeningService _listening;
     protected readonly IMusicPlaybackService _playbackService;
     protected readonly IPlaylistService _playlistService;
@@ -49,8 +50,9 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         ILogger logger,
         IReadOnlyList<SongSortOrder> sortOrders,
         Setting<SongSortOrder>? sortOrderSetting)
-        : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
+        : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
+        _libraryReader = libraryReader;
         Sort = sortOrderSetting is null
             ? new SortOrderSelection<SongSortOrder>(sortOrders, sortOrders[0], SaveSortOrderAsync, OnSortOrderChangedAsync, logger)
             : new SortOrderSelection<SongSortOrder>(sortOrders, sortOrderSetting, settingsService, OnSortOrderChangedAsync, logger);

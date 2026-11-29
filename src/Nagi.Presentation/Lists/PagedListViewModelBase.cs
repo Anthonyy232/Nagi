@@ -17,7 +17,6 @@ namespace Nagi.Presentation.Lists;
 /// </summary>
 public abstract partial class PagedListViewModelBase<TItem> : SearchableViewModelBase, IPagedListViewModel, IDisposable
 {
-    protected readonly ILibraryReader _libraryReader;
     protected readonly ILibraryNotifier _libraryNotifier;
     protected readonly SettingsService _settingsService;
 
@@ -67,14 +66,12 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     private int FetchSize => IsPaged ? PageSize.Size : Paging.MaxPageSize;
 
     protected PagedListViewModelBase(
-        ILibraryReader libraryReader,
         ILibraryNotifier libraryNotifier,
         SettingsService settingsService,
         IDispatcherService dispatcherService,
         ILogger logger)
         : base(dispatcherService, logger)
     {
-        _libraryReader = libraryReader;
         _libraryNotifier = libraryNotifier;
         _settingsService = settingsService;
         PageSize = new PageSizeSelection(settingsService, dispatcherService);
