@@ -576,22 +576,14 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(true)]
     public async Task DelayedLanguageList_DoesNotSaveLanguageOrUpdateDisposedView(bool dispose)
     {
-        var languages = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // continuation runs inside SetResult
+        var languages = new TaskCompletionSource<IReadOnlyList<string>>();
         _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
         _settings.Set(AppSettings.Language, "ja");
         await _viewModel.LoadSettingsAsync();
         var originalSelection = _viewModel.Appearance.SelectedLanguage;
         if (dispose) _viewModel.Dispose();
-        var dispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call =>
-        {
-            call.Arg<Action>()();
-            dispatched.TrySetResult();
-            return true;
-        });
-
         languages.SetResult(new[] { "ja-JP", "JA-jp", "en-US" });
-        await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         if (dispose) _viewModel.Appearance.SelectedLanguage.Should().BeSameAs(originalSelection);
         else
