@@ -185,7 +185,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.Is, "The Beatles", null, "Come Together", "Something", "Let It Be")]
     [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.IsNot, "The Beatles", null, "Another Brick in the Wall", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Album, SmartPlaylistOperator.Contains, "Road", null, "Come Together", "Something")]
-    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.IsNot, "Rock", null, "Let It Be", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Contains, "az", null, "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Is, "rock", null, "Come Together", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.StartsWith, "rO", null, "Come Together", "Something", "Another Brick in the Wall")]
@@ -273,6 +272,43 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, sortOrderOverride: SongSortOrder.TagDesc)
             .Select(song => song.Title).ToList()
             .Should().Equal("Something", "Come Together", "Another Brick in the Wall", "Fly Me to the Moon", "Let It Be");
+    }
+
+    // Negative operators exclude a song when any of its values matches, and keep songs with no value.
+    [Theory]
+    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Is, "jazz", "Fly Me to the Moon", "Duet")]
+    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.IsNot, "Rock", "Let It Be", "Fly Me to the Moon", "Untagged")]
+    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.DoesNotContain, "oc", "Let It Be", "Fly Me to the Moon", "Untagged")]
+    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.Contains, "floyd", "Another Brick in the Wall", "Duet")]
+    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.IsNot, "Pink Floyd",
+        "Come Together", "Something", "Let It Be", "Fly Me to the Moon", "Untagged")]
+    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.DoesNotContain, "floyd",
+        "Come Together", "Something", "Let It Be", "Fly Me to the Moon", "Untagged")]
+    [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.Is, "")]
+    [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.IsNot, "classic rock song",
+        "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon", "Untagged", "Duet")]
+    [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.Contains, "", "Come Together")]
+    [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.DoesNotContain, "",
+        "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon", "Untagged", "Duet")]
+    public void BuildQuery_TextRules_HandleMissingAndSeveralValues(
+        SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string value, params string[] expectedTitles)
+    {
+        using (var seed = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            var untagged = new Song { Title = "Untagged", FolderId = _folder.Id, FilePath = "C:\\Music\\untagged.mp3" };
+            var duet = new Song { Title = "Duet", FolderId = _folder.Id, FilePath = "C:\\Music\\duet.mp3" };
+            duet.SongArtists.Add(new SongArtist { ArtistId = _artist1.Id, Order = 0 });
+            duet.SongArtists.Add(new SongArtist { ArtistId = _artist2.Id, Order = 1 });
+            duet.Genres.Add(seed.Genres.Single(g => g.Id == _genreRock.Id));
+            duet.Genres.Add(seed.Genres.Single(g => g.Id == _genreJazz.Id));
+            seed.Songs.AddRange(untagged, duet);
+            seed.SaveChanges();
+        }
+        var playlist = CreatePlaylist(new SmartPlaylistRule { Field = field, Operator = ruleOperator, Value = value });
+        using var context = _dbHelper.ContextFactory.CreateDbContext();
+
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Title).ToList()
+            .Should().BeEquivalentTo(expectedTitles);
     }
 
     [Fact]
@@ -793,6 +829,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var artist = new Artist { Name = "Édith Piaf" };
         var song = new Song { Title = "Énorme", Folder = new Folder { Name = "Music", Path = "C:\\Music" }, FilePath = "C:\\Music\\a.mp3" };
         song.SongArtists.Add(new SongArtist { Artist = artist, Order = 0 });
+        song.Genres.Add(new Genre { Name = "Électro" });
         song.SyncDenormalizedFields();
         using (var seed = fileDb.ContextFactory.CreateDbContext())
         {
@@ -801,7 +838,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         }
         var playlist = CreatePlaylist(
             new SmartPlaylistRule { Field = SmartPlaylistField.Artist, Operator = SmartPlaylistOperator.Is, Value = "ÉDITH PIAF" },
-            new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.StartsWith, Value = "éNO" });
+            new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.StartsWith, Value = "éNO" },
+            new SmartPlaylistRule { Field = SmartPlaylistField.Genre, Operator = SmartPlaylistOperator.Is, Value = "éLECTRO" });
         using var context = fileDb.ContextFactory.CreateDbContext();
 
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(s => s.Title).ToList().Should().Equal("Énorme");

@@ -68,14 +68,14 @@ internal static class SmartPlaylistQueryBuilder
 
             SmartPlaylistField.PlayCount => BuildNumericPredicate(s => s.PlayCount, rule),
             SmartPlaylistField.SkipCount => BuildNumericPredicate(s => s.SkipCount, rule),
-            SmartPlaylistField.Rating => BuildNullableNumericPredicate(s => s.Rating, rule),
-            SmartPlaylistField.Year => BuildNullableNumericPredicate(s => s.Year, rule),
-            SmartPlaylistField.TrackNumber => BuildNullableNumericPredicate(s => s.TrackNumber, rule),
-            SmartPlaylistField.DiscNumber => BuildNullableNumericPredicate(s => s.DiscNumber, rule),
-            SmartPlaylistField.Bpm => BuildNullableDoublePredicate(s => s.Bpm, rule),
+            SmartPlaylistField.Rating => BuildNumericPredicate(s => s.Rating, rule),
+            SmartPlaylistField.Year => BuildNumericPredicate(s => s.Year, rule),
+            SmartPlaylistField.TrackNumber => BuildNumericPredicate(s => s.TrackNumber, rule),
+            SmartPlaylistField.DiscNumber => BuildNumericPredicate(s => s.DiscNumber, rule),
+            SmartPlaylistField.Bpm => BuildDoublePredicate(s => s.Bpm, rule),
             SmartPlaylistField.Duration => BuildDurationPredicate(rule),
-            SmartPlaylistField.Bitrate => BuildNullableNumericPredicate(s => s.Bitrate, rule),
-            SmartPlaylistField.SampleRate => BuildNullableNumericPredicate(s => s.SampleRate, rule),
+            SmartPlaylistField.Bitrate => BuildNumericPredicate(s => s.Bitrate, rule),
+            SmartPlaylistField.SampleRate => BuildNumericPredicate(s => s.SampleRate, rule),
 
             SmartPlaylistField.IsLoved => BuildBooleanPredicate(s => s.IsLoved, rule),
             SmartPlaylistField.HasLyrics => BuildBooleanPredicate(s => !string.IsNullOrEmpty(s.LrcFilePath) || !string.IsNullOrEmpty(s.Lyrics), rule),
@@ -90,95 +90,49 @@ internal static class SmartPlaylistQueryBuilder
     }
 
     private static Expression<Func<Song, bool>>? BuildTextPredicate(
-        Expression<Func<Song, string?>> selector, SmartPlaylistRule rule)
+        Expression<Func<Song, string?>> selector, SmartPlaylistRule rule) =>
+        BuildTextPredicate(rule, matches => CombineSelector(selector, matches));
+
+    private static Expression<Func<Song, bool>>? BuildGenrePredicate(SmartPlaylistRule rule) =>
+        BuildTextPredicate(rule, matches =>
+        {
+            var genreMatches = CombineSelector((Genre g) => g.Name, matches);
+            return s => s.Genres.AsQueryable().Any(genreMatches);
+        });
+
+    private static Expression<Func<Song, bool>>? BuildArtistPredicate(SmartPlaylistRule rule) =>
+        BuildTextPredicate(rule, matches =>
+        {
+            var artistMatches = CombineSelector((SongArtist sa) => sa.Artist.Name, matches);
+            return s => s.SongArtists.AsQueryable().Any(artistMatches);
+        });
+
+    // Negatives negate the song test, not the value test: no value matches, so songs with none qualify.
+    private static Expression<Func<Song, bool>>? BuildTextPredicate(SmartPlaylistRule rule,
+        Func<Expression<Func<string?, bool>>, Expression<Func<Song, bool>>> songMatches)
     {
         var value = (rule.Value ?? string.Empty).ToLowerInvariant();
 
         // ToLower() becomes SQLite lower(), which the connection interceptor makes Unicode-aware.
-        return rule.Operator switch
+        Expression<Func<string?, bool>>? matches = rule.Operator switch
         {
-            SmartPlaylistOperator.Is =>
-                CombineSelector(selector, v => v != null && v.ToLower() == value),
-            SmartPlaylistOperator.IsNot =>
-                CombineSelector(selector, v => v == null || v.ToLower() != value),
-            SmartPlaylistOperator.Contains =>
-                CombineSelector(selector, v => v != null && v.ToLower().Contains(value)),
-            SmartPlaylistOperator.DoesNotContain =>
-                CombineSelector(selector, v => v == null || !v.ToLower().Contains(value)),
-            SmartPlaylistOperator.StartsWith =>
-                CombineSelector(selector, v => v != null && v.ToLower().StartsWith(value)),
-            SmartPlaylistOperator.EndsWith =>
-                CombineSelector(selector, v => v != null && v.ToLower().EndsWith(value)),
+            SmartPlaylistOperator.Is or SmartPlaylistOperator.IsNot =>
+                v => v != null && v.ToLower() == value,
+            SmartPlaylistOperator.Contains or SmartPlaylistOperator.DoesNotContain =>
+                v => v != null && v.ToLower().Contains(value),
+            SmartPlaylistOperator.StartsWith => v => v != null && v.ToLower().StartsWith(value),
+            SmartPlaylistOperator.EndsWith => v => v != null && v.ToLower().EndsWith(value),
             _ => null
         };
-    }
+        if (matches == null) return null;
 
-    private static Expression<Func<Song, bool>>? BuildGenrePredicate(SmartPlaylistRule rule)
-    {
-        var value = (rule.Value ?? string.Empty).ToLowerInvariant();
-
-        return rule.Operator switch
-        {
-            SmartPlaylistOperator.Is =>
-                s => s.Genres.Any(g => g.Name.ToLower() == value),
-            SmartPlaylistOperator.IsNot =>
-                s => !s.Genres.Any(g => g.Name.ToLower() == value),
-            SmartPlaylistOperator.Contains =>
-                s => s.Genres.Any(g => g.Name.ToLower().Contains(value)),
-            SmartPlaylistOperator.DoesNotContain =>
-                s => !s.Genres.Any(g => g.Name.ToLower().Contains(value)),
-            SmartPlaylistOperator.StartsWith =>
-                s => s.Genres.Any(g => g.Name.ToLower().StartsWith(value)),
-            SmartPlaylistOperator.EndsWith =>
-                s => s.Genres.Any(g => g.Name.ToLower().EndsWith(value)),
-            _ => null
-        };
-    }
-
-    private static Expression<Func<Song, bool>>? BuildArtistPredicate(SmartPlaylistRule rule)
-    {
-        var value = (rule.Value ?? string.Empty).ToLowerInvariant();
-
-        // Use ANY to check against all artists associated with the song.
-        // This ensures that "Artist IS 'Daft Punk'" matches "Daft Punk & Julian Casablancas"
-        return rule.Operator switch
-        {
-            SmartPlaylistOperator.Is =>
-                s => s.SongArtists.Any(sa => sa.Artist.Name.ToLower() == value),
-            SmartPlaylistOperator.IsNot =>
-                s => !s.SongArtists.Any(sa => sa.Artist.Name.ToLower() == value),
-            SmartPlaylistOperator.Contains =>
-                s => s.SongArtists.Any(sa => sa.Artist.Name.ToLower().Contains(value)),
-            SmartPlaylistOperator.DoesNotContain =>
-                s => !s.SongArtists.Any(sa => sa.Artist.Name.ToLower().Contains(value)),
-            SmartPlaylistOperator.StartsWith =>
-                s => s.SongArtists.Any(sa => sa.Artist.Name.ToLower().StartsWith(value)),
-            SmartPlaylistOperator.EndsWith =>
-                s => s.SongArtists.Any(sa => sa.Artist.Name.ToLower().EndsWith(value)),
-            _ => null
-        };
+        var predicate = songMatches(matches);
+        return rule.Operator is SmartPlaylistOperator.IsNot or SmartPlaylistOperator.DoesNotContain
+            ? Expression.Lambda<Func<Song, bool>>(Expression.Not(predicate.Body), predicate.Parameters)
+            : predicate;
     }
 
     private static Expression<Func<Song, bool>>? BuildNumericPredicate(
-        Expression<Func<Song, int>> selector, SmartPlaylistRule rule)
-    {
-        if (!int.TryParse(rule.Value, out var value)) return null;
-
-        return rule.Operator switch
-        {
-            SmartPlaylistOperator.Equals => CombineSelector(selector, v => v == value),
-            SmartPlaylistOperator.NotEquals => CombineSelector(selector, v => v != value),
-            SmartPlaylistOperator.GreaterThan => CombineSelector(selector, v => v > value),
-            SmartPlaylistOperator.LessThan => CombineSelector(selector, v => v < value),
-            SmartPlaylistOperator.GreaterThanOrEqual => CombineSelector(selector, v => v >= value),
-            SmartPlaylistOperator.LessThanOrEqual => CombineSelector(selector, v => v <= value),
-            SmartPlaylistOperator.IsInRange when int.TryParse(rule.SecondValue, out var value2) =>
-                CombineSelector(selector, v => v >= value && v <= value2),
-            _ => null
-        };
-    }
-
-    private static Expression<Func<Song, bool>>? BuildNullableNumericPredicate(
         Expression<Func<Song, int?>> selector, SmartPlaylistRule rule)
     {
         if (!int.TryParse(rule.Value, out var value)) return null;
@@ -197,7 +151,7 @@ internal static class SmartPlaylistQueryBuilder
         };
     }
 
-    private static Expression<Func<Song, bool>>? BuildNullableDoublePredicate(
+    private static Expression<Func<Song, bool>>? BuildDoublePredicate(
         Expression<Func<Song, double?>> selector, SmartPlaylistRule rule)
     {
         if (!SmartPlaylistRuleValue.TryParseNumber(rule.Value, out var value)) return null;
@@ -290,12 +244,12 @@ internal static class SmartPlaylistQueryBuilder
         };
     }
 
-    private static Expression<Func<Song, bool>> CombineSelector<T>(
-        Expression<Func<Song, T>> selector,
+    private static Expression<Func<TSource, bool>> CombineSelector<TSource, T>(
+        Expression<Func<TSource, T>> selector,
         Expression<Func<T, bool>> predicate)
     {
         var body = ReplacingExpressionVisitor.Replace(predicate.Parameters[0], selector.Body, predicate.Body);
-        return Expression.Lambda<Func<Song, bool>>(body, selector.Parameters);
+        return Expression.Lambda<Func<TSource, bool>>(body, selector.Parameters);
     }
 
     private static Expression<Func<Song, bool>> CombineWithOr(
