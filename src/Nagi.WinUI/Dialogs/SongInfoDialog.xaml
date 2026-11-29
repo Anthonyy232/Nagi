@@ -1,7 +1,6 @@
 ﻿<ContentDialog x:Class="Nagi.WinUI.Dialogs.SongInfoDialog"
                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-               xmlns:controls="using:ImageEx"
                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                xmlns:lists="using:Nagi.Presentation.Lists"
                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -27,17 +26,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Width="72"
-                    Height="72"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="{StaticResource ArtworkCornerRadius}">
-                <controls:ImageEx Width="72"
-                                  Height="72"
-                                  DecodePixelType="Logical"
-                                  DecodePixelWidth="72"
-                                  Source="{x:Bind ViewModel.ArtworkUri}"
-                                  Stretch="UniformToFill" />
-            </Border>
+            <uicontrols:ArtworkImage Size="72" Source="{x:Bind ViewModel.ArtworkUri}" />
             <StackPanel Grid.Column="1"
                         VerticalAlignment="Center"
                         Spacing="2">
