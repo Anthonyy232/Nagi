@@ -92,7 +92,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $v = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.AppxPackageVersion
+          $v = ([xml](Get-Content src/Nagi.WinUI/Package.appxmanifest -Raw)).Package.Identity.Version
           echo "value=$v" >> $env:GITHUB_OUTPUT
 
       - name: Generate .appinstaller
