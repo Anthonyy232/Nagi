@@ -259,7 +259,6 @@ public class LibraryReaderTests : IDisposable
         page.Items.Select(song => song.Title).Should().Equal(expected);
     }
 
-    // SQLite's LIKE folds ASCII case only.
     [Theory]
     [InlineData("Émile", "émile")]
     [InlineData("αβγ", "ΑΒΓ")]

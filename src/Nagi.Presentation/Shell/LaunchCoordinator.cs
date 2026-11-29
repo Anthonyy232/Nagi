@@ -118,7 +118,6 @@ public sealed class LaunchCoordinator
         await ShowMainContentAsync();
         if (_windowService.IsExiting) return;
         _themeCoordinator.Start();
-        // Server syncs can show prompts, so they wait for the main content.
         _musicServerPrompts.Start();
 
         _ = PlayQueuedFilesAsync();
