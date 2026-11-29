@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Settings;
@@ -16,6 +17,8 @@ namespace Nagi.Presentation.Tests.Insights;
 
 public class InsightsSeeAllViewModelTests
 {
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
     private const int RankedSongs = 60;
 
     [Fact]
@@ -87,7 +90,7 @@ public class InsightsSeeAllViewModelTests
         viewModel.SeeAll.SearchTerm = "Song 5";
         await viewModel.SeeAll.SearchCommand.ExecuteAsync(null);
 
-        statistics.Requests.Last().Should().Be(new SongRequest(statistics.Requests.Last().Start, SortMetric.PlayCount, 0, 25, "Song 5"));
+        statistics.Requests.Last().Should().Be(new SongRequest(_time.GetUtcNow().UtcDateTime.AddDays(-30), SortMetric.PlayCount, 0, 25, "Song 5"));
         viewModel.SeeAll.CurrentPage.Should().Be(1);
         viewModel.SeeAll.TotalPages.Should().Be(1);
         Titles(viewModel).Should().Equal(new[] { 5 }.Concat(Enumerable.Range(50, 10)).Select(rank => $"Song {rank}"));
@@ -186,7 +189,7 @@ public class InsightsSeeAllViewModelTests
         return met.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private static InsightsViewModel CreateViewModel(FakeStatistics statistics, SettingsService? settings = null)
+    private InsightsViewModel CreateViewModel(FakeStatistics statistics, SettingsService? settings = null)
     {
         if (settings is null)
         {
@@ -197,7 +200,7 @@ public class InsightsSeeAllViewModelTests
         return new InsightsViewModel(statistics.Service, Substitute.For<ILibraryReader>(),
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
             Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
-            NullLogger<InsightsViewModel>.Instance);
+            NullLogger<InsightsViewModel>.Instance, _time);
     }
 
     private sealed record SongRequest(DateTime? Start, SortMetric Metric, int Offset, int Limit, string? SearchTerm);
