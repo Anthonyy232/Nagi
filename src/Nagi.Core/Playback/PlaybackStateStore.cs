@@ -24,7 +24,7 @@ public sealed class PlaybackStateStore(IPathConfiguration pathConfig, ILogger<Pl
             Clear();
             return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Error reading playback state.");
             return null;
@@ -53,7 +53,7 @@ public sealed class PlaybackStateStore(IPathConfiguration pathConfig, ILogger<Pl
         {
             File.Delete(pathConfig.PlaybackStateFilePath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Error clearing playback state file.");
         }
