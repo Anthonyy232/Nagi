@@ -53,7 +53,6 @@ public class NavigationService : INavigationService
 
     public void NavigateTo(INavigationParameter parameter)
     {
-        ArgumentNullException.ThrowIfNull(parameter);
         var pageType = AppDestinations.GetDetailPage(parameter);
 
         if (_frame is null)
