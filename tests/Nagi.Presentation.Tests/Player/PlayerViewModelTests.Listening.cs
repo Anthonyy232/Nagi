@@ -25,14 +25,19 @@ public partial class PlayerViewModelTests
             _playback.UpcomingQueue.Returns(upcoming);
             _playback.TrackChanged += Raise.Event<Action>();
 
-            _viewModel.SidebarQueue.Select(entry => entry.Id).Should().Equal(upcoming);
-            _viewModel.SidebarQueue.Select(entry => entry.Position).Should().Equal(Enumerable.Range(1, ids.Length));
+            _viewModel.Queue.Select(entry => entry.Id).Should().Equal(upcoming);
+            _viewModel.Queue.Select(entry => entry.Position).Should().Equal(Enumerable.Range(1, ids.Length));
         }
 
         var shuffled = ids.Reverse().ToArray();
         _playback.UpcomingQueue.Returns(shuffled);
         _playback.ShuffleModeChanged += Raise.Event<Action>();
-        _viewModel.SidebarQueue.Select(entry => entry.Id).Should().Equal(shuffled);
+        _viewModel.Queue.Select(entry => entry.Id).Should().Equal(shuffled);
+
+        var withoutWrapping = shuffled.Take(2).ToArray();
+        _playback.UpcomingQueue.Returns(withoutWrapping);
+        _playback.RepeatModeChanged += Raise.Event<Action>();
+        _viewModel.Queue.Select(entry => entry.Id).Should().Equal(withoutWrapping);
     }
 
     [Fact]

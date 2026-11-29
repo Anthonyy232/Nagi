@@ -37,19 +37,19 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
 
     private void QueueListView_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
-        if (!e.Items.OfType<QueueEntry>().All(ViewModel.SidebarQueue.CanMove))
+        if (!e.Items.OfType<QueueEntry>().All(ViewModel.Queue.CanMove))
         {
             e.Cancel = true;
             return;
         }
-        _queueDragVersion = ViewModel.SidebarQueue.Version;
+        _queueDragVersion = ViewModel.Queue.Version;
         e.Data.RequestedOperation = DataPackageOperation.Move;
     }
 
     private void QueueListView_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs e)
     {
         if (e.DropResult == DataPackageOperation.Move && e.Items is [QueueEntry entry, ..])
-            ViewModel.SidebarQueue.CompleteReorder(entry, _queueDragVersion);
+            ViewModel.Queue.CompleteReorder(entry, _queueDragVersion);
     }
 
     private void QueueEntry_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) =>

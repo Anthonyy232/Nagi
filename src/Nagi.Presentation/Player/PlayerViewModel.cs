@@ -42,8 +42,7 @@ public partial class PlayerViewModel : ObservableObject
     // close to the service's is an echo, not a seek.
     private const double SeekThresholdSeconds = 0.5;
 
-    private CancellationTokenSource? _queueDisplayCts;
-    private int _queuePreviewCount;
+    private int _compactQueueViews;
 
     // A song that opens normally starts within about a quarter of a second, so waiting longer keeps the indicator
     // from flashing on every change of song.
@@ -71,7 +70,7 @@ public partial class PlayerViewModel : ObservableObject
 
         SongTitle = Strings.Status_NoTrackPlaying;
         ArtistName = string.Empty;
-        SidebarQueue = new PlaybackQueueCollection(_playbackService, _logger);
+        Queue = new PlaybackQueueCollection(_playbackService, _logger);
         History = new RecentHistoryViewModel(_libraryReader, _listening, _dispatcherService, _logger);
         CurrentTimeText = "0:00";
         TotalDurationText = "0:00";
@@ -133,7 +132,6 @@ public partial class PlayerViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VolumeIcon))]
     public partial double CurrentVolume { get; set; }
-    public ObservableRangeCollection<Song> CurrentQueue { get; } = new();
     [ObservableProperty] public partial double CurrentPosition { get; set; }
     [ObservableProperty] public partial string CurrentTimeText { get; set; }
     [ObservableProperty] public partial bool IsUserDraggingSlider { get; set; }
@@ -142,13 +140,26 @@ public partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial bool IsQueuePanelOpen { get; set; }
     [ObservableProperty] public partial QueueDisplaySettings QueueDisplaySettings { get; set; } = new();
 
-    public PlaybackQueueCollection SidebarQueue { get; }
+    /// <summary>The songs up next, as the side panel, the mini player and the tray popup show them.</summary>
+    public PlaybackQueueCollection Queue { get; }
 
     partial void OnIsQueuePanelOpenChanged(bool value) => UpdateActivePane();
 
+    /// <summary>
+    ///     Tells the queue a mini player or tray popup started or stopped showing it, so it loads only while some view
+    ///     shows it. Each call that shows it must be matched by one that hides it.
+    /// </summary>
+    public void SetCompactQueueShown(bool shown)
+    {
+        _compactQueueViews += shown ? 1 : -1;
+        Queue.SetActive(IsQueueShown);
+    }
+
+    private bool IsQueueShown => IsQueuePanelOpen && !IsHistoryVisible || _compactQueueViews > 0;
+
     private void UpdateActivePane()
     {
-        SidebarQueue.SetActive(IsQueuePanelOpen && !IsHistoryVisible);
+        Queue.SetActive(IsQueueShown);
         History.SetActive(IsQueuePanelOpen && IsHistoryVisible);
     }
 
@@ -249,10 +260,7 @@ public partial class PlayerViewModel : ObservableObject
         _windowService.UIStateChanged -= OnWindowStateChanged;
 
         QueueDisplaySettings.PropertyChanged -= OnQueueDisplaySettingChanged;
-        SidebarQueue.Dispose();
-        _queueDisplayCts?.Cancel();
-        _queueDisplayCts?.Dispose();
-        _queueDisplayCts = null;
+        Queue.Dispose();
         _openingIndicator.Dispose();
     }
 
@@ -331,28 +339,6 @@ public partial class PlayerViewModel : ObservableObject
     {
         if (!collection.Select(button => button.Id).SequenceEqual(newItems.Select(button => button.Id)))
             collection.ReplaceRange(newItems);
-    }
-
-    /// <summary>
-    ///     Keeps <see cref="CurrentQueue" /> filled with the upcoming songs until the returned handle is disposed.
-    ///     Each view showing the queue holds its own handle, so one view closing its queue doesn't empty another's.
-    /// </summary>
-    public IDisposable PreviewQueue()
-    {
-        if (_queuePreviewCount++ == 0) UpdateCurrentQueueDisplay();
-        return new QueuePreview(this);
-    }
-
-    private sealed class QueuePreview(PlayerViewModel owner) : IDisposable
-    {
-        private bool _isDisposed;
-
-        public void Dispose()
-        {
-            if (_isDisposed) return;
-            _isDisposed = true;
-            if (--owner._queuePreviewCount == 0) owner.UpdateCurrentQueueDisplay();
-        }
     }
 
     /// <returns>Whether the navigation pane was open last time, or <c>null</c> when its state isn't remembered.</returns>
@@ -515,58 +501,6 @@ public partial class PlayerViewModel : ObservableObject
         }
     }
 
-    private void UpdateCurrentQueueDisplay()
-    {
-        ClearQueueCommand.NotifyCanExecuteChanged();
-        StopAtQueueEndCommand.NotifyCanExecuteChanged();
-
-        _queueDisplayCts?.Cancel();
-        _queueDisplayCts?.Dispose();
-        _queueDisplayCts = null;
-        if (_queuePreviewCount == 0) return;
-
-        _queueDisplayCts = new CancellationTokenSource();
-        var token = _queueDisplayCts.Token;
-
-        _ = UpdateCurrentQueueDisplayAsync(token);
-    }
-
-    private async Task UpdateCurrentQueueDisplayAsync(CancellationToken token)
-    {
-        try
-        {
-            const int displayWindowSize = 100;
-            var idsToShow = _playbackService.UpcomingQueue.Take(displayWindowSize).ToArray();
-            if (idsToShow.Length == 0)
-            {
-                CurrentQueue.Clear();
-                return;
-            }
-
-            var fetchedSongs = await _playbackService.GetQueueSongsAsync(idsToShow, token);
-
-            if (token.IsCancellationRequested) return;
-
-            var newDisplayQueue = idsToShow
-                .Select(id => fetchedSongs.GetValueOrDefault(id))
-                .OfType<Song>()
-                .ToList();
-
-            if (!CurrentQueue.SequenceEqual(newDisplayQueue))
-            {
-                CurrentQueue.ReplaceRange(newDisplayQueue);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer queue update superseded this one.
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to update queue display");
-        }
-    }
-
     /// <summary>Queues dropped files and folders in file name order.</summary>
     public async Task AddFilesToQueueAsync(IEnumerable<string> paths)
     {
@@ -630,7 +564,6 @@ public partial class PlayerViewModel : ObservableObject
             CurrentRepeatMode = _playbackService.CurrentRepeatMode;
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
             CurrentPosition = _playbackService.CurrentPosition.TotalSeconds;
-            UpdateCurrentQueueDisplay();
         });
     }
 
@@ -672,8 +605,7 @@ public partial class PlayerViewModel : ObservableObject
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
             _lastReportedPosition = _playbackService.CurrentPosition.TotalSeconds;
             CurrentPosition = _lastReportedPosition;
-            UpdateCurrentQueueDisplay();
-            SidebarQueue.Refresh();
+            Queue.Refresh();
         });
     }
 
@@ -693,8 +625,7 @@ public partial class PlayerViewModel : ObservableObject
             IsShuffleEnabled = _playbackService.IsShuffleEnabled;
             OnPropertyChanged(nameof(ShuffleButtonToolTip));
             UpdateButtonState(PlayerButtonIds.Shuffle, AppIcon.Shuffle, ShuffleButtonToolTip, IsShuffleEnabled);
-            UpdateCurrentQueueDisplay();
-            SidebarQueue.Refresh();
+            Queue.Refresh();
         });
     }
 
@@ -703,7 +634,7 @@ public partial class PlayerViewModel : ObservableObject
         RunOnUIThread(() =>
         {
             CurrentRepeatMode = _playbackService.CurrentRepeatMode;
-            UpdateCurrentQueueDisplay();
+            Queue.Refresh();
         });
     }
 
@@ -711,8 +642,9 @@ public partial class PlayerViewModel : ObservableObject
     {
         RunOnUIThread(() =>
         {
-            UpdateCurrentQueueDisplay();
-            SidebarQueue.Refresh();
+            ClearQueueCommand.NotifyCanExecuteChanged();
+            StopAtQueueEndCommand.NotifyCanExecuteChanged();
+            Queue.Refresh();
         });
     }
 
@@ -721,12 +653,7 @@ public partial class PlayerViewModel : ObservableObject
         if (!change.AffectsSongs && !change.AffectsListenHistory) return;
         RunOnUIThread(() =>
         {
-            if (change.AffectsSongs)
-            {
-                UpdateCurrentQueueDisplay();
-                SidebarQueue.Refresh(reloadMetadata: true);
-            }
-
+            if (change.AffectsSongs) Queue.Refresh(reloadMetadata: true);
             if (IsQueuePanelOpen && IsHistoryVisible) _ = History.SearchAsync();
         });
     }
@@ -763,13 +690,13 @@ public partial class PlayerViewModel : ObservableObject
     partial void OnQueueDisplaySettingsChanged(QueueDisplaySettings value)
     {
         value.PropertyChanged += OnQueueDisplaySettingChanged;
-        SidebarQueue.SetShowTotalDuration(value.ShowTotalDuration);
+        Queue.SetShowTotalDuration(value.ShowTotalDuration);
     }
 
     private void OnQueueDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(QueueDisplaySettings.ShowTotalDuration))
-            SidebarQueue.SetShowTotalDuration(QueueDisplaySettings.ShowTotalDuration);
+            Queue.SetShowTotalDuration(QueueDisplaySettings.ShowTotalDuration);
         _settingsService.Set(AppSettings.QueueDisplay, QueueDisplaySettings);
     }
 }

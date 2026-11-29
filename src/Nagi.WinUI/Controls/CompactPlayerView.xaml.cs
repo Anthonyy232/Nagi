@@ -20,7 +20,7 @@ public sealed partial class CompactPlayerView : UserControl
     public static readonly DependencyProperty HeaderTrailingContentProperty = DependencyProperty.Register(
         nameof(HeaderTrailingContent), typeof(object), typeof(CompactPlayerView), new PropertyMetadata(null));
 
-    private IDisposable? _queuePreview;
+    private bool _isQueueShown;
     private bool _isOnImage;
 
     public CompactPlayerView()
@@ -69,15 +69,21 @@ public sealed partial class CompactPlayerView : UserControl
 
     public void ShowPlayer()
     {
-        _queuePreview?.Dispose();
-        _queuePreview = null;
+        SetQueueShown(false);
         GoToView("PlayerView");
     }
 
     private void ShowQueue()
     {
-        _queuePreview ??= ViewModel?.PreviewQueue();
+        SetQueueShown(true);
         GoToView("QueueView");
+    }
+
+    private void SetQueueShown(bool shown)
+    {
+        if (_isQueueShown == shown) return;
+        _isQueueShown = shown;
+        ViewModel!.SetCompactQueueShown(shown);
     }
 
     private void GoToView(string state)

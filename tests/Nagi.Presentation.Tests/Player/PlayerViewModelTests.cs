@@ -95,8 +95,9 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.DidNotReceive().SetVolumeAsync(Arg.Any<double>());
     }
 
+    // The side panel, the mini player and the tray popup each show and hide the queue on their own.
     [Fact]
-    public async Task HiddenQueuePreview_DefersFetchUntilOpenedAndRefreshesOnReopen()
+    public async Task Queue_LoadsOnlyWhileSomeViewShowsIt()
     {
         var first = new Song { Title = "First" };
         var next = new Song { Title = "Next" };
@@ -107,16 +108,26 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.TrackChanged += Raise.Event<Action>();
         await _playback.DidNotReceive().GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
 
-        var preview = _viewModel.PreviewQueue();
-        _viewModel.CurrentQueue.Should().ContainSingle().Which.Should().BeSameAs(first);
-        preview.Dispose();
+        _viewModel.SetCompactQueueShown(true);
+        _viewModel.SetCompactQueueShown(true);
+        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(first);
+
+        _viewModel.SetCompactQueueShown(false);
+        _playback.UpcomingQueue.Returns(new[] { next.Id });
+        _playback.QueueChanged += Raise.Event<Action>();
+        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(next);
+
+        _viewModel.IsQueuePanelOpen = true;
+        _viewModel.SetCompactQueueShown(false);
+        _playback.UpcomingQueue.Returns(new[] { first.Id });
+        _playback.QueueChanged += Raise.Event<Action>();
+        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(first);
+
+        _viewModel.IsQueuePanelOpen = false;
         _playback.ClearReceivedCalls();
         _playback.UpcomingQueue.Returns(new[] { next.Id });
         _playback.QueueChanged += Raise.Event<Action>();
         await _playback.DidNotReceive().GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
-
-        using var reopened = _viewModel.PreviewQueue();
-        _viewModel.CurrentQueue.Should().ContainSingle().Which.Should().BeSameAs(next);
     }
 
     [Fact]
@@ -126,7 +137,7 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, Song> { [first.Id] = first });
         _playback.UpcomingQueue.Returns(new[] { first.Id });
-        using var preview = _viewModel.PreviewQueue();
+        _viewModel.SetCompactQueueShown(true);
         _playback.ClearReceivedCalls();
 
         _library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(_library.Notifier, new LibraryChange(LibraryChangeKind.FavoritesChanged));
@@ -134,43 +145,6 @@ public partial class PlayerViewModelTests : IDisposable
 
         _library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(_library.Notifier, new LibraryChange(LibraryChangeKind.SongsChanged));
         await _playback.Received().GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
-    }
-
-    // The mini player and the tray popup each show the queue on their own.
-    [Fact]
-    public void QueuePreview_ClosedInOneView_KeepsFollowingTheQueueForAnother()
-    {
-        var first = new Song { Title = "First" };
-        var next = new Song { Title = "Next" };
-        _playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<Guid, Song> { [first.Id] = first, [next.Id] = next });
-        _playback.UpcomingQueue.Returns(new[] { first.Id });
-        using var miniPlayer = _viewModel.PreviewQueue();
-        var trayPopup = _viewModel.PreviewQueue();
-
-        trayPopup.Dispose();
-        _playback.UpcomingQueue.Returns(new[] { next.Id });
-        _playback.QueueChanged += Raise.Event<Action>();
-
-        _viewModel.CurrentQueue.Should().ContainSingle().Which.Should().BeSameAs(next);
-    }
-
-    [Fact]
-    public void QueuePreview_ShowsAtMostAHundredUpcomingSongsAndFollowsRepeatChanges()
-    {
-        var songs = Enumerable.Range(0, 150).Select(i => new Song { Title = i.ToString() }).ToArray();
-        var ids = songs.Select(song => song.Id).ToArray();
-        _playback.UpcomingQueue.Returns(ids);
-        _playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(songs.ToDictionary(song => song.Id));
-        using var preview = _viewModel.PreviewQueue();
-        _playback.QueueChanged += Raise.Event<Action>();
-        _viewModel.CurrentQueue.Should().Equal(songs.Take(100));
-
-        _playback.UpcomingQueue.Returns(ids.Skip(140).ToArray());
-        _playback.RepeatModeChanged += Raise.Event<Action>();
-
-        _viewModel.CurrentQueue.Should().Equal(songs.Skip(140));
     }
 
     [Fact]
