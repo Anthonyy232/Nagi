@@ -209,7 +209,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to read the dropped files.");
+            _logger.LogError(ex, "Failed to queue the dropped files.");
         }
         finally
         {
