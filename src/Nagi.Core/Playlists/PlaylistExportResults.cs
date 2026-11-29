@@ -5,7 +5,6 @@ internal record PlaylistImportResult(bool Success, int MatchedSongs, int Unmatch
 public record BatchExportResult(bool Success, int PlaylistsExported, int TotalSongs, string? ErrorMessage = null);
 
 public record BatchImportResult(
-    bool Success,
     int PlaylistsImported,
     int TotalMatchedSongs,
     int TotalUnmatchedSongs,

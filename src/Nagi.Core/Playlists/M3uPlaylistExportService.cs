@@ -259,6 +259,6 @@ public class M3uPlaylistExportService : IPlaylistExportService
             "Batch imported {Count} playlists: {Matched} matched, {Unmatched} unmatched, {Failed} failed",
             importedCount, totalMatched, totalUnmatched, failedCount);
 
-        return new BatchImportResult(importedCount > 0, importedCount, totalMatched, totalUnmatched, failedCount);
+        return new BatchImportResult(importedCount, totalMatched, totalUnmatched, failedCount);
     }
 }
