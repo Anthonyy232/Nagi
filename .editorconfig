@@ -61,3 +61,5 @@ dotnet_diagnostic.CA1822.severity = none
 dotnet_diagnostic.CA1707.severity = none
 # arrays built once per test
 dotnet_diagnostic.CA1861.severity = none
+# test code doesn't pass TestContext's cancellation token
+dotnet_diagnostic.xUnit1051.severity = none
