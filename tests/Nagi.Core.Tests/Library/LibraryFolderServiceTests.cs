@@ -1246,6 +1246,29 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_ReportsFailure()
+    {
+        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        const string filePath = @"C:\Music\song.mp3";
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Folders.Add(folder);
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER FailSongs BEFORE INSERT ON Songs BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
+        }
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+            .Returns(new[] { (filePath, DateTime.UtcNow) });
+        _metadataService.ExtractMetadataAsync(filePath, folder.Path, true)
+            .Returns(new SongFileMetadata { FilePath = filePath, Title = "Song", Artists = ["Artist"] });
+
+        var act = () => _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("disk full");
+    }
+
+    [Fact]
     public async Task RescanFolderForMusicAsync_WithUntrimmedArtistNames_DoesNotThrow()
     {
         var folderId = Guid.NewGuid();

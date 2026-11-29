@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
@@ -103,5 +104,25 @@ public class LibraryResetTests : LibraryTestBase
         _fileSystem.Received(1).CreateDirectory(_pathConfig.ArtistImageCachePath);
         _fileSystem.Received(1).CreateDirectory(_pathConfig.LrcCachePath);
         _fileSystem.Received(1).CreateDirectory(_pathConfig.PlaylistImageCachePath);
+    }
+
+    [Fact]
+    public async Task ClearAllLibraryDataAsync_WhenATableCannotBeCleared_RollsBackAndThrows()
+    {
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.Add(new Song { FilePath = @"C:\Music\song.mp3", Folder = new Folder { Name = "Music", Path = @"C:\Music" } });
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER KeepSongs BEFORE DELETE ON Songs BEGIN SELECT RAISE(ABORT, 'locked'); END;");
+        }
+
+        var reset = () => _library.Reset.ClearAllLibraryDataAsync();
+
+        await reset.Should().ThrowAsync<SqliteException>();
+        await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
+        (await assertContext.Folders.CountAsync()).Should().Be(1);
+        (await assertContext.Songs.CountAsync()).Should().Be(1);
+        _fileSystem.DidNotReceive().DeleteDirectory(Arg.Any<string>(), Arg.Any<bool>());
     }
 }

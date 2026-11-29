@@ -81,10 +81,9 @@ public sealed class LibraryReset : ILibraryReset
                 await transaction.CommitAsync().ConfigureAwait(false);
                 _logger.LogInformation("Successfully deleted all data from the database.");
             }
-            catch (Exception ex)
+            catch
             {
                 await transaction.RollbackAsync().ConfigureAwait(false);
-                _logger.LogError(ex, "Database reset failed and was rolled back.");
                 throw;
             }
         }
