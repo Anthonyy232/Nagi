@@ -30,7 +30,7 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
         IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         ILogger<PlaylistSongListViewModel> logger)
         : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, [SongSortOrder.PlaylistOrder, .. CommonSortOrders], null)

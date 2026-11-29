@@ -30,7 +30,7 @@ public abstract class DetailSongListViewModelBase<TParameter> : SongListViewMode
     protected DetailSongListViewModelBase(ILibraryReader libraryReader, IListeningService listening,
         ILibraryNotifier libraryNotifier, IPlaylistService playlistService, IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService, IDispatcherService dispatcherService,
-        ISettingsService settingsService, IUIService uiService, ILogger logger,
+        SettingsService settingsService, IUIService uiService, ILogger logger,
         IReadOnlyList<SongSortOrder> sortOrders, Setting<SongSortOrder>? sortOrderSetting)
         : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService,
             dispatcherService, settingsService, uiService, logger, sortOrders, sortOrderSetting)

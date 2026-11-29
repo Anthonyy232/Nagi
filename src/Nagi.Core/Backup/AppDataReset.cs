@@ -11,7 +11,7 @@ namespace Nagi.Core.Backup;
 public sealed class AppDataReset : IAppDataReset
 {
     private readonly IMusicPlaybackService _playback;
-    private readonly ISettingsService _settings;
+    private readonly SettingsService _settings;
     private readonly IScrobblingAccounts _accounts;
     private readonly IAutoLaunchService _autoLaunch;
     private readonly ILibraryReset _libraryReset;
@@ -20,7 +20,7 @@ public sealed class AppDataReset : IAppDataReset
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<AppDataReset> _logger;
 
-    public AppDataReset(IMusicPlaybackService playback, ISettingsService settings, IScrobblingAccounts accounts,
+    public AppDataReset(IMusicPlaybackService playback, SettingsService settings, IScrobblingAccounts accounts,
         IAutoLaunchService autoLaunch, ILibraryReset libraryReset, ISettingsStore settingsStore, IPathConfiguration paths,
         IFileSystemService fileSystem, ILogger<AppDataReset> logger)
     {

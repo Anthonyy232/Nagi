@@ -38,7 +38,7 @@ public static class CoreServiceRegistration
             options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = pathConfig.DatabasePath }.ToString());
         });
 
-        services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<SettingsService>();
         services.AddSettings(typeof(CoreSettings));
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ILibraryReader, LibraryReader>();

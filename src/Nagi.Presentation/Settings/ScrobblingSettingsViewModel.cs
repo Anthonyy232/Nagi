@@ -21,7 +21,7 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     private int _listenBrainzConnectionVersion;
 
     public ScrobblingSettingsViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         IListenBrainzScrobblerService listenBrainzScrobblerService,
         IScrobblingAccounts accounts,

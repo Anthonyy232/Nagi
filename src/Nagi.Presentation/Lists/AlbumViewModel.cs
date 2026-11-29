@@ -43,7 +43,7 @@ public partial class AlbumViewModel : PagedListViewModelBase<Album>, ICollection
     public AlbumViewModel(ILibraryReader libraryReader, ILibraryNotifier libraryNotifier, IArtworkService artwork,
         IMusicPlaybackService musicPlaybackService,
         IMusicNavigationService musicNavigationService,
-        ISettingsService settingsService, IDispatcherService dispatcherService, IUIService uiService, ILogger<AlbumViewModel> logger)
+        SettingsService settingsService, IDispatcherService dispatcherService, IUIService uiService, ILogger<AlbumViewModel> logger)
         : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
     {
         _artwork = artwork;

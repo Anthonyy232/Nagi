@@ -151,7 +151,7 @@ public class DiscordPresenceServiceTests
             .ReturnsForAnyArgs(onlineMetadata ? ServiceResult<string>.FromSuccess(url) : null);
         var album = new Album { Title = "Album" };
         using var service = new DiscordPresenceService(Substitute.For<IConfiguration>(),
-            NullLogger<DiscordPresenceService>.Instance, _playback, _albumCovers, Substitute.For<ISettingsService>(),
+            NullLogger<DiscordPresenceService>.Instance, _playback, _albumCovers, _settings,
             Substitute.For<Func<string, DiscordIpcClient>>());
 
         var first = await service.FindCoverUrlAsync(new Song { Title = "One", Album = album, MusicBrainzReleaseId = "release" });

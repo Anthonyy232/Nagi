@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
@@ -8,6 +7,7 @@ using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
+using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
@@ -16,7 +16,7 @@ namespace Nagi.Core.Tests.Backup;
 public class BackupRestoreServiceTests : IDisposable
 {
     private readonly IPathConfiguration _pathConfig;
-    private readonly ISettingsService _settings = Substitute.For<ISettingsService>();
+    private readonly SettingsService _settings = TestSettings.Create();
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
     private readonly ILibraryReset _libraryReset = Substitute.For<ILibraryReset>();
     private readonly IDispatcherService _dispatcher = Substitute.For<IDispatcherService>();
@@ -144,10 +144,12 @@ public class BackupRestoreServiceTests : IDisposable
         var destinationDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
         var paths = new List<string>();
+        var snapshots = new List<string>();
 
         for (var i = 0; i < 4; i++)
         {
-            _settings.ExportAsync().Returns($"version {i}");
+            _settings.Set(CoreSettings.FadeInDurationMs, i);
+            snapshots.Add(_settings.Export());
             var result = await _service.CreateBackupAsync(destinationDir);
             result.Success.Should().BeTrue();
             paths.Add(result.BackupFilePath!);
@@ -158,7 +160,7 @@ public class BackupRestoreServiceTests : IDisposable
         {
             using var archive = ZipFile.OpenRead(paths[i]);
             using var reader = new StreamReader(archive.GetEntry("settings.json")!.Open());
-            (await reader.ReadToEndAsync()).Should().Be($"version {i}");
+            (await reader.ReadToEndAsync()).Should().Be(snapshots[i]);
         }
         Directory.GetFiles(destinationDir, "*.tmp").Should().BeEmpty();
     }
@@ -422,26 +424,26 @@ public class BackupRestoreServiceTests : IDisposable
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
         await File.WriteAllTextAsync(Path.Combine(sourceDir, "settings.json"), "legacy settings");
-        _settings.ExportAsync().Returns("snapshot");
+        _settings.Set(CoreSettings.Volume, 0.5);
 
         var result = await _service.CreateBackupAsync(destDir);
 
         using var archive = ZipFile.OpenRead(result.BackupFilePath!);
         using var reader = new StreamReader(archive.GetEntry("settings.json")!.Open());
-        (await reader.ReadToEndAsync()).Should().Be("snapshot");
+        (await reader.ReadToEndAsync()).Should().Be(_settings.Export());
     }
 
     [Fact]
     public async Task RestoreFromBackupAsync_ImportsSettingsInsteadOfCopyingTheSnapshot()
     {
-        var zipPath = CreateDatabaseBackup("Backup track", ("settings.json", "snapshot"));
+        var zipPath = CreateDatabaseBackup("Backup track", ("settings.json", SnapshotWithVolume(0.5)));
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(destDir);
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeTrue();
-        await _settings.Received(1).ImportAsync("snapshot");
+        _settings.Get(CoreSettings.Volume).Should().Be(0.5);
         File.Exists(Path.Combine(destDir, "settings.json")).Should().BeFalse();
     }
 
@@ -451,7 +453,6 @@ public class BackupRestoreServiceTests : IDisposable
         var zipPath = CreateDatabaseBackup("Backup track", ("settings.json", "{\"Volume\":0.5}"));
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(destDir);
-        _settings.ImportAsync(Arg.Any<string>()).Returns(Task.FromException(new JsonException("old format")));
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
@@ -462,13 +463,20 @@ public class BackupRestoreServiceTests : IDisposable
     [Fact]
     public async Task RestoreFromBackupAsync_WhenFilesFailToRestore_LeavesSettingsUntouched()
     {
-        var zipPath = CreateTempZip(("nagi.db", "not a database"), ("settings.json", "snapshot"));
+        var zipPath = CreateTempZip(("nagi.db", "not a database"), ("settings.json", SnapshotWithVolume(0.5)));
         _pathConfig.AppDataRoot.Returns(CreateTempDir());
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeFalse();
-        await _settings.DidNotReceiveWithAnyArgs().ImportAsync(default!);
+        _settings.Get(CoreSettings.Volume).Should().Be(CoreSettings.Volume.Default);
+    }
+
+    private static string SnapshotWithVolume(double volume)
+    {
+        var settings = TestSettings.Create();
+        settings.Set(CoreSettings.Volume, volume);
+        return settings.Export();
     }
 
     private string CreateTempDir()

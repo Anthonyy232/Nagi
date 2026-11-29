@@ -252,7 +252,7 @@ public class PagedListViewModelTests
         return new TestViewModel(settings, load);
     }
 
-    private sealed class TestViewModel(ISettingsService settings,
+    private sealed class TestViewModel(SettingsService settings,
         Func<int, int, CancellationToken, Task<PagedResult<int>>> load,
         IDispatcherService? dispatcher = null)
         : PagedListViewModelBase<int>(Substitute.For<ILibraryReader>(), Substitute.For<ILibraryNotifier>(), settings,

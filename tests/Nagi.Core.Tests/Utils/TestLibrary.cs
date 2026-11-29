@@ -28,7 +28,7 @@ public sealed class TestLibrary : IDisposable
         IAlbumCoverService albumCoverService,
         IHttpClientFactory httpClientFactory,
         IPathConfiguration pathConfig,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IReplayGainService replayGainService,
         IImageProcessor imageProcessor,
         ProviderPipelineProvider pipelines,

@@ -34,7 +34,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
     private readonly HttpClient _httpClient;
     private readonly ProviderPipelineProvider _pipelines;
     private readonly ILogger<ListenBrainzScrobblerService> _logger;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IScrobblingAccounts _accounts;
     private readonly IAppInfoService _appInfoService;
 
@@ -42,7 +42,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         IHttpClientFactory httpClientFactory,
         ProviderPipelineProvider pipelines,
         IDbContextFactory<MusicDbContext> contextFactory,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IScrobblingAccounts accounts,
         IAppInfoService appInfoService,
         ILogger<ListenBrainzScrobblerService> logger)

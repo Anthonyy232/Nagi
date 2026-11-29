@@ -20,14 +20,14 @@ public class LastFmScrobblerService : IListenSubmitter
     private readonly LastFmSignedClient _client;
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly ILogger<LastFmScrobblerService> _logger;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IScrobblingAccounts _accounts;
 
     public LastFmScrobblerService(
         IHttpClientFactory httpClientFactory,
         ProviderPipelineProvider pipelines,
         IApiKeyService apiKeyService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IScrobblingAccounts accounts,
         IDbContextFactory<MusicDbContext> contextFactory,
         ILogger<LastFmScrobblerService> logger)

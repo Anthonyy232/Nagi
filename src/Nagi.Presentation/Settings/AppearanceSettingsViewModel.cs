@@ -33,7 +33,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     private double? _pendingPlayerTintIntensity;
 
     public AppearanceSettingsViewModel(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IUIService uiService,
         IAppInfoService appInfoService,
         IApplicationLifecycle applicationLifecycle,

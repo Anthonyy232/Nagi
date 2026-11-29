@@ -41,7 +41,7 @@ public sealed partial class SortOrderSelection<TSort> : ObservableObject, ISortO
     }
 
     /// <summary>Starts from the order saved in <paramref name="setting" /> and saves each choice there.</summary>
-    public SortOrderSelection(IReadOnlyList<TSort> options, Setting<TSort> setting, ISettingsService settings,
+    public SortOrderSelection(IReadOnlyList<TSort> options, Setting<TSort> setting, SettingsService settings,
         Func<Task> apply, ILogger logger)
         : this(options, settings.Get(setting), order =>
         {

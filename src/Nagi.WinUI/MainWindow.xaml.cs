@@ -23,7 +23,7 @@ public sealed partial class MainWindow : Window
 
     public static readonly string AppIconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets/AppLogo.ico");
 
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ILogger<MainWindow> _logger;
     private SizeInt32 _lastWindowSize;
     private PointInt32 _lastWindowPosition;
@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     private FrameworkElement? _rootElement;
     private OverlappedPresenter? _windowedPresenter;
 
-    public MainWindow(ISettingsService settingsService, ILogger<MainWindow> logger)
+    public MainWindow(SettingsService settingsService, ILogger<MainWindow> logger)
     {
         _settingsService = settingsService;
         _logger = logger;

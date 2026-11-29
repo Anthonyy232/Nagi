@@ -4,7 +4,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Settings;
 
-public sealed class SettingsService : ISettingsService
+public sealed class SettingsService
 {
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
@@ -18,6 +18,9 @@ public sealed class SettingsService : ISettingsService
         _logger = logger;
     }
 
+    /// <summary>
+    ///     Raised on the thread that changed the setting, only when its effective value changed.
+    /// </summary>
     public event Action<Setting>? SettingChanged;
 
     public T Get<T>(Setting<T> setting)
@@ -42,6 +45,9 @@ public sealed class SettingsService : ISettingsService
         if (!Equals(previous, stored)) SettingChanged?.Invoke(setting);
     }
 
+    /// <summary>
+    ///     Returns every setting to its default. <see cref="Backup.IAppDataReset" /> resets the rest of the app.
+    /// </summary>
     public void ResetToDefaults()
     {
         var previous = _settings.Select(setting => (Setting: setting, Value: StoredFormOf(setting))).ToList();
@@ -52,17 +58,26 @@ public sealed class SettingsService : ISettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
-    public Task<string> ExportAsync()
+    /// <summary>
+    ///     Captures every stored setting, for a backup. Account credentials live in the operating system's
+    ///     credential store and are not included.
+    /// </summary>
+    public string Export()
     {
         var snapshot = new Dictionary<string, StoredSetting>();
         // The Last.fm auth token is only valid during one sign-in.
         foreach (var setting in _settings.Where(setting => setting != CoreSettings.LastFmAuthToken))
             if (_store.Values.TryGetValue(setting.Key, out var value))
                 snapshot[setting.Key] = new StoredSetting(value.GetType().Name, JsonSerializer.SerializeToElement(value));
-        return Task.FromResult(JsonSerializer.Serialize(snapshot));
+        return JsonSerializer.Serialize(snapshot);
     }
 
-    public Task ImportAsync(string snapshot)
+    /// <summary>
+    ///     Replaces every stored setting with a snapshot from <see cref="Export" />, without raising
+    ///     <see cref="SettingChanged" />: it takes full effect after a restart. Throws
+    ///     <see cref="JsonException" /> without changing anything if the snapshot isn't valid.
+    /// </summary>
+    public void Import(string snapshot)
     {
         Dictionary<string, object> values;
         try
@@ -79,7 +94,6 @@ public sealed class SettingsService : ISettingsService
         _store.Values.Clear();
         foreach (var (key, value) in values) _store.Values[key] = value;
         _logger.LogInformation("Imported {Count} settings.", values.Count);
-        return Task.CompletedTask;
     }
 
     private object? StoredFormOf(Setting setting)

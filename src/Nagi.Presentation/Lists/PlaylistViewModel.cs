@@ -97,7 +97,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
 
     public PlaylistViewModel(ILibraryNotifier libraryNotifier, IPlaylistService playlistService,
         ISmartPlaylistService smartPlaylistService, IMusicPlaybackService musicPlaybackService,
-        IMusicNavigationService navigationService, IUIService uiService, ISettingsService settingsService,
+        IMusicNavigationService navigationService, IUIService uiService, SettingsService settingsService,
         IDispatcherService dispatcherService, ILogger<PlaylistViewModel> logger)
         : base(libraryNotifier, dispatcherService, logger)
     {

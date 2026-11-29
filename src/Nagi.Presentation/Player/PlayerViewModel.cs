@@ -24,7 +24,7 @@ public partial class PlayerViewModel : ObservableObject
     private readonly IMusicNavigationService _musicNavigationService;
 
     private readonly IMusicPlaybackService _playbackService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly IWindowService _windowService;
     private readonly ILibraryReader _libraryReader;
     private readonly IListeningService _listening;
@@ -51,7 +51,7 @@ public partial class PlayerViewModel : ObservableObject
 
     public PlayerViewModel(IMusicPlaybackService playbackService,
         IMusicNavigationService musicNavigationService,
-        IDispatcherService dispatcherService, ISettingsService settingsService, IWindowService windowService,
+        IDispatcherService dispatcherService, SettingsService settingsService, IWindowService windowService,
         ILibraryReader libraryReader, IListeningService listening, ILibraryNotifier libraryNotifier, ILogger<PlayerViewModel> logger, IUIService uiService,
         TimeProvider? timeProvider = null)
     {

@@ -22,7 +22,7 @@ public sealed class ArtworkService : IArtworkService
     private readonly IImageProcessor _imageProcessor;
     private readonly IArtistMetadataService _artistMetadataService;
     private readonly IAlbumCoverService _albumCoverService;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
     private readonly ProviderClient _imageDownloads;
     private readonly LibraryArtwork _libraryArtwork;
     private readonly LibraryNotifier _notifier;
@@ -39,7 +39,7 @@ public sealed class ArtworkService : IArtworkService
         IImageProcessor imageProcessor,
         IArtistMetadataService artistMetadataService,
         IAlbumCoverService albumCoverService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IHttpClientFactory httpClientFactory,
         ProviderPipelineProvider pipelines,
         LibraryArtwork libraryArtwork,

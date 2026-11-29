@@ -16,11 +16,11 @@ public partial class SupportPromptViewModel : ObservableObject
 {
     public const int LaunchesBeforeAsking = 5;
 
-    private readonly ISettingsService _settings;
+    private readonly SettingsService _settings;
     private readonly IUIService _uiService;
     private readonly Uri _page;
 
-    public SupportPromptViewModel(ISettingsService settings, IUIService uiService, IAppInfoService appInfo)
+    public SupportPromptViewModel(SettingsService settings, IUIService uiService, IAppInfoService appInfo)
     {
         _settings = settings;
         _uiService = uiService;

@@ -148,7 +148,7 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public async Task ExportThenImport_RestoresEveryValueWithItsType_ButNotTheLastFmAuthToken()
+    public void ExportThenImport_RestoresEveryValueWithItsType_ButNotTheLastFmAuthToken()
     {
         var exported = new Dictionary<string, object>
         {
@@ -159,10 +159,10 @@ public class SettingsServiceTests
             ["MusicRepeatMode"] = "RepeatAll",
             ["LastFmAuthToken"] = "temporary"
         };
-        var snapshot = await TestSettings.Create(exported).ExportAsync();
+        var snapshot = TestSettings.Create(exported).Export();
         var restored = new Dictionary<string, object> { ["Stale"] = "removed" };
 
-        await TestSettings.Create(restored).ImportAsync(snapshot);
+        TestSettings.Create(restored).Import(snapshot);
 
         exported.Remove("LastFmAuthToken");
         // Boxed values compare by type too, so 1.0 restored as an int would fail.
@@ -173,11 +173,11 @@ public class SettingsServiceTests
     [InlineData("{\"PlaybackVolume\":0.5}")]
     [InlineData("{\"PlaybackVolume\":{\"Type\":\"Double\",\"Value\":\"loud\"}}")]
     [InlineData("{\"When\":{\"Type\":\"DateTimeOffset\",\"Value\":\"2026-01-01\"}}")]
-    public async Task Import_WithAnInvalidSnapshot_ThrowsAndKeepsCurrentSettings(string snapshot)
+    public void Import_WithAnInvalidSnapshot_ThrowsAndKeepsCurrentSettings(string snapshot)
     {
         var values = new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 };
 
-        await TestSettings.Create(values).Invoking(settings => settings.ImportAsync(snapshot)).Should().ThrowAsync<JsonException>();
+        TestSettings.Create(values).Invoking(settings => settings.Import(snapshot)).Should().Throw<JsonException>();
 
         values.Should().Equal(new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 });
     }

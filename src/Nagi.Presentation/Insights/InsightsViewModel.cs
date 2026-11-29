@@ -97,7 +97,7 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         IMusicNavigationService navigationService,
         IListeningService listening,
         IUIService uiService,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         ILogger<InsightsViewModel> logger,
         TimeProvider? timeProvider = null)
     {

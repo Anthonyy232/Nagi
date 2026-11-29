@@ -9,13 +9,13 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
     private readonly IFileSystemService _fileSystem;
     private readonly IRomanizationPackManager _packManager;
     private readonly IReadOnlyList<IRomanizationProvider> _providers;
-    private readonly ISettingsService _settingsService;
+    private readonly SettingsService _settingsService;
 
     // An installed pack's files don't change without its version changing.
     private readonly ConcurrentDictionary<(string PackId, string Version), object> _rules = new();
 
     public LyricRomanizationService(
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IRomanizationPackManager packManager,
         IEnumerable<IRomanizationProvider> providers,
         IFileSystemService fileSystem)

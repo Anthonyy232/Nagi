@@ -30,7 +30,7 @@ public class LrcService : ILrcService, IDisposable
     public LrcService(
         IFileSystemService fileSystemService,
         IEnumerable<ILyricsProvider> providers,
-        ISettingsService settingsService,
+        SettingsService settingsService,
         IPathConfiguration pathConfig,
         IDbContextFactory<MusicDbContext> contextFactory,
         IMusicServerService musicServers,

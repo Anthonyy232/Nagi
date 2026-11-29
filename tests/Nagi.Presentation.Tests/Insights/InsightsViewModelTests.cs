@@ -182,7 +182,7 @@ public class InsightsViewModelTests
             .Returns(new StatisticsPage<GenreStats>([], 0));
     }
 
-    private InsightsViewModel CreateViewModel(IStatisticsService statistics, ISettingsService? settings = null)
+    private InsightsViewModel CreateViewModel(IStatisticsService statistics, SettingsService? settings = null)
     {
         if (settings is null)
         {
