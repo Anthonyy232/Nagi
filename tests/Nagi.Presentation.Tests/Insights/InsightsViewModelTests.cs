@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Nagi.Core.Model;
+using Nagi.Presentation.Lists;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -9,7 +10,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Insights;
 using Nagi.Presentation.Navigation;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -207,7 +207,7 @@ public class InsightsViewModelTests
         if (settings is null)
         {
             settings = TestSettings.Create();
-            settings.Set(AppSettings.SongsPerPage, 25);
+            settings.Set(ListSettings.SongsPerPage, 25);
         }
 
         return new InsightsViewModel(statistics,

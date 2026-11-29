@@ -43,14 +43,14 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
         if (version != Volatile.Read(ref _lastFmSignInVersion)) return new LastFmSignInStart(null, WasCancelled: true);
         if (authentication is not { } started) return new LastFmSignInStart(null);
 
-        _settingsService.Set(CoreSettings.LastFmAuthToken, started.Token);
+        _settingsService.Set(ScrobblingSettings.LastFmAuthToken, started.Token);
         return new LastFmSignInStart(new Uri(started.AuthUrl));
     }
 
     public async Task<LastFmSignInResult> FinishLastFmSignInAsync()
     {
         var version = Volatile.Read(ref _lastFmSignInVersion);
-        var token = _settingsService.Get(CoreSettings.LastFmAuthToken);
+        var token = _settingsService.Get(ScrobblingSettings.LastFmAuthToken);
         if (string.IsNullOrEmpty(token)) return LastFmSignInResult.NotStarted;
 
         try
@@ -71,14 +71,14 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
     public void CancelLastFmSignIn()
     {
         Interlocked.Increment(ref _lastFmSignInVersion);
-        _settingsService.Set(CoreSettings.LastFmAuthToken, null);
+        _settingsService.Set(ScrobblingSettings.LastFmAuthToken, null);
     }
 
     private bool ConnectLastFm(string username, string sessionKey)
     {
         if (!SaveCredential(ScrobblingAccount.LastFm, LastFmCredentialResource, username, sessionKey)) return false;
-        _settingsService.Set(CoreSettings.LastFmScrobbling, true);
-        _settingsService.Set(CoreSettings.LastFmNowPlaying, true);
+        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, true);
+        _settingsService.Set(ScrobblingSettings.LastFmNowPlaying, true);
         return true;
     }
 
@@ -86,8 +86,8 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
     {
         CancelLastFmSignIn();
         RemoveCredential(ScrobblingAccount.LastFm, LastFmCredentialResource);
-        _settingsService.Set(CoreSettings.LastFmScrobbling, false);
-        _settingsService.Set(CoreSettings.LastFmNowPlaying, false);
+        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, false);
+        _settingsService.Set(ScrobblingSettings.LastFmNowPlaying, false);
         return Task.CompletedTask;
     }
 
@@ -96,17 +96,17 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
         if (!SaveCredential(ScrobblingAccount.ListenBrainz, ListenBrainzTokenResource, ListenBrainzTokenUserName, token))
             return Task.FromResult(false);
         // Sending every listen ever made would flood the account with history it may already have.
-        if (_settingsService.Get(CoreSettings.ListenBrainzEnabledSinceUtc) is null)
-            _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, _timeProvider.GetUtcNow().UtcDateTime);
+        if (_settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) is null)
+            _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, _timeProvider.GetUtcNow().UtcDateTime);
         return Task.FromResult(true);
     }
 
     public Task DisconnectListenBrainzAsync()
     {
         RemoveCredential(ScrobblingAccount.ListenBrainz, ListenBrainzTokenResource);
-        _settingsService.Set(CoreSettings.ListenBrainzScrobbling, false);
-        _settingsService.Set(CoreSettings.ListenBrainzNowPlaying, false);
-        _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, null);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, false);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzNowPlaying, false);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, null);
         return Task.CompletedTask;
     }
 

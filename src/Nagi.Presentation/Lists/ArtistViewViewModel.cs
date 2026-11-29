@@ -13,7 +13,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Lists;
@@ -53,7 +52,7 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
         IDispatcherService dispatcherService,
         IUIService uiService,
         ILogger<ArtistViewViewModel> logger)
-        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, SortOrders, AppSettings.ArtistViewSortOrder)
+        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, SortOrders, ListSettings.ArtistViewSortOrder)
     {
         _artwork = artwork;
         PageTitle = Strings.Generic_DefaultArtistName;

@@ -32,7 +32,7 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
             .Select(line => new LyricLine(line.StartTime, line.Text) { TranslatedText = line.TranslatedText, Words = line.Words })
             .ToList();
 
-        if (!_settingsService.Get(CoreSettings.LyricsRomanization))
+        if (!_settingsService.Get(LyricsSettings.LyricsRomanization))
             return snapshot;
 
         var installedPacks = await _packManager.GetInstalledPacksAsync(cancellationToken).ConfigureAwait(false);

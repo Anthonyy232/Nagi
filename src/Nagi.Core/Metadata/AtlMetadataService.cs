@@ -43,8 +43,8 @@ public partial class AtlMetadataService : IMetadataService
         bool includeMediaAssets = true)
     {
         var metadata = new SongFileMetadata { FilePath = filePath };
-        var splitCharacters = _settingsService.Get(CoreSettings.ArtistSplitCharacters);
-        var genreSplitCharacters = _settingsService.Get(CoreSettings.GenreSplitCharacters);
+        var splitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
+        var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
 
         try
         {

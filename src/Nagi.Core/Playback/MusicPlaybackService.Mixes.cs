@@ -1,5 +1,3 @@
-using Nagi.Core.Settings;
-
 namespace Nagi.Core.Playback;
 
 public partial class MusicPlaybackService
@@ -14,7 +12,7 @@ public partial class MusicPlaybackService
     {
         if (mode == CurrentShuffleMode && wasShuffled == IsShuffleEnabled) return;
         CurrentShuffleMode = mode;
-        if (wasShuffled != IsShuffleEnabled) _settingsService.Set(CoreSettings.IsShuffleEnabled, IsShuffleEnabled);
+        if (wasShuffled != IsShuffleEnabled) _settingsService.Set(PlaybackSettings.IsShuffleEnabled, IsShuffleEnabled);
         ShuffleModeChanged?.Invoke();
     }
 

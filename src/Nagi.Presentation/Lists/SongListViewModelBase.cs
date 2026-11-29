@@ -13,7 +13,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -65,8 +64,8 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
         _playlistService.PlaylistsChanged += OnPlaylistsChanged;
 
-        ChosenColumns = _settingsService.Get(AppSettings.SongListColumns);
-        ShowsColumnHeader = _settingsService.Get(AppSettings.ShowSongListHeader);
+        ChosenColumns = _settingsService.Get(ListSettings.SongListColumns);
+        ShowsColumnHeader = _settingsService.Get(ListSettings.ShowSongListHeader);
         _settingsService.SettingChanged += OnSettingChanged;
     }
 
@@ -139,12 +138,12 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting != AppSettings.SongListColumns && setting != AppSettings.ShowSongListHeader) return;
+        if (setting != ListSettings.SongListColumns && setting != ListSettings.ShowSongListHeader) return;
         _dispatcherService.TryEnqueue(() =>
         {
             if (_isDisposed) return;
-            ChosenColumns = _settingsService.Get(AppSettings.SongListColumns);
-            ShowsColumnHeader = _settingsService.Get(AppSettings.ShowSongListHeader);
+            ChosenColumns = _settingsService.Get(ListSettings.SongListColumns);
+            ShowsColumnHeader = _settingsService.Get(ListSettings.ShowSongListHeader);
         });
     }
 

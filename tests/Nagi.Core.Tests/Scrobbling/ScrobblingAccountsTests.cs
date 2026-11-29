@@ -36,9 +36,9 @@ public class ScrobblingAccountsTests
         await _accounts.DisconnectLastFmAsync();
 
         _credentials.Received(1).RemoveCredential("Nagi/LastFm");
-        _settings.Get(CoreSettings.LastFmScrobbling).Should().BeFalse();
-        _settings.Get(CoreSettings.LastFmNowPlaying).Should().BeFalse();
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmScrobbling).Should().BeFalse();
+        _settings.Get(ScrobblingSettings.LastFmNowPlaying).Should().BeFalse();
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class ScrobblingAccountsTests
 
         (await cancelled).Should().Be(new LastFmSignInStart(null, WasCancelled: true));
         (await _accounts.BeginLastFmSignInAsync()).Should().Be(new LastFmSignInStart(null));
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
     }
 
     [Fact]
@@ -62,14 +62,14 @@ public class ScrobblingAccountsTests
         (await _accounts.ConnectListenBrainzAsync("token")).Should().BeTrue();
         _time.Advance(TimeSpan.FromDays(1));
         (await _accounts.ConnectListenBrainzAsync("new-token")).Should().BeTrue();
-        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().Be(connected);
-        _settings.Set(CoreSettings.ListenBrainzScrobbling, true);
+        _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().Be(connected);
+        _settings.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
 
         await _accounts.DisconnectListenBrainzAsync();
 
         _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
-        _settings.Get(CoreSettings.ListenBrainzScrobbling).Should().BeFalse();
-        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
+        _settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeFalse();
+        _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class ScrobblingAccountsTests
         (await _accounts.FinishLastFmSignInAsync()).Should().Be(LastFmSignInResult.NotSaved);
         (await _accounts.ConnectListenBrainzAsync("token")).Should().BeFalse();
 
-        _settings.Get(CoreSettings.LastFmScrobbling).Should().BeFalse();
-        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmScrobbling).Should().BeFalse();
+        _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
         credentialChanges.Should().Be(0);
     }
 }

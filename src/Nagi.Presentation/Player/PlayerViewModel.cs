@@ -11,7 +11,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Player;
@@ -83,7 +82,7 @@ public partial class PlayerViewModel : ObservableObject
         _windowService.UIStateChanged += OnWindowStateChanged;
         InitializeStateFromService();
         LoadPlayerButtonSettings();
-        QueueDisplaySettings = _settingsService.Get(AppSettings.QueueDisplay);
+        QueueDisplaySettings = _settingsService.Get(PlayerSettings.QueueDisplay);
     }
 
     [ObservableProperty]
@@ -175,7 +174,7 @@ public partial class PlayerViewModel : ObservableObject
     ///     Whether the tray flyout shows the track's cover art behind its controls.
     /// </summary>
     public bool IsTrayCoverArtVisible =>
-        IsArtworkAvailable && _settingsService.Get(AppSettings.ShowCoverArtInTrayFlyout);
+        IsArtworkAvailable && _settingsService.Get(PlayerSettings.ShowCoverArtInTrayFlyout);
 
     public AppIcon PlayPauseIcon => IsPlaying ? AppIcon.Pause : AppIcon.Play;
     public string PlayPauseButtonToolTip => IsOpening ? Strings.Status_Loading
@@ -268,7 +267,7 @@ public partial class PlayerViewModel : ObservableObject
     private void LoadPlayerButtonSettings()
     {
         if (_isCleanedUp) return;
-        var allButtons = _settingsService.Get(AppSettings.PlayerButtons);
+        var allButtons = _settingsService.Get(PlayerSettings.PlayerButtons);
 
         var enabledButtons = allButtons.Where(s => s.IsEnabled).ToList();
 
@@ -344,16 +343,16 @@ public partial class PlayerViewModel : ObservableObject
 
     /// <returns>Whether the navigation pane was open last time, or <c>null</c> when its state isn't remembered.</returns>
     public bool? GetRememberedPaneOpen() =>
-        _settingsService.Get(AppSettings.RememberPaneState) ? _settingsService.Get(AppSettings.LastPaneOpen) : null;
+        _settingsService.Get(NavigationSettings.RememberPaneState) ? _settingsService.Get(NavigationSettings.LastPaneOpen) : null;
 
     /// <returns>The navigation items the user has turned on, in their chosen order.</returns>
     public IReadOnlyList<NavigationItemSetting> GetVisibleNavigationItems() =>
-        _settingsService.Get(AppSettings.NavigationItems).Where(item => item.IsEnabled).ToList();
+        _settingsService.Get(NavigationSettings.NavigationItems).Where(item => item.IsEnabled).ToList();
 
     public void RememberPaneOpen(bool isOpen)
     {
-        if (_settingsService.Get(AppSettings.RememberPaneState))
-            _settingsService.Set(AppSettings.LastPaneOpen, isOpen);
+        if (_settingsService.Get(NavigationSettings.RememberPaneState))
+            _settingsService.Set(NavigationSettings.LastPaneOpen, isOpen);
     }
 
     private bool CanClearQueue() => _playbackService.PlayOrder.Count > 0;
@@ -675,10 +674,10 @@ public partial class PlayerViewModel : ObservableObject
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == AppSettings.PlayerButtons) RunOnUIThread(LoadPlayerButtonSettings);
-        else if (setting == AppSettings.QueueDisplay)
-            RunOnUIThread(() => QueueDisplaySettings = _settingsService.Get(AppSettings.QueueDisplay));
-        else if (setting == AppSettings.ShowCoverArtInTrayFlyout)
+        if (setting == PlayerSettings.PlayerButtons) RunOnUIThread(LoadPlayerButtonSettings);
+        else if (setting == PlayerSettings.QueueDisplay)
+            RunOnUIThread(() => QueueDisplaySettings = _settingsService.Get(PlayerSettings.QueueDisplay));
+        else if (setting == PlayerSettings.ShowCoverArtInTrayFlyout)
             RunOnUIThread(() => OnPropertyChanged(nameof(IsTrayCoverArtVisible)));
     }
 
@@ -695,6 +694,6 @@ public partial class PlayerViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(QueueDisplaySettings.ShowTotalDuration))
             Queue.SetShowTotalDuration(QueueDisplaySettings.ShowTotalDuration);
-        _settingsService.Set(AppSettings.QueueDisplay, QueueDisplaySettings);
+        _settingsService.Set(PlayerSettings.QueueDisplay, QueueDisplaySettings);
     }
 }

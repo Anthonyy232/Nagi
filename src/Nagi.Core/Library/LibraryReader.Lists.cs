@@ -3,7 +3,6 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
 using Nagi.Core.Platform;
-using Nagi.Core.Settings;
 
 namespace Nagi.Core.Library;
 
@@ -173,7 +172,7 @@ public partial class LibraryReader
             : folders;
     }
 
-    private bool IgnoreArticles => _settingsService.Get(CoreSettings.IgnoreLeadingArticlesOnSort);
+    private bool IgnoreArticles => _settingsService.Get(LibrarySettings.IgnoreLeadingArticlesOnSort);
 
     private IOrderedQueryable<Song> SortSongs(IQueryable<Song> query, SongScope scope, SongSortOrder sortOrder) =>
         SongQuery.Sort(query, sortOrder, IgnoreArticles, (scope as SongScope.Playlist)?.PlaylistId);

@@ -3,7 +3,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -16,8 +15,8 @@ public class LibraryResetTests : LibraryTestBase
     public async Task RunWhileQuiet_TakesTheWriteLockOnlyOnceTheMetadataFetchHasStopped()
     {
         // The fetch takes the write lock to store a cover, so taking the write lock first could deadlock with it.
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
         var artist = new Artist { Name = "Pending artist" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {

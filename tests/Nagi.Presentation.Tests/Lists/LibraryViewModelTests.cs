@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
-using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Navigation;
@@ -84,7 +83,7 @@ public class LibraryViewModelTests
                 refreshed.TrySetResult();
         };
         orderedSongs = [moon, apple];
-        settings.Set(CoreSettings.IgnoreLeadingArticlesOnSort, false);
+        settings.Set(LibrarySettings.IgnoreLeadingArticlesOnSort, false);
         await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         viewModel.Songs.Select(song => song.Title).Should().Equal("A Moon", "Apple");

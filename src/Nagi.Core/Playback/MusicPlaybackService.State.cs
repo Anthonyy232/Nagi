@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
@@ -10,7 +9,7 @@ public partial class MusicPlaybackService
 {
     public async Task SavePlaybackStateAsync()
     {
-        if (!_settingsService.Get(CoreSettings.RestorePlaybackState))
+        if (!_settingsService.Get(PlaybackSettings.RestorePlaybackState))
         {
             _playbackStateStore.Clear();
             return;

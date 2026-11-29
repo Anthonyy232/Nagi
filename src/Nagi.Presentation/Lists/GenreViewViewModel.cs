@@ -9,7 +9,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -28,7 +27,7 @@ public partial class GenreViewViewModel : DetailSongListViewModelBase<GenreViewN
         SettingsService settingsService,
         IUIService uiService,
         ILogger<GenreViewViewModel> logger)
-        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, AppSettings.GenreViewSortOrder)
+        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, ListSettings.GenreViewSortOrder)
     {
         PageTitle = Strings.GenreView_DefaultName;
     }

@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Lyrics.Romanization;
 using Nagi.Core.Platform;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -36,7 +35,7 @@ public sealed class LyricRomanizationServiceTests : IDisposable
         var fileSystem = Substitute.For<IFileSystemService>();
         fileSystem.ReadAllTextAsync(Arg.Any<string>()).Returns(call => File.ReadAllTextAsync(call.Arg<string>()));
         var settings = TestSettings.Create();
-        settings.Set(CoreSettings.LyricsRomanization, true);
+        settings.Set(LyricsSettings.LyricsRomanization, true);
         var packManager = Substitute.For<IRomanizationPackManager>();
         packManager.GetInstalledPacksAsync(Arg.Any<CancellationToken>()).Returns([pack]);
         var service = new LyricRomanizationService(settings, packManager, [new DevanagariRomanizationProvider()], fileSystem);
@@ -123,7 +122,7 @@ public sealed class LyricRomanizationServiceTests : IDisposable
         params InstalledRomanizationPack[] additionalInstalledPacks)
     {
         var settings = TestSettings.Create();
-        settings.Set(CoreSettings.LyricsRomanization, isEnabled);
+        settings.Set(LyricsSettings.LyricsRomanization, isEnabled);
 
         var installedPacks = new List<InstalledRomanizationPack>();
         if (installedPack is not null) installedPacks.Add(installedPack);

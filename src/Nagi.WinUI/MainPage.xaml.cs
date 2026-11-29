@@ -19,7 +19,6 @@ using Nagi.Presentation.Insights;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Shell;
 using Nagi.Presentation.Theme;
 using Nagi.WinUI.Controls;
@@ -230,7 +229,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     }
 
     private bool ShouldExpandPlayer =>
-        !_settingsService.Get(AppSettings.PlayerAnimation) || _isPointerOverPlayer || ViewModel.IsQueuePanelOpen ||
+        !_settingsService.Get(PlayerSettings.PlayerAnimation) || _isPointerOverPlayer || ViewModel.IsQueuePanelOpen ||
         ViewModel.CurrentPlayingTrack != null && ViewModel.IsPlaying;
 
     private void UpdatePlayerVisualState(bool useTransitions = true)
@@ -382,7 +381,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     private void SetPlatformSpecificBrush()
     {
         var isAcrylicEnabled = SystemVisualSettings.TransparencyEffectsEnabled;
-        var material = _settingsService.Get(AppSettings.PlayerBackgroundMaterial);
+        var material = _settingsService.Get(ThemeSettings.PlayerBackgroundMaterial);
         var brushKey = !isAcrylicEnabled || material == PlayerBackgroundMaterial.Solid
             ? AppResourceKeys.PlayerBackgroundBrush
             : NativeMethods.IsWindows11OrNewer ? AppResourceKeys.Win11AcrylicBrush : AppResourceKeys.Win10AcrylicBrush;
@@ -391,11 +390,11 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == AppSettings.PlayerBackgroundMaterial)
+        if (setting == ThemeSettings.PlayerBackgroundMaterial)
             UpdateUi(SetPlatformSpecificBrush);
-        else if (setting == AppSettings.PlayerAnimation)
+        else if (setting == PlayerSettings.PlayerAnimation)
             UpdateUi(() => UpdatePlayerVisualState(false));
-        else if (setting == AppSettings.NavigationItems)
+        else if (setting == NavigationSettings.NavigationItems)
             UpdateUi(PopulateNavigation);
     }
 

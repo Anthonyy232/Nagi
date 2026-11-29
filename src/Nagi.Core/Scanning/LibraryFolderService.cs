@@ -213,7 +213,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
 
             token.ThrowIfCancellationRequested();
-            if (changed && _settingsService.Get(CoreSettings.VolumeNormalization))
+            if (changed && _settingsService.Get(PlaybackSettings.VolumeNormalization))
                 await RunReplayGainAnalysisAsync(progress, token).ConfigureAwait(false);
 
             if (folderId is null)

@@ -80,7 +80,7 @@ public class DiscordPresenceService : IDisposable
         _settingsService.SettingChanged += OnSettingChanged;
         OnTrackChanged();
         OnPlaybackStateChanged();
-        if (_settingsService.Get(CoreSettings.DiscordRichPresence)) Connect();
+        if (_settingsService.Get(PresenceSettings.DiscordRichPresence)) Connect();
     }
 
     public void Stop()
@@ -98,9 +98,9 @@ public class DiscordPresenceService : IDisposable
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == CoreSettings.DiscordHideWhenPaused) RequestUpdate();
-        if (setting != CoreSettings.DiscordRichPresence) return;
-        if (_settingsService.Get(CoreSettings.DiscordRichPresence)) Connect();
+        if (setting == PresenceSettings.DiscordHideWhenPaused) RequestUpdate();
+        if (setting != PresenceSettings.DiscordRichPresence) return;
+        if (_settingsService.Get(PresenceSettings.DiscordRichPresence)) Connect();
         else Disconnect();
     }
 
@@ -222,7 +222,7 @@ public class DiscordPresenceService : IDisposable
             var client = _client;
             if (client == null || !_isReady) return;
 
-            if (!_isPlaying && _settingsService.Get(CoreSettings.DiscordHideWhenPaused))
+            if (!_isPlaying && _settingsService.Get(PresenceSettings.DiscordHideWhenPaused))
             {
                 _ = client.SetActivityAsync(null);
                 return;

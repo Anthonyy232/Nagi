@@ -1,6 +1,7 @@
 ﻿<pages:ViewModelPage x:Class="Nagi.WinUI.Pages.SettingsPage"
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:common="using:Nagi.Presentation.Common"
                      xmlns:controls="using:CommunityToolkit.WinUI.Controls"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:lists="using:Nagi.Presentation.Lists"
@@ -30,7 +31,7 @@
         <localConverters:ArgbColorToColorConverter x:Key="ArgbColorToColorConverter" />
         <localConverters:DoubleToPercentageConverter x:Key="DoubleToPercentageConverter" />
 
-        <DataTemplate x:Key="ToggleItemTemplate" x:DataType="settings:IToggleItem">
+        <DataTemplate x:Key="ToggleItemTemplate" x:DataType="common:IToggleItem">
             <Grid Padding="12,8"
                   VerticalAlignment="Center"
                   ToolTipService.ToolTip="{x:Bind Description}">

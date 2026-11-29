@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nagi.Presentation.Common;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Navigation;
 

@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Shell;
 
@@ -37,9 +36,9 @@ public sealed class WindowBehavior
         _playbackService.PlaybackStateChanged += OnUIStateChanged;
     }
 
-    private bool StartMinimized => _settingsService.Get(AppSettings.StartMinimized);
-    private bool HideToTray => _settingsService.Get(AppSettings.HideToTray);
-    private bool MinimizeToMiniPlayer => _settingsService.Get(AppSettings.MinimizeToMiniPlayer);
+    private bool StartMinimized => _settingsService.Get(ShellSettings.StartMinimized);
+    private bool HideToTray => _settingsService.Get(ShellSettings.HideToTray);
+    private bool MinimizeToMiniPlayer => _settingsService.Get(ShellSettings.MinimizeToMiniPlayer);
 
     /// <summary>
     ///     Shows the main window while the app loads, unless it starts minimized.

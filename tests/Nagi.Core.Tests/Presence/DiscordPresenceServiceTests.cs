@@ -39,12 +39,12 @@ public class DiscordPresenceServiceTests
         service.Start();
         clients.Should().Be(0);
         var first = discord.AcceptAsync();
-        _settings.Set(CoreSettings.DiscordRichPresence, true);
+        _settings.Set(PresenceSettings.DiscordRichPresence, true);
         await first;
-        _settings.Set(CoreSettings.DiscordRichPresence, false);
+        _settings.Set(PresenceSettings.DiscordRichPresence, false);
         await discord.WaitForCloseAsync();
         var second = discord.AcceptAsync();
-        _settings.Set(CoreSettings.DiscordRichPresence, true);
+        _settings.Set(PresenceSettings.DiscordRichPresence, true);
         await second;
 
         clients.Should().Be(2);
@@ -75,7 +75,7 @@ public class DiscordPresenceServiceTests
     public async Task Pausing_WhenHiddenWhilePaused_ClearsTheStatusUntilPlaybackResumes()
     {
         await using var discord = new FakeDiscord();
-        _settings.Set(CoreSettings.DiscordHideWhenPaused, true);
+        _settings.Set(PresenceSettings.DiscordHideWhenPaused, true);
         using var service = await StartPlayingAsync(discord);
 
         _playback.IsPlaying.Returns(false);
@@ -97,9 +97,9 @@ public class DiscordPresenceServiceTests
         _playback.PlaybackStateChanged += Raise.Event<Action>();
         var paused = await discord.ReadActivityAsync();
 
-        _settings.Set(CoreSettings.DiscordHideWhenPaused, true);
+        _settings.Set(PresenceSettings.DiscordHideWhenPaused, true);
         var (_, cleared) = await discord.ReadAsync();
-        _settings.Set(CoreSettings.DiscordHideWhenPaused, false);
+        _settings.Set(PresenceSettings.DiscordHideWhenPaused, false);
 
         IsClear(cleared).Should().BeTrue();
         (await discord.ReadActivityAsync()).Should().Be(paused);
@@ -114,7 +114,7 @@ public class DiscordPresenceServiceTests
         var configuration = Substitute.For<IConfiguration>();
         configuration["Discord:AppId"].Returns(appId);
         var createClient = Substitute.For<Func<string, DiscordIpcClient>>();
-        _settings.Set(CoreSettings.DiscordRichPresence, true);
+        _settings.Set(PresenceSettings.DiscordRichPresence, true);
         using var service = new DiscordPresenceService(configuration,
             NullLogger<DiscordPresenceService>.Instance, _playback, _albumCovers, _settings, createClient);
 
@@ -182,7 +182,7 @@ public class DiscordPresenceServiceTests
             Duration = TimeSpan.FromMinutes(3)
         });
         _playback.IsPlaying.Returns(true);
-        _settings.Set(CoreSettings.DiscordRichPresence, true);
+        _settings.Set(PresenceSettings.DiscordRichPresence, true);
         var service = new DiscordPresenceService(configuration, NullLogger<DiscordPresenceService>.Instance,
             _playback, _albumCovers, _settings,
             appId => new DiscordIpcClient(appId, NullLogger.Instance, () => [discord.PipeName]));

@@ -40,18 +40,18 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     public partial bool IsLastFmConnected { get; set; }
 
     /// <summary>Whether a Last.fm sign-in waits for the user to approve it in the browser.</summary>
-    public bool IsConnectingToLastFm => !string.IsNullOrEmpty(Get(CoreSettings.LastFmAuthToken));
+    public bool IsConnectingToLastFm => !string.IsNullOrEmpty(Get(ScrobblingSettings.LastFmAuthToken));
 
     public bool IsLastFmScrobblingEnabled
     {
-        get => Get(CoreSettings.LastFmScrobbling);
-        set => Set(CoreSettings.LastFmScrobbling, value);
+        get => Get(ScrobblingSettings.LastFmScrobbling);
+        set => Set(ScrobblingSettings.LastFmScrobbling, value);
     }
 
     public bool IsLastFmNowPlayingEnabled
     {
-        get => Get(CoreSettings.LastFmNowPlaying);
-        set => Set(CoreSettings.LastFmNowPlaying, value);
+        get => Get(ScrobblingSettings.LastFmNowPlaying);
+        set => Set(ScrobblingSettings.LastFmNowPlaying, value);
     }
 
     public bool IsLastFmNotConnected => !IsLastFmConnected;
@@ -61,25 +61,25 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
     public bool ListenBrainzScrobblingEnabled
     {
-        get => Get(CoreSettings.ListenBrainzScrobbling);
-        set => Set(CoreSettings.ListenBrainzScrobbling, value);
+        get => Get(ScrobblingSettings.ListenBrainzScrobbling);
+        set => Set(ScrobblingSettings.ListenBrainzScrobbling, value);
     }
 
     public bool ListenBrainzNowPlayingEnabled
     {
-        get => Get(CoreSettings.ListenBrainzNowPlaying);
-        set => Set(CoreSettings.ListenBrainzNowPlaying, value);
+        get => Get(ScrobblingSettings.ListenBrainzNowPlaying);
+        set => Set(ScrobblingSettings.ListenBrainzNowPlaying, value);
     }
 
     /// <summary>Empty for the default server.</summary>
     public string ListenBrainzServerUrl
     {
-        get => Get(CoreSettings.ListenBrainzServerUrl) ?? string.Empty;
+        get => Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
         set
         {
             if (value == ListenBrainzServerUrl) return;
             ++_listenBrainzConnectionVersion;
-            Set(CoreSettings.ListenBrainzServerUrl, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+            Set(ScrobblingSettings.ListenBrainzServerUrl, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
         }
     }
 
@@ -99,7 +99,7 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
     protected override void OnSettingChanged(Setting setting)
     {
-        if (setting == CoreSettings.LastFmAuthToken) OnPropertyChanged(nameof(IsLastFmInitialAuthEnabled));
+        if (setting == ScrobblingSettings.LastFmAuthToken) OnPropertyChanged(nameof(IsLastFmInitialAuthEnabled));
     }
 
     // A sign-in made here, or a reset elsewhere, changes what the page shows.

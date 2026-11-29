@@ -2,8 +2,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
+using Nagi.Core.Playback;
+using Nagi.Core.Presence;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Player;
+using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Settings;
 
@@ -45,7 +48,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         Romanization = romanizationPacks;
         DataManagement = dataManagement;
         PlayerButtons = new ReorderableToggleList<PlayerButtonSetting>(
-            buttons => Set(AppSettings.PlayerButtons, buttons.ToList(), nameof(PlayerButtons)), dispatcherService,
+            buttons => Set(PlayerSettings.PlayerButtons, buttons.ToList(), nameof(PlayerButtons)), dispatcherService,
             timeProvider);
     }
 
@@ -58,50 +61,50 @@ public partial class SettingsViewModel : SettingsSectionViewModel
 
     public bool IsPlayerAnimationEnabled
     {
-        get => Get(AppSettings.PlayerAnimation);
-        set => Set(AppSettings.PlayerAnimation, value);
+        get => Get(PlayerSettings.PlayerAnimation);
+        set => Set(PlayerSettings.PlayerAnimation, value);
     }
 
     public bool IsRestorePlaybackStateEnabled
     {
-        get => Get(CoreSettings.RestorePlaybackState);
-        set => Set(CoreSettings.RestorePlaybackState, value);
+        get => Get(PlaybackSettings.RestorePlaybackState);
+        set => Set(PlaybackSettings.RestorePlaybackState, value);
     }
 
     public bool IsStartMinimizedEnabled
     {
-        get => Get(AppSettings.StartMinimized);
-        set => Set(AppSettings.StartMinimized, value);
+        get => Get(ShellSettings.StartMinimized);
+        set => Set(ShellSettings.StartMinimized, value);
     }
 
     public bool IsHideToTrayEnabled
     {
-        get => Get(AppSettings.HideToTray);
-        set => Set(AppSettings.HideToTray, value);
+        get => Get(ShellSettings.HideToTray);
+        set => Set(ShellSettings.HideToTray, value);
     }
 
     public bool IsMinimizeToMiniPlayerEnabled
     {
-        get => Get(AppSettings.MinimizeToMiniPlayer);
-        set => Set(AppSettings.MinimizeToMiniPlayer, value);
+        get => Get(ShellSettings.MinimizeToMiniPlayer);
+        set => Set(ShellSettings.MinimizeToMiniPlayer, value);
     }
 
     public bool IsShowCoverArtInTrayFlyoutEnabled
     {
-        get => Get(AppSettings.ShowCoverArtInTrayFlyout);
-        set => Set(AppSettings.ShowCoverArtInTrayFlyout, value);
+        get => Get(PlayerSettings.ShowCoverArtInTrayFlyout);
+        set => Set(PlayerSettings.ShowCoverArtInTrayFlyout, value);
     }
 
     public bool IsDiscordRichPresenceEnabled
     {
-        get => Get(CoreSettings.DiscordRichPresence);
-        set => Set(CoreSettings.DiscordRichPresence, value);
+        get => Get(PresenceSettings.DiscordRichPresence);
+        set => Set(PresenceSettings.DiscordRichPresence, value);
     }
 
     public bool IsDiscordHideWhenPausedEnabled
     {
-        get => Get(CoreSettings.DiscordHideWhenPaused);
-        set => Set(CoreSettings.DiscordHideWhenPaused, value);
+        get => Get(PresenceSettings.DiscordHideWhenPaused);
+        set => Set(PresenceSettings.DiscordHideWhenPaused, value);
     }
 
     // Launching at sign-in is the operating system's state, read when the page loads.
@@ -151,7 +154,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
             var audioLoadTask = Audio.LoadAsync();
             Appearance.Load();
             Library.Load();
-            PlayerButtons.Load(_settingsService.Get(AppSettings.PlayerButtons));
+            PlayerButtons.Load(_settingsService.Get(PlayerSettings.PlayerButtons));
 
             await Task.WhenAll(autoLaunchTask, scrobblingLoadTask, audioLoadTask);
             if (_isDisposed) return;
@@ -170,7 +173,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
     }
 
     [RelayCommand]
-    private void ResetPlayerButtons() => PlayerButtons.Reset(AppSettings.PlayerButtons.Default);
+    private void ResetPlayerButtons() => PlayerButtons.Reset(PlayerSettings.PlayerButtons.Default);
 
     internal Task PendingSettingsSaves => Task.WhenAll(
         Appearance.PendingSettingsSaves,

@@ -50,33 +50,33 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         _accentColorSaveDebouncer = new Debouncer(TimeSpan.FromMilliseconds(VisualSettingDebounceMs), timeProvider);
 
         NavigationItems = new ReorderableToggleList<NavigationItemSetting>(
-            items => Set(AppSettings.NavigationItems, items.ToList(), nameof(NavigationItems)), dispatcherService,
+            items => Set(NavigationSettings.NavigationItems, items.ToList(), nameof(NavigationItems)), dispatcherService,
             timeProvider);
-        SetSongListColumnToggles(_settingsService.Get(AppSettings.SongListColumns));
+        SetSongListColumnToggles(_settingsService.Get(ListSettings.SongListColumns));
         foreach (var setting in SongListColumnSettings) setting.PropertyChanged += OnSongListColumnSettingChanged;
     }
 
     public SettingOption<AppTheme> SelectedTheme
     {
-        get => ThemeOptions.First(option => option.Value == Get(AppSettings.Theme));
-        set => Set(AppSettings.Theme, value.Value);
+        get => ThemeOptions.First(option => option.Value == Get(ThemeSettings.Theme));
+        set => Set(ThemeSettings.Theme, value.Value);
     }
 
     public SettingOption<BackdropMaterial> SelectedBackdropMaterial
     {
-        get => BackdropMaterialOptions.First(option => option.Value == Get(AppSettings.BackdropMaterial));
-        set => Set(AppSettings.BackdropMaterial, value.Value);
+        get => BackdropMaterialOptions.First(option => option.Value == Get(ThemeSettings.BackdropMaterial));
+        set => Set(ThemeSettings.BackdropMaterial, value.Value);
     }
 
     public bool IsDynamicThemingEnabled
     {
-        get => Get(AppSettings.DynamicTheming);
-        set => Set(AppSettings.DynamicTheming, value);
+        get => Get(ThemeSettings.DynamicTheming);
+        set => Set(ThemeSettings.DynamicTheming, value);
     }
 
     public ArgbColor AccentColor
     {
-        get => _pendingAccentColor ?? Get(AppSettings.AccentColor) ?? ThemePalette.BrandAccentColor;
+        get => _pendingAccentColor ?? Get(ThemeSettings.AccentColor) ?? ThemePalette.BrandAccentColor;
         set
         {
             if (value == AccentColor) return;
@@ -84,7 +84,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
             OnPropertyChanged();
             QueueSettingsSave(_accentColorSaveDebouncer, _ =>
             {
-                Set(AppSettings.AccentColor, value);
+                Set(ThemeSettings.AccentColor, value);
                 if (_pendingAccentColor == value) _pendingAccentColor = null;
                 return Task.CompletedTask;
             }, nameof(AccentColor));
@@ -93,13 +93,13 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
 
     public SettingOption<PlayerBackgroundMaterial> SelectedPlayerBackgroundMaterial
     {
-        get => PlayerBackgroundMaterialOptions.First(option => option.Value == Get(AppSettings.PlayerBackgroundMaterial));
-        set => Set(AppSettings.PlayerBackgroundMaterial, value.Value);
+        get => PlayerBackgroundMaterialOptions.First(option => option.Value == Get(ThemeSettings.PlayerBackgroundMaterial));
+        set => Set(ThemeSettings.PlayerBackgroundMaterial, value.Value);
     }
 
     public double PlayerTintIntensity
     {
-        get => _pendingPlayerTintIntensity ?? Get(AppSettings.PlayerTintIntensity);
+        get => _pendingPlayerTintIntensity ?? Get(ThemeSettings.PlayerTintIntensity);
         set
         {
             if (value == PlayerTintIntensity) return;
@@ -107,7 +107,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
             OnPropertyChanged();
             QueueSettingsSave(_playerTintSaveDebouncer, _ =>
             {
-                Set(AppSettings.PlayerTintIntensity, value);
+                Set(ThemeSettings.PlayerTintIntensity, value);
                 if (_pendingPlayerTintIntensity == value) _pendingPlayerTintIntensity = null;
                 return Task.CompletedTask;
             }, nameof(PlayerTintIntensity));
@@ -118,26 +118,26 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
 
     public bool IsRememberWindowSizeEnabled
     {
-        get => Get(AppSettings.RememberWindowSize);
-        set => Set(AppSettings.RememberWindowSize, value);
+        get => Get(ShellSettings.RememberWindowSize);
+        set => Set(ShellSettings.RememberWindowSize, value);
     }
 
     public bool IsRememberWindowPositionEnabled
     {
-        get => Get(AppSettings.RememberWindowPosition);
-        set => Set(AppSettings.RememberWindowPosition, value);
+        get => Get(ShellSettings.RememberWindowPosition);
+        set => Set(ShellSettings.RememberWindowPosition, value);
     }
 
     public bool IsRememberPaneStateEnabled
     {
-        get => Get(AppSettings.RememberPaneState);
-        set => Set(AppSettings.RememberPaneState, value);
+        get => Get(NavigationSettings.RememberPaneState);
+        set => Set(NavigationSettings.RememberPaneState, value);
     }
 
     public bool IsSongListHeaderEnabled
     {
-        get => Get(AppSettings.ShowSongListHeader);
-        set => Set(AppSettings.ShowSongListHeader, value);
+        get => Get(ListSettings.ShowSongListHeader);
+        set => Set(ListSettings.ShowSongListHeader, value);
     }
 
     public IReadOnlyList<SettingOption<AppTheme>> ThemeOptions { get; } =
@@ -165,8 +165,8 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     /// </summary>
     public void Load()
     {
-        NavigationItems.Load(_settingsService.Get(AppSettings.NavigationItems));
-        var currentLangCode = _settingsService.Get(AppSettings.Language);
+        NavigationItems.Load(_settingsService.Get(NavigationSettings.NavigationItems));
+        var currentLangCode = _settingsService.Get(ShellSettings.Language);
         ApplyWithoutSaving(() =>
         {
             // Initialize with a minimal list immediately so the binding is valid on first render.
@@ -183,8 +183,8 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
 
     protected override void OnSettingChanged(Setting setting)
     {
-        if (setting == AppSettings.SongListColumns)
-            ApplyWithoutSaving(() => SetSongListColumnToggles(_settingsService.Get(AppSettings.SongListColumns)));
+        if (setting == ListSettings.SongListColumns)
+            ApplyWithoutSaving(() => SetSongListColumnToggles(_settingsService.Get(ListSettings.SongListColumns)));
     }
 
     protected override void OnDisposing()
@@ -202,10 +202,10 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
 
         try
         {
-            var currentLanguage = _settingsService.Get(AppSettings.Language);
+            var currentLanguage = _settingsService.Get(ShellSettings.Language);
             if (string.Equals(value.Code, currentLanguage, StringComparison.OrdinalIgnoreCase)) return;
 
-            _settingsService.Set(AppSettings.Language, value.Code);
+            _settingsService.Set(ShellSettings.Language, value.Code);
 
             var title = Strings.SettingsPage_RestartRequired_Title;
             var message = Strings.SettingsPage_RestartRequired_Message;
@@ -264,7 +264,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         if (_isInitializing) return;
         var columns = SongListColumnSettings.Where(setting => setting.IsEnabled)
             .Aggregate(SongListColumns.None, (all, setting) => all | setting.Column);
-        Set(AppSettings.SongListColumns, columns, nameof(SongListColumnSettings));
+        Set(ListSettings.SongListColumns, columns, nameof(SongListColumnSettings));
     }
 
     [RelayCommand]
@@ -272,7 +272,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     {
         _accentColorSaveDebouncer.Cancel();
         _pendingAccentColor = null;
-        Set(AppSettings.AccentColor, null, nameof(AccentColor));
+        Set(ThemeSettings.AccentColor, null, nameof(AccentColor));
         OnPropertyChanged(nameof(AccentColor));
     }
 
@@ -281,14 +281,14 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     {
         _playerTintSaveDebouncer.Cancel();
         _pendingPlayerTintIntensity = null;
-        Set(AppSettings.PlayerBackgroundMaterial, AppSettings.PlayerBackgroundMaterial.Default, nameof(SelectedPlayerBackgroundMaterial));
-        Set(AppSettings.PlayerTintIntensity, AppSettings.PlayerTintIntensity.Default, nameof(PlayerTintIntensity));
+        Set(ThemeSettings.PlayerBackgroundMaterial, ThemeSettings.PlayerBackgroundMaterial.Default, nameof(SelectedPlayerBackgroundMaterial));
+        Set(ThemeSettings.PlayerTintIntensity, ThemeSettings.PlayerTintIntensity.Default, nameof(PlayerTintIntensity));
         OnPropertyChanged(nameof(PlayerTintIntensity));
     }
 
     [RelayCommand]
     private void ResetSongListColumns() =>
-        Set(AppSettings.SongListColumns, AppSettings.SongListColumns.Default, nameof(SongListColumnSettings));
+        Set(ListSettings.SongListColumns, ListSettings.SongListColumns.Default, nameof(SongListColumnSettings));
 
     private void SetSongListColumnToggles(SongListColumns columns)
     {

@@ -36,7 +36,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
         try
         {
             var bands = await audioPlayer.GetEqualizerBandsAsync();
-            var settings = settingsService.Get(CoreSettings.Equalizer);
+            var settings = settingsService.Get(PlaybackSettings.Equalizer);
             if (settings != null && settings.BandGains.Count != bands.Count)
             {
                 logger.LogWarning("Equalizer settings band count ({SavedCount}) does not match available bands ({AvailableCount}). Resetting equalizer to default.",
@@ -47,7 +47,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
             if (settings == null)
             {
                 settings = Flat(bands.Count);
-                settingsService.Set(CoreSettings.Equalizer, settings);
+                settingsService.Set(PlaybackSettings.Equalizer, settings);
             }
 
             Bands = bands;
@@ -104,7 +104,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
     private async Task ApplyAsync(EqualizerSettings settings)
     {
         CurrentSettings = settings;
-        settingsService.Set(CoreSettings.Equalizer, settings);
+        settingsService.Set(PlaybackSettings.Equalizer, settings);
         SettingsChanged?.Invoke();
         await audioPlayer.ApplyEqualizerSettingsAsync(settings);
     }

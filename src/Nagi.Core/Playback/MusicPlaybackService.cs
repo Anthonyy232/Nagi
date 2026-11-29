@@ -128,17 +128,17 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         var savedState = await _playbackStateStore.LoadAsync();
         if (_isDisposed) return;
 
-        if (_settingsService.Get(CoreSettings.LegacyVolume) is { } legacyVolume)
+        if (_settingsService.Get(PlaybackSettings.LegacyVolume) is { } legacyVolume)
         {
-            _settingsService.Set(CoreSettings.Volume, Math.Pow(legacyVolume, 3));
-            _settingsService.Set(CoreSettings.LegacyVolume, null);
+            _settingsService.Set(PlaybackSettings.Volume, Math.Pow(legacyVolume, 3));
+            _settingsService.Set(PlaybackSettings.LegacyVolume, null);
         }
 
         try
         {
-            await _audioPlayer.SetVolumeAsync(_settingsService.Get(CoreSettings.Volume));
+            await _audioPlayer.SetVolumeAsync(_settingsService.Get(PlaybackSettings.Volume));
             if (_isDisposed) return;
-            await _audioPlayer.SetMuteAsync(_settingsService.Get(CoreSettings.IsMuted));
+            await _audioPlayer.SetMuteAsync(_settingsService.Get(PlaybackSettings.IsMuted));
         }
         catch (Exception ex)
         {
@@ -146,11 +146,11 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         }
 
         if (_isDisposed) return;
-        var shuffle = _settingsService.Get(CoreSettings.IsShuffleEnabled);
-        CurrentRepeatMode = _settingsService.Get(CoreSettings.RepeatMode);
+        var shuffle = _settingsService.Get(PlaybackSettings.IsShuffleEnabled);
+        CurrentRepeatMode = _settingsService.Get(PlaybackSettings.RepeatMode);
 
         var restoredSuccessfully = false;
-        if (restoreLastSession && _settingsService.Get(CoreSettings.RestorePlaybackState) && savedState != null)
+        if (restoreLastSession && _settingsService.Get(PlaybackSettings.RestorePlaybackState) && savedState != null)
         {
             try
             {
@@ -386,7 +386,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         CurrentRepeatMode = mode;
         _logger.LogDebug("Repeat mode set to {RepeatMode}", CurrentRepeatMode);
-        _settingsService.Set(CoreSettings.RepeatMode, CurrentRepeatMode);
+        _settingsService.Set(PlaybackSettings.RepeatMode, CurrentRepeatMode);
         RepeatModeChanged?.Invoke();
         UpdateMediaControlsNavigation();
         return Task.CompletedTask;

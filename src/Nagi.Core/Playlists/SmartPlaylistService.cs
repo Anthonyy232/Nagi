@@ -37,7 +37,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    private bool IgnoreArticles => _settingsService.Get(CoreSettings.IgnoreLeadingArticlesOnSort);
+    private bool IgnoreArticles => _settingsService.Get(LibrarySettings.IgnoreLeadingArticlesOnSort);
 
     private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 

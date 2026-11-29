@@ -6,7 +6,6 @@ using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -29,7 +28,7 @@ public partial class GenreViewModel : ClientFilteredListViewModelBase<GenreSumma
         _musicPlaybackService = musicPlaybackService;
         _navigationService = navigationService;
         _uiService = uiService;
-        Sort = new SortOrderSelection<GenreSortOrder>(SortOrders, AppSettings.GenresSortOrder, settingsService, () =>
+        Sort = new SortOrderSelection<GenreSortOrder>(SortOrders, ListSettings.GenresSortOrder, settingsService, () =>
         {
             ApplyFilter();
             return Task.CompletedTask;

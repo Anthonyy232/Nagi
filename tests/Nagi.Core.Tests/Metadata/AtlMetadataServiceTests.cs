@@ -203,7 +203,7 @@ public class AtlMetadataServiceTests : IDisposable
             track.Genre = "Rock;Pop/Indie\\Jazz";
         });
 
-        _settingsService.Set(CoreSettings.GenreSplitCharacters, ";/\\");
+        _settingsService.Set(LibrarySettings.GenreSplitCharacters, ";/\\");
         var result = await _metadataService.ExtractMetadataAsync(filePath);
         result.Genres.Should().ContainInOrder("Rock", "Pop", "Indie", "Jazz");
     }
@@ -548,7 +548,7 @@ public class AtlMetadataServiceTests : IDisposable
             track.Album = "Multi Album";
         });
 
-        _settingsService.Set(CoreSettings.ArtistSplitCharacters, ";/\\");
+        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, ";/\\");
 
         var expectedCachePath = LrcCache.CachedPath(LrcCachePath, filePath, "Artist A", "Multi Album", "Multi Artist Song");
 
@@ -568,7 +568,7 @@ public class AtlMetadataServiceTests : IDisposable
             track.Artist = "Artist A / Artist B";
         });
 
-        _settingsService.Set(CoreSettings.ArtistSplitCharacters, "");
+        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, "");
         var result = await _metadataService.ExtractMetadataAsync(filePath);
         result.Artists.Should().ContainSingle().Which.Should().Be("Artist A / Artist B");
     }
@@ -584,8 +584,8 @@ public class AtlMetadataServiceTests : IDisposable
         var firstScan = await _metadataService.ExtractMetadataAsync(filePath, includeMediaAssets: false);
         firstScan.Artists.Should().Equal("Artist A / Artist B");
 
-        _settingsService.Set(CoreSettings.ArtistSplitCharacters, "/");
-        _settingsService.Set(CoreSettings.GenreSplitCharacters, "/");
+        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, "/");
+        _settingsService.Set(LibrarySettings.GenreSplitCharacters, "/");
 
         var result = await _metadataService.ExtractMetadataAsync(filePath, includeMediaAssets: false);
 

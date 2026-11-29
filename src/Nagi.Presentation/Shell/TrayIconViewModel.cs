@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Shell;
 
@@ -54,7 +53,7 @@ public partial class TrayIconViewModel : ObservableObject
             IsHideToTrayEnabled, _windowService.IsVisible);
     }
 
-    private bool IsHideToTrayEnabled => _settingsService.Get(AppSettings.HideToTray);
+    private bool IsHideToTrayEnabled => _settingsService.Get(ShellSettings.HideToTray);
 
     private void UpdateTrayIconVisibility()
     {
@@ -68,7 +67,7 @@ public partial class TrayIconViewModel : ObservableObject
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting != AppSettings.HideToTray) return;
+        if (setting != ShellSettings.HideToTray) return;
         _dispatcherService.TryEnqueue(() =>
         {
             var isEnabled = IsHideToTrayEnabled;

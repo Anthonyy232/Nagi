@@ -1,3 +1,5 @@
+using Nagi.Core.Library;
+using Nagi.Core.Scrobbling;
 using System.Text.Json;
 using AwesomeAssertions;
 using Nagi.Core.OnlineProviders;
@@ -17,14 +19,14 @@ public class SettingsServiceTests
         var changes = new List<Setting>();
         settings.SettingChanged += changes.Add;
 
-        settings.Set(CoreSettings.Volume, -0.5);
-        settings.Set(CoreSettings.Volume, 0.0);
-        settings.Set(CoreSettings.IsMuted, false);
-        settings.Set(CoreSettings.LyricsProviders, settings.Get(CoreSettings.LyricsProviders));
-        settings.Set(CoreSettings.RepeatMode, RepeatMode.RepeatAll);
+        settings.Set(PlaybackSettings.Volume, -0.5);
+        settings.Set(PlaybackSettings.Volume, 0.0);
+        settings.Set(PlaybackSettings.IsMuted, false);
+        settings.Set(OnlineProviderSettings.LyricsProviders, settings.Get(OnlineProviderSettings.LyricsProviders));
+        settings.Set(PlaybackSettings.RepeatMode, RepeatMode.RepeatAll);
 
-        changes.Should().Equal(CoreSettings.Volume, CoreSettings.RepeatMode);
-        settings.Get(CoreSettings.Volume).Should().Be(0.0);
+        changes.Should().Equal(PlaybackSettings.Volume, PlaybackSettings.RepeatMode);
+        settings.Get(PlaybackSettings.Volume).Should().Be(0.0);
     }
 
     [Fact]
@@ -32,9 +34,9 @@ public class SettingsServiceTests
     {
         var values = new Dictionary<string, object> { ["ObsoleteSetting"] = true };
         var settings = TestSettings.Create(values);
-        settings.Set(CoreSettings.VolumeNormalization, true);
-        settings.Set(CoreSettings.IgnoreLeadingArticlesOnSort, false);
-        settings.Set(CoreSettings.FetchOnlineLyrics, CoreSettings.FetchOnlineLyrics.Default);
+        settings.Set(PlaybackSettings.VolumeNormalization, true);
+        settings.Set(LibrarySettings.IgnoreLeadingArticlesOnSort, false);
+        settings.Set(OnlineProviderSettings.FetchOnlineLyrics, OnlineProviderSettings.FetchOnlineLyrics.Default);
         var notifications = new List<string>();
         settings.SettingChanged += setting => notifications.Add($"{setting.Key}:{values.ContainsKey(setting.Key)}");
 
@@ -42,8 +44,8 @@ public class SettingsServiceTests
 
         notifications.Should().BeEquivalentTo("VolumeNormalizationEnabled:False", "IgnoreLeadingArticlesOnSort:False");
         values.Should().NotContainKey("ObsoleteSetting");
-        settings.Get(CoreSettings.VolumeNormalization).Should().BeFalse();
-        settings.Get(CoreSettings.IgnoreLeadingArticlesOnSort).Should().BeTrue();
+        settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
+        settings.Get(LibrarySettings.IgnoreLeadingArticlesOnSort).Should().BeTrue();
     }
 
     [Fact]
@@ -58,7 +60,7 @@ public class SettingsServiceTests
         var values = new Dictionary<string, object> { ["LyricsServiceProviders"] = saved };
         var settings = TestSettings.Create(values);
 
-        var providers = settings.Get(CoreSettings.LyricsProviders);
+        var providers = settings.Get(OnlineProviderSettings.LyricsProviders);
 
         providers.Should().Equal(new ServiceProviderSetting(ServiceProviderIds.LrcLib),
             new ServiceProviderSetting(ServiceProviderIds.NetEase, IsEnabled: false));
@@ -71,7 +73,7 @@ public class SettingsServiceTests
         var values = new Dictionary<string, object>();
         var settings = TestSettings.Create(values);
 
-        settings.Set(CoreSettings.LyricsProviders,
+        settings.Set(OnlineProviderSettings.LyricsProviders,
             [new ServiceProviderSetting(ServiceProviderIds.NetEase, IsEnabled: false), new ServiceProviderSetting(ServiceProviderIds.LrcLib)]);
 
         values["LyricsServiceProviders"].Should().Be("""[{"Id":"netease","IsEnabled":false},{"Id":"lrclib","IsEnabled":true}]""");
@@ -87,10 +89,10 @@ public class SettingsServiceTests
         });
         var settings = TestSettings.Create(new Dictionary<string, object> { ["MetadataServiceProviders"] = saved });
 
-        var providers = settings.Get(CoreSettings.MetadataProviders);
+        var providers = settings.Get(OnlineProviderSettings.MetadataProviders);
 
         // The saved two agree with the default ranking, so every source missing from it lands in its default slot.
-        providers.Select(p => p.Id).Should().Equal(CoreSettings.MetadataProviders.Default.Select(p => p.Id));
+        providers.Select(p => p.Id).Should().Equal(OnlineProviderSettings.MetadataProviders.Default.Select(p => p.Id));
     }
 
     [Fact]
@@ -106,7 +108,7 @@ public class SettingsServiceTests
         });
         var settings = TestSettings.Create(new Dictionary<string, object> { ["MetadataServiceProviders"] = saved });
 
-        var ids = settings.Get(CoreSettings.MetadataProviders).Select(p => p.Id).ToList();
+        var ids = settings.Get(OnlineProviderSettings.MetadataProviders).Select(p => p.Id).ToList();
 
         ids.IndexOf(ServiceProviderIds.TheAudioDb).Should().BeLessThan(ids.IndexOf(ServiceProviderIds.FanartTv));
         ids.IndexOf(ServiceProviderIds.Deezer).Should().BeGreaterThan(ids.IndexOf(ServiceProviderIds.FanartTv));
@@ -124,11 +126,11 @@ public class SettingsServiceTests
             ["EqualizerSettings"] = "{broken"
         });
 
-        settings.Get(CoreSettings.RepeatMode).Should().Be(CoreSettings.RepeatMode.Default);
-        settings.Get(CoreSettings.LyricsProviders).Select(provider => provider.Id)
+        settings.Get(PlaybackSettings.RepeatMode).Should().Be(PlaybackSettings.RepeatMode.Default);
+        settings.Get(OnlineProviderSettings.LyricsProviders).Select(provider => provider.Id)
             .Should().Equal(ServiceProviderIds.LrcLib, ServiceProviderIds.NetEase);
-        settings.Get(CoreSettings.Volume).Should().Be(CoreSettings.Volume.Default);
-        settings.Get(CoreSettings.Equalizer).Should().BeNull();
+        settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
+        settings.Get(PlaybackSettings.Equalizer).Should().BeNull();
     }
 
     [Fact]
@@ -138,13 +140,13 @@ public class SettingsServiceTests
         var settings = TestSettings.Create(values);
         var timestamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
-        settings.Set(CoreSettings.ListenBrainzEnabledSinceUtc, timestamp);
+        settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, timestamp);
         values["ListenBrainzEnabledSinceUtcTicks"].Should().Be(timestamp.Ticks);
-        settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().Be(timestamp);
+        settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().Be(timestamp);
 
-        settings.Set(CoreSettings.ListenBrainzEnabledSinceUtc, null);
+        settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, null);
         values["ListenBrainzEnabledSinceUtcTicks"].Should().Be(0L);
-        settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
+        settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
     }
 
     [Fact]

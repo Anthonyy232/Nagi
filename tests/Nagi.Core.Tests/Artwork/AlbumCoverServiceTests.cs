@@ -30,14 +30,14 @@ public class AlbumCoverServiceTests
         _appleMusic.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
         _deezer.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
         _lastFm.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
-        _settings.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settings.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         _service = new AlbumCoverService(_coverArtArchive, _musicBrainz, _appleMusic, _deezer, _lastFm, _settings,
             NullLogger<AlbumCoverService>.Instance);
     }
 
     private async Task<ServiceResult<string>> FindAsync(AlbumCoverQuery album, params string[] providerIds)
     {
-        _settings.EnableOnly(CoreSettings.MetadataProviders, providerIds);
+        _settings.EnableOnly(OnlineProviderSettings.MetadataProviders, providerIds);
         return (await _service.FindCoverUrlAsync(album))!;
     }
 

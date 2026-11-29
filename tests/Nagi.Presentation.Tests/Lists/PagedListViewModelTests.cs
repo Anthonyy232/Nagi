@@ -4,7 +4,6 @@ using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Lists;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -136,7 +135,7 @@ public class PagedListViewModelTests
     public async Task LoadAll_WaitsForUiBatchAndDiscardsItAfterReset()
     {
         var settings = TestSettings.Create();
-        settings.Set(AppSettings.SongsPerPage, 0);
+        settings.Set(ListSettings.SongsPerPage, 0);
         var dispatcher = Substitute.For<IDispatcherService>();
         dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return true; });
         var batchQueued = new TaskCompletionSource<Func<Task>>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -99,7 +99,7 @@ public sealed class ArtworkService : IArtworkService
     public async Task StartMetadataBackgroundFetchAsync()
     {
         if (ShutdownToken.IsCancellationRequested) return;
-        if (!_settingsService.Get(CoreSettings.FetchOnlineMetadata)) return;
+        if (!_settingsService.Get(OnlineProviderSettings.FetchOnlineMetadata)) return;
         if (!await _metadataFetchSemaphore.WaitAsync(0).ConfigureAwait(false))
         {
             _logger.LogDebug("Metadata background fetch already running, skipping.");

@@ -147,7 +147,7 @@ public class BackupRestoreServiceTests : IDisposable
 
         for (var i = 0; i < 4; i++)
         {
-            _settings.Set(CoreSettings.FadeInDurationMs, i);
+            _settings.Set(PlaybackSettings.FadeInDurationMs, i);
             snapshots.Add(_settings.Export());
             var result = await _service.CreateBackupAsync(destinationDir);
             result.Success.Should().BeTrue();
@@ -423,7 +423,7 @@ public class BackupRestoreServiceTests : IDisposable
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
         await File.WriteAllTextAsync(Path.Combine(sourceDir, "settings.json"), "legacy settings");
-        _settings.Set(CoreSettings.Volume, 0.5);
+        _settings.Set(PlaybackSettings.Volume, 0.5);
 
         var result = await _service.CreateBackupAsync(destDir);
 
@@ -442,7 +442,7 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeTrue();
-        _settings.Get(CoreSettings.Volume).Should().Be(0.5);
+        _settings.Get(PlaybackSettings.Volume).Should().Be(0.5);
         File.Exists(Path.Combine(destDir, "settings.json")).Should().BeFalse();
     }
 
@@ -468,13 +468,13 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeFalse();
-        _settings.Get(CoreSettings.Volume).Should().Be(CoreSettings.Volume.Default);
+        _settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
     }
 
     private static string SnapshotWithVolume(double volume)
     {
         var settings = TestSettings.Create();
-        settings.Set(CoreSettings.Volume, volume);
+        settings.Set(PlaybackSettings.Volume, volume);
         return settings.Export();
     }
 

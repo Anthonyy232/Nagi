@@ -529,7 +529,7 @@ public class LibraryReaderTests : IDisposable
             ctx.Albums.AddRange(apple, banana, beeAlbum);
             await ctx.SaveChangesAsync();
         }
-        _settingsService.Set(CoreSettings.IgnoreLeadingArticlesOnSort, ignoreArticles);
+        _settingsService.Set(LibrarySettings.IgnoreLeadingArticlesOnSort, ignoreArticles);
 
         var result = await _libraryReader.GetAlbumsAsync(term, AlbumSortOrder.ArtistAsc, 1, 20);
         var results = result.Items.ToList();

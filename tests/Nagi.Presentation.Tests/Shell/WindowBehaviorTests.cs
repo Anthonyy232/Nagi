@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Shell;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
@@ -30,7 +29,7 @@ public class WindowBehaviorTests
     public void ClosingTheWindow_HidesToTrayOnlyWhenEnabledOutsideOnboardingAndExit(bool hideToTray,
         bool isShowingOnboarding, bool isExiting, bool expectHidden)
     {
-        _settings.Set(AppSettings.HideToTray, hideToTray);
+        _settings.Set(ShellSettings.HideToTray, hideToTray);
         _lifecycle.IsShowingOnboarding.Returns(isShowingOnboarding);
         _window.IsExiting.Returns(isExiting);
 
@@ -48,7 +47,7 @@ public class WindowBehaviorTests
     public void MinimizingTheWindow_OpensTheMiniPlayerOnlyWhenEnabledOutsideOnboarding(bool minimizeToMiniPlayer,
         bool isShowingOnboarding, bool expectMiniPlayer)
     {
-        _settings.Set(AppSettings.MinimizeToMiniPlayer, minimizeToMiniPlayer);
+        _settings.Set(ShellSettings.MinimizeToMiniPlayer, minimizeToMiniPlayer);
         _lifecycle.IsShowingOnboarding.Returns(isShowingOnboarding);
 
         _window.Minimized += Raise.Event<Action>();
@@ -65,9 +64,9 @@ public class WindowBehaviorTests
     public void ShowWhenLoaded_ShowsWhatTheStartupSettingsAsk(bool startMinimized, bool activatedExternally,
         bool miniPlayer, bool hideToTray, string expected)
     {
-        _settings.Set(AppSettings.StartMinimized, startMinimized);
-        _settings.Set(AppSettings.MinimizeToMiniPlayer, miniPlayer);
-        _settings.Set(AppSettings.HideToTray, hideToTray);
+        _settings.Set(ShellSettings.StartMinimized, startMinimized);
+        _settings.Set(ShellSettings.MinimizeToMiniPlayer, miniPlayer);
+        _settings.Set(ShellSettings.HideToTray, hideToTray);
 
         _behavior.ShowWhenLoaded(activatedExternally);
 
@@ -79,8 +78,8 @@ public class WindowBehaviorTests
     [Fact]
     public void StartingInTheTray_RunsEfficientlyUntilSomethingPlays()
     {
-        _settings.Set(AppSettings.StartMinimized, true);
-        _settings.Set(AppSettings.HideToTray, true);
+        _settings.Set(ShellSettings.StartMinimized, true);
+        _settings.Set(ShellSettings.HideToTray, true);
 
         _behavior.ShowWhenLoaded(activatedExternally: false);
         _window.Received(1).SetEfficiencyMode(true);

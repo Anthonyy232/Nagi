@@ -44,7 +44,7 @@ public class LrcService : ILrcService, IDisposable
         _musicServers = musicServers;
         _metadataService = metadataService;
         _logger = logger;
-        _onlineLookups = new OnlineLookupGate(settingsService, CoreSettings.FetchOnlineLyrics, CoreSettings.LyricsProviders);
+        _onlineLookups = new OnlineLookupGate(settingsService, OnlineProviderSettings.FetchOnlineLyrics, OnlineProviderSettings.LyricsProviders);
     }
 
     public async Task<SongLyrics?> GetLyricsAsync(Song song, CancellationToken cancellationToken = default)

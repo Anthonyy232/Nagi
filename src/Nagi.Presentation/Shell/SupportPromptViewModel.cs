@@ -4,7 +4,6 @@ using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Shell;
 
@@ -30,9 +29,9 @@ public partial class SupportPromptViewModel : ObservableObject
         Message = isStoreInstall ? Strings.SupportPrompt_Message_Store : Strings.SupportPrompt_Message_GitHub;
         ActionText = isStoreInstall ? Strings.SupportPrompt_Action_Store : Strings.SupportPrompt_Action_GitHub;
 
-        var launches = settings.Get(AppSettings.SupportPromptLaunches);
-        if (launches < LaunchesBeforeAsking) settings.Set(AppSettings.SupportPromptLaunches, ++launches);
-        IsOpen = launches >= LaunchesBeforeAsking && !settings.Get(AppSettings.SupportPromptAnswered);
+        var launches = settings.Get(ShellSettings.SupportPromptLaunches);
+        if (launches < LaunchesBeforeAsking) settings.Set(ShellSettings.SupportPromptLaunches, ++launches);
+        IsOpen = launches >= LaunchesBeforeAsking && !settings.Get(ShellSettings.SupportPromptAnswered);
     }
 
     public string Message { get; }
@@ -51,6 +50,6 @@ public partial class SupportPromptViewModel : ObservableObject
     private void Dismiss()
     {
         IsOpen = false;
-        _settings.Set(AppSettings.SupportPromptAnswered, true);
+        _settings.Set(ShellSettings.SupportPromptAnswered, true);
     }
 }

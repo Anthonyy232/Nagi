@@ -177,8 +177,8 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 .ConfigureAwait(false);
         }
 
-        var artistSplitCharacters = _settingsService.Get(CoreSettings.ArtistSplitCharacters);
-        var genreSplitCharacters = _settingsService.Get(CoreSettings.GenreSplitCharacters);
+        var artistSplitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
+        var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
         foreach (var song in songs)
         {
             // Under the root, so folder browsing lists the song there, and escaped, so an ID with a slash can't make subfolders.

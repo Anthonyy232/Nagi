@@ -8,7 +8,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -25,7 +24,7 @@ public partial class LibraryViewModel : SongListViewModelBase
         SettingsService settingsService,
         IUIService uiService,
         ILogger<LibraryViewModel> logger)
-        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, AppSettings.LibrarySortOrder)
+        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, ListSettings.LibrarySortOrder)
     {
         PageTitle = Strings.LibraryPage_Title;
     }

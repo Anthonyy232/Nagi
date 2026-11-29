@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Shell;
 using Windows.UI.StartScreen;
 
@@ -54,7 +53,7 @@ public sealed class JumpListService : IDisposable
     // The mini player only exists while "Minimize to Mini-Player" is on, so its task follows the setting.
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == AppSettings.MinimizeToMiniPlayer) _dispatcherQueue.TryEnqueue(() => _ = RegisterAsync());
+        if (setting == ShellSettings.MinimizeToMiniPlayer) _dispatcherQueue.TryEnqueue(() => _ = RegisterAsync());
     }
 
     // Rewritten on every launch so that the labels follow the current app language.
@@ -68,7 +67,7 @@ public sealed class JumpListService : IDisposable
             jumpList.SystemGroupKind = JumpListSystemGroupKind.None;
             jumpList.Items.Clear();
             jumpList.Items.Add(CreateTask(ShuffleAllArgument, Strings.JumpList_ShuffleAll, "JumpListShuffle"));
-            if (_settingsService.Get(AppSettings.MinimizeToMiniPlayer))
+            if (_settingsService.Get(ShellSettings.MinimizeToMiniPlayer))
                 jumpList.Items.Add(CreateTask(MiniPlayerArgument, Strings.JumpList_MiniPlayer, "JumpListMiniPlayer"));
             await jumpList.SaveAsync();
         }

@@ -61,7 +61,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
     public bool IsVolumeNormalizationEnabled
     {
-        get => Get(CoreSettings.VolumeNormalization);
+        get => Get(PlaybackSettings.VolumeNormalization);
         set
         {
             // Turning it off also cancels an enable still waiting on FFmpeg or the user, which hasn't saved yet.
@@ -72,26 +72,26 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
     public bool IsWasapiExclusiveModeEnabled
     {
-        get => Get(CoreSettings.WasapiExclusiveMode);
-        set => Set(CoreSettings.WasapiExclusiveMode, value);
+        get => Get(PlaybackSettings.WasapiExclusiveMode);
+        set => Set(PlaybackSettings.WasapiExclusiveMode, value);
     }
 
     public bool IsFadeOnPlayPauseEnabled
     {
-        get => Get(CoreSettings.FadeOnPlayPause);
-        set => Set(CoreSettings.FadeOnPlayPause, value);
+        get => Get(PlaybackSettings.FadeOnPlayPause);
+        set => Set(PlaybackSettings.FadeOnPlayPause, value);
     }
 
     public double FadeInDurationMs
     {
-        get => Get(CoreSettings.FadeInDurationMs);
-        set => Set(CoreSettings.FadeInDurationMs, (int)value);
+        get => Get(PlaybackSettings.FadeInDurationMs);
+        set => Set(PlaybackSettings.FadeInDurationMs, (int)value);
     }
 
     public double FadeOutDurationMs
     {
-        get => Get(CoreSettings.FadeOutDurationMs);
-        set => Set(CoreSettings.FadeOutDurationMs, (int)value);
+        get => Get(PlaybackSettings.FadeOutDurationMs);
+        set => Set(PlaybackSettings.FadeOutDurationMs, (int)value);
     }
 
     [ObservableProperty] public partial IReadOnlyList<AudioOutputDeviceInfo> AudioOutputDevices { get; set; } = Array.Empty<AudioOutputDeviceInfo>();
@@ -136,7 +136,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         try
         {
             var devices = await _audioPlayer.GetAudioOutputDevicesAsync();
-            var savedId = _settingsService.Get(CoreSettings.AudioOutputDeviceId);
+            var savedId = _settingsService.Get(PlaybackSettings.AudioOutputDeviceId);
             // A user selection can start while enumeration is awaiting VLC. Let
             // that operation own the displayed selection until it finishes.
             if (_isDisposed || IsAudioOutputBusy) return;
@@ -187,7 +187,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
                 return;
             }
             SelectedAudioOutputDevice = device;
-            _settingsService.Set(CoreSettings.AudioOutputDeviceId, device.Id);
+            _settingsService.Set(PlaybackSettings.AudioOutputDeviceId, device.Id);
             AudioOutputDeviceMessage = string.Empty;
         }
         catch (Exception ex)
@@ -324,7 +324,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     {
         ++_volumeNormalizationVersion;
         _replayGainScanCts?.Cancel();
-        Set(CoreSettings.VolumeNormalization, false, nameof(IsVolumeNormalizationEnabled));
+        Set(PlaybackSettings.VolumeNormalization, false, nameof(IsVolumeNormalizationEnabled));
     }
 
     // Normalization needs FFmpeg and a library scan, so it stays off until the user confirms. When they back out,
@@ -367,7 +367,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         {
             _logger.LogError(ex, "Error turning volume normalization on");
             if (!IsCurrent()) return;
-            Set(CoreSettings.VolumeNormalization, false, nameof(IsVolumeNormalizationEnabled));
+            Set(PlaybackSettings.VolumeNormalization, false, nameof(IsVolumeNormalizationEnabled));
             OnPropertyChanged(nameof(IsVolumeNormalizationEnabled));
         }
     }
@@ -388,7 +388,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         using (operation)
         {
-            if (!Set(CoreSettings.VolumeNormalization, true, nameof(IsVolumeNormalizationEnabled))) return;
+            if (!Set(PlaybackSettings.VolumeNormalization, true, nameof(IsVolumeNormalizationEnabled))) return;
             _replayGainScanCts = scanCts;
             var cancellationToken = scanCts.Token;
             try

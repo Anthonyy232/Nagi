@@ -4,7 +4,6 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -121,8 +120,8 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var client = ServerWith(song);
         await _library.Servers.SyncAsync(folder.Id, client);
 
-        _settingsService.Set(CoreSettings.ArtistSplitCharacters, ";");
-        _settingsService.Set(CoreSettings.GenreSplitCharacters, "/");
+        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, ";");
+        _settingsService.Set(LibrarySettings.GenreSplitCharacters, "/");
         await _library.Servers.SyncAsync(folder.Id, client);
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();

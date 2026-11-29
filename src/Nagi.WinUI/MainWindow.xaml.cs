@@ -1,3 +1,4 @@
+using Nagi.Presentation.Shell;
 using Windows.Graphics;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition.SystemBackdrops;
@@ -5,7 +6,6 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Theme;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Helpers;
@@ -89,17 +89,17 @@ public sealed partial class MainWindow : Window
 
     public void SaveWindowState()
     {
-        if (_settingsService.Get(AppSettings.RememberWindowSize))
+        if (_settingsService.Get(ShellSettings.RememberWindowSize))
         {
             var size = _lastWindowSize;
-            _settingsService.Set(AppSettings.LastWindowSize, (size.Width, size.Height));
+            _settingsService.Set(ShellSettings.LastWindowSize, (size.Width, size.Height));
             _logger.LogDebug("Saving window size: {Width}x{Height}", size.Width, size.Height);
         }
 
-        if (_settingsService.Get(AppSettings.RememberWindowPosition))
+        if (_settingsService.Get(ShellSettings.RememberWindowPosition))
         {
             var position = _lastWindowPosition;
-            _settingsService.Set(AppSettings.LastWindowPosition, (position.X, position.Y));
+            _settingsService.Set(ShellSettings.LastWindowPosition, (position.X, position.Y));
             _logger.LogDebug("Saving window position: ({X}, {Y})", position.X, position.Y);
         }
     }
@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == AppSettings.BackdropMaterial) DispatcherQueue.TryEnqueue(TrySetBackdrop);
+        if (setting == ThemeSettings.BackdropMaterial) DispatcherQueue.TryEnqueue(TrySetBackdrop);
     }
 
     private void OnTransparencyEffectsChanged(bool isEnabled) => TrySetBackdrop();
@@ -146,7 +146,7 @@ public sealed partial class MainWindow : Window
         {
             SystemBackdrop = !SystemVisualSettings.TransparencyEffectsEnabled
                 ? null
-                : _settingsService.Get(AppSettings.BackdropMaterial) switch
+                : _settingsService.Get(ThemeSettings.BackdropMaterial) switch
                 {
                     BackdropMaterial.Mica => new MicaBackdrop { Kind = MicaKind.Base },
                     BackdropMaterial.MicaAlt => new MicaBackdrop { Kind = MicaKind.BaseAlt },
@@ -173,11 +173,11 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var savedSize = _settingsService.Get(AppSettings.RememberWindowSize)
-                ? _settingsService.Get(AppSettings.LastWindowSize)
+            var savedSize = _settingsService.Get(ShellSettings.RememberWindowSize)
+                ? _settingsService.Get(ShellSettings.LastWindowSize)
                 : null;
-            var savedPosition = _settingsService.Get(AppSettings.RememberWindowPosition)
-                ? _settingsService.Get(AppSettings.LastWindowPosition)
+            var savedPosition = _settingsService.Get(ShellSettings.RememberWindowPosition)
+                ? _settingsService.Get(ShellSettings.LastWindowPosition)
                 : null;
 
             if (savedSize.HasValue && savedPosition.HasValue)

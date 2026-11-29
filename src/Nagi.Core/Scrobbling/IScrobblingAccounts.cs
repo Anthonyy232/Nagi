@@ -1,5 +1,3 @@
-using Nagi.Core.Settings;
-
 namespace Nagi.Core.Scrobbling;
 
 public enum LastFmSignInResult
@@ -39,7 +37,7 @@ public interface IScrobblingAccounts
     Task<string?> GetListenBrainzUserTokenAsync();
 
     /// <summary>
-    ///     Starts a Last.fm sign-in, which waits in <see cref="CoreSettings.LastFmAuthToken" />, across restarts too,
+    ///     Starts a Last.fm sign-in, which waits in <see cref="ScrobblingSettings.LastFmAuthToken" />, across restarts too,
     ///     until it is finished or cancelled.
     /// </summary>
     Task<LastFmSignInStart> BeginLastFmSignInAsync();

@@ -80,12 +80,12 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     {
         var lastFm = new FakeSubmitter
         {
-            Settings = [CoreSettings.LastFmScrobbling, CoreSettings.LastFmNowPlaying],
+            Settings = [ScrobblingSettings.LastFmScrobbling, ScrobblingSettings.LastFmNowPlaying],
             Account = ScrobblingAccount.LastFm
         };
         var listenBrainz = new FakeSubmitter
         {
-            Settings = [CoreSettings.ListenBrainzScrobbling, CoreSettings.ListenBrainzEnabledSinceUtc],
+            Settings = [ScrobblingSettings.ListenBrainzScrobbling, ScrobblingSettings.ListenBrainzEnabledSinceUtc],
             Account = ScrobblingAccount.ListenBrainz
         };
         var song = new Song { Title = "Breakwater" };
@@ -153,12 +153,12 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     [Fact]
     public async Task Dispose_StopsReactingToChanges()
     {
-        var submitter = new FakeSubmitter { Settings = [CoreSettings.LastFmScrobbling], Account = ScrobblingAccount.ListenBrainz };
+        var submitter = new FakeSubmitter { Settings = [ScrobblingSettings.LastFmScrobbling], Account = ScrobblingAccount.ListenBrainz };
         var coordinator = Create(submitter);
         coordinator.Start();
         coordinator.Dispose();
 
-        _settingsService.Set(CoreSettings.LastFmScrobbling, true);
+        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, true);
         await _accounts.ConnectListenBrainzAsync("token");
         _playback.ScrobbleEligibilityReached += Raise.Event<Action>();
         _time.Advance(TimeSpan.FromHours(1));

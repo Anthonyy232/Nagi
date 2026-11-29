@@ -397,7 +397,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting != CoreSettings.LyricsRomanization) return;
+        if (setting != LyricsSettings.LyricsRomanization) return;
         PendingLoad = UpdateForTrack(_playbackService.CurrentTrack);
     }
 

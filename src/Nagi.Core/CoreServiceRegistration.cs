@@ -26,6 +26,15 @@ namespace Nagi.Core;
 public static class CoreServiceRegistration
 {
     /// <summary>
+    ///     The classes that declare Core's settings.
+    /// </summary>
+    public static readonly Type[] SettingTypes =
+    [
+        typeof(PlaybackSettings), typeof(LibrarySettings), typeof(LyricsSettings), typeof(OnlineProviderSettings),
+        typeof(PresenceSettings), typeof(ScrobblingSettings)
+    ];
+
+    /// <summary>
     ///     Adds the library, playback, metadata, scrobbling, lyrics, and maintenance services.
     ///     The host must also register logging, <c>IConfiguration</c>, and its platform services:
     ///     <see cref="IPathConfiguration" />, <see cref="ISettingsStore" />, <see cref="IAppInfoService" />, <see cref="ICredentialLockerService" />,
@@ -40,7 +49,7 @@ public static class CoreServiceRegistration
         });
 
         services.AddSingleton<SettingsService>();
-        services.AddSettings(typeof(CoreSettings));
+        services.AddSettings(SettingTypes);
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ILibraryReader, LibraryReader>();
         services.AddSingleton<PlaylistService>();
@@ -113,11 +122,11 @@ public static class CoreServiceRegistration
     }
 
     /// <summary>
-    ///     Adds the settings declared in <paramref name="declaringType" /> to the ones the settings service resets and backs up.
+    ///     Adds the settings declared in <paramref name="declaringTypes" /> to the ones the settings service resets and backs up.
     /// </summary>
-    public static IServiceCollection AddSettings(this IServiceCollection services, Type declaringType)
+    public static IServiceCollection AddSettings(this IServiceCollection services, IEnumerable<Type> declaringTypes)
     {
-        foreach (var setting in Setting.DeclaredIn(declaringType)) services.AddSingleton(setting);
+        foreach (var setting in declaringTypes.SelectMany(Setting.DeclaredIn)) services.AddSingleton(setting);
         return services;
     }
 

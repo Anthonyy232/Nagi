@@ -30,7 +30,7 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
         _deezer = deezer;
         _lastFm = lastFm;
         _logger = logger;
-        _gate = new OnlineLookupGate(settingsService, CoreSettings.FetchOnlineMetadata, CoreSettings.MetadataProviders,
+        _gate = new OnlineLookupGate(settingsService, OnlineProviderSettings.FetchOnlineMetadata, OnlineProviderSettings.MetadataProviders,
             ProviderCapabilities.AlbumCover);
     }
 

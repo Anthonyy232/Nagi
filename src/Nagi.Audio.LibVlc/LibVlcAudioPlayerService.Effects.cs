@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Playback;
-using Nagi.Core.Settings;
 
 namespace Nagi.Audio.LibVlc;
 
@@ -33,7 +32,7 @@ public sealed partial class LibVlcAudioPlayerService
             {
                 _vlcOperationLock.Release();
             }
-            await FadeAsync(fromVolume, 0, TimeSpan.FromMilliseconds(_settingsService.Get(CoreSettings.FadeOutDurationMs)), fadeCt).ConfigureAwait(false);
+            await FadeAsync(fromVolume, 0, TimeSpan.FromMilliseconds(_settingsService.Get(PlaybackSettings.FadeOutDurationMs)), fadeCt).ConfigureAwait(false);
 
             if (_isDisposed || _mediaPlayer is null || fadeCt.IsCancellationRequested) return;
 

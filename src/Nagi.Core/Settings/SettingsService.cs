@@ -65,8 +65,7 @@ public sealed class SettingsService
     public string Export()
     {
         var snapshot = new Dictionary<string, StoredSetting>();
-        // The Last.fm auth token is only valid during one sign-in.
-        foreach (var setting in _settings.Where(setting => setting != CoreSettings.LastFmAuthToken))
+        foreach (var setting in _settings.Where(setting => setting.IsBackedUp))
             if (_store.Values.TryGetValue(setting.Key, out var value))
                 snapshot[setting.Key] = new StoredSetting(value.GetType().Name, JsonSerializer.SerializeToElement(value));
         return JsonSerializer.Serialize(snapshot);

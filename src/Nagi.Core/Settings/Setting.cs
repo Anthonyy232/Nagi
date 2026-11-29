@@ -5,9 +5,9 @@ using Nagi.Core.Platform;
 namespace Nagi.Core.Settings;
 
 /// <summary>
-///     A value kept in the <see cref="ISettingsStore" /> under <see cref="Key" />. Each layer declares its
-///     settings as public static fields of one class (Core's are in <see cref="CoreSettings" />), which is how the
-///     settings service knows every setting it resets and backs up.
+///     A value kept in the <see cref="ISettingsStore" /> under <see cref="Key" />. Each area declares its
+///     settings as public static fields of one class, and each layer's service registration lists those classes,
+///     which is how the settings service knows every setting it resets and backs up.
 /// </summary>
 public abstract class Setting
 {
@@ -17,6 +17,11 @@ public abstract class Setting
     ///     The store key. Saved settings are found by it, so it must never change.
     /// </summary>
     public string Key { get; }
+
+    /// <summary>
+    ///     Whether a backup includes the setting.
+    /// </summary>
+    public bool IsBackedUp { get; init; } = true;
 
     // The effective value in its stored form, so the service can compare values without knowing their type.
     internal abstract object? StoredFormOf(object? stored);

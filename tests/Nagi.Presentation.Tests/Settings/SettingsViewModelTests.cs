@@ -82,32 +82,32 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Library.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         _viewModel.Library.ArtistSplitCharacters.Should().BeEmpty();
 
-        _settings.Set(CoreSettings.ArtistSplitCharacters, ";");
+        _settings.Set(LibrarySettings.ArtistSplitCharacters, ";");
         _viewModel.Library.GenreSplitCharacters = "/";
 
         _viewModel.Library.ArtistSplitCharacters.Should().Be(";");
         changed.Should().Contain(nameof(LibrarySettingsViewModel.ArtistSplitCharacters));
-        _settings.Get(CoreSettings.GenreSplitCharacters).Should().Be("/");
+        _settings.Get(LibrarySettings.GenreSplitCharacters).Should().Be("/");
     }
 
     [Fact]
     public async Task AudioOutput_MissingSavedDeviceDisplaysDefaultWithoutLosingPreference()
     {
         _audioPlayer.GetAudioOutputDevicesAsync().Returns(Array.Empty<AudioOutputDeviceInfo>());
-        _settings.Set(CoreSettings.AudioOutputDeviceId, "disconnected-dac");
+        _settings.Set(PlaybackSettings.AudioOutputDeviceId, "disconnected-dac");
 
         await _viewModel.Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);
 
         _viewModel.Audio.SelectedAudioOutputDevice!.Id.Should().BeEmpty();
         _viewModel.Audio.AudioOutputDeviceMessage.Should().NotBeEmpty();
-        _settings.Get(CoreSettings.AudioOutputDeviceId).Should().Be("disconnected-dac");
+        _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().Be("disconnected-dac");
     }
 
     [Fact]
     public async Task AudioOutput_ReconnectedDeviceDoesNotMisrepresentVlcFallbackAsAnActiveSelection()
     {
         var device = new AudioOutputDeviceInfo("dac", "DAC");
-        _settings.Set(CoreSettings.AudioOutputDeviceId, device.Id);
+        _settings.Set(PlaybackSettings.AudioOutputDeviceId, device.Id);
         _audioPlayer.AudioOutputDeviceId.Returns(string.Empty);
         _audioPlayer.GetAudioOutputDevicesAsync().Returns(new[] { device });
         _audioPlayer.SetAudioOutputDeviceAsync(device.Id).Returns(true);
@@ -136,7 +136,7 @@ public class SettingsViewModelTests : IDisposable
         selectionNotifications.Should().BeGreaterThan(0);
         _viewModel.Audio.AudioOutputDeviceMessage.Should().NotBeEmpty();
         _viewModel.Audio.IsAudioOutputBusy.Should().BeFalse();
-        _settings.Get(CoreSettings.AudioOutputDeviceId).Should().BeEmpty();
+        _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().BeEmpty();
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class SettingsViewModelTests : IDisposable
     {
         _audioPlayer.AudioOutputDeviceId.Returns("dac");
         _audioPlayer.GetAudioOutputDevicesAsync().Returns(new[] { new AudioOutputDeviceInfo("dac", "DAC") });
-        _settings.Set(CoreSettings.AudioOutputDeviceId, "dac");
+        _settings.Set(PlaybackSettings.AudioOutputDeviceId, "dac");
         await _viewModel.Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);
 
         _audioPlayer.GetAudioOutputDevicesAsync().Returns(new[]
@@ -179,7 +179,7 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.Audio.SelectedAudioOutputDevice.Should().Be(device);
         await _audioPlayer.Received(1).SetAudioOutputDeviceAsync(device.Id);
-        _settings.Get(CoreSettings.AudioOutputDeviceId).Should().Be(device.Id);
+        _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().Be(device.Id);
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public class SettingsViewModelTests : IDisposable
         var token = new TaskCompletionSource<(string Token, string AuthUrl)?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var session = new TaskCompletionSource<(string Username, string SessionKey)?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _lastFm.GetAuthenticationTokenAsync().Returns(token.Task);
-        _settings.Set(CoreSettings.LastFmAuthToken, "temporary");
+        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
         _lastFm.GetSessionAsync("temporary").Returns(session.Task);
         var authenticating = finalizing
             ? _viewModel.Scrobbling.LastFmFinalizeAuthCommand.ExecuteAsync(null)
@@ -203,7 +203,7 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.Scrobbling.IsLastFmConnected.Should().BeFalse();
         _viewModel.Scrobbling.IsConnectingToLastFm.Should().BeFalse();
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
         _credentials.DidNotReceive().SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
         await _ui.DidNotReceive().OpenUriAsync(Arg.Any<Uri>());
         await _ui.DidNotReceive().ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
@@ -214,7 +214,7 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(true)]
     public async Task LastFm_RequestFailureResetsConnectionFlow(bool finalizing)
     {
-        _settings.Set(CoreSettings.LastFmAuthToken, "temporary");
+        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
         if (finalizing)
             _lastFm.GetSessionAsync("temporary").Returns(Task.FromException<(string Username, string SessionKey)?>(new IOException("Offline")));
         else
@@ -223,7 +223,7 @@ public class SettingsViewModelTests : IDisposable
         await (finalizing ? _viewModel.Scrobbling.LastFmFinalizeAuthCommand : _viewModel.Scrobbling.LastFmInitialAuthCommand).ExecuteAsync(null);
 
         _viewModel.Scrobbling.IsConnectingToLastFm.Should().BeFalse();
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
         await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
     }
 
@@ -239,7 +239,7 @@ public class SettingsViewModelTests : IDisposable
 
         await _ui.Received(1).OpenUriAsync(new Uri("https://www.last.fm/api/auth?token=token"));
         _viewModel.Scrobbling.IsConnectingToLastFm.Should().Be(opened);
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().Be(opened ? "token" : null);
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().Be(opened ? "token" : null);
     }
 
     [Theory]
@@ -276,7 +276,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task LastFm_FinalizeSavesTheSessionAndTurnsSubmissionsOn()
     {
-        _settings.Set(CoreSettings.LastFmAuthToken, "temporary");
+        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
         _lastFm.GetSessionAsync("temporary").Returns(("user", "session"));
         _credentials.RetrieveCredential("Nagi/LastFm").Returns(("user", "session"));
 
@@ -285,7 +285,7 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Scrobbling.IsLastFmConnected.Should().BeTrue();
         _viewModel.Scrobbling.IsLastFmScrobblingEnabled.Should().BeTrue();
         _viewModel.Scrobbling.IsLastFmNowPlayingEnabled.Should().BeTrue();
-        _settings.Get(CoreSettings.LastFmAuthToken).Should().BeNull();
+        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
         _credentials.Received(1).SaveCredential(Arg.Any<string>(), "user", "session");
     }
 
@@ -293,7 +293,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task LastFm_FinalizeReportsASessionTheCredentialStoreRefused()
     {
         _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
-        _settings.Set(CoreSettings.LastFmAuthToken, "temporary");
+        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
         _lastFm.GetSessionAsync("temporary").Returns(("user", "session"));
 
         await _viewModel.Scrobbling.LastFmFinalizeAuthCommand.ExecuteAsync(null);
@@ -332,7 +332,7 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzConnectionStatus.Should().Contain(Strings.Generic_SignInNotSaved);
-        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
+        _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
     }
 
     [Fact]
@@ -467,7 +467,7 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Audio.IsVolumeNormalizationEnabled = true;
 
         _viewModel.Audio.IsVolumeNormalizationEnabled.Should().BeFalse();
-        _settings.Get(CoreSettings.VolumeNormalization).Should().BeFalse();
+        _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
         await _replayGain.DidNotReceive().ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>());
         await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Strings.Settings_Dialog_VolumeNorm_Busy);
     }
@@ -486,7 +486,7 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.Audio.IsVolumeNormalizationEnabled = true;
 
-        _settings.Get(CoreSettings.VolumeNormalization).Should().BeFalse();
+        _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
         // The switch the user turned on shows on until it is told the value again.
         switchNotifications.Should().Be(1);
         await _ui.Received(ffmpegInstalled ? 0 : 1).ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>());
@@ -528,7 +528,7 @@ public class SettingsViewModelTests : IDisposable
         context.RunAll();
 
         _viewModel.Audio.IsVolumeNormalizationEnabled.Should().BeFalse();
-        _settings.Get(CoreSettings.VolumeNormalization).Should().BeFalse();
+        _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
         await _replayGain.DidNotReceive().ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>());
     }
 
@@ -576,7 +576,7 @@ public class SettingsViewModelTests : IDisposable
         // continuation runs inside SetResult
         var languages = new TaskCompletionSource<IReadOnlyList<string>>();
         _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
-        _settings.Set(AppSettings.Language, "ja");
+        _settings.Set(ShellSettings.Language, "ja");
         await _viewModel.LoadSettingsAsync();
         var originalSelection = _viewModel.Appearance.SelectedLanguage;
         if (dispose) _viewModel.Dispose();
@@ -588,7 +588,7 @@ public class SettingsViewModelTests : IDisposable
             _viewModel.Appearance.SelectedLanguage!.Code.Should().Be("ja-JP");
             _viewModel.Appearance.AvailableLanguages.Select(language => language.Code).Should().Equal("", "en-US", "ja-JP");
         }
-        _settings.Get(AppSettings.Language).Should().Be("ja");
+        _settings.Get(ShellSettings.Language).Should().Be("ja");
         await _ui.DidNotReceive().ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
     }
 
@@ -610,7 +610,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Load_PinsMusicBrainzFirstWithoutSaving()
     {
-        _settings.Set(CoreSettings.MetadataProviders, new List<ServiceProviderSetting>
+        _settings.Set(OnlineProviderSettings.MetadataProviders, new List<ServiceProviderSetting>
         {
             new(ServiceProviderIds.TheAudioDb),
             new(ServiceProviderIds.MusicBrainz)
@@ -641,7 +641,7 @@ public class SettingsViewModelTests : IDisposable
         await AdvanceDebouncesAsync();
 
         providers.Select(p => p.Id).Should().StartWith(new[] { ServiceProviderIds.MusicBrainz, dragged.Id });
-        _settings.Get(CoreSettings.MetadataProviders).Select(p => p.Id).Should()
+        _settings.Get(OnlineProviderSettings.MetadataProviders).Select(p => p.Id).Should()
             .Equal(providers.Select(p => p.Id));
     }
 
@@ -653,8 +653,8 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Appearance.ResetPlayerDesignSettingsCommand.Execute(null);
         await AdvanceDebouncesAsync();
 
-        _viewModel.Appearance.PlayerTintIntensity.Should().Be(AppSettings.PlayerTintIntensity.Default);
-        _settings.Get(AppSettings.PlayerTintIntensity).Should().Be(AppSettings.PlayerTintIntensity.Default);
+        _viewModel.Appearance.PlayerTintIntensity.Should().Be(ThemeSettings.PlayerTintIntensity.Default);
+        _settings.Get(ThemeSettings.PlayerTintIntensity).Should().Be(ThemeSettings.PlayerTintIntensity.Default);
     }
 
     [Fact]
@@ -668,8 +668,8 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Appearance.ResetSongListColumnsCommand.Execute(null);
 
         trackNumber.IsEnabled.Should().BeFalse();
-        changed.Should().Equal(AppSettings.SongListColumns);
-        _settings.Get(AppSettings.SongListColumns).Should().Be(AppSettings.SongListColumns.Default);
+        changed.Should().Equal(ListSettings.SongListColumns);
+        _settings.Get(ListSettings.SongListColumns).Should().Be(ListSettings.SongListColumns.Default);
     }
 
     [Fact]
@@ -753,13 +753,13 @@ public class SettingsViewModelTests : IDisposable
         await AdvanceDebouncesAsync();
 
         _viewModel.Appearance.AccentColor.Should().Be(ThemePalette.BrandAccentColor);
-        _settings.Get(AppSettings.AccentColor).Should().BeNull();
+        _settings.Get(ThemeSettings.AccentColor).Should().BeNull();
     }
 
     [Fact]
     public async Task ResetPlayerButtons_ReplacesLayoutOnceAndSavesWithoutPendingDuplicates()
     {
-        var defaults = AppSettings.PlayerButtons.Default.Select(button => (button.Id, button.IsEnabled)).ToList();
+        var defaults = PlayerSettings.PlayerButtons.Default.Select(button => (button.Id, button.IsEnabled)).ToList();
         _viewModel.PlayerButtons.Add(new PlayerButtonSetting { Id = "Shuffle", DisplayName = "Shuffle", IsEnabled = false });
         var collectionChanges = 0;
         _viewModel.PlayerButtons.CollectionChanged += (_, _) => collectionChanges++;
@@ -769,7 +769,7 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.PlayerButtons.Select(button => (button.Id, button.IsEnabled)).Should().Equal(defaults);
         collectionChanges.Should().Be(1);
-        _settings.Get(AppSettings.PlayerButtons).Select(button => (button.Id, button.IsEnabled)).Should().Equal(defaults);
+        _settings.Get(PlayerSettings.PlayerButtons).Select(button => (button.Id, button.IsEnabled)).Should().Equal(defaults);
     }
 
     [Theory]
@@ -778,7 +778,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task PendingSaves_CoalesceIndependently_AndCancelOnDisposal(bool dispose)
     {
         var tintChanges = 0;
-        _settings.SettingChanged += setting => { if (setting == AppSettings.PlayerTintIntensity) tintChanges++; };
+        _settings.SettingChanged += setting => { if (setting == ThemeSettings.PlayerTintIntensity) tintChanges++; };
         _viewModel.Appearance.PlayerTintIntensity = .2;
         _viewModel.Appearance.PlayerTintIntensity = .3;
         _viewModel.Audio.EqualizerPreamp = 1;
@@ -795,7 +795,7 @@ public class SettingsViewModelTests : IDisposable
         else
         {
             tintChanges.Should().Be(1);
-            _settings.Get(AppSettings.PlayerTintIntensity).Should().Be(.3);
+            _settings.Get(ThemeSettings.PlayerTintIntensity).Should().Be(.3);
             await _equalizer.Received(1).SetPreampAsync(2);
             await _equalizer.DidNotReceive().SetPreampAsync(1);
         }

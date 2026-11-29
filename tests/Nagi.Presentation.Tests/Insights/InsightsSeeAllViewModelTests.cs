@@ -1,4 +1,5 @@
 using Nagi.Core.Model;
+using Nagi.Presentation.Lists;
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,7 +10,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Insights;
 using Nagi.Presentation.Navigation;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -102,12 +102,12 @@ public class InsightsSeeAllViewModelTests
     {
         var statistics = new FakeStatistics();
         var settings = TestSettings.Create();
-        settings.Set(AppSettings.SongsPerPage, 25);
+        settings.Set(ListSettings.SongsPerPage, 25);
         var viewModel = CreateViewModel(statistics, settings);
         await viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
         await viewModel.SeeAll.NextPageCommand.ExecuteAsync(null);
 
-        settings.Set(AppSettings.SongsPerPage, 50);
+        settings.Set(ListSettings.SongsPerPage, 50);
         await WaitUntilAsync(viewModel.SeeAll, () => !viewModel.SeeAll.IsLoading && viewModel.SeeAll.Items.Count == 50);
 
         statistics.Requests.Last().Limit.Should().Be(50);
@@ -195,7 +195,7 @@ public class InsightsSeeAllViewModelTests
         if (settings is null)
         {
             settings = TestSettings.Create();
-            settings.Set(AppSettings.SongsPerPage, 25);
+            settings.Set(ListSettings.SongsPerPage, 25);
         }
 
         return new InsightsViewModel(statistics.Service,

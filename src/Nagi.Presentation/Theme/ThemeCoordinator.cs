@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Theme;
 
@@ -12,10 +11,10 @@ namespace Nagi.Presentation.Theme;
 /// </summary>
 public sealed class ThemeCoordinator
 {
-    private static readonly Setting[] ThemeSettings =
+    private static readonly Setting[] ReappliedOn =
     [
-        AppSettings.Theme, AppSettings.AccentColor, AppSettings.DynamicTheming, AppSettings.PlayerTintIntensity,
-        AppSettings.PlayerBackgroundMaterial
+        ThemeSettings.Theme, ThemeSettings.AccentColor, ThemeSettings.DynamicTheming, ThemeSettings.PlayerTintIntensity,
+        ThemeSettings.PlayerBackgroundMaterial
     ];
 
     private readonly IThemeService _themeService;
@@ -47,18 +46,18 @@ public sealed class ThemeCoordinator
 
     private void OnSettingChanged(Setting setting)
     {
-        if (ThemeSettings.Contains(setting)) Reapply();
+        if (ReappliedOn.Contains(setting)) Reapply();
     }
 
     private void Reapply() => _dispatcherService.TryEnqueue(() =>
     {
-        var theme = _settingsService.Get(AppSettings.Theme);
+        var theme = _settingsService.Get(ThemeSettings.Theme);
         _logger.LogDebug("Applying theme {Theme}", theme);
         _themeService.SetTheme(theme);
 
         var track = _playbackService.CurrentTrack;
-        _themeService.SetColors(ThemePalette.ForTrack(_settingsService.Get(AppSettings.DynamicTheming),
-            track?.LightSwatchId, track?.DarkSwatchId, _settingsService.Get(AppSettings.AccentColor),
-            _themeService.IsLightTheme, _settingsService.Get(AppSettings.PlayerTintIntensity)));
+        _themeService.SetColors(ThemePalette.ForTrack(_settingsService.Get(ThemeSettings.DynamicTheming),
+            track?.LightSwatchId, track?.DarkSwatchId, _settingsService.Get(ThemeSettings.AccentColor),
+            _themeService.IsLightTheme, _settingsService.Get(ThemeSettings.PlayerTintIntensity)));
     });
 }

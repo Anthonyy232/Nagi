@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Shell;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
@@ -27,12 +26,12 @@ public class TrayIconViewModelTests
     [InlineData(true)]
     public void TurningHideToTrayOff_RemovesTheIconAndShowsAWindowThatWasHidden(bool isWindowVisible)
     {
-        _settings.Set(AppSettings.HideToTray, true);
+        _settings.Set(ShellSettings.HideToTray, true);
         _window.IsVisible.Returns(isWindowVisible);
         _viewModel.Initialize();
         _viewModel.IsTrayIconVisible.Should().Be(!isWindowVisible);
 
-        _settings.Set(AppSettings.HideToTray, false);
+        _settings.Set(ShellSettings.HideToTray, false);
 
         _viewModel.IsTrayIconVisible.Should().BeFalse();
         _window.Received(isWindowVisible ? 0 : 1).ShowAndActivate();

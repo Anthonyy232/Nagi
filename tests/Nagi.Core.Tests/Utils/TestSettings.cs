@@ -16,7 +16,7 @@ public static class TestSettings
     {
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(values ?? new Dictionary<string, object>());
-        return new SettingsService(store, Setting.DeclaredIn(typeof(CoreSettings)), NullLogger<SettingsService>.Instance);
+        return new SettingsService(store, CoreServiceRegistration.SettingTypes.SelectMany(Setting.DeclaredIn), NullLogger<SettingsService>.Instance);
     }
 
     /// <summary>

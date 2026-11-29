@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.OnlineProviders;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -21,7 +20,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [InlineData(ServiceProviderIds.MusicBrainz)]
     public async Task ArtistMetadata_TemporaryProviderFailure_RemainsRetryable(string providerId)
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist
         {
             Name = "Retry artist",
@@ -32,7 +31,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, providerId);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, providerId);
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             ServiceResult<ArtistInfo>.FromTemporaryError(), ServiceResult<ArtistInfo>.FromSuccessNotFound());
         _theAudioDbService.GetArtistMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
@@ -55,14 +54,14 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     public async Task ArtistMetadata_WithoutAnEnabledSourceThatCanLookTheArtistUp_MarksTheArtistChecked(
         params string[] providerIds)
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Name = "Known artist", MusicBrainzId = Guid.NewGuid().ToString() };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, providerIds);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, providerIds);
 
         var result = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
@@ -75,7 +74,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [InlineData(ServiceProviderIds.MusicBrainz)]
     public async Task ArtistMetadata_ProviderFailure_UsesLowerPriorityBiography(string providerId)
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist
         {
             Name = "Fallback artist",
@@ -86,7 +85,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, providerId, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, providerId, ServiceProviderIds.LastFm);
         _theAudioDbService.GetArtistMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<TheAudioDbArtistInfo>.FromTemporaryError());
         _musicBrainzService.SearchArtistAsync(artist.Name, Arg.Any<CancellationToken>())
@@ -103,14 +102,14 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task ArtistMetadata_FailedImageDownload_RetriesWithoutLosingBiography()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Name = "Image retry artist" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
             {
@@ -141,7 +140,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task ArtistMetadata_WithACustomImage_TakesTheBiographyAndLeavesTheImageAlone()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Id = Guid.NewGuid(), Name = "Custom image artist" };
         var customImage = Path.Combine(_pathConfig.ArtistImageCachePath, $"{artist.Id}.custom.jpg");
         artist.LocalImageCachePath = customImage;
@@ -150,7 +149,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
             {
@@ -171,14 +170,14 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [InlineData("reset")]
     public async Task BackgroundMetadata_CancellationLetsActiveRunUnwind(string action)
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Name = "Pending artist" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
         var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var provider = new TaskCompletionSource<ServiceResult<ArtistInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -191,7 +190,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Task reset = Task.CompletedTask;
         if (action == "dispose") _library.Dispose();
-        else if (action == "disable") _settingsService.Set(CoreSettings.FetchOnlineMetadata, false);
+        else if (action == "disable") _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, false);
         // The reset may finish at once: cancelling the run can unwind it, releasing the fetch, within that call.
         else reset = _library.Reset.ClearAllLibraryDataAsync();
         token.IsCancellationRequested.Should().BeTrue();
@@ -210,7 +209,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         }
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromSuccessNotFound());
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(5));
         await _lastFmService.Received(action == "disable" ? 2 : 1)
             .GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -219,8 +218,8 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task BackgroundMetadataFetch_AttemptsEachArtistOncePerRunAndRetriesOnNextRun()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
         _lastFmService.GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromTemporaryError());
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -247,7 +246,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task GetArtistDetailsAsync_WithMissingMetadataAndFetchAllowed_FetchesAndUpdatesArtist()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist
         { Id = Guid.NewGuid(), Name = "Remote Artist", Biography = null, LocalImageCachePath = null };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -256,7 +255,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
 
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
@@ -292,7 +291,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task GetArtistDetailsAsync_WithOnlineMetadataOff_DoesNotCallRemoteServices()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, false);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, false);
         var artist = new Artist { Id = Guid.NewGuid(), Name = "Local Artist", Biography = null };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -311,7 +310,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task ArtistMetadata_WhenNoProvidersEnabled_DoesNotSetMetadataLastChecked()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Id = Guid.NewGuid(), Name = "Test Artist" };
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -319,7 +318,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders);
 
         await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
@@ -331,7 +330,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task ArtistMetadata_OnlyCallsMbidDependentProvidersIfMbidIsAvailable()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Id = Guid.NewGuid(), Name = "Artist Without MBID", MusicBrainzId = null };
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -339,7 +338,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.TheAudioDb, ServiceProviderIds.FanartTv,
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb, ServiceProviderIds.FanartTv,
             ServiceProviderIds.LastFm);
         _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo { Biography = "Available biography" }));
@@ -354,7 +353,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task ArtistMetadata_UsesDeezerImageOverLastFmWhenNoMbidIsKnown()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist { Id = Guid.NewGuid(), Name = "Artist Without MBID" };
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -362,7 +361,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.FanartTv, ServiceProviderIds.Deezer,
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.FanartTv, ServiceProviderIds.Deezer,
             ServiceProviderIds.LastFm);
         _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>())
             .Returns(ServiceResult<string>.FromSuccess("https://deezer.test/artist.jpg"));
@@ -389,7 +388,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     public async Task MetadataBackgroundFetch_GivesAlbumsWithoutArtAnOnlineCover(ServiceResultStatus status, bool downloads,
         bool expectChecked)
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         const string coverPath = @"C:\cache\albumart\cover.light.dark.fetched.jpg";
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };
         var album = new Album { Title = "Album" };
@@ -402,7 +401,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.CoverArtArchive);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.CoverArtArchive);
         _albumCoverService.FindCoverUrlAsync(
                 Arg.Is<AlbumCoverQuery>(q => q.Title == "Album" && q.ArtistName == "Artist" && q.ReleaseId == "release-id"),
                 Arg.Any<CancellationToken>())
@@ -437,7 +436,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     [Fact]
     public async Task MetadataBackgroundFetch_KeepsArtThatAScanFoundDuringTheLookup()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         const string scannedCover = @"C:\cache\albumart\scanned.jpg";
         var album = new Album { Title = "Album" };
         album.AlbumArtists.Add(new AlbumArtist { Artist = new Artist { Name = "Artist" }, Order = 0 });
@@ -453,7 +452,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders, ServiceProviderIds.CoverArtArchive);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.CoverArtArchive);
         _albumCoverService.FindCoverUrlAsync(default!, default).ReturnsForAnyArgs(_ =>
         {
             using var scanContext = _dbHelper.ContextFactory.CreateDbContext();
@@ -485,7 +484,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Albums.Add(new Album { Title = "Album" });
             context.SaveChanges();
         }
-        _settingsService.Set(CoreSettings.FetchOnlineMetadata, false);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, false);
 
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(10));
 

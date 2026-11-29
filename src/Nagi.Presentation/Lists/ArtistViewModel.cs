@@ -10,7 +10,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -57,7 +56,7 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
         _uiService = uiService;
         _musicPlaybackService = musicPlaybackService;
         _musicNavigationService = musicNavigationService;
-        Sort = new SortOrderSelection<ArtistSortOrder>(SortOrders, AppSettings.ArtistsSortOrder, settingsService, () =>
+        Sort = new SortOrderSelection<ArtistSortOrder>(SortOrders, ListSettings.ArtistsSortOrder, settingsService, () =>
         {
             CurrentPage = 1;
             return LoadAsync(CancellationToken.None);

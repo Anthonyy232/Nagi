@@ -47,8 +47,8 @@ public class LastFmScrobblerServiceTests : IDisposable
         _dbHelper = new DbContextFactoryTestHelper();
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LastFm);
-        _settingsService.Set(CoreSettings.LastFmNowPlaying, true);
-        _settingsService.Set(CoreSettings.LastFmScrobbling, true);
+        _settingsService.Set(ScrobblingSettings.LastFmNowPlaying, true);
+        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, true);
         _scrobblerService = CreateService();
     }
 
@@ -164,8 +164,8 @@ public class LastFmScrobblerServiceTests : IDisposable
     [InlineData(true, false)]
     public async Task TurnedOff_SendsNothing(bool nowPlaying, bool scrobbling)
     {
-        _settingsService.Set(CoreSettings.LastFmNowPlaying, nowPlaying);
-        _settingsService.Set(CoreSettings.LastFmScrobbling, scrobbling);
+        _settingsService.Set(ScrobblingSettings.LastFmNowPlaying, nowPlaying);
+        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, scrobbling);
         SetupValidCredentials();
         SetupHttpResponse(HttpStatusCode.OK);
 

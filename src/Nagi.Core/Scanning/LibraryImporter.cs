@@ -63,7 +63,7 @@ public sealed class LibraryImporter
             context.ChangeTracker.AutoDetectChangesEnabled = false;
             var caches = await LoadCachesAsync(context, cancellationToken).ConfigureAwait(false);
             return new SongImport(context, caches, folderId, existingPaths, keepMediaAssets,
-                _settingsService.Get(CoreSettings.ArtistSplitCharacters), _settingsService.Get(CoreSettings.GenreSplitCharacters),
+                _settingsService.Get(LibrarySettings.ArtistSplitCharacters), _settingsService.Get(LibrarySettings.GenreSplitCharacters),
                 _timeProvider);
         }
         catch

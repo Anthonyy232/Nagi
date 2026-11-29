@@ -482,7 +482,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         var first = _testSongs[0];
         var second = _testSongs[1];
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = [first.Id, Guid.Empty, first.Id, second.Id],
@@ -502,8 +502,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         var (a, b, c) = (_testSongs[0].Id, _testSongs[1].Id, _testSongs[2].Id);
         var removed = Guid.NewGuid();
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
-        _settingsService.Set(CoreSettings.IsShuffleEnabled, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.IsShuffleEnabled, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = [a, removed, b, c],
@@ -527,8 +527,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         var ids = _testSongs.Select(song => song.Id).ToList();
         var shuffle = ids.ToList();
         shuffle[^1] = duplicate ? ids[0] : Guid.NewGuid();
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
-        _settingsService.Set(CoreSettings.IsShuffleEnabled, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.IsShuffleEnabled, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = ids,
@@ -550,8 +550,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     public async Task InitializeAsync_WithSavedPositionOutsideTheQueue_RemainsPlayable(bool shuffle)
     {
         var ids = _testSongs.Select(song => song.Id).ToList();
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
-        _settingsService.Set(CoreSettings.IsShuffleEnabled, shuffle);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.IsShuffleEnabled, shuffle);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = ids,
@@ -571,7 +571,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         var first = _testSongs[0];
         var unqueued = _testSongs[1];
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = [first.Id],
@@ -590,10 +590,10 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_WhenCalledFirstTime_LoadsSettingsAndAppliesThem()
     {
-        _settingsService.Set(CoreSettings.Volume, 0.75);
-        _settingsService.Set(CoreSettings.IsMuted, true);
-        _settingsService.Set(CoreSettings.IsShuffleEnabled, true);
-        _settingsService.Set(CoreSettings.RepeatMode, RepeatMode.RepeatAll);
+        _settingsService.Set(PlaybackSettings.Volume, 0.75);
+        _settingsService.Set(PlaybackSettings.IsMuted, true);
+        _settingsService.Set(PlaybackSettings.IsShuffleEnabled, true);
+        _settingsService.Set(PlaybackSettings.RepeatMode, RepeatMode.RepeatAll);
 
         await _service.InitializeAsync();
 
@@ -606,21 +606,21 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_MovesAVolumeSavedOnLibVlcsScaleToTheMixersAtTheSameLoudness()
     {
-        _settingsService.Set(CoreSettings.LegacyVolume, 0.5);
+        _settingsService.Set(PlaybackSettings.LegacyVolume, 0.5);
 
         await _service.InitializeAsync();
 
         await _audioPlayer.Received(1).SetVolumeAsync(0.125);
-        _settingsService.Get(CoreSettings.Volume).Should().Be(0.125);
-        _settingsService.Get(CoreSettings.LegacyVolume).Should().BeNull();
+        _settingsService.Get(PlaybackSettings.Volume).Should().Be(0.125);
+        _settingsService.Get(PlaybackSettings.LegacyVolume).Should().BeNull();
     }
 
     [Fact]
     public async Task InitializeAsync_WhenTheAudioPlayerFailsToStart_StillRestoresTheSession()
     {
         _audioPlayer.SetVolumeAsync(Arg.Any<double>()).ThrowsAsync(new InvalidOperationException("No audio output"));
-        _settingsService.Set(CoreSettings.RepeatMode, RepeatMode.RepeatAll);
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RepeatMode, RepeatMode.RepeatAll);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState { PlaybackQueueTrackIds = Ids(_testSongs).ToList() });
         var tracker = new EventTracker(_service);
 
@@ -634,7 +634,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_WhenTheSessionCantBeRestored_StartsWithAnEmptyQueue()
     {
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState { PlaybackQueueTrackIds = Ids(_testSongs).ToList() });
         _library.Reader.GetSongsByIdsAsync(Arg.Any<IEnumerable<Guid>>()).ThrowsAsync(new IOException("Database locked"));
 
@@ -654,7 +654,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             PlaybackQueueTrackIds = songIds,
             IsLoaded = true
         };
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(savedState);
         await _service.InitializeAsync();
 
@@ -676,7 +676,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             PositionId = _testSongs[1].Id,
             IsLoaded = true
         };
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(savedState);
 
         if (audioFails)
@@ -1190,7 +1190,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _service.IsShuffleEnabled.Should().BeTrue();
         _service.CurrentTrack.Should().Be(_testSongs[0]);
         _service.PlayOrder.Should().BeEquivalentTo(_testSongs.Select(s => s.Id));
-        _settingsService.Get(CoreSettings.IsShuffleEnabled).Should().BeTrue();
+        _settingsService.Get(PlaybackSettings.IsShuffleEnabled).Should().BeTrue();
         eventTracker.ShuffleModeChangedCount.Should().Be(1);
 
         eventTracker.QueueChangedCount.Should().Be(1);
@@ -1207,7 +1207,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
 
         _service.IsShuffleEnabled.Should().BeFalse();
         _service.PlayOrder.Should().Equal(Ids(_testSongs));
-        _settingsService.Get(CoreSettings.IsShuffleEnabled).Should().BeFalse();
+        _settingsService.Get(PlaybackSettings.IsShuffleEnabled).Should().BeFalse();
     }
 
     [Fact]
@@ -1394,7 +1394,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         savedState.ShuffledQueueTrackIds.Should().BeEmpty();
         savedState.PositionId.Should().BeNull();
 
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(savedState);
         using var restored = new MusicPlaybackService(_settingsService, _playbackStateStore, _audioPlayer, _mediaControls, _library.Reader, _smartPlaylists, _library.Listening, _metadataService, _fileSystem, _musicServers, _logger);
         await restored.InitializeAsync();
@@ -1433,7 +1433,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _service.SetRepeatModeAsync(RepeatMode.RepeatOne);
 
         _service.CurrentRepeatMode.Should().Be(RepeatMode.RepeatOne);
-        _settingsService.Get(CoreSettings.RepeatMode).Should().Be(RepeatMode.RepeatOne);
+        _settingsService.Get(PlaybackSettings.RepeatMode).Should().Be(RepeatMode.RepeatOne);
         eventTracker.RepeatModeChangedCount.Should().Be(1);
     }
 
@@ -1858,7 +1858,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task PlayTransientFileAsync_AfterNormalizedTrack_ResetsReplayGain()
     {
-        _settingsService.Set(CoreSettings.VolumeNormalization, true);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         _testSongs[0].ReplayGainTrackGain = -6;
         await _service.PlayAsync(_testSongs[0].Id);
         const string path = "C:\\temp\\external.mp3";
@@ -1894,7 +1894,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task ReplayGain_IsLimitedSoTheTracksPeakDoesNotClip()
     {
-        _settingsService.Set(CoreSettings.VolumeNormalization, true);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         _testSongs[0].ReplayGainTrackGain = 6;
         _testSongs[0].ReplayGainTrackPeak = 0.5;
 
@@ -1938,7 +1938,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task PlayPauseAsync_AfterSessionRestore_StartsListenBeforePlaying()
     {
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PlaybackQueueTrackIds = [_testSongs[0].Id],
@@ -1963,11 +1963,11 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     public async Task ReplayGain_WhenDisabledDuringDatabaseRead_DoesNotApplyLateGain()
     {
         var release = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _settingsService.Set(CoreSettings.VolumeNormalization, true);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(Task.FromResult<Song?>(_testSongs[0]), release.Task);
         var playback = _service.PlayAsync(_testSongs[0].Id);
 
-        _settingsService.Set(CoreSettings.VolumeNormalization, false);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, false);
         release.SetResult(new Song { Id = _testSongs[0].Id, ReplayGainTrackGain = -6 });
         await playback;
         await _service.AwaitPendingOperationsAsync();
@@ -2041,8 +2041,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _audioPlayer.VolumeChanged += Raise.Event<Action>();
 
         shown.Should().Be(1);
-        _settingsService.Get(CoreSettings.Volume).Should().Be(0.33);
-        _settingsService.Get(CoreSettings.IsMuted).Should().BeTrue();
+        _settingsService.Get(PlaybackSettings.Volume).Should().Be(0.33);
+        _settingsService.Get(PlaybackSettings.IsMuted).Should().BeTrue();
     }
 
     [Fact]
@@ -2050,7 +2050,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         await _service.InitializeAsync();
         await _service.PlayAsync(Ids(_testSongs));
-        _settingsService.Set(CoreSettings.RestorePlaybackState, false);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, false);
 
         await _service.SavePlaybackStateAsync();
 

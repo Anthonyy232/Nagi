@@ -38,7 +38,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     // Fade support: tracks user-set volume separately from the live VLC volume so that
     // fade animations do not propagate to the UI or persist to settings.
-    private double _userVolume = CoreSettings.Volume.Default;
+    private double _userVolume = PlaybackSettings.Volume.Default;
     private volatile bool _isFading;
     private readonly List<int> _unreportedVlcVolumes = [];
     private CancellationTokenSource? _fadeCts;
@@ -73,8 +73,8 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         try
         {
             if (_isInitialized || _isDisposed) return;
-            var useWasapiExclusive = _settingsService.Get(CoreSettings.WasapiExclusiveMode);
-            var outputDeviceId = _settingsService.Get(CoreSettings.AudioOutputDeviceId);
+            var useWasapiExclusive = _settingsService.Get(PlaybackSettings.WasapiExclusiveMode);
+            var outputDeviceId = _settingsService.Get(PlaybackSettings.AudioOutputDeviceId);
             await Task.Run(() => InitializeLibVlcCore(useWasapiExclusive, outputDeviceId), _disposeCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_isDisposed)
@@ -310,7 +310,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         var oldPlayCts = Interlocked.Exchange(ref _fadeCts, newPlayCts);
         oldPlayCts?.Cancel();
         oldPlayCts?.Dispose();
-        var fadeOnPlay = _settingsService.Get(CoreSettings.FadeOnPlayPause);
+        var fadeOnPlay = _settingsService.Get(PlaybackSettings.FadeOnPlayPause);
         var startFadeIn = false;
 
         _isPausing = false;
@@ -369,14 +369,14 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         }
 
         if (startFadeIn)
-            _ = FadeAsync(0, ToVlcVolume(_userVolume), TimeSpan.FromMilliseconds(_settingsService.Get(CoreSettings.FadeInDurationMs)), fadeCt);
+            _ = FadeAsync(0, ToVlcVolume(_userVolume), TimeSpan.FromMilliseconds(_settingsService.Get(PlaybackSettings.FadeInDurationMs)), fadeCt);
     }
 
     public async Task PauseAsync()
     {
         if (_isDisposed || !_isInitialized || _mediaPlayer is null) return;
 
-        if (_settingsService.Get(CoreSettings.FadeOnPlayPause))
+        if (_settingsService.Get(PlaybackSettings.FadeOnPlayPause))
         {
             var newPauseCts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
             var fadeCt = newPauseCts.Token;

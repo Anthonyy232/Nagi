@@ -17,13 +17,22 @@ namespace Nagi.Presentation;
 public static class PresentationServiceRegistration
 {
     /// <summary>
+    ///     The classes that declare the interface's settings.
+    /// </summary>
+    public static readonly Type[] SettingTypes =
+    [
+        typeof(ThemeSettings), typeof(ShellSettings), typeof(NavigationSettings), typeof(PlayerSettings),
+        typeof(ListSettings)
+    ];
+
+    /// <summary>
     ///     Adds settings, navigation and view-model services plus the view models. The UI head must register
     ///     its implementations of the abstractions it provides, such as <see cref="IUIService" />,
     ///     <see cref="IWindowService" />, <see cref="IThemeService" /> and <see cref="INavigationService" />.
     /// </summary>
     public static IServiceCollection AddNagiPresentation(this IServiceCollection services)
     {
-        services.AddSettings(typeof(AppSettings));
+        services.AddSettings(SettingTypes);
         services.AddSingleton<IMusicNavigationService, MusicNavigationService>();
         services.AddSingleton<MusicServerPrompts>();
         services.AddSingleton<ThemeCoordinator>();

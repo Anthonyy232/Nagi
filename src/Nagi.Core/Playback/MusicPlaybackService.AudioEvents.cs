@@ -43,8 +43,8 @@ public partial class MusicPlaybackService
     private void OnAudioPlayerVolumeChanged()
     {
         VolumeStateChanged?.Invoke();
-        _settingsService.Set(CoreSettings.Volume, _audioPlayer.Volume);
-        _settingsService.Set(CoreSettings.IsMuted, _audioPlayer.IsMuted);
+        _settingsService.Set(PlaybackSettings.Volume, _audioPlayer.Volume);
+        _settingsService.Set(PlaybackSettings.IsMuted, _audioPlayer.IsMuted);
     }
 
     private void OnAudioPlayerPositionChanged()
@@ -117,7 +117,7 @@ public partial class MusicPlaybackService
         var request = _requestCts.Token;
         var song = CurrentTrack;
         if (song == null) return;
-        var isEnabled = _settingsService.Get(CoreSettings.VolumeNormalization);
+        var isEnabled = _settingsService.Get(PlaybackSettings.VolumeNormalization);
 
         if (isEnabled && !ReferenceEquals(_trackGain?.Song, song))
         {
@@ -144,7 +144,7 @@ public partial class MusicPlaybackService
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == CoreSettings.VolumeNormalization)
+        if (setting == PlaybackSettings.VolumeNormalization)
             RunInBackground(ApplyReplayGainIfEnabledAsync, "ReplayGain settings change");
     }
 }

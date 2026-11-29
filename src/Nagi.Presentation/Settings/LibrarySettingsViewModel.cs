@@ -1,3 +1,5 @@
+using Nagi.Core.Library;
+using Nagi.Core.Lyrics;
 using Nagi.Core.Scanning;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -42,47 +44,47 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
         _globalOperation = globalOperation;
         _globalOperation.PropertyChanged += OnGlobalOperationPropertyChanged;
         LyricsProviders = new ReorderableToggleList<ServiceProviderSettingViewModel>(
-            providers => Set(CoreSettings.LyricsProviders, ToSettings(providers), nameof(LyricsProviders)),
+            providers => Set(OnlineProviderSettings.LyricsProviders, ToSettings(providers), nameof(LyricsProviders)),
             dispatcherService, timeProvider);
         MetadataProviders = new ReorderableToggleList<ServiceProviderSettingViewModel>(
-            providers => Set(CoreSettings.MetadataProviders, ToSettings(providers), nameof(MetadataProviders)),
+            providers => Set(OnlineProviderSettings.MetadataProviders, ToSettings(providers), nameof(MetadataProviders)),
             dispatcherService, timeProvider, provider => provider.IsPinnedFirst);
     }
 
     public bool IsFetchOnlineMetadataEnabled
     {
-        get => Get(CoreSettings.FetchOnlineMetadata);
-        set => Set(CoreSettings.FetchOnlineMetadata, value);
+        get => Get(OnlineProviderSettings.FetchOnlineMetadata);
+        set => Set(OnlineProviderSettings.FetchOnlineMetadata, value);
     }
 
     public bool IsIgnoreLeadingArticlesOnSortEnabled
     {
-        get => Get(CoreSettings.IgnoreLeadingArticlesOnSort);
-        set => Set(CoreSettings.IgnoreLeadingArticlesOnSort, value);
+        get => Get(LibrarySettings.IgnoreLeadingArticlesOnSort);
+        set => Set(LibrarySettings.IgnoreLeadingArticlesOnSort, value);
     }
 
     public bool IsFetchOnlineLyricsEnabled
     {
-        get => Get(CoreSettings.FetchOnlineLyrics);
-        set => Set(CoreSettings.FetchOnlineLyrics, value);
+        get => Get(OnlineProviderSettings.FetchOnlineLyrics);
+        set => Set(OnlineProviderSettings.FetchOnlineLyrics, value);
     }
 
     public bool IsLyricsRomanizationEnabled
     {
-        get => Get(CoreSettings.LyricsRomanization);
-        set => Set(CoreSettings.LyricsRomanization, value);
+        get => Get(LyricsSettings.LyricsRomanization);
+        set => Set(LyricsSettings.LyricsRomanization, value);
     }
 
     public string ArtistSplitCharacters
     {
-        get => Get(CoreSettings.ArtistSplitCharacters);
-        set => Set(CoreSettings.ArtistSplitCharacters, value);
+        get => Get(LibrarySettings.ArtistSplitCharacters);
+        set => Set(LibrarySettings.ArtistSplitCharacters, value);
     }
 
     public string GenreSplitCharacters
     {
-        get => Get(CoreSettings.GenreSplitCharacters);
-        set => Set(CoreSettings.GenreSplitCharacters, value);
+        get => Get(LibrarySettings.GenreSplitCharacters);
+        set => Set(LibrarySettings.GenreSplitCharacters, value);
     }
 
     public ReorderableToggleList<ServiceProviderSettingViewModel> LyricsProviders { get; }
@@ -97,9 +99,9 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
     /// </summary>
     public void Load()
     {
-        LyricsProviders.Load(_settingsService.Get(CoreSettings.LyricsProviders)
+        LyricsProviders.Load(_settingsService.Get(OnlineProviderSettings.LyricsProviders)
             .Select(setting => new ServiceProviderSettingViewModel(setting)));
-        MetadataProviders.Load(_settingsService.Get(CoreSettings.MetadataProviders)
+        MetadataProviders.Load(_settingsService.Get(OnlineProviderSettings.MetadataProviders)
             .Select(setting => new ServiceProviderSettingViewModel(setting)));
     }
 

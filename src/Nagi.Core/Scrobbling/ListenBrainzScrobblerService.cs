@@ -59,15 +59,15 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
 
     public IReadOnlyCollection<Setting> Settings { get; } =
     [
-        CoreSettings.ListenBrainzScrobbling, CoreSettings.ListenBrainzNowPlaying, CoreSettings.ListenBrainzServerUrl,
-        CoreSettings.ListenBrainzEnabledSinceUtc
+        ScrobblingSettings.ListenBrainzScrobbling, ScrobblingSettings.ListenBrainzNowPlaying, ScrobblingSettings.ListenBrainzServerUrl,
+        ScrobblingSettings.ListenBrainzEnabledSinceUtc
     ];
 
     public ScrobblingAccount? Account => ScrobblingAccount.ListenBrainz;
 
     public async Task UpdateNowPlayingAsync(Song song)
     {
-        if (!_settingsService.Get(CoreSettings.ListenBrainzNowPlaying)) return;
+        if (!_settingsService.Get(ScrobblingSettings.ListenBrainzNowPlaying)) return;
         try
         {
             await SubmitAsync(song, "playing_now", listenedAt: null).ConfigureAwait(false);
@@ -81,8 +81,8 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
     public async Task SubmitPendingAsync(CancellationToken cancellationToken)
     {
         // Connecting sets the cutoff, and every release with ListenBrainz did, so a token without one has nothing to send.
-        if (!_settingsService.Get(CoreSettings.ListenBrainzScrobbling) ||
-            _settingsService.Get(CoreSettings.ListenBrainzEnabledSinceUtc) is not { } enabledSince) return;
+        if (!_settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) ||
+            _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) is not { } enabledSince) return;
 
         if (string.IsNullOrEmpty(await _accounts.GetListenBrainzUserTokenAsync().ConfigureAwait(false))) return;
         await using var ctx = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -271,7 +271,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
 
     private string ResolveBaseUrl()
     {
-        var configured = _settingsService.Get(CoreSettings.ListenBrainzServerUrl);
+        var configured = _settingsService.Get(ScrobblingSettings.ListenBrainzServerUrl);
         var sanitized = SanitizeBaseUrl(configured);
         if (sanitized is not null) return sanitized;
 

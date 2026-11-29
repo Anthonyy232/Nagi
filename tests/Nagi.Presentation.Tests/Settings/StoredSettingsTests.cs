@@ -1,4 +1,6 @@
+using Nagi.Core;
 using Nagi.Core.Model;
+using Nagi.Presentation.Shell;
 using System.Text.Json;
 using AwesomeAssertions;
 using Nagi.Core.Settings;
@@ -6,19 +8,18 @@ using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Player;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Theme;
 using Xunit;
 
 namespace Nagi.Presentation.Tests.Settings;
 
-public class AppSettingsTests
+public class StoredSettingsTests
 {
     // Existing users' settings are saved under these keys, so they must never change.
     [Fact]
     public void EverySetting_KeepsItsStoreKey()
     {
-        var keys = Setting.DeclaredIn(typeof(CoreSettings)).Concat(Setting.DeclaredIn(typeof(AppSettings)))
+        var keys = CoreServiceRegistration.SettingTypes.Concat(PresentationServiceRegistration.SettingTypes).SelectMany(Setting.DeclaredIn)
             .Select(setting => setting.Key).ToList();
 
         keys.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(
@@ -48,18 +49,18 @@ public class AppSettingsTests
         var values = new Dictionary<string, object>();
         var settings = TestSettings.Create(values);
 
-        settings.Set(AppSettings.Theme, AppTheme.Dark);
-        settings.Set(AppSettings.SongListColumns, SongListColumns.Title | SongListColumns.Duration);
-        settings.Set(AppSettings.LastWindowSize, (800, 600));
-        settings.Set(AppSettings.LibrarySortOrder, SongSortOrder.ArtistAsc);
-        settings.Set(AppSettings.PlayerTintIntensity, 2.0);
+        settings.Set(ThemeSettings.Theme, AppTheme.Dark);
+        settings.Set(ListSettings.SongListColumns, SongListColumns.Title | SongListColumns.Duration);
+        settings.Set(ShellSettings.LastWindowSize, (800, 600));
+        settings.Set(ListSettings.LibrarySortOrder, SongSortOrder.ArtistAsc);
+        settings.Set(ThemeSettings.PlayerTintIntensity, 2.0);
 
         values["AppTheme"].Should().Be("Dark");
         values["SongListColumns"].Should().Be((int)(SongListColumns.Title | SongListColumns.Duration));
         values["LastWindowSize"].Should().Be("[800,600]");
         values["SortOrder_Library"].Should().Be("ArtistAsc");
         values["PlayerTintIntensity"].Should().Be(1.0);
-        settings.Get(AppSettings.LastWindowSize).Should().Be((800, 600));
+        settings.Get(ShellSettings.LastWindowSize).Should().Be((800, 600));
     }
 
     [Theory]
@@ -73,11 +74,11 @@ public class AppSettingsTests
         var settings = TestSettings.Create(values);
         var expected = new ArgbColor(alpha, 0x21, 0x94, 0x4B);
 
-        settings.Get(AppSettings.AccentColor).Should().Be(expected);
-        settings.Set(AppSettings.AccentColor, expected);
-        settings.Get(AppSettings.AccentColor).Should().Be(expected);
-        settings.Set(AppSettings.AccentColor, null);
-        settings.Get(AppSettings.AccentColor).Should().BeNull();
+        settings.Get(ThemeSettings.AccentColor).Should().Be(expected);
+        settings.Set(ThemeSettings.AccentColor, expected);
+        settings.Get(ThemeSettings.AccentColor).Should().Be(expected);
+        settings.Set(ThemeSettings.AccentColor, null);
+        settings.Get(ThemeSettings.AccentColor).Should().BeNull();
         values.Should().NotContainKey("AccentColor");
     }
 
@@ -88,7 +89,7 @@ public class AppSettingsTests
     {
         var settings = TestSettings.Create(new Dictionary<string, object> { ["AccentColor"] = hex });
 
-        settings.Get(AppSettings.AccentColor).Should().BeNull();
+        settings.Get(ThemeSettings.AccentColor).Should().BeNull();
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public class AppSettingsTests
         };
         var settings = TestSettings.Create(values);
 
-        var items = settings.Get(AppSettings.NavigationItems);
+        var items = settings.Get(NavigationSettings.NavigationItems);
 
         // Insights is missing from the saved list, so it goes in at its default position, before Favorites.
         items.Select(item => item.Tag).Should().Equal("Albums", "Library", "Folders", "Playlists", "Artists", "Genres", "Insights", "Favorites");
@@ -137,7 +138,7 @@ public class AppSettingsTests
         var settings = TestSettings.Create(new Dictionary<string, object>
         { ["PlayerButtonSettings"] = JsonSerializer.Serialize(saved) });
 
-        var buttons = settings.Get(AppSettings.PlayerButtons);
+        var buttons = settings.Get(PlayerSettings.PlayerButtons);
 
         buttons.Select(button => button.Id).Should().Equal(hasDivider
             ? ["Separator", "Shuffle", "Previous", "PlayPause", "Next", "Repeat", "Lyrics", "Queue", "FullScreen", "Volume"]
@@ -153,11 +154,11 @@ public class AppSettingsTests
         var values = new Dictionary<string, object> { ["LastPaneOpen"] = "false" };
         var settings = TestSettings.Create(values);
 
-        settings.Get(AppSettings.LastPaneOpen).Should().BeFalse();
-        settings.Set(AppSettings.LastPaneOpen, true);
+        settings.Get(NavigationSettings.LastPaneOpen).Should().BeFalse();
+        settings.Set(NavigationSettings.LastPaneOpen, true);
         values["LastPaneOpen"].Should().BeOfType<bool>().Which.Should().BeTrue();
-        settings.Get(AppSettings.LastPaneOpen).Should().BeTrue();
+        settings.Get(NavigationSettings.LastPaneOpen).Should().BeTrue();
         values.Clear();
-        settings.Get(AppSettings.LastPaneOpen).Should().BeNull();
+        settings.Get(NavigationSettings.LastPaneOpen).Should().BeNull();
     }
 }

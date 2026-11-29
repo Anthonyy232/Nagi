@@ -41,13 +41,13 @@ public class LastFmScrobblerService : IListenSubmitter
 
     public string Name => "Last.fm";
 
-    public IReadOnlyCollection<Setting> Settings { get; } = [CoreSettings.LastFmScrobbling, CoreSettings.LastFmNowPlaying];
+    public IReadOnlyCollection<Setting> Settings { get; } = [ScrobblingSettings.LastFmScrobbling, ScrobblingSettings.LastFmNowPlaying];
 
     public ScrobblingAccount? Account => ScrobblingAccount.LastFm;
 
     public async Task UpdateNowPlayingAsync(Song song)
     {
-        if (!_settingsService.Get(CoreSettings.LastFmNowPlaying)) return;
+        if (!_settingsService.Get(ScrobblingSettings.LastFmNowPlaying)) return;
         try
         {
             if (await GetSessionKeyAsync().ConfigureAwait(false) is not { } sessionKey) return;
@@ -72,7 +72,7 @@ public class LastFmScrobblerService : IListenSubmitter
 
     public async Task SubmitPendingAsync(CancellationToken cancellationToken)
     {
-        if (!_settingsService.Get(CoreSettings.LastFmScrobbling)) return;
+        if (!_settingsService.Get(ScrobblingSettings.LastFmScrobbling)) return;
         await using var ctx = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var pending = await ctx.ListenHistory
             .AsTracking()

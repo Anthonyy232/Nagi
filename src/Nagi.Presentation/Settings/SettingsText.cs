@@ -27,8 +27,4 @@ public static class SettingsText
         PlayerBackgroundMaterial.Solid => Strings.PlayerBackgroundMaterial_Solid,
         _ => Strings.PlayerBackgroundMaterial_Acrylic
     };
-
-    /// <param name="pageSize">Songs per page; 0 shows every song on one page.</param>
-    public static string GetPageSizeName(int pageSize) =>
-        pageSize == 0 ? Strings.PaginationControl_All : pageSize.ToString();
 }

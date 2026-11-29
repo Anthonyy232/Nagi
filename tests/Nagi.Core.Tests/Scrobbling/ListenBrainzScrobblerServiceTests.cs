@@ -42,9 +42,9 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
         SetToken(Token);
         _appInfoService.GetAppName().Returns("Nagi");
-        _settingsService.Set(CoreSettings.ListenBrainzNowPlaying, true);
-        _settingsService.Set(CoreSettings.ListenBrainzScrobbling, true);
-        _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        _settingsService.Set(ScrobblingSettings.ListenBrainzNowPlaying, true);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.ListenBrainz);
     }
@@ -173,7 +173,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     [InlineData("http://lb.example.com", "https://api.listenbrainz.org/1/submit-listens")]
     public async Task SubmitPendingAsync_UsesACustomServerUnlessItWouldSendTheTokenInCleartext(string serverUrl, string expected)
     {
-        _settingsService.Set(CoreSettings.ListenBrainzServerUrl, serverUrl);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzServerUrl, serverUrl);
         SetupHttpResponse(HttpStatusCode.OK, "{\"status\":\"ok\"}");
 
         await SubmitAsync(CreateTestSong(), DateTime.UtcNow);
@@ -220,7 +220,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     public async Task SubmitPendingAsync_WithoutTheTokenOrScrobbling_SendsNothing(string? token, bool scrobbling)
     {
         SetToken(token);
-        _settingsService.Set(CoreSettings.ListenBrainzScrobbling, scrobbling);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, scrobbling);
         SetupHttpResponse(HttpStatusCode.OK, "{}");
 
         await SubmitAsync(CreateTestSong(), DateTime.UtcNow);
@@ -253,7 +253,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     public async Task SubmitPendingAsync_SkipsListensBeforeEnabledSince()
     {
         var cutoff = DateTime.UtcNow;
-        _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, cutoff);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, cutoff);
 
         await SeedPendingListensAsync((10, cutoff.AddHours(-1)));
 
@@ -268,13 +268,13 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     [Fact]
     public async Task SubmitPendingAsync_WithoutACutoff_SendsNothingAndLeavesItUnset()
     {
-        _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, null);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, null);
         await SeedPendingListensAsync((10, DateTime.UtcNow.AddMinutes(-5)));
 
         await CreateService().SubmitPendingAsync(CancellationToken.None);
 
         _httpMessageHandler.Requests.Should().BeEmpty();
-        _settingsService.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
+        _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
     }
 
     [Theory]

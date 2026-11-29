@@ -73,9 +73,9 @@ public class LrcServiceTests : IDisposable
     public async Task LrcService_RespectsProviderOrder()
     {
         var song = new Song { Title = "Test Song", Duration = TimeSpan.FromMinutes(3) };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
 
-        _settingsService.EnableOnly(CoreSettings.LyricsProviders, ServiceProviderIds.NetEase, ServiceProviderIds.LrcLib);
+        _settingsService.EnableOnly(OnlineProviderSettings.LyricsProviders, ServiceProviderIds.NetEase, ServiceProviderIds.LrcLib);
 
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(Found("[00:01.00]From NetEase"));
@@ -96,7 +96,7 @@ public class LrcServiceTests : IDisposable
         string? first, string? second, string expected, bool timed)
     {
         var song = new Song { Title = "Song", FilePath = @"C:\Music\song.mp3" };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _pathConfig.LrcCachePath.Returns(@"C:\LyricsCache");
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found(first));
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
@@ -138,7 +138,7 @@ public class LrcServiceTests : IDisposable
     {
         var song = new Song { Title = "Undertow", FilePath = @"nagi-server:0123\s2", RemoteId = "s2" };
         _musicServers.GetLyricsAsync(song, Arg.Any<CancellationToken>()).Returns((string?)null);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _pathConfig.LrcCachePath.Returns(@"C:\LyricsCache");
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:02.00]From LRCLIB"));
 
@@ -157,7 +157,7 @@ public class LrcServiceTests : IDisposable
 
         (await _lrcService.GetLyricsAsync(song)).Should().BeNull();
         (await _lrcService.GetLyricsAsync(song)).Should().BeNull();
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         var result = await _lrcService.GetLyricsAsync(song);
 
         await _musicServers.Received(1).GetLyricsAsync(song, Arg.Any<CancellationToken>());
@@ -168,7 +168,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_ServerSongWhileTheServerIsDown_IsAskedAgainLater()
     {
         var song = await SeedAsync(new Song { Title = "Breakwater", FilePath = @"nagi-server:0123\s1", RemoteId = "s1" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _musicServers.GetLyricsAsync(song, Arg.Any<CancellationToken>())
             .Returns(Task.FromException<string?>(new MusicServerException(MusicServerError.Unreachable, "offline")));
 
@@ -184,7 +184,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenOneProviderFails_DoesNotCacheNegativeResult()
     {
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), Title = "Retryable" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<string>.FromTemporaryError(), Found("[00:01.00]Recovered"));
 
@@ -200,7 +200,7 @@ public class LrcServiceTests : IDisposable
     [Fact]
     public async Task GetLyricsAsync_WhenFirstProviderFails_UsesFallbackLyrics()
     {
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<string>.FromTemporaryError());
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
@@ -217,7 +217,7 @@ public class LrcServiceTests : IDisposable
     {
         using var cts = new CancellationTokenSource();
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), Title = "Cancelled" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
@@ -246,8 +246,8 @@ public class LrcServiceTests : IDisposable
         using var service = new LrcService(_fileSystem, [onlineService, netEaseService], _settingsService,
             _pathConfig, _db.ContextFactory, _musicServers, _metadataService, _logger);
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), Title = "Song", DurationTicks = TimeSpan.FromSeconds(180).Ticks });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
-        _settingsService.EnableOnly(CoreSettings.LyricsProviders, providerId);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
+        _settingsService.EnableOnly(OnlineProviderSettings.LyricsProviders, providerId);
         handler.SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
         (await service.GetLyricsAsync(song)).Should().BeNull();
@@ -299,7 +299,7 @@ public class LrcServiceTests : IDisposable
             _fileSystem.FileExists(LrcPath).Returns(true);
             _fileSystem.ReadAllTextAsync(LrcPath).Returns("[00:01.00]From the file");
         }
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From online"));
 
         var result = await _lrcService.GetLyricsAsync(song);
@@ -321,7 +321,7 @@ public class LrcServiceTests : IDisposable
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), LrcFilePath = cachedPath });
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(cachedPath).Returns(true);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
 
         var removed = await _lrcService.RemoveCachedLyricsAsync(song);
         var result = await _lrcService.GetLyricsAsync(song);
@@ -382,7 +382,7 @@ public class LrcServiceTests : IDisposable
     {
         _pathConfig.LrcCachePath.Returns(@"C:\cache\lrc");
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), Title = "Song", FilePath = @"C:\Music\Song.flac" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From online"));
         _metadataService.GetLyricsPathAsync(song.FilePath).Returns((string?)null);
 
@@ -399,7 +399,7 @@ public class LrcServiceTests : IDisposable
         const string content = "[00:01.00]My edit";
         var song = new Song { Title = "Song", FilePath = @"C:\Music\Song.flac" };
         _pathConfig.LrcCachePath.Returns(@"C:\cache\lrc");
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From online"));
 
         await _lrcService.SaveLyricsAsync(song, content);
@@ -421,7 +421,7 @@ public class LrcServiceTests : IDisposable
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         // Missing until written, then found under either case, as on NTFS.
         _fileSystem.FileExists(song.LrcFilePath).Returns(false, true);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From online"));
 
         await _lrcService.GetLyricsAsync(song);
@@ -481,7 +481,7 @@ public class LrcServiceTests : IDisposable
     {
         var song = new Song { Title = "Test", LrcFilePath = null, Duration = TimeSpan.FromMinutes(3) };
         var preferredResult = new TaskCompletionSource<ServiceResult<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(preferredResult.Task);
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -515,7 +515,7 @@ public class LrcServiceTests : IDisposable
         });
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(stalePath).Returns(true);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(Found("[00:01.00]Fresh Lyrics"));
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
@@ -546,7 +546,7 @@ public class LrcServiceTests : IDisposable
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(cachePath).Returns(true);
         _fileSystem.ReadAllTextAsync(cachePath).Returns("[00:01.00]Cached Lyrics");
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
 
         var result = await _lrcService.GetLyricsAsync(song);
 
@@ -559,7 +559,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenOnlineFetchDisabled_DoesNotCallRemoteServices()
     {
         var song = new Song { Title = "Test", LrcFilePath = null };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, false);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, false);
 
         var result = await _lrcService.GetLyricsAsync(song);
 
@@ -572,8 +572,8 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenNoProvidersEnabled_DoesNotFetchOrCacheNegativeResult()
     {
         var song = await SeedAsync(new Song { Title = "Test", LrcFilePath = null, Duration = TimeSpan.FromMinutes(3) });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
-        _settingsService.EnableOnly(CoreSettings.LyricsProviders);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
+        _settingsService.EnableOnly(OnlineProviderSettings.LyricsProviders);
 
         var result = await _lrcService.GetLyricsAsync(song);
 
@@ -590,8 +590,8 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WithOneEnabledProvider_OnlyCallsThatProvider(string providerId, string expectedText)
     {
         var song = new Song { Title = "Test", Duration = TimeSpan.FromMinutes(3) };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
-        _settingsService.EnableOnly(CoreSettings.LyricsProviders, providerId);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
+        _settingsService.EnableOnly(OnlineProviderSettings.LyricsProviders, providerId);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From LRCLIB"));
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(Found("[00:01.00]From NetEase"));
@@ -609,7 +609,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenLyricsAlreadyChecked_ReturnsNullWithoutFetching()
     {
         var song = new Song { Title = "Test", LrcFilePath = null, LyricsLastCheckedUtc = DateTime.UtcNow };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
 
         var result = await _lrcService.GetLyricsAsync(song);
 
@@ -621,7 +621,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenAlreadyCancelled_DoesNotCallOnlineServices()
     {
         var song = new Song { Title = "Test", LrcFilePath = null, Duration = TimeSpan.FromMinutes(3) };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
 
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -642,7 +642,7 @@ public class LrcServiceTests : IDisposable
         song.SongArtists.Add(new SongArtist { Song = song, Artist = artist2, Order = 1 });
         song.SyncDenormalizedFields();
 
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]Found"));
 
         await _lrcService.GetLyricsAsync(song);
@@ -657,7 +657,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenFetchDisabled_StopsWaitingForProvider(bool plainFound)
     {
         var song = await SeedAsync(new Song { Title = "Song" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         var pending = new TaskCompletionSource<ServiceResult<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken providerToken = default;
         Task<ServiceResult<string>> Hold(CancellationToken token)
@@ -678,7 +678,7 @@ public class LrcServiceTests : IDisposable
         }
 
         var fetch = _lrcService.GetLyricsAsync(song);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, false);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, false);
         try
         {
             var result = await fetch.WaitAsync(TimeSpan.FromSeconds(5));
@@ -698,11 +698,11 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenFetchReEnabledAfterDisable_AllowsNewFetch()
     {
         var song = new Song { Title = "Song" };
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]Lyric"));
 
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, false);
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, false);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         var result = await _lrcService.GetLyricsAsync(song);
 
         result.Should().NotBeNull();
@@ -713,7 +713,7 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_WhenProvidersReturnEmpty_MarksLyricsAsChecked()
     {
         var song = await SeedAsync(new Song { Title = "Unknown Song" });
-        _settingsService.Set(CoreSettings.FetchOnlineLyrics, true);
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
         _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found(null));
         _netEase.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>())
             .Returns(Found(null));

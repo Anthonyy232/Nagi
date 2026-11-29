@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
-using Nagi.Core.OnlineProviders;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;

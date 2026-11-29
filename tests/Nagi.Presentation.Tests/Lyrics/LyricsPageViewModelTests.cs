@@ -6,7 +6,6 @@ using Nagi.Core.Lyrics.Romanization;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
-using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lyrics;
 using Nagi.Presentation.Resources;

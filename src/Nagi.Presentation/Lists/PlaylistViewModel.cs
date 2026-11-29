@@ -13,7 +13,6 @@ using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.Presentation.Lists;
 
@@ -107,7 +106,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         _musicPlaybackService = musicPlaybackService;
         _navigationService = navigationService;
         _uiService = uiService;
-        Sort = new SortOrderSelection<PlaylistSortOrder>(SortOrders, AppSettings.PlaylistsSortOrder, settingsService, () =>
+        Sort = new SortOrderSelection<PlaylistSortOrder>(SortOrders, ListSettings.PlaylistsSortOrder, settingsService, () =>
         {
             ApplyFilter();
             return Task.CompletedTask;

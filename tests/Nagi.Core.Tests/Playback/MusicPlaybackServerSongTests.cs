@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
-using Nagi.Core.Settings;
 using NSubstitute;
 using Xunit;
 
@@ -52,7 +51,7 @@ public partial class MusicPlaybackServiceTests
         var song = _testSongs[1];
         song.RemoteId = "s1";
         _musicServers.GetStreamUriAsync(song).Returns((Uri?)null);
-        _settingsService.Set(CoreSettings.RestorePlaybackState, true);
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
             PositionId = song.Id,

@@ -1,7 +1,7 @@
-﻿using System.Globalization;
+﻿using Nagi.Presentation.Shell;
+using System.Globalization;
 using Windows.Globalization;
 using Nagi.WinUI.Services.Implementations;
-using Nagi.Presentation.Settings;
 
 namespace Nagi.WinUI.Helpers;
 
@@ -11,7 +11,7 @@ public static class LanguageBootstrapper
     {
         try
         {
-            var language = AppSettings.Language.ReadFrom(new ApplicationDataSettingsStore());
+            var language = ShellSettings.Language.ReadFrom(new ApplicationDataSettingsStore());
 
             if (!string.IsNullOrEmpty(language))
             {

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Tests.Utils;
 using Nagi.Presentation.Theme;
 using NSubstitute;
@@ -30,19 +29,19 @@ public class ThemeCoordinatorTests
     [Fact]
     public void ChangingTheAccent_WithDynamicThemingOnAndNoTrackSwatch_RecolorsWithTheNewAccent()
     {
-        _settings.Set(AppSettings.DynamicTheming, true);
+        _settings.Set(ThemeSettings.DynamicTheming, true);
         var accent = ArgbColor.FromRgb(200, 10, 20);
 
-        _settings.Set(AppSettings.AccentColor, accent);
+        _settings.Set(ThemeSettings.AccentColor, accent);
 
         _appliedPalettes.Last().Should().Be(ThemePalette.ForAccent(accent, isLightTheme: true,
-            _settings.Get(AppSettings.PlayerTintIntensity)));
+            _settings.Get(ThemeSettings.PlayerTintIntensity)));
     }
 
     [Fact]
     public void ChangingTheTrack_WithDynamicThemingOn_RecolorsFromItsSwatch()
     {
-        _settings.Set(AppSettings.DynamicTheming, true);
+        _settings.Set(ThemeSettings.DynamicTheming, true);
         _playback.CurrentTrack.Returns(new Song { LightSwatchId = "#336699", DarkSwatchId = "#112233" });
 
         _playback.TrackChanged += Raise.Event<Action>();
@@ -55,7 +54,7 @@ public class ThemeCoordinatorTests
     {
         _theme.ClearReceivedCalls();
 
-        _settings.Set(AppSettings.Theme, AppTheme.Dark);
+        _settings.Set(ThemeSettings.Theme, AppTheme.Dark);
 
         Received.InOrder(() =>
         {

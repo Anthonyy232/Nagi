@@ -132,7 +132,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     // The reader sorts songs, albums and artists by the leading-articles setting, so every list reloads for it.
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == CoreSettings.IgnoreLeadingArticlesOnSort) _dispatcherService.TryEnqueue(ReloadFromFirstPage);
+        if (setting == LibrarySettings.IgnoreLeadingArticlesOnSort) _dispatcherService.TryEnqueue(ReloadFromFirstPage);
     }
 
     private void ReloadFromFirstPage()

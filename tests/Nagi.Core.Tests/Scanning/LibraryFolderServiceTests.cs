@@ -5,8 +5,8 @@ using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
+using Nagi.Core.Playback;
 using Nagi.Core.Scanning;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -33,7 +33,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var metadata = new TaskCompletionSource<SongFileMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);
         var songMetadata = new SongFileMetadata { FilePath = songPath, Title = "Song", Artists = ["Artist"] };
-        _settingsService.Set(CoreSettings.VolumeNormalization, duringReplayGain);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, duringReplayGain);
         _replayGainService.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>?>(), Arg.Any<CancellationToken>()).Returns(async call =>
         {
             started.TrySetResult();
@@ -92,7 +92,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         });
         _metadataService.ExtractMetadataAsync(secondPath, secondFolder.Path)
             .Returns(new SongFileMetadata { FilePath = secondPath, Title = "Second" });
-        _settingsService.Set(CoreSettings.VolumeNormalization, true);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         var songCountsAtAnalysis = new List<int>();
         _replayGainService.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>?>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>

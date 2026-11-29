@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -100,7 +99,7 @@ public partial class MusicPlaybackServiceTests
 
         _service.CurrentTrack.Should().BeNull();
         _service.CurrentRepeatMode.Should().Be(RepeatMode.RepeatOne);
-        _settingsService.Get(CoreSettings.RepeatMode).Should().Be(RepeatMode.RepeatOne);
+        _settingsService.Get(PlaybackSettings.RepeatMode).Should().Be(RepeatMode.RepeatOne);
     }
 
     [Theory]

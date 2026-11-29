@@ -24,14 +24,14 @@ public class EqualizerServiceTests
     [Fact]
     public async Task InitializeAsync_WithSavedSettingsForOtherBands_StartsFlatAndAppliesIt()
     {
-        _settings.Set(CoreSettings.Equalizer, new EqualizerSettings { Preamp = 3, BandGains = [1, 2, 3] });
+        _settings.Set(PlaybackSettings.Equalizer, new EqualizerSettings { Preamp = 3, BandGains = [1, 2, 3] });
 
         await _service.InitializeAsync();
 
         _service.Bands.Should().HaveCount(2);
         _service.CurrentSettings!.BandGains.Should().Equal(0, 0);
         _service.CurrentSettings.Preamp.Should().Be(EqualizerSettings.DefaultPreampDb);
-        _settings.Get(CoreSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);
+        _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(_service.CurrentSettings);
     }
 
@@ -65,7 +65,7 @@ public class EqualizerServiceTests
         after.Preamp.Should().Be(preamp ? 5.0f : preampBefore);
         after.BandGains.Should().Equal(preamp ? bandsBefore : bandsBefore.Select((gain, i) => i == 1 ? 3.5f : gain));
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(after);
-        _settings.Get(CoreSettings.Equalizer).Should().BeEquivalentTo(after);
+        _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(after);
         changes.Should().Be(1);
     }
 
@@ -82,6 +82,6 @@ public class EqualizerServiceTests
         _service.CurrentSettings!.Preamp.Should().Be(EqualizerSettings.DefaultPreampDb);
         _service.CurrentSettings.BandGains.Should().AllSatisfy(g => g.Should().Be(0.0f));
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(_service.CurrentSettings);
-        _settings.Get(CoreSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);
+        _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);
     }
 }

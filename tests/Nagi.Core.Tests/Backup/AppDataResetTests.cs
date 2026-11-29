@@ -5,7 +5,6 @@ using Nagi.Core.Backup;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Scrobbling;
-using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;

@@ -10,8 +10,6 @@ using Nagi.Presentation.Lists;
 using Nagi.Presentation.Playlists;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
-using Nagi.Presentation;
-using Nagi.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Dialogs;

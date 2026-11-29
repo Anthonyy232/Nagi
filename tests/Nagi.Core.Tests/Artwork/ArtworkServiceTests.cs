@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
-using Nagi.Core.Settings;
+using Nagi.Core.OnlineProviders;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -35,7 +35,7 @@ public class ArtworkServiceTests : LibraryTestBase
 
         _imageProcessor.ProcessImageBytesAsync(ImageBytes).Returns(Task.FromResult(ProcessedBytes));
 
-        _settingsService.EnableOnly(CoreSettings.MetadataProviders);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders);
     }
 
     [Theory]
