@@ -33,8 +33,6 @@ public class MusicServerServiceTests : IDisposable
 
     public MusicServerServiceTests()
     {
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(_handler, false));
         var appInfo = Substitute.For<IAppInfoService>();
         appInfo.GetAppName().Returns("Nagi");
         appInfo.GetAppVersion().Returns("2.6.0");
@@ -43,7 +41,7 @@ public class MusicServerServiceTests : IDisposable
         _serverLibrary.AddAsync(Arg.Any<MusicServer>(), Arg.Any<string>())
             .Returns(call => new Folder { Id = call.Arg<MusicServer>().FolderId, Name = call.Arg<string>() });
 
-        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _credentials, httpClientFactory,
+        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _credentials, _handler.CreateFactory(),
             appInfo, Substitute.For<ILogger<MusicServerService>>(), _time);
     }
 

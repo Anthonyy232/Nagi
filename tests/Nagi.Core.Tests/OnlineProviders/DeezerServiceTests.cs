@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Tests.Utils;
-using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.OnlineProviders;
@@ -17,9 +16,7 @@ public class DeezerServiceTests : IDisposable
 
     public DeezerServiceTests()
     {
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(_httpHandler));
-        _service = new DeezerService(httpClientFactory, _pipelines, NullLogger<DeezerService>.Instance);
+        _service = new DeezerService(_httpHandler.CreateFactory(), _pipelines, NullLogger<DeezerService>.Instance);
     }
 
     public void Dispose()

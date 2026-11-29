@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Tests.Utils;
-using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.OnlineProviders;
@@ -13,19 +12,14 @@ namespace Nagi.Core.Tests.OnlineProviders;
 public class MusicBrainzServiceTests : IDisposable
 {
     private readonly TestHttpMessageHandler _httpHandler;
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly MusicBrainzService _service;
     private readonly ProviderPipelineProvider _pipelines;
 
     public MusicBrainzServiceTests()
     {
         _httpHandler = new TestHttpMessageHandler();
-        var httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("https://musicbrainz.org") };
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.MusicBrainz);
-        _service = new MusicBrainzService(_httpClientFactory, _pipelines, NullLogger<MusicBrainzService>.Instance);
+        _service = new MusicBrainzService(_httpHandler.CreateFactory(), _pipelines, NullLogger<MusicBrainzService>.Instance);
     }
 
     public void Dispose()

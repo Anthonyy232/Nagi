@@ -48,7 +48,6 @@ public abstract class LibraryTestBase : IDisposable
         _fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => PathCanonicalizer.Normalize(call.Arg<string>()));
         _metadataService = Substitute.For<IMetadataService>();
         _lastFmService = Substitute.For<ILastFmMetadataService>();
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _pathConfig = Substitute.For<IPathConfiguration>();
         _settingsService = TestSettings.Create();
         _replayGainService = Substitute.For<IReplayGainService>();
@@ -57,11 +56,9 @@ public abstract class LibraryTestBase : IDisposable
         _theAudioDbService = Substitute.For<ITheAudioDbService>();
         _imageProcessor = Substitute.For<IImageProcessor>();
         _httpMessageHandler = new TestHttpMessageHandler();
+        _httpClientFactory = _httpMessageHandler.CreateFactory();
 
         _dbHelper = new DbContextFactoryTestHelper(useFileDatabase);
-
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
 
         _pathConfig.AlbumArtCachePath.Returns("C:\\cache\\albumart");
         _pathConfig.ArtistImageCachePath.Returns("C:\\cache\\artistimages");

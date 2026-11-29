@@ -39,16 +39,13 @@ public class LastFmScrobblerServiceTests : IDisposable
 
     public LastFmScrobblerServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _apiKeyService = Substitute.For<IApiKeyService>();
         _credentials = Substitute.For<ICredentialLockerService>();
         _settingsService = TestSettings.Create();
         _httpMessageHandler = new TestHttpMessageHandler();
+        _httpClientFactory = _httpMessageHandler.CreateFactory();
         _logger = Substitute.For<ILogger<LastFmScrobblerService>>();
         _dbHelper = new DbContextFactoryTestHelper();
-
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LastFm);
         _settingsService.Set(CoreSettings.LastFmNowPlaying, true);

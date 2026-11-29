@@ -23,13 +23,10 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
     public NetEaseLyricsServiceTests()
     {
         _httpHandler = new TestHttpMessageHandler();
-        var httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("https://music.163.com") };
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
         _logger = Substitute.For<ILogger<NetEaseLyricsService>>();
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.NetEase);
-        _service = new NetEaseLyricsService(httpClientFactory, _pipelines, _logger);
+        _service = new NetEaseLyricsService(_httpHandler.CreateFactory(), _pipelines, _logger);
     }
 
     public async ValueTask DisposeAsync()

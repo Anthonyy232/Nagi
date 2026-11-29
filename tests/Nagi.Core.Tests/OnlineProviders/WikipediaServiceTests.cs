@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Tests.Utils;
-using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.OnlineProviders;
@@ -20,9 +19,7 @@ public class WikipediaServiceTests : IDisposable
 
     public WikipediaServiceTests()
     {
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(_httpHandler));
-        _service = new WikipediaService(httpClientFactory, _pipelines, NullLogger<WikipediaService>.Instance);
+        _service = new WikipediaService(_httpHandler.CreateFactory(), _pipelines, NullLogger<WikipediaService>.Instance);
     }
 
     public void Dispose()

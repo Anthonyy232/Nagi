@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using NSubstitute;
 
 namespace Nagi.Core.Tests.Utils;
 
@@ -34,6 +35,16 @@ public class TestHttpMessageHandler : HttpMessageHandler
         {
             Content = new StringContent(text, Encoding.UTF8, "application/json")
         });
+    }
+
+    /// <summary>
+    ///     A factory whose every client sends through this handler, so services may dispose the clients they create.
+    /// </summary>
+    public IHttpClientFactory CreateFactory()
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(this, disposeHandler: false));
+        return factory;
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
