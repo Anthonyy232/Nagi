@@ -1,11 +1,5 @@
 <Project>
     <PropertyGroup>
-        <!--
-          This file defines shared MSBuild properties for all projects in the solution.
-          NuGet package versions are managed centrally in Directory.Packages.props.
-        -->
-
-        <!-- Target Framework Versions -->
         <NetVersion>11.0</NetVersion>
         <WindowsSdkVersion>10.0.26100</WindowsSdkVersion>
         <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>

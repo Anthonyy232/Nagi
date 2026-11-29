@@ -1,7 +1,4 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-    <!-- =============================================================== -->
-    <!-- == Project Properties                                          == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net$(NetVersion)-windows$(WindowsSdkVersion)</TargetFramework>
@@ -22,9 +19,6 @@
         <InternalsVisibleTo Include="Nagi.WinUI.Tests" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Packaged (MSIX) Configuration                               == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <WindowsPackageType>MSIX</WindowsPackageType>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
@@ -34,9 +28,6 @@
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
     </PropertyGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Build Configuration: Release                                == -->
-    <!-- =============================================================== -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishReadyToRun>true</PublishReadyToRun>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
@@ -47,9 +38,6 @@
         <PublishReadyToRunExclude Include="SixLabors.ImageSharp.dll" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == MSIX Publishing Properties                                  == -->
-    <!-- =============================================================== -->
     <PropertyGroup>
         <!--
             Exclude Language from auto resource package splitting.
@@ -73,16 +61,11 @@
         <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     </PropertyGroup>
 
-    <!-- =============================================================== -->
-    <!-- == Package & Project References                                == -->
-    <!-- =============================================================== -->
     <ItemGroup>
-        <!-- Project References -->
         <ProjectReference Include="..\Nagi.Core\Nagi.Core.csproj" />
         <ProjectReference Include="..\Nagi.Presentation\Nagi.Presentation.csproj" />
         <ProjectReference Include="..\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" />
 
-        <!-- Core SDKs and Build Tools -->
         <!-- Reference only the runtime and WinUI components, excluding unused AI/ML components. -->
         <PackageReference Include="Microsoft.WindowsAppSDK.Runtime">
             <TreatAsUsed>true</TreatAsUsed>
@@ -92,11 +75,9 @@
         </PackageReference>
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
 
-        <!-- Application Services (DI, Configuration) -->
         <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
 
-        <!-- UI Controls and Media -->
         <PackageReference Include="CommunityToolkit.WinUI.Controls.ColorPicker" />
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
         <PackageReference Include="CommunityToolkit.WinUI.Media" />
@@ -112,12 +93,7 @@
         <VlcWindowsArm64IncludeFiles Include="@(VlcWindowsX64IncludeFiles)" />
     </ItemGroup>
 
-    <!-- =============================================================== -->
-    <!-- == File/Folder Exclusions & Inclusions                         == -->
-    <!-- =============================================================== -->
-
     <ItemGroup>
-        <!-- MSIX Assets -->
         <Content Include="Assets\SplashScreen.scale-200.png" />
         <Content Include="Assets\Square150x150Logo.scale-200.png" />
         <Content Include="Assets\Square44x44Logo.scale-200.png" />
@@ -127,7 +103,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Application Content -->
         <Content Include="Assets\ScrollEdgeNoise.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>

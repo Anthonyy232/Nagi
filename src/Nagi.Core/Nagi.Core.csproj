@@ -31,8 +31,6 @@
 
     <ItemGroup>
         <PackageReference Include="ModernLrc" />
-
-        <!-- Data Access: Entity Framework Core -->
         <PackageReference Include="Microsoft.EntityFrameworkCore" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">
@@ -45,16 +43,9 @@
         </PackageReference>
         <PackageReference Include="SixLabors.ImageSharp" />
         <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
-
-        <!-- Core Utilities & Services -->
         <PackageReference Include="z440.atl.core" />
-
         <PackageReference Include="MaterialColorUtilities" />
-
-        <!-- HTTP -->
         <PackageReference Include="Microsoft.Extensions.Http" />
-
-        <!-- Resilience pipelines (rate limiting, retry, circuit breaker) -->
         <PackageReference Include="Polly" />
         <PackageReference Include="Polly.RateLimiting" />
     </ItemGroup>
