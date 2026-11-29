@@ -1250,7 +1250,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_ReportsFailure()
+    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_Throws()
     {
         var folder = new Folder { Path = @"C:\Music", Name = "Music" };
         const string filePath = @"C:\Music\song.mp3";
