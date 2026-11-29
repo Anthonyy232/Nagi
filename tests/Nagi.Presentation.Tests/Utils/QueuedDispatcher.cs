@@ -47,7 +47,24 @@ internal sealed class QueuedDispatcher : IDispatcherService
         return done.Task;
     }
 
-    public Task<T> EnqueueAsync<T>(Func<T> function) => Task.FromResult(function());
+    public Task<T> EnqueueAsync<T>(Func<T> function)
+    {
+        if (!Hold) return Task.FromResult(function());
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _queued.Writer.TryWrite(() =>
+        {
+            try
+            {
+                done.SetResult(function());
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+            return Task.CompletedTask;
+        });
+        return done.Task;
+    }
 
     public bool TryDequeue([MaybeNullWhen(false)] out Func<Task> callback) => _queued.Reader.TryRead(out callback);
 
