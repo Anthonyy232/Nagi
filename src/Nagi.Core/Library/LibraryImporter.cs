@@ -263,7 +263,7 @@ public sealed class LibraryImporter
             {
                 _fileSystem.DeleteFile(lrcPath);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Failed to delete cached LRC file {LrcPath}.", lrcPath);
             }

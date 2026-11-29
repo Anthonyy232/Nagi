@@ -260,8 +260,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
         (await assertContext.Folders.CountAsync()).Should().Be(1);
     }
 
-    [Fact]
-    public async Task RemoveFolderAsync_WithExistingFolder_RemovesFolderAndAssociatedData()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemoveFolderAsync_WithExistingFolder_RemovesFolderAndAssociatedData(bool cachedFilesLocked)
     {
         var folder = new Folder { Path = "C:\\Music\\Jazz", Name = "Jazz" };
         var artist = new Artist { Name = "Jazz Artist" };
@@ -288,6 +290,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.FileExists("C:\\cache\\albumart\\art1.jpg").Returns(true);
         _fileSystem.FileExists("C:\\cache\\lrc\\lyrics1.lrc").Returns(true);
         _pathConfig.LrcCachePath.Returns("C:\\cache\\lrc");
+        if (cachedFilesLocked)
+            _fileSystem.When(fs => fs.DeleteFile(Arg.Any<string>())).Do(_ => throw new UnauthorizedAccessException("File is locked"));
 
         var result = await _library.Folders.RemoveFolderAsync(folder.Id);
 
@@ -1243,6 +1247,29 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await act.Should().ThrowAsync<DirectoryNotFoundException>();
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Folders.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_ReportsFailure()
+    {
+        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        const string filePath = @"C:\Music\song.mp3";
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Folders.Add(folder);
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER FailSongs BEFORE INSERT ON Songs BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
+        }
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+            .Returns(new[] { (filePath, DateTime.UtcNow) });
+        _metadataService.ExtractMetadataAsync(filePath, folder.Path, true)
+            .Returns(new SongFileMetadata { FilePath = filePath, Title = "Song", Artists = ["Artist"] });
+
+        var act = () => _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("disk full");
     }
 
     [Fact]

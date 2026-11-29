@@ -50,7 +50,10 @@ public class PlaybackStateStoreTests
             var store = CreateStore(path);
             await store.SaveAsync(new PlaybackState());
             using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
                 (await store.LoadAsync()).Should().BeNull();
+                store.Clear();
+            }
             File.Exists(path).Should().BeTrue();
 
             await File.WriteAllTextAsync(path, "{broken");

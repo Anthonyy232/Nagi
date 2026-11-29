@@ -99,7 +99,7 @@ public class ImageSharpProcessor : IImageProcessor
             var matches = _fileSystem.GetFiles(_albumArtStoragePath, searchPattern);
             return matches.FirstOrDefault();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogDebug(ex, "Error searching for cached file with hash {Hash}", contentHash);
             return null;

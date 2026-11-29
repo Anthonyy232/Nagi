@@ -110,7 +110,7 @@ public class FileSystemService : IFileSystemService
             var fileInfo = new FileInfo(path);
             return fileInfo.Attributes.HasFlag(FileAttributes.Hidden) || fileInfo.Attributes.HasFlag(FileAttributes.System);
         }
-        catch
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -124,7 +124,8 @@ public class FileSystemService : IFileSystemService
 
         // Resolve to an absolute path first so relative segments don't survive.
         try { working = Path.GetFullPath(working); }
-        catch { /* Invalid path — fall back to canonical text-only normalization */ }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        { /* Invalid path — fall back to canonical text-only normalization */ }
 
         // If this is a mapped network drive (Z:\...), resolve to its UNC backing so that the
         // same physical location produces a stable identity regardless of drive-letter remaps.
@@ -145,7 +146,8 @@ public class FileSystemService : IFileSystemService
             var drive = new DriveInfo(root);
             return drive.DriveType == DriveType.Network;
         }
-        catch
+        // A rooted path without a drive letter, such as \Music.
+        catch (ArgumentException)
         {
             return false;
         }
@@ -178,7 +180,7 @@ public class FileSystemService : IFileSystemService
             var driveInfo = new DriveInfo(path.Substring(0, 2));
             if (driveInfo.DriveType != DriveType.Network) return path;
         }
-        catch { return path; }
+        catch (ArgumentException) { return path; }
 
         // First call to learn the required buffer size.
         int bufferSize = 0;

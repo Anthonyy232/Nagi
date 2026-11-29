@@ -193,7 +193,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
                 playlist.Name, songs.Count, filePath);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Failed to export playlist {PlaylistId} to {FilePath}", playlist.Id, filePath);
             return false;

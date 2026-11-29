@@ -645,7 +645,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             {
                 pipelineCts.Cancel();
                 channel.Writer.TryComplete(ex);
-                _logger.LogError(ex, "Consumer failed in streaming metadata extraction for folder {FolderId}", folderId);
                 throw;
             }
         }, pipelineToken);
