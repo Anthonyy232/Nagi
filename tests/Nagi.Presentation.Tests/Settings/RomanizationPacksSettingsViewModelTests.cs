@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Lyrics.Romanization;
 using Nagi.Presentation.Settings;
-using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
@@ -17,8 +16,7 @@ public class RomanizationPacksSettingsViewModelTests
         var load = new TaskCompletionSource<IReadOnlyList<RomanizationPackView>>(TaskCreationOptions.RunContinuationsAsynchronously);
         manager.GetAvailablePacksAsync(false, Arg.Any<CancellationToken>()).Returns(load.Task);
         manager.GetAvailablePacksAsync(true, Arg.Any<CancellationToken>()).Returns([Pack("refreshed")]);
-        using var viewModel = new RomanizationPacksSettingsViewModel(manager, new ImmediateDispatcher(),
-            NullLogger<RomanizationPacksSettingsViewModel>.Instance);
+        using var viewModel = new RomanizationPacksSettingsViewModel(manager, NullLogger<RomanizationPacksSettingsViewModel>.Instance);
 
         var loading = viewModel.LoadRomanizationPacksAsync();
         await viewModel.RefreshRomanizationPacksCommand.ExecuteAsync(null);

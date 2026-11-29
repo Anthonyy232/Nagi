@@ -65,7 +65,7 @@ public class SettingsViewModelTests : IDisposable
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
             new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _accounts, _dispatcher,
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
-            new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(), _dispatcher,
+            new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
             new DataManagementSettingsViewModel(_ui, Substitute.For<IPlaylistExportService>(),
                 _backup, _lifecycle, _appDataReset,

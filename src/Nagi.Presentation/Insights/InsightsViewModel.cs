@@ -80,7 +80,6 @@ public partial class InsightsViewModel : ObservableObject
     private static readonly InsightsTimeRange Last30Days = new(Strings.Insights_TimeRange_Last30Days, now => now.AddDays(-30));
 
     private readonly IStatisticsService _statisticsService;
-    private readonly IDispatcherService _dispatcherService;
     private readonly IMusicNavigationService _navigationService;
     private readonly IListeningService _listening;
     private readonly IUIService _uiService;
@@ -98,7 +97,6 @@ public partial class InsightsViewModel : ObservableObject
         ILogger<InsightsViewModel> logger)
     {
         _statisticsService = statisticsService;
-        _dispatcherService = dispatcherService;
         _navigationService = navigationService;
         _listening = listening;
         _uiService = uiService;
@@ -232,40 +230,33 @@ public partial class InsightsViewModel : ObservableObject
                 category => category.LoadAsync(range, 0, TopCount, null, ct));
             var sourcesTask = _statisticsService.GetPlaybackSourceDistributionAsync(range, ct);
 
-            await Task.WhenAll(topItemTasks.Values.Append<Task>(totalTimeTask).Append(listeningPatternsTask).Append(sourcesTask))
-                .ConfigureAwait(false);
+            await Task.WhenAll(topItemTasks.Values.Append<Task>(totalTimeTask).Append(listeningPatternsTask).Append(sourcesTask));
 
             ct.ThrowIfCancellationRequested();
 
-            await _dispatcherService.EnqueueAsync(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                TotalListenTimeText = FormatListenTime(totalTimeTask.Result);
-                UniqueSongsPlayed = topItemTasks[Songs].Result.TotalCount;
-                PeakHourText = FormatHour(listeningPatternsTask.Result.PeakHour);
-                MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(listeningPatternsTask.Result.MostActiveDay);
+            TotalListenTimeText = FormatListenTime(totalTimeTask.Result);
+            UniqueSongsPlayed = topItemTasks[Songs].Result.TotalCount;
+            PeakHourText = FormatHour(listeningPatternsTask.Result.PeakHour);
+            MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(listeningPatternsTask.Result.MostActiveDay);
 
-                foreach (var (category, items) in topItemTasks)
-                    category.TopItems.ReplaceRange(items.Result.Items);
+            foreach (var (category, items) in topItemTasks)
+                category.TopItems.ReplaceRange(items.Result.Items);
 
-                var sources = sourcesTask.Result.ToList();
-                var totalCount = sources.Sum(s => s.Count);
-                SourceSegments = new ObservableRangeCollection<SourceSegment>(totalCount > 0
-                    ? sources
-                        .OrderByDescending(s => s.Count)
-                        .Select(s => new SourceSegment
-                        {
-                            Label = FormatContextType(s.Type),
-                            Percentage = Math.Round(s.Count * 100.0 / totalCount, 1),
-                            PercentageText = Math.Round(s.Count * 100.0 / totalCount, 1).ToString("F1", CultureInfo.CurrentCulture) + "%",
-                            ContextType = s.Type
-                        })
-                    : Enumerable.Empty<SourceSegment>());
+            var sources = sourcesTask.Result.ToList();
+            var totalCount = sources.Sum(s => s.Count);
+            SourceSegments = new ObservableRangeCollection<SourceSegment>(totalCount > 0
+                ? sources
+                    .OrderByDescending(s => s.Count)
+                    .Select(s => new SourceSegment
+                    {
+                        Label = FormatContextType(s.Type),
+                        Percentage = Math.Round(s.Count * 100.0 / totalCount, 1),
+                        PercentageText = Math.Round(s.Count * 100.0 / totalCount, 1).ToString("F1", CultureInfo.CurrentCulture) + "%",
+                        ContextType = s.Type
+                    })
+                : Enumerable.Empty<SourceSegment>());
 
-                HasData = UniqueSongsPlayed > 0 || Songs.TopItems.Count > 0;
-
-                return Task.CompletedTask;
-            });
+            HasData = UniqueSongsPlayed > 0 || Songs.TopItems.Count > 0;
         }
         catch (OperationCanceledException)
         {
@@ -274,11 +265,11 @@ public partial class InsightsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load listening insights");
-            await _dispatcherService.EnqueueAsync(() => { if (!ct.IsCancellationRequested) HasData = false; return Task.CompletedTask; });
+            if (!ct.IsCancellationRequested) HasData = false;
         }
         finally
         {
-            await _dispatcherService.EnqueueAsync(() => { if (!ct.IsCancellationRequested) IsLoading = false; return Task.CompletedTask; });
+            if (!ct.IsCancellationRequested) IsLoading = false;
         }
     }
 
@@ -326,12 +317,7 @@ public partial class InsightsViewModel : ObservableObject
         {
             var result = await category.LoadAsync(BuildTimeRange(), 0, TopCount, null, ct);
             ct.ThrowIfCancellationRequested();
-            await _dispatcherService.EnqueueAsync(() =>
-            {
-                ct.ThrowIfCancellationRequested();
-                category.TopItems.ReplaceRange(result.Items);
-                return Task.CompletedTask;
-            });
+            category.TopItems.ReplaceRange(result.Items);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { _logger.LogError(ex, "Failed to reload {Category}", category.Title); }

@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Lyrics.Romanization;
-using Nagi.Core.Platform;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
 
@@ -13,7 +12,6 @@ namespace Nagi.Presentation.Settings;
 /// </summary>
 public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDisposable
 {
-    private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<RomanizationPacksSettingsViewModel> _logger;
     private readonly IRomanizationPackManager _romanizationPackManager;
     private CancellationTokenSource? _romanizationPackCts;
@@ -21,11 +19,9 @@ public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDis
 
     public RomanizationPacksSettingsViewModel(
         IRomanizationPackManager romanizationPackManager,
-        IDispatcherService dispatcherService,
         ILogger<RomanizationPacksSettingsViewModel> logger)
     {
         _romanizationPackManager = romanizationPackManager;
-        _dispatcherService = dispatcherService;
         _logger = logger;
     }
 
@@ -65,15 +61,12 @@ public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDis
 
         try
         {
-            var packs = await _romanizationPackManager.GetAvailablePacksAsync(forceRefresh, token).ConfigureAwait(false);
-            _dispatcherService.TryEnqueue(() =>
-            {
-                if (token.IsCancellationRequested || _isDisposed) return;
-                RomanizationPacks.ReplaceRange(packs.Select(p => new RomanizationPackViewModel(p)));
-                RomanizationPacksStatus = RomanizationPacks.Count == 0
-                    ? Strings.SettingsPage_RomanizationPacks_None
-                    : null;
-            });
+            var packs = await _romanizationPackManager.GetAvailablePacksAsync(forceRefresh, token);
+            if (token.IsCancellationRequested || _isDisposed) return;
+            RomanizationPacks.ReplaceRange(packs.Select(p => new RomanizationPackViewModel(p)));
+            RomanizationPacksStatus = RomanizationPacks.Count == 0
+                ? Strings.SettingsPage_RomanizationPacks_None
+                : null;
         }
         catch (OperationCanceledException)
         {
@@ -81,18 +74,12 @@ public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDis
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to refresh romanization packs.");
-            _dispatcherService.TryEnqueue(() =>
-            {
-                if (token.IsCancellationRequested || _isDisposed) return;
+            if (!token.IsCancellationRequested && !_isDisposed)
                 RomanizationPacksStatus = Strings.SettingsPage_RomanizationPacks_LoadFailed;
-            });
         }
         finally
         {
-            _dispatcherService.TryEnqueue(() =>
-            {
-                if (!token.IsCancellationRequested && !_isDisposed) IsLoadingRomanizationPacks = false;
-            });
+            if (!token.IsCancellationRequested && !_isDisposed) IsLoadingRomanizationPacks = false;
         }
     }
 

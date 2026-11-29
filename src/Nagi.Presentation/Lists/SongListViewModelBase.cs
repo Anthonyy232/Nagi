@@ -188,7 +188,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
             return;
         }
 
-        var ids = await LoadAllSongIdsAsync(Sort.Current, token).ConfigureAwait(false);
+        var ids = await LoadAllSongIdsAsync(Sort.Current, token);
         token.ThrowIfCancellationRequested();
         StoreFullSongIds(ids, generation);
     }
@@ -230,7 +230,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
         try
         {
-            var ids = await loadTask.ConfigureAwait(false);
+            var ids = await loadTask;
             lock (_fullSongIdsLock)
             {
                 if (_isDisposed || generation != _fullSongIdGeneration)
@@ -441,7 +441,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     {
         try
         {
-            return (await _libraryReader.GetArtistsForSongAsync(song.Id).ConfigureAwait(false)).ToList();
+            return (await _libraryReader.GetArtistsForSongAsync(song.Id)).ToList();
         }
         catch (Exception ex)
         {

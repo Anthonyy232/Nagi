@@ -33,7 +33,7 @@ public class LyricsPageViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Lyrics_ShowTimedLinesOrPlainText(bool timed)
+    public async Task Lyrics_ShowTimedLinesOrPlainText(bool timed)
     {
         var song = new Song { Title = "Song" };
         const string raw = "[00:02.00]First";
@@ -43,6 +43,7 @@ public class LyricsPageViewModelTests
         _playback.CurrentTrack.Returns(song);
 
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
 
         viewModel.HasLyrics.Should().Be(timed);
         viewModel.HasUnsyncedLyrics.Should().Be(!timed);
@@ -53,7 +54,7 @@ public class LyricsPageViewModelTests
     }
 
     [Fact]
-    public void NewTimedLyrics_SignalTheReplacementBeforeTheirFirstCurrentLine()
+    public async Task NewTimedLyrics_SignalTheReplacementBeforeTheirFirstCurrentLine()
     {
         var song = new Song { Title = "Song" };
         LyricLine[] lines = [new(TimeSpan.FromSeconds(1), "First"), new(TimeSpan.FromSeconds(3), "Second")];
@@ -71,13 +72,14 @@ public class LyricsPageViewModelTests
             if (e.PropertyName == nameof(LyricsPageViewModel.CurrentLine))
                 events.Add($"line {viewModel.CurrentLineIndex}");
         };
+        await viewModel.PendingLoad;
         dispatcher.Drain();
 
         events.Should().Equal("replaced at -1", "line 1");
     }
 
     [Fact]
-    public void QueuedReset_FromOldTrack_CannotClearNewLyrics()
+    public async Task QueuedReset_FromOldTrack_CannotClearNewLyrics()
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
@@ -88,6 +90,7 @@ public class LyricsPageViewModelTests
 
         var nextSong = ConfigureSong("Next");
         ChangeTrack(nextSong);
+        await viewModel.PendingLoad;
         dispatcher.Drain();
         oldReset!();
 
@@ -128,18 +131,20 @@ public class LyricsPageViewModelTests
     }
 
     [Fact]
-    public void QueuedPosition_FromOldLyrics_CannotSeekTheNewTrackDisplay()
+    public async Task QueuedPosition_FromOldLyrics_CannotSeekTheNewTrackDisplay()
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
         dispatcher.Drain();
         ChangeTrack(ConfigureSong("Old"));
+        await viewModel.PendingLoad;
         dispatcher.Drain();
         _playback.CurrentPosition.Returns(TimeSpan.FromMinutes(4));
         _playback.PositionChanged += Raise.Event<Action>();
         dispatcher.Actions.Reader.TryRead(out var oldPosition).Should().BeTrue();
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(3));
         ChangeTrack(ConfigureSong("Next"));
+        await viewModel.PendingLoad;
         dispatcher.Drain();
 
         oldPosition!();
@@ -231,6 +236,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: false);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", false).Returns(new LyricsEdit(LyricsEditAction.Save, "First\nSecond"));
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -243,6 +249,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: true);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", true).Returns(new LyricsEdit(LyricsEditAction.Remove));
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -256,6 +263,7 @@ public class LyricsPageViewModelTests
     {
         PlayingSongWithLyrics("Old", cached: true);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", true).Returns((LyricsEdit?)null);
 
         await viewModel.EditLyricsCommand.ExecuteAsync(null);
@@ -269,6 +277,7 @@ public class LyricsPageViewModelTests
     {
         var song = PlayingSongWithLyrics("Old", cached: false);
         using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
         _ui.ShowLyricsEditorAsync("Old", false).Returns(new LyricsEdit(LyricsEditAction.Save, "New"));
         _lyrics.SaveLyricsAsync(song, "New").Returns(Task.FromException(new IOException("Disk full")));
 

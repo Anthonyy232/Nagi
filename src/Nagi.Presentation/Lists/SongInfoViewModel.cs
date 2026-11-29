@@ -25,7 +25,7 @@ public sealed class SongInfoViewModel(
         // List pages load songs without genres, comments and other heavy fields.
         try
         {
-            song = await libraryReader.GetSongByIdAsync(song.Id).ConfigureAwait(false) ?? song;
+            song = await libraryReader.GetSongByIdAsync(song.Id) ?? song;
         }
         catch (Exception ex)
         {

@@ -108,7 +108,7 @@ public partial class AlbumViewViewModel : DetailSongListViewModelBase<AlbumViewN
         {
             var duration = await Task.Run(
                 () => _libraryReader.GetSongsDurationAsync(new SongScope.Album(albumId), searchTerm, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
 
             _dispatcherService.TryEnqueue(() =>
             {

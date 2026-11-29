@@ -39,6 +39,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private Song? _currentSong;
     private bool _canRemoveLyrics;
 
+    internal Task PendingLoad { get; private set; } = Task.CompletedTask;
     internal Task PendingPrefetch { get; private set; } = Task.CompletedTask;
 
     public LyricsPageViewModel(
@@ -69,7 +70,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         _settingsService.SettingChanged += OnSettingChanged;
         _romanizationPackManager.PacksChanged += OnRomanizationPacksChanged;
 
-        _ = UpdateForTrack(_playbackService.CurrentTrack);
+        PendingLoad = UpdateForTrack(_playbackService.CurrentTrack);
         IsPlaying = _playbackService.IsPlaying;
     }
 
@@ -217,21 +218,21 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     {
         var song = _currentSong?.Id == songId
             ? _currentSong
-            : await _libraryReader.GetSongByIdAsync(songId).ConfigureAwait(false);
+            : await _libraryReader.GetSongByIdAsync(songId);
         if (song is null || string.IsNullOrWhiteSpace(lyrics)) return;
 
-        await _lrcService.SaveLyricsAsync(song, lyrics).ConfigureAwait(false);
-        if (_currentSong?.Id == song.Id) await UpdateForTrack(song).ConfigureAwait(false);
+        await _lrcService.SaveLyricsAsync(song, lyrics);
+        if (_currentSong?.Id == song.Id) await UpdateForTrack(song);
     }
 
     private async Task RemoveLyricsAsync(Guid songId)
     {
         var song = _currentSong?.Id == songId
             ? _currentSong
-            : await _libraryReader.GetSongByIdAsync(songId).ConfigureAwait(false);
-        if (song is null || !await _lrcService.RemoveCachedLyricsAsync(song).ConfigureAwait(false)) return;
+            : await _libraryReader.GetSongByIdAsync(songId);
+        if (song is null || !await _lrcService.RemoveCachedLyricsAsync(song)) return;
 
-        if (_currentSong?.Id == song.Id) await UpdateForTrack(song).ConfigureAwait(false);
+        if (_currentSong?.Id == song.Id) await UpdateForTrack(song);
     }
 
     partial void OnCurrentLineChanged(LyricLine? value) =>
@@ -331,19 +332,21 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
         try
         {
-            var fullSong = await _libraryReader.GetSongByIdAsync(song.Id).WaitAsync(cancellationToken).ConfigureAwait(false) ?? song;
+            var fullSong = await _libraryReader.GetSongByIdAsync(song.Id).WaitAsync(cancellationToken) ?? song;
             lock (_lyricsFetchLock)
             {
                 // The lookup records where it cached the lyrics on the song it is given, which edits and removals read.
                 if (ReferenceEquals(_currentSong, song)) _currentSong = fullSong;
             }
 
-            var lyrics = await _lrcService.GetLyricsAsync(fullSong, cancellationToken).ConfigureAwait(false);
+            var lyrics = await _lrcService.GetLyricsAsync(fullSong, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
+            // Romanizing every line is too heavy for the UI thread.
             var displayLines = lyrics is null
                 ? []
-                : await _lyricRomanizationService.ApplyRomanizationAsync(lyrics.Lines, cancellationToken).ConfigureAwait(false);
+                : await Task.Run(() => _lyricRomanizationService.ApplyRomanizationAsync(lyrics.Lines, cancellationToken),
+                    cancellationToken);
 
             _dispatcherService.TryEnqueue(() =>
             {
@@ -388,18 +391,18 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     private void OnPlaybackServiceTrackChanged()
     {
-        _ = UpdateForTrack(_playbackService.CurrentTrack);
+        PendingLoad = UpdateForTrack(_playbackService.CurrentTrack);
     }
 
     private void OnSettingChanged(Setting setting)
     {
         if (setting != CoreSettings.LyricsRomanization) return;
-        _ = UpdateForTrack(_playbackService.CurrentTrack);
+        PendingLoad = UpdateForTrack(_playbackService.CurrentTrack);
     }
 
     private void OnRomanizationPacksChanged()
     {
-        _ = UpdateForTrack(_playbackService.CurrentTrack);
+        PendingLoad = UpdateForTrack(_playbackService.CurrentTrack);
     }
 
     private void OnPlaybackServiceDurationChanged()
@@ -425,12 +428,12 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var nextSong = await GetNextSongInQueueAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+            var nextSong = await GetNextSongInQueueAsync().WaitAsync(cancellationToken);
             if (nextSong is null) return;
 
             using var prefetchCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             prefetchCts.CancelAfter(TimeSpan.FromSeconds(15));
-            await _lrcService.GetLyricsAsync(nextSong, prefetchCts.Token).ConfigureAwait(false);
+            await _lrcService.GetLyricsAsync(nextSong, prefetchCts.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -443,7 +446,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private async Task<Song?> GetNextSongInQueueAsync()
     {
         if (_playbackService.NextTrackId is not { } id) return null;
-        return await _libraryReader.GetSongByIdAsync(id).ConfigureAwait(false)
-               ?? (await _playbackService.GetQueueSongsAsync([id]).ConfigureAwait(false)).GetValueOrDefault(id);
+        return await _libraryReader.GetSongByIdAsync(id)
+               ?? (await _playbackService.GetQueueSongsAsync([id])).GetValueOrDefault(id);
     }
 }

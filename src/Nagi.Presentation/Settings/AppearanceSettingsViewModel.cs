@@ -231,7 +231,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         var initialSelection = SelectedLanguage;
         try
         {
-            var languageCodes = await _appInfoService.GetAvailableLanguagesAsync().ConfigureAwait(false);
+            var languageCodes = await _appInfoService.GetAvailableLanguagesAsync();
             var candidates = languageCodes.Select(code =>
                 {
                     try
