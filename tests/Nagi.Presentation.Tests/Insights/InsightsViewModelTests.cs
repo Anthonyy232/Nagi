@@ -176,9 +176,7 @@ public class InsightsViewModelTests
         var ui = Substitute.For<IUIService>();
         ui.ShowConfirmationDialogAsync(default!, default!, default, default, default).ReturnsForAnyArgs(true);
         listening.ClearListenHistoryAsync().Returns(Task.FromException(new IOException("Database locked")));
-        var viewModel = new InsightsViewModel(statistics,
-            Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
-            listening, ui, TestSettings.Create(), NullLogger<InsightsViewModel>.Instance);
+        var viewModel = CreateViewModel(statistics, listening: listening, ui: ui);
 
         await viewModel.ResetListenHistoryCommand.ExecuteAsync(null);
 
@@ -202,7 +200,8 @@ public class InsightsViewModelTests
             .Returns(new StatisticsPage<GenreStats>([], 0));
     }
 
-    private InsightsViewModel CreateViewModel(IStatisticsService statistics, SettingsService? settings = null)
+    private InsightsViewModel CreateViewModel(IStatisticsService statistics, SettingsService? settings = null,
+        IListeningService? listening = null, IUIService? ui = null)
     {
         if (settings is null)
         {
@@ -212,7 +211,7 @@ public class InsightsViewModelTests
 
         return new InsightsViewModel(statistics,
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
-            Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
+            listening ?? Substitute.For<IListeningService>(), ui ?? Substitute.For<IUIService>(), settings,
             NullLogger<InsightsViewModel>.Instance, _time);
     }
 }
