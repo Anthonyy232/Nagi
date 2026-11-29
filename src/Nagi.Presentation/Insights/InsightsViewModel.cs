@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
@@ -73,7 +74,7 @@ public sealed class TopGenreItem : InsightsRankedItem
 /// <param name="Start">The start of the range for a given end, or null for all time.</param>
 public sealed record InsightsTimeRange(string Label, Func<DateTime, DateTime>? Start);
 
-public partial class InsightsViewModel : ObservableObject
+public partial class InsightsViewModel : ObservableObject, IDisposable
 {
     private const int TopCount = 10;
 
@@ -89,6 +90,8 @@ public partial class InsightsViewModel : ObservableObject
 
     public InsightsViewModel(
         IStatisticsService statisticsService,
+        ILibraryReader libraryReader,
+        ILibraryNotifier libraryNotifier,
         IDispatcherService dispatcherService,
         IMusicNavigationService navigationService,
         IListeningService listening,
@@ -150,7 +153,8 @@ public partial class InsightsViewModel : ObservableObject
                     Command = GoToGenreCommand
                 }), logger);
         Categories = [Songs, Artists, Albums, Genres];
-        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, settingsService, dispatcherService, logger);
+        SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, libraryReader, libraryNotifier, settingsService,
+            dispatcherService, logger);
     }
 
     public static IReadOnlyList<InsightsTimeRange> TimeRanges { get; } =
@@ -177,7 +181,7 @@ public partial class InsightsViewModel : ObservableObject
     private async Task ReloadForTimeRangeAsync()
     {
         if (SeeAll.IsOpen)
-            await SeeAll.CloseCommand.ExecuteAsync(null);
+            SeeAll.CloseCommand.Execute(null);
         await LoadInsightsAsync();
     }
 
@@ -325,6 +329,8 @@ public partial class InsightsViewModel : ObservableObject
 
     private static StatisticsPage<InsightsRankedItem> ToItems<TStats>(StatisticsPage<TStats> page, Func<TStats, InsightsRankedItem> create) =>
         new(page.Items.Select(create).ToList(), page.TotalCount);
+
+    public void Dispose() => SeeAll.Dispose();
 
     private TimeRange BuildTimeRange()
     {
