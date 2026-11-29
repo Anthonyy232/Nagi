@@ -17,7 +17,6 @@ public class LastFmMetadataServiceTests : IDisposable
     private const string RefreshedApiKey = "refreshed-api-key";
     private const string ArtistName = "Test Artist";
     private readonly IApiKeyService _apiKeyService;
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly TestHttpMessageHandler _httpMessageHandler;
     private readonly ILogger<LastFmMetadataService> _logger;
     private readonly LastFmMetadataService _metadataService;
@@ -26,16 +25,12 @@ public class LastFmMetadataServiceTests : IDisposable
 
     public LastFmMetadataServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _apiKeyService = Substitute.For<IApiKeyService>();
         _httpMessageHandler = new TestHttpMessageHandler();
         _logger = Substitute.For<ILogger<LastFmMetadataService>>();
 
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LastFm);
-        _metadataService = new LastFmMetadataService(_httpClientFactory, _pipelines, _apiKeyService, _logger);
+        _metadataService = new LastFmMetadataService(_httpMessageHandler.CreateFactory(), _pipelines, _apiKeyService, _logger);
     }
 
     public void Dispose()

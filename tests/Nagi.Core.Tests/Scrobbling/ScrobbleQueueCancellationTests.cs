@@ -23,7 +23,6 @@ public class ScrobbleQueueCancellationTests
     {
         using var db = new DbContextFactoryTestHelper();
         using var handler = new TestHttpMessageHandler();
-        using var httpClient = new HttpClient(handler);
         await using var pipeline = TestProviderPipeline.Build(provider);
         using var cancellation = new CancellationTokenSource();
         var credentials = Substitute.For<ICredentialLockerService>();
@@ -36,8 +35,7 @@ public class ScrobbleQueueCancellationTests
         settings.Set(CoreSettings.ListenBrainzEnabledSinceUtc, DateTime.UtcNow.AddDays(-1));
         var keys = Substitute.For<IApiKeyService>();
         keys.GetApiKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("key");
-        var httpFactory = Substitute.For<IHttpClientFactory>();
-        httpFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
+        var httpFactory = handler.CreateFactory();
 
         await using (var context = db.ContextFactory.CreateDbContext())
         {

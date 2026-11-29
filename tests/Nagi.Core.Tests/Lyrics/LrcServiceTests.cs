@@ -239,10 +239,8 @@ public class LrcServiceTests : IDisposable
     public async Task GetLyricsAsync_AfterProviderOutage_RetriesAndFindsLyrics(string providerId)
     {
         using var handler = new TestHttpMessageHandler();
-        using var client = new HttpClient(handler);
         await using var pipeline = TestProviderPipeline.Build(providerId);
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(client);
+        var factory = handler.CreateFactory();
         var onlineService = new LrcLibService(factory, pipeline, Substitute.For<ILogger<LrcLibService>>());
         var netEaseService = new NetEaseLyricsService(factory, pipeline, Substitute.For<ILogger<NetEaseLyricsService>>());
         using var service = new LrcService(_fileSystem, [onlineService, netEaseService], _settingsService,

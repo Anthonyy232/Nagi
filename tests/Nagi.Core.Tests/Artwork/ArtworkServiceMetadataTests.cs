@@ -116,7 +116,6 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
                 Biography = "Biography",
                 ImageUrl = "https://example.com/artist.jpg"
             }));
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(_httpMessageHandler, disposeHandler: false));
         _httpMessageHandler.SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
         var failed = await _library.Artwork.GetArtistDetailsAsync(artist.Id);

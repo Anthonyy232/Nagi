@@ -66,16 +66,16 @@ public class AlbumViewViewModelTests
         var duration = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
         library.Reader.GetSongsDurationAsync(Arg.Any<SongScope>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(duration.Task);
-        var dispatcher = new HoldingDispatcher();
+        var dispatcher = new QueuedDispatcher { Hold = false };
         using var viewModel = CreateViewModel(library, dispatcher);
         await viewModel.OpenAsync(new AlbumViewNavigationParameter(Guid.NewGuid()));
         var originalDetails = viewModel.AlbumDetailsText;
         dispatcher.Hold = true;
 
         duration.SetResult(TimeSpan.FromHours(9));
-        var update = await dispatcher.Queued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var update = await dispatcher.NextAsync();
         viewModel.ResetState();
-        update();
+        await update();
 
         viewModel.AlbumDetailsText.Should().Be(originalDetails);
     }
@@ -107,20 +107,5 @@ public class AlbumViewViewModelTests
             Substitute.For<IMusicPlaybackService>(),
             Substitute.For<IMusicNavigationService>(), dispatcher ?? new ImmediateDispatcher(), settings,
             Substitute.For<IUIService>(), NullLogger<AlbumViewViewModel>.Instance);
-    }
-
-    private sealed class HoldingDispatcher : IDispatcherService
-    {
-        public bool Hold { get; set; }
-        public TaskCompletionSource<Action> Queued { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public bool HasThreadAccess => true;
-        public bool TryEnqueue(Action action)
-        {
-            if (Hold) Queued.TrySetResult(action);
-            else action();
-            return true;
-        }
-        public Task EnqueueAsync(Func<Task> function) => function();
-        public Task<T> EnqueueAsync<T>(Func<T> function) => Task.FromResult(function());
     }
 }

@@ -22,13 +22,10 @@ public class ApiKeyServiceTests : IDisposable
 
     public ApiKeyServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _configuration = Substitute.For<IConfiguration>();
         _httpMessageHandler = new TestHttpMessageHandler();
+        _httpClientFactory = _httpMessageHandler.CreateFactory();
         _logger = Substitute.For<ILogger<ApiKeyService>>();
-
-        _httpClientFactory.CreateClient(Arg.Any<string>())
-            .Returns(_ => new HttpClient(_httpMessageHandler, disposeHandler: false));
 
         _pipelines = TestProviderPipeline.Build(ProviderCatalog.NagiApi.ProviderId);
         _apiKeyService = new ApiKeyService(_httpClientFactory, _pipelines, _configuration, _logger);

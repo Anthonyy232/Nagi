@@ -18,7 +18,6 @@ public class LastFmAuthServiceTests : IDisposable
     private const string ApiSecret = "test-api-secret";
     private readonly IApiKeyService _apiKeyService;
     private readonly LastFmAuthService _authService;
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly TestHttpMessageHandler _httpMessageHandler;
     private readonly ILogger<LastFmAuthService> _logger;
 
@@ -26,16 +25,12 @@ public class LastFmAuthServiceTests : IDisposable
 
     public LastFmAuthServiceTests()
     {
-        _httpClientFactory = Substitute.For<IHttpClientFactory>();
         _apiKeyService = Substitute.For<IApiKeyService>();
         _httpMessageHandler = new TestHttpMessageHandler();
         _logger = Substitute.For<ILogger<LastFmAuthService>>();
 
-        var httpClient = new HttpClient(_httpMessageHandler);
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.LastFm);
-        _authService = new LastFmAuthService(_httpClientFactory, _pipelines, _apiKeyService, _logger);
+        _authService = new LastFmAuthService(_httpMessageHandler.CreateFactory(), _pipelines, _apiKeyService, _logger);
     }
 
     public void Dispose()

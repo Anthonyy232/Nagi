@@ -23,17 +23,13 @@ public class FanartTvServiceTests : IDisposable
     public FanartTvServiceTests()
     {
         _httpHandler = new TestHttpMessageHandler();
-        var httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("https://webservice.fanart.tv") };
-        var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        httpClientFactory.CreateClient(Arg.Any<string>()).Returns(httpClient);
-
         _apiKeyService = Substitute.For<IApiKeyService>();
         _apiKeyService.GetApiKeyAsync("fanarttv", Arg.Any<CancellationToken>()).Returns("test-api-key");
 
         _logger = Substitute.For<ILogger<FanartTvService>>();
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.FanartTv);
-        _service = new FanartTvService(httpClientFactory, _pipelines, _apiKeyService, _logger);
+        _service = new FanartTvService(_httpHandler.CreateFactory(), _pipelines, _apiKeyService, _logger);
     }
 
     public void Dispose()
