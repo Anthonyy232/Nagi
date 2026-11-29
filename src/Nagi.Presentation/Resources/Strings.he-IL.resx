@@ -2225,41 +2225,89 @@
     <value>'{0}' כבר לא נמצא ב-'{1}', ולכן יוסר מהספרייה שלך בסנכרון הבא.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (א' עד ת')</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>כותרת (א' עד ת')</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (ת' עד א')</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>כותרת (ת' עד א')</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (חדש ביותר)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>אמן (א' עד ת')</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (ישן ביותר)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>אמן (ת' עד א')</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (בסדר עולה)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>אלבום (א' עד ת')</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (בסדר יורד)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>אלבום (ת' עד א')</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>תגית מותאמת אישית (א' עד ת')</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>תגית מותאמת אישית (ת' עד א')</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>מספר רצועה (בסדר עולה)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>מספר רצועה (בסדר יורד)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>שנה (חדש ביותר)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>שנה (ישן ביותר)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>תאריך הוספה (חדש ביותר)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>תאריך הוספה (ישן ביותר)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>תאריך יצירה (חדש ביותר)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>תאריך יצירה (ישן ביותר)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>תאריך שינוי (חדש ביותר)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>תאריך שינוי (ישן ביותר)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>נוגן לאחרונה (חדש ביותר)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>נוגן לאחרונה (ישן ביותר)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>הכי הרבה השמעות</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>הכי מעט השמעות</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>הכי הרבה שירים</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>הכי מעט שירים</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>הקצר ביותר תחילה</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>הארוך ביותר תחילה</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>האיטי ביותר תחילה ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>האיטי ביותר תחילה (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>המהיר ביותר תחילה ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>הכי הרבה {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>הכי מעט {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>המהיר ביותר תחילה (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>מיין לפי: {0}</value>
@@ -2293,9 +2341,6 @@
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>השמעות</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>שירים</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>סדר ידני</value>

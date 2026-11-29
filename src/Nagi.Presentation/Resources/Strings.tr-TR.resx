@@ -2225,41 +2225,89 @@ Devam etmek ister misiniz?</value>
     <value>'{0}' artık '{1}' sunucusunda yok, bu yüzden bir sonraki eşitlemede kitaplığınızdan kaldırılacak.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A'dan Z'ye)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Başlık (A'dan Z'ye)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z'den A'ya)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Başlık (Z'den A'ya)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (En Yeni)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Sanatçı (A'dan Z'ye)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (En Eski)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Sanatçı (Z'den A'ya)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (Artan)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Albüm (A'dan Z'ye)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (Azalan)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Albüm (Z'den A'ya)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Özel Etiket (A'dan Z'ye)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Özel Etiket (Z'den A'ya)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Parça Numarası (Artan)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Parça Numarası (Azalan)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Yıl (En Yeni)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Yıl (En Eski)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Ekleme Tarihi (En Yeni)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Ekleme Tarihi (En Eski)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Oluşturulma Tarihi (En Yeni)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Oluşturulma Tarihi (En Eski)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Değiştirilme Tarihi (En Yeni)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Değiştirilme Tarihi (En Eski)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Son Çalma (En Yeni)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Son Çalma (En Eski)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>En Çok Çalma Sayısı</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>En Az Çalma Sayısı</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>En Çok Şarkılar</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>En Az Şarkılar</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Önce En Kısa</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Önce En Uzun</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Önce En Yavaş ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Önce En Yavaş (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Önce En Hızlı ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>En Çok {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>En Az {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Önce En Hızlı (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Sırala: {0}</value>
@@ -2293,9 +2341,6 @@ Devam etmek ister misiniz?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Çalma Sayısı</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Şarkılar</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Manuel Sıra</value>

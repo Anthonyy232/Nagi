@@ -2225,41 +2225,89 @@ Vrei să continui?</value>
     <value>'{0}' nu mai este pe '{1}', așa că va dispărea din biblioteca ta la următoarea sincronizare.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A la Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Titlu (A la Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z la A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Titlu (Z la A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (cel mai nou)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Artist (A la Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (cel mai vechi)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Artist (Z la A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (crescător)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Album (A la Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (descrescător)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Album (Z la A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Etichetă personalizată (A la Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Etichetă personalizată (Z la A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Număr piesă (crescător)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Număr piesă (descrescător)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>An (cel mai nou)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>An (cel mai vechi)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Data adăugării (cel mai nou)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Data adăugării (cel mai vechi)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Data creării (cel mai nou)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Data creării (cel mai vechi)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Data modificării (cel mai nou)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Data modificării (cel mai vechi)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Ultima redare (cel mai nou)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Ultima redare (cel mai vechi)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Cele mai multe Redări</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Cele mai puține Redări</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Cele mai multe Piese</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Cele mai puține Piese</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Cel mai scurt, primul</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Cel mai lung, primul</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Cel mai lent, primul ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Cel mai lent, primul (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Cel mai rapid, primul ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Cele mai multe {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Cele mai puține {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Cel mai rapid, primul (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Sortare după: {0}</value>
@@ -2293,9 +2341,6 @@ Vrei să continui?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Redări</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Piese</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Ordine manuală</value>

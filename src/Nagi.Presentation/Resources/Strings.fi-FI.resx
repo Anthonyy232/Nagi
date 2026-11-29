@@ -2225,41 +2225,89 @@ Haluatko jatkaa?</value>
     <value>Kappale '{0}' ei ole enää palvelimella '{1}', joten se poistuu kirjastostasi seuraavassa synkronoinnissa.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A–Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Nimi (A–Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z–A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Nimi (Z–A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (uusin ensin)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Artisti (A–Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (vanhin ensin)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Artisti (Z–A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (nouseva)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Albumi (A–Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (laskeva)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Albumi (Z–A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Mukautettu tagi (A–Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Mukautettu tagi (Z–A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Raidan numero (nouseva)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Raidan numero (laskeva)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Vuosi (uusin ensin)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Vuosi (vanhin ensin)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Lisätty (uusin ensin)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Lisätty (vanhin ensin)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Luontipäivämäärä (uusin ensin)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Luontipäivämäärä (vanhin ensin)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Muokkauspäivämäärä (uusin ensin)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Muokkauspäivämäärä (vanhin ensin)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Viimeksi toistettu (uusin ensin)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Viimeksi toistettu (vanhin ensin)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Eniten Toistokerrat</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Vähiten Toistokerrat</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Eniten Kappaleet</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Vähiten Kappaleet</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Lyhin ensin</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Pisin ensin</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Hitain ensin ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Hitain ensin (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Nopein ensin ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Eniten {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Vähiten {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Nopein ensin (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Järjestä: {0}</value>
@@ -2293,9 +2341,6 @@ Haluatko jatkaa?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Toistokerrat</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Kappaleet</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Manuaalinen järjestys</value>

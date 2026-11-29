@@ -2225,41 +2225,89 @@
     <value>'{0}' више није на '{1}', па ће нестати из ваше библиотеке при следећој синхронизацији.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (А до Ш)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Наслов (А до Ш)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Ш до А)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Наслов (Ш до А)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (најновије)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Извођач (А до Ш)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (најстарије)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Извођач (Ш до А)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (растуће)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Албум (А до Ш)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (опадајуће)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Албум (Ш до А)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Прилагођена ознака (А до Ш)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Прилагођена ознака (Ш до А)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Број нумере (растуће)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Број нумере (опадајуће)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Година (најновије)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Година (најстарије)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Датум додавања (најновије)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Датум додавања (најстарије)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Датум креирања (најновије)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Датум креирања (најстарије)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Датум измене (најновије)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Датум измене (најстарије)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Последње пуштено (најновије)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Последње пуштено (најстарије)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Највише Пуштања</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Најмање Пуштања</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Највише Песме</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Најмање Песме</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Најкраће прво</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Најдуже прво</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Најспорије прво ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Најспорије прво (БПМ)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Најбрже прво ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Највише {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Најмање {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Најбрже прво (БПМ)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Сортирај по: {0}</value>
@@ -2293,9 +2341,6 @@
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Пуштања</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Песме</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Ручни редослед</value>

@@ -1,7 +1,6 @@
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Playlists;
-using CoreStrings = Nagi.Core.Resources.Strings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
 
@@ -9,102 +8,71 @@ namespace Nagi.Presentation.Lists;
 
 public static class SortOrderHelper
 {
-    private static string TitleAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, CoreStrings.Label_Title);
-    private static string TitleDescLabel => ResourceFormatter.Format(Strings.Format_AlphaDesc, CoreStrings.Label_Title);
-    private static string DateCreatedNewestLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_DateCreated);
-    private static string DateCreatedOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateCreated);
-    private static string DateModifiedNewestLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_DateModified);
-    private static string DateModifiedOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateModified);
-    private static string ArtistAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, CoreStrings.Label_Artist);
-    private static string ArtistDescLabel => ResourceFormatter.Format(Strings.Format_AlphaDesc, CoreStrings.Label_Artist);
-    private static string AlbumAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, CoreStrings.Label_Album);
-    private static string AlbumDescLabel => ResourceFormatter.Format(Strings.Format_AlphaDesc, CoreStrings.Label_Album);
-    private static string YearNewestLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_Year);
-    private static string YearOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_Year);
-    private static string MostSongsLabel => ResourceFormatter.Format(Strings.Format_Most, Strings.Label_Songs);
-    private static string LeastSongsLabel => ResourceFormatter.Format(Strings.Format_Least, Strings.Label_Songs);
-    private static string TrackNumberAscLabel => ResourceFormatter.Format(Strings.Format_DirectionalAsc, Strings.Label_TrackNumber);
-    private static string TrackNumberDescLabel => ResourceFormatter.Format(Strings.Format_DirectionalDesc, Strings.Label_TrackNumber);
-    private static string PlayCountAscLabel => ResourceFormatter.Format(Strings.Format_Least, Strings.Label_PlayCount);
-    private static string PlayCountDescLabel => ResourceFormatter.Format(Strings.Format_Most, Strings.Label_PlayCount);
-    private static string DateAddedAscLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateAdded);
-    private static string DateAddedDescLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_DateAdded);
-    private static string LastPlayedAscLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_LastPlayed);
-    private static string LastPlayedDescLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_LastPlayed);
-    private static string DurationAscLabel => Strings.Format_ShortestFirst;
-    private static string DurationDescLabel => Strings.Format_LongestFirst;
-    private static string BpmAscLabel => ResourceFormatter.Format(Strings.Format_SlowestFirst, Strings.Label_Bpm);
-    private static string BpmDescLabel => ResourceFormatter.Format(Strings.Format_FastestFirst, Strings.Label_Bpm);
-    private static string TagAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, Strings.Label_CustomTag);
-    private static string TagDescLabel => ResourceFormatter.Format(Strings.Format_AlphaDesc, Strings.Label_CustomTag);
-    private static string PlaylistOrderLabel => Strings.Label_ManualOrder;
-    private static string RandomLabel => Strings.Label_Random;
-
     /// <summary>The order as a sort menu lists it.</summary>
     public static string GetLabel(Enum sortOrder) => sortOrder switch
     {
-        SongSortOrder.TitleAsc => TitleAscLabel,
-        SongSortOrder.TitleDesc => TitleDescLabel,
-        SongSortOrder.AlbumAsc => AlbumAscLabel,
-        SongSortOrder.AlbumDesc => AlbumDescLabel,
-        SongSortOrder.YearAsc => YearOldestLabel,
-        SongSortOrder.YearDesc => YearNewestLabel,
-        SongSortOrder.FileCreatedDateAsc => DateCreatedOldestLabel,
-        SongSortOrder.FileCreatedDateDesc => DateCreatedNewestLabel,
-        SongSortOrder.FileModifiedDateAsc => DateModifiedOldestLabel,
-        SongSortOrder.FileModifiedDateDesc => DateModifiedNewestLabel,
-        SongSortOrder.ArtistAsc => ArtistAscLabel,
-        SongSortOrder.ArtistDesc => ArtistDescLabel,
-        SongSortOrder.TrackNumberAsc => TrackNumberAscLabel,
-        SongSortOrder.TrackNumberDesc => TrackNumberDescLabel,
-        SongSortOrder.PlayCountAsc => PlayCountAscLabel,
-        SongSortOrder.PlayCountDesc => PlayCountDescLabel,
-        SongSortOrder.LastPlayedAsc => LastPlayedAscLabel,
-        SongSortOrder.LastPlayedDesc => LastPlayedDescLabel,
-        SongSortOrder.DateAddedAsc => DateAddedAscLabel,
-        SongSortOrder.DateAddedDesc => DateAddedDescLabel,
-        SongSortOrder.DurationAsc => DurationAscLabel,
-        SongSortOrder.DurationDesc => DurationDescLabel,
-        SongSortOrder.BpmAsc => BpmAscLabel,
-        SongSortOrder.BpmDesc => BpmDescLabel,
-        SongSortOrder.TagAsc => TagAscLabel,
-        SongSortOrder.TagDesc => TagDescLabel,
-        SongSortOrder.Random => RandomLabel,
-        SongSortOrder.PlaylistOrder => PlaylistOrderLabel,
+        SongSortOrder.TitleAsc => Strings.SortOrder_TitleAsc,
+        SongSortOrder.TitleDesc => Strings.SortOrder_TitleDesc,
+        SongSortOrder.AlbumAsc => Strings.SortOrder_AlbumAsc,
+        SongSortOrder.AlbumDesc => Strings.SortOrder_AlbumDesc,
+        SongSortOrder.YearAsc => Strings.SortOrder_YearOldest,
+        SongSortOrder.YearDesc => Strings.SortOrder_YearNewest,
+        SongSortOrder.FileCreatedDateAsc => Strings.SortOrder_DateCreatedOldest,
+        SongSortOrder.FileCreatedDateDesc => Strings.SortOrder_DateCreatedNewest,
+        SongSortOrder.FileModifiedDateAsc => Strings.SortOrder_DateModifiedOldest,
+        SongSortOrder.FileModifiedDateDesc => Strings.SortOrder_DateModifiedNewest,
+        SongSortOrder.ArtistAsc => Strings.SortOrder_ArtistAsc,
+        SongSortOrder.ArtistDesc => Strings.SortOrder_ArtistDesc,
+        SongSortOrder.TrackNumberAsc => Strings.SortOrder_TrackNumberAsc,
+        SongSortOrder.TrackNumberDesc => Strings.SortOrder_TrackNumberDesc,
+        SongSortOrder.PlayCountAsc => Strings.SortOrder_FewestPlays,
+        SongSortOrder.PlayCountDesc => Strings.SortOrder_MostPlays,
+        SongSortOrder.LastPlayedAsc => Strings.SortOrder_LastPlayedOldest,
+        SongSortOrder.LastPlayedDesc => Strings.SortOrder_LastPlayedNewest,
+        SongSortOrder.DateAddedAsc => Strings.SortOrder_DateAddedOldest,
+        SongSortOrder.DateAddedDesc => Strings.SortOrder_DateAddedNewest,
+        SongSortOrder.DurationAsc => Strings.SortOrder_DurationShortest,
+        SongSortOrder.DurationDesc => Strings.SortOrder_DurationLongest,
+        SongSortOrder.BpmAsc => Strings.SortOrder_BpmSlowest,
+        SongSortOrder.BpmDesc => Strings.SortOrder_BpmFastest,
+        SongSortOrder.TagAsc => Strings.SortOrder_CustomTagAsc,
+        SongSortOrder.TagDesc => Strings.SortOrder_CustomTagDesc,
+        SongSortOrder.Random => Strings.Label_Random,
+        SongSortOrder.PlaylistOrder => Strings.Label_ManualOrder,
 
-        PlaylistSortOrder.NameDesc => TitleDescLabel,
-        PlaylistSortOrder.DateCreatedDesc => DateCreatedNewestLabel,
-        PlaylistSortOrder.DateCreatedAsc => DateCreatedOldestLabel,
-        PlaylistSortOrder.DateModifiedDesc => DateModifiedNewestLabel,
-        PlaylistSortOrder.DateModifiedAsc => DateModifiedOldestLabel,
-        PlaylistSortOrder => TitleAscLabel,
+        PlaylistSortOrder.NameDesc => Strings.SortOrder_TitleDesc,
+        PlaylistSortOrder.DateCreatedDesc => Strings.SortOrder_DateCreatedNewest,
+        PlaylistSortOrder.DateCreatedAsc => Strings.SortOrder_DateCreatedOldest,
+        PlaylistSortOrder.DateModifiedDesc => Strings.SortOrder_DateModifiedNewest,
+        PlaylistSortOrder.DateModifiedAsc => Strings.SortOrder_DateModifiedOldest,
+        PlaylistSortOrder => Strings.SortOrder_TitleAsc,
 
-        GenreSortOrder.NameDesc => TitleDescLabel,
-        GenreSortOrder.SongCountDesc => MostSongsLabel,
-        GenreSortOrder.SongCountAsc => LeastSongsLabel,
-        GenreSortOrder => TitleAscLabel,
+        GenreSortOrder.NameDesc => Strings.SortOrder_TitleDesc,
+        GenreSortOrder.SongCountDesc => Strings.SortOrder_MostSongs,
+        GenreSortOrder.SongCountAsc => Strings.SortOrder_FewestSongs,
+        GenreSortOrder => Strings.SortOrder_TitleAsc,
 
-        ArtistSortOrder.NameDesc => ArtistDescLabel,
-        ArtistSortOrder.SongCountDesc => MostSongsLabel,
-        ArtistSortOrder.SongCountAsc => LeastSongsLabel,
-        ArtistSortOrder => ArtistAscLabel,
+        ArtistSortOrder.NameDesc => Strings.SortOrder_ArtistDesc,
+        ArtistSortOrder.SongCountDesc => Strings.SortOrder_MostSongs,
+        ArtistSortOrder.SongCountAsc => Strings.SortOrder_FewestSongs,
+        ArtistSortOrder => Strings.SortOrder_ArtistAsc,
 
-        AlbumSortOrder.ArtistDesc => ArtistDescLabel,
-        AlbumSortOrder.AlbumTitleAsc => AlbumAscLabel,
-        AlbumSortOrder.AlbumTitleDesc => AlbumDescLabel,
-        AlbumSortOrder.YearDesc => YearNewestLabel,
-        AlbumSortOrder.YearAsc => YearOldestLabel,
-        AlbumSortOrder.SongCountDesc => MostSongsLabel,
-        AlbumSortOrder.SongCountAsc => LeastSongsLabel,
-        AlbumSortOrder => ArtistAscLabel,
+        AlbumSortOrder.ArtistDesc => Strings.SortOrder_ArtistDesc,
+        AlbumSortOrder.AlbumTitleAsc => Strings.SortOrder_AlbumAsc,
+        AlbumSortOrder.AlbumTitleDesc => Strings.SortOrder_AlbumDesc,
+        AlbumSortOrder.YearDesc => Strings.SortOrder_YearNewest,
+        AlbumSortOrder.YearAsc => Strings.SortOrder_YearOldest,
+        AlbumSortOrder.SongCountDesc => Strings.SortOrder_MostSongs,
+        AlbumSortOrder.SongCountAsc => Strings.SortOrder_FewestSongs,
+        AlbumSortOrder => Strings.SortOrder_ArtistAsc,
 
         SortMetric.PlayCount => Strings.InsightsPage_SortBy_PlayCount,
         SortMetric.Duration => Strings.InsightsPage_SortBy_Duration,
 
-        _ => TitleAscLabel
+        _ => Strings.SortOrder_TitleAsc
     };
 
     /// <summary>The order as a list's sort button names it.</summary>
     public static string GetDisplayName(Enum sortOrder) =>
-        sortOrder is SongSortOrder.PlaylistOrder ? PlaylistOrderLabel : ResourceFormatter.Format(Strings.SortBy_Format, GetLabel(sortOrder));
+        sortOrder is SongSortOrder.PlaylistOrder ? Strings.Label_ManualOrder : ResourceFormatter.Format(Strings.SortBy_Format, GetLabel(sortOrder));
 }

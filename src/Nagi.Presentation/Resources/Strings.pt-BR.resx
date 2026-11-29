@@ -2225,41 +2225,89 @@ Deseja continuar?</value>
     <value>'{0}' não está mais em '{1}' e sairá da sua biblioteca na próxima sincronização.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A a Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Título (A a Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z a A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Título (Z a A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (mais recente)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Artista (A a Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (mais antigo)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Artista (Z a A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (crescente)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Álbum (A a Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (decrescente)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Álbum (Z a A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Tag personalizada (A a Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Tag personalizada (Z a A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Número da faixa (crescente)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Número da faixa (decrescente)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Ano (mais recente)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Ano (mais antigo)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Data de adição (mais recente)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Data de adição (mais antigo)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Data de criação (mais recente)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Data de criação (mais antigo)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Data de modificação (mais recente)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Data de modificação (mais antigo)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Última reprodução (mais recente)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Última reprodução (mais antigo)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Mais Reproduções</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Menos Reproduções</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Mais Músicas</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Menos Músicas</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Mais curto primeiro</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Mais longo primeiro</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Mais lento primeiro ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Mais lento primeiro (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Mais rápido primeiro ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Mais {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Menos {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Mais rápido primeiro (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Ordenar por: {0}</value>
@@ -2293,9 +2341,6 @@ Deseja continuar?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Reproduções</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Músicas</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Ordem manual</value>

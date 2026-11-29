@@ -2225,41 +2225,89 @@ Chcete pokračovať?</value>
     <value>Skladba '{0}' už nie je na serveri '{1}', preto zmizne z vašej knižnice pri ďalšej synchronizácii.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A až Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Názov (A až Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z až A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Názov (Z až A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (Najnovšie)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Interpret (A až Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (Najstaršie)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Interpret (Z až A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (Vzostupne)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Album (A až Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (Zostupne)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Album (Z až A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Vlastná značka (A až Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Vlastná značka (Z až A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Číslo stopy (Vzostupne)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Číslo stopy (Zostupne)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Rok (Najnovšie)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Rok (Najstaršie)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Dátum pridania (Najnovšie)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Dátum pridania (Najstaršie)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Dátum vytvorenia (Najnovšie)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Dátum vytvorenia (Najstaršie)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Dátum úpravy (Najnovšie)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Dátum úpravy (Najstaršie)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Naposledy prehrané (Najnovšie)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Naposledy prehrané (Najstaršie)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Najviac Počet prehratí</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Najmenej Počet prehratí</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Najviac Skladby</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Najmenej Skladby</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Najkratšie prvé</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Najdlhšie prvé</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Najpomalšie prvé ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Najpomalšie prvé (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Najrýchlejšie prvé ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Najviac {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Najmenej {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Najrýchlejšie prvé (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Zoradiť podľa: {0}</value>
@@ -2293,9 +2341,6 @@ Chcete pokračovať?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Počet prehratí</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Skladby</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Manuálne poradie</value>

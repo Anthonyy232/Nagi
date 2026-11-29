@@ -2225,41 +2225,89 @@ Vill du fortsätta?</value>
     <value>'{0}' finns inte längre på '{1}' och försvinner från ditt bibliotek vid nästa synkronisering.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A till Ö)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Titel (A till Ö)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Ö till A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Titel (Ö till A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (nyaste)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Artist (A till Ö)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (äldsta)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Artist (Ö till A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (stigande)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Album (A till Ö)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (fallande)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Album (Ö till A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Anpassad tagg (A till Ö)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Anpassad tagg (Ö till A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Spårnummer (stigande)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Spårnummer (fallande)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>År (nyaste)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>År (äldsta)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Datum tillagt (nyaste)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Datum tillagt (äldsta)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Datum skapat (nyaste)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Datum skapat (äldsta)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Datum ändrat (nyaste)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Datum ändrat (äldsta)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Senast spelad (nyaste)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Senast spelad (äldsta)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>Mest Spelningar</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>Färst Spelningar</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>Mest Låtar</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>Färst Låtar</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>Kortast först</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>Längst först</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>Långsammast först ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>Långsammast först (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>Snabbast först ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>Mest {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>Färst {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>Snabbast först (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Sortera efter: {0}</value>
@@ -2293,9 +2341,6 @@ Vill du fortsätta?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Spelningar</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Låtar</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Manuell ordning</value>

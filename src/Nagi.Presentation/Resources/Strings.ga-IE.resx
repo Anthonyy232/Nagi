@@ -2225,41 +2225,89 @@ Ar mhaith leat leanúint ar aghaidh?</value>
     <value>Níl '{0}' ar '{1}' a thuilleadh, mar sin fágfaidh sé do leabharlann ag an gcéad sioncronú eile.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A go Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>Teideal (A go Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z go A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>Teideal (Z go A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (Is Nuaí)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>Ealaíontóir (A go Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (Is Sine)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>Ealaíontóir (Z go A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (Ag dul i méid)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>Albam (A go Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (Ag dul i laghad)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>Albam (Z go A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>Clib Shaincheaptha (A go Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>Clib Shaincheaptha (Z go A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>Uimhir an Riain (Ag dul i méid)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>Uimhir an Riain (Ag dul i laghad)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>Bliain (Is Nuaí)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>Bliain (Is Sine)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>Dáta Curtha Leis (Is Nuaí)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>Dáta Curtha Leis (Is Sine)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>Dáta Cruthaithe (Is Nuaí)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>Dáta Cruthaithe (Is Sine)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>Dáta Athraithe (Is Nuaí)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>Dáta Athraithe (Is Sine)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>Seinnte Go Deireanach (Is Nuaí)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>Seinnte Go Deireanach (Is Sine)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>An líon is mó Seinnte</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>An líon is lú Seinnte</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>An líon is mó Amhráin</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>An líon is lú Amhráin</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>An Ceann is Giorra ar dTús</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>An Ceann is Faide ar dTús</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>An Ceann is Moille ar dTús ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>An Ceann is Moille ar dTús (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>An Ceann is Tapa ar dTús ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>An líon is mó {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>An líon is lú {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>An Ceann is Tapa ar dTús (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>Sórtáil De Réir: {0}</value>
@@ -2293,9 +2341,6 @@ Ar mhaith leat leanúint ar aghaidh?</value>
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>Seinnte</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>Amhráin</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>Ord Láimhe</value>

@@ -2225,41 +2225,89 @@
     <value>«{0}» دیگر در «{1}» نیست، بنابراین در همگام‌سازی بعدی از کتابخانه شما حذف می‌شود.</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (الف تا ی)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>عنوان (الف تا ی)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (ی تا الف)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>عنوان (ی تا الف)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (جدیدترین)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>هنرمند (الف تا ی)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (قدیمی‌ترین)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>هنرمند (ی تا الف)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (صعودی)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>آلبوم (الف تا ی)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (نزولی)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>آلبوم (ی تا الف)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>برچسب سفارشی (الف تا ی)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>برچسب سفارشی (ی تا الف)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>شماره قطعه (صعودی)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>شماره قطعه (نزولی)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>سال (جدیدترین)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>سال (قدیمی‌ترین)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>تاریخ افزودن (جدیدترین)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>تاریخ افزودن (قدیمی‌ترین)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>تاریخ ایجاد (جدیدترین)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>تاریخ ایجاد (قدیمی‌ترین)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>تاریخ اصلاح (جدیدترین)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>تاریخ اصلاح (قدیمی‌ترین)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>آخرین پخش (جدیدترین)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>آخرین پخش (قدیمی‌ترین)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>بیشترین تعداد پخش</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>کم‌ترین تعداد پخش</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>بیشترین آهنگ‌ها</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>کم‌ترین آهنگ‌ها</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>کوتاه‌ترین اول</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>بلندترین اول</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>کندترین اول ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>کندترین اول (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>سریع‌ترین اول ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>بیشترین {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>کم‌ترین {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>سریع‌ترین اول (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>مرتب‌سازی بر اساس: {0}</value>
@@ -2293,9 +2341,6 @@
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>تعداد پخش</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>آهنگ‌ها</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>ترتیب دستی</value>

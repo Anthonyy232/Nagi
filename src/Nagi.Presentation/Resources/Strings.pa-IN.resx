@@ -2225,41 +2225,89 @@
     <value>'{0}' ਹੁਣ '{1}' 'ਤੇ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਅਗਲੇ ਸਿੰਕ ਵੇਲੇ ਇਹ ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚੋਂ ਹਟ ਜਾਵੇਗਾ।</value>
     <comment>{0} is a song title, {1} the name of a music server.</comment>
   </data>
-  <data name="Format_AlphaAsc" xml:space="preserve">
-    <value>{0} (A ਤੋਂ Z)</value>
+  <data name="SortOrder_TitleAsc" xml:space="preserve">
+    <value>ਸਿਰਲੇਖ (A ਤੋਂ Z)</value>
   </data>
-  <data name="Format_AlphaDesc" xml:space="preserve">
-    <value>{0} (Z ਤੋਂ A)</value>
+  <data name="SortOrder_TitleDesc" xml:space="preserve">
+    <value>ਸਿਰਲੇਖ (Z ਤੋਂ A)</value>
   </data>
-  <data name="Format_TemporalNewest" xml:space="preserve">
-    <value>{0} (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  <data name="SortOrder_ArtistAsc" xml:space="preserve">
+    <value>ਕਲਾਕਾਰ (A ਤੋਂ Z)</value>
   </data>
-  <data name="Format_TemporalOldest" xml:space="preserve">
-    <value>{0} (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  <data name="SortOrder_ArtistDesc" xml:space="preserve">
+    <value>ਕਲਾਕਾਰ (Z ਤੋਂ A)</value>
   </data>
-  <data name="Format_DirectionalAsc" xml:space="preserve">
-    <value>{0} (ਚੜ੍ਹਦਾ ਕ੍ਰਮ)</value>
+  <data name="SortOrder_AlbumAsc" xml:space="preserve">
+    <value>ਐਲਬਮ (A ਤੋਂ Z)</value>
   </data>
-  <data name="Format_DirectionalDesc" xml:space="preserve">
-    <value>{0} (ਉਤਰਦਾ ਕ੍ਰਮ)</value>
+  <data name="SortOrder_AlbumDesc" xml:space="preserve">
+    <value>ਐਲਬਮ (Z ਤੋਂ A)</value>
   </data>
-  <data name="Format_ShortestFirst" xml:space="preserve">
+  <data name="SortOrder_CustomTagAsc" xml:space="preserve">
+    <value>ਕਸਟਮ ਟੈਗ (A ਤੋਂ Z)</value>
+  </data>
+  <data name="SortOrder_CustomTagDesc" xml:space="preserve">
+    <value>ਕਸਟਮ ਟੈਗ (Z ਤੋਂ A)</value>
+  </data>
+  <data name="SortOrder_TrackNumberAsc" xml:space="preserve">
+    <value>ਟਰੈਕ ਨੰਬਰ (ਚੜ੍ਹਦਾ ਕ੍ਰਮ)</value>
+  </data>
+  <data name="SortOrder_TrackNumberDesc" xml:space="preserve">
+    <value>ਟਰੈਕ ਨੰਬਰ (ਉਤਰਦਾ ਕ੍ਰਮ)</value>
+  </data>
+  <data name="SortOrder_YearNewest" xml:space="preserve">
+    <value>ਸਾਲ (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  </data>
+  <data name="SortOrder_YearOldest" xml:space="preserve">
+    <value>ਸਾਲ (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  </data>
+  <data name="SortOrder_DateAddedNewest" xml:space="preserve">
+    <value>ਸ਼ਾਮਲ ਕੀਤੀ ਮਿਤੀ (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  </data>
+  <data name="SortOrder_DateAddedOldest" xml:space="preserve">
+    <value>ਸ਼ਾਮਲ ਕੀਤੀ ਮਿਤੀ (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  </data>
+  <data name="SortOrder_DateCreatedNewest" xml:space="preserve">
+    <value>ਬਣਾਈ ਮਿਤੀ (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  </data>
+  <data name="SortOrder_DateCreatedOldest" xml:space="preserve">
+    <value>ਬਣਾਈ ਮਿਤੀ (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  </data>
+  <data name="SortOrder_DateModifiedNewest" xml:space="preserve">
+    <value>ਸੰਸ਼ੋਧਿਤ ਮਿਤੀ (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  </data>
+  <data name="SortOrder_DateModifiedOldest" xml:space="preserve">
+    <value>ਸੰਸ਼ੋਧਿਤ ਮਿਤੀ (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  </data>
+  <data name="SortOrder_LastPlayedNewest" xml:space="preserve">
+    <value>ਆਖਰੀ ਵਾਰ ਚਲਾਇਆ ਗਿਆ (ਸਭ ਤੋਂ ਨਵਾਂ)</value>
+  </data>
+  <data name="SortOrder_LastPlayedOldest" xml:space="preserve">
+    <value>ਆਖਰੀ ਵਾਰ ਚਲਾਇਆ ਗਿਆ (ਸਭ ਤੋਂ ਪੁਰਾਣਾ)</value>
+  </data>
+  <data name="SortOrder_MostPlays" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਵੱਧ ਚਲਾਉਣ ਦੀ ਗਿਣਤੀ</value>
+  </data>
+  <data name="SortOrder_FewestPlays" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਘੱਟ ਚਲਾਉਣ ਦੀ ਗਿਣਤੀ</value>
+  </data>
+  <data name="SortOrder_MostSongs" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਵੱਧ ਗੀਤ</value>
+  </data>
+  <data name="SortOrder_FewestSongs" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਘੱਟ ਗੀਤ</value>
+  </data>
+  <data name="SortOrder_DurationShortest" xml:space="preserve">
     <value>ਸਭ ਤੋਂ ਛੋਟਾ ਪਹਿਲਾਂ</value>
   </data>
-  <data name="Format_LongestFirst" xml:space="preserve">
+  <data name="SortOrder_DurationLongest" xml:space="preserve">
     <value>ਸਭ ਤੋਂ ਲੰਬਾ ਪਹਿਲਾਂ</value>
   </data>
-  <data name="Format_SlowestFirst" xml:space="preserve">
-    <value>ਸਭ ਤੋਂ ਹੌਲੀ ਪਹਿਲਾਂ ({0})</value>
+  <data name="SortOrder_BpmSlowest" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਹੌਲੀ ਪਹਿਲਾਂ (BPM)</value>
   </data>
-  <data name="Format_FastestFirst" xml:space="preserve">
-    <value>ਸਭ ਤੋਂ ਤੇਜ਼ ਪਹਿਲਾਂ ({0})</value>
-  </data>
-  <data name="Format_Most" xml:space="preserve">
-    <value>ਸਭ ਤੋਂ ਵੱਧ {0}</value>
-  </data>
-  <data name="Format_Least" xml:space="preserve">
-    <value>ਸਭ ਤੋਂ ਘੱਟ {0}</value>
+  <data name="SortOrder_BpmFastest" xml:space="preserve">
+    <value>ਸਭ ਤੋਂ ਤੇਜ਼ ਪਹਿਲਾਂ (BPM)</value>
   </data>
   <data name="SortBy_Format" xml:space="preserve">
     <value>ਕ੍ਰਮਬੱਧ ਕਰੋ: {0}</value>
@@ -2293,9 +2341,6 @@
   </data>
   <data name="Label_PlayCount" xml:space="preserve">
     <value>ਚਲਾਉਣ ਦੀ ਗਿਣਤੀ</value>
-  </data>
-  <data name="Label_Songs" xml:space="preserve">
-    <value>ਗੀਤ</value>
   </data>
   <data name="Label_ManualOrder" xml:space="preserve">
     <value>ਮੈਨੂਅਲ ਆਰਡਰ</value>
