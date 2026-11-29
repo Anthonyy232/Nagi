@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Library;
+﻿namespace Nagi.Core.Model;
 
 public enum SongSortOrder
 {

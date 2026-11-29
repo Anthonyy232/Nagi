@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
+using Nagi.Core.Model;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;

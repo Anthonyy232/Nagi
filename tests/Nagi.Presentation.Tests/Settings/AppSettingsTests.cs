@@ -1,6 +1,6 @@
+using Nagi.Core.Model;
 using System.Text.Json;
 using AwesomeAssertions;
-using Nagi.Core.Library;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;

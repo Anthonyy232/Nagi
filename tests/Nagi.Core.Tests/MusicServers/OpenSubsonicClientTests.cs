@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Security.Cryptography;

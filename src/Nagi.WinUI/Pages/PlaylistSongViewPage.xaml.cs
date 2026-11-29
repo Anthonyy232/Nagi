@@ -1,5 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Presentation.Lists;
 using Windows.ApplicationModel.DataTransfer;
 

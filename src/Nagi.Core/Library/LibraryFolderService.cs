@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,6 @@ using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
-using Nagi.Core.Playlists;
 using Nagi.Core.Settings;
 
 namespace Nagi.Core.Library;

@@ -1,5 +1,6 @@
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
+using Nagi.Core.Model;
 using Nagi.Core.Playlists;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;

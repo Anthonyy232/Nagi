@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
+using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 

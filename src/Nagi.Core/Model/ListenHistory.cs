@@ -1,9 +1,7 @@
-using Nagi.Core.Library;
-using Nagi.Core.Playback;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Nagi.Core.Listening;
+namespace Nagi.Core.Model;
 
 public class ListenHistory
 {
@@ -43,4 +41,46 @@ public class ListenHistory
     ///     Whether the play was reported to the music server the song streams from. Unused for songs on disk.
     /// </summary>
     public bool IsSubmittedToServer { get; set; }
+}
+
+public enum PlaybackEndReason
+{
+    Finished = 0,
+
+    /// <summary>
+    ///     Another track was chosen, or this one was removed from the queue, before it ended.
+    /// </summary>
+    Skipped = 1,
+
+    /// <summary>
+    ///     Playback stopped or the app closed before the track ended.
+    /// </summary>
+    PausedAndAbandoned = 2
+}
+
+public enum PlaybackContextType
+{
+    Album = 0,
+
+    Artist = 1,
+
+    Playlist = 2,
+
+    SmartPlaylist = 3,
+
+    Folder = 4,
+
+    Genre = 5,
+
+    Search = 6,
+
+    /// <summary>
+    ///     Tracks played from the main library or ad-hoc queue.
+    /// </summary>
+    Library = 7,
+
+    /// <summary>
+    ///     Played as a single file without library context.
+    /// </summary>
+    Transient = 8
 }

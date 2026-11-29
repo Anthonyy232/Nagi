@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Nagi.Core.Model;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;

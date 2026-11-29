@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Core.Library;
 using Nagi.Core.Metadata;
+using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;

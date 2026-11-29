@@ -1,6 +1,4 @@
-using Nagi.Core.Library;
-
-namespace Nagi.Core.Playlists;
+namespace Nagi.Core.Model;
 
 public class PlaylistSong
 {

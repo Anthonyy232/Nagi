@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using Nagi.Presentation.Common;
 using Windows.Storage;
 using Windows.System;
@@ -5,8 +6,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Nagi.Core.Library;
-using Nagi.Core.Playlists;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Playlists;
 using Nagi.Presentation.Resources;

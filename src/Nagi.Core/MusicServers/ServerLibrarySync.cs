@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Core.Settings;

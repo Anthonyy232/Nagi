@@ -1,9 +1,9 @@
+using Nagi.Core.Model;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Artwork;
-using Nagi.Core.Library;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.Playback;
 using Nagi.Core.Presence;

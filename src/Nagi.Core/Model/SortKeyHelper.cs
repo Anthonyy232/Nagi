@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Model;
 
 /// <summary>
 ///     Produces normalized sort keys for titles and names. Leading English articles ("the", "a", "an")

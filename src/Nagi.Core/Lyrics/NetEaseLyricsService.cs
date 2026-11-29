@@ -1,6 +1,6 @@
 using ModernLrc;
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;

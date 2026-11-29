@@ -1,8 +1,8 @@
 using AwesomeAssertions;
-using Nagi.Core.Artwork;
+using Nagi.Core.Model;
 using Xunit;
 
-namespace Nagi.Core.Tests.Artwork;
+namespace Nagi.Core.Tests.Model;
 
 public class ArtworkUriTests
 {

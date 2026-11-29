@@ -1,9 +1,8 @@
+using Nagi.Core.Model;
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Core.Library;
-using Nagi.Core.Listening;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;

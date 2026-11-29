@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;

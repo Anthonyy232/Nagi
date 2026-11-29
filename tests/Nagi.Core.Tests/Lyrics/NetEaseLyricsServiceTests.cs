@@ -1,8 +1,8 @@
+using Nagi.Core.Model;
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;

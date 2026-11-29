@@ -1,4 +1,4 @@
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
 
 namespace Nagi.Core.Lyrics;

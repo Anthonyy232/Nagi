@@ -1,10 +1,10 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Nagi.Core.Model;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
-using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Core.Tests.Utils;

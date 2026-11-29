@@ -5,6 +5,7 @@ using Nagi.Core.Artwork;
 using Nagi.Core.Backup;
 using Nagi.Core.Library;
 using Nagi.Core.Lyrics.Romanization;
+using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;

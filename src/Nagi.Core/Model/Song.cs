@@ -1,9 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Nagi.Core.Listening;
-using Nagi.Core.Playlists;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Model;
 
 public class Song
 {
@@ -58,7 +56,7 @@ public class Song
 
     /// <summary>
     ///     Whether the song streams from a music server instead of playing from a file on disk. Queries use
-    ///     <see cref="LibraryQueries.OnDisk(IQueryable{Song})" /> for the songs with files.
+    ///     <see cref="Library.LibraryQueries.OnDisk(IQueryable{Song})" /> for the songs with files.
     /// </summary>
     [NotMapped] public bool IsFromServer => RemoteId is not null;
 

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Metadata;
+using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;

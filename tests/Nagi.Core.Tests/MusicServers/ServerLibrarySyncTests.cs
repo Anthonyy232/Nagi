@@ -1,9 +1,9 @@
+using Nagi.Core.Model;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
-using Nagi.Core.Playlists;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;

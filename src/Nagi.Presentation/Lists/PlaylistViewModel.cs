@@ -1,4 +1,5 @@
-﻿using System.Collections.Specialized;
+﻿using Nagi.Core.Model;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;

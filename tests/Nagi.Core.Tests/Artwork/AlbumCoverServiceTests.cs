@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Artwork;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;

@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;

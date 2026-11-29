@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;

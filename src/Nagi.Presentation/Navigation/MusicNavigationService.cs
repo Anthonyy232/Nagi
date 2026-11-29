@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 
 namespace Nagi.Presentation.Navigation;
 

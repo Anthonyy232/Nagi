@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Model;
 
 public class Album
 {

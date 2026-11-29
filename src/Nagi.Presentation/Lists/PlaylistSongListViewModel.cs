@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Collections.Specialized;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;

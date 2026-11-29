@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using NSubstitute;
+using Nagi.Core.Model;
 using Xunit;
 
 namespace Nagi.Core.Tests.Library;

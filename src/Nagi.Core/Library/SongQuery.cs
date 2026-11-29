@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;

@@ -1,8 +1,8 @@
 using AwesomeAssertions;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Xunit;
 
-namespace Nagi.Core.Tests.Library;
+namespace Nagi.Core.Tests.Model;
 
 public class SortKeyHelperTests
 {

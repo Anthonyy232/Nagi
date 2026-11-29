@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;

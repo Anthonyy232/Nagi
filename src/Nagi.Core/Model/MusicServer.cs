@@ -1,8 +1,7 @@
-using Nagi.Core.Library;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Nagi.Core.MusicServers;
+namespace Nagi.Core.Model;
 
 public enum MusicServerKind
 {

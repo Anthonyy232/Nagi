@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -7,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
-using Nagi.Core.Listening;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
 using Nagi.Core.Tests.Utils;

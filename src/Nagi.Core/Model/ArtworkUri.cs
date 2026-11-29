@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Nagi.Core.Artwork;
+namespace Nagi.Core.Model;
 
 public static class ArtworkUri
 {

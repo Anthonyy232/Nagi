@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Playback;
 using Nagi.Presentation.Common;

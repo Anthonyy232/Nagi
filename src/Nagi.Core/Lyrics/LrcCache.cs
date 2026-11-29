@@ -1,6 +1,6 @@
+using Nagi.Core.Model;
 using System.Security.Cryptography;
 using System.Text;
-using Nagi.Core.Library;
 using Nagi.Core.Platform;
 
 namespace Nagi.Core.Lyrics;

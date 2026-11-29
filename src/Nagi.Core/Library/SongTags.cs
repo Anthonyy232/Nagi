@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Text.Json;
 using Nagi.Core.Platform;
 

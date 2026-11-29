@@ -7,10 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Data;
-using Nagi.Core.Library;
-using Nagi.Core.MusicServers;
-using Nagi.Core.Playback;
-using Nagi.Core.Playlists;
+using Nagi.Core.Model;
 using Xunit;
 
 namespace Nagi.Core.Tests.Data;

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 
 namespace Nagi.Core.Data.Interceptors;
 

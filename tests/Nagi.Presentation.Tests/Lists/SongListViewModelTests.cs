@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
+using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;
 using Nagi.Presentation.Common;

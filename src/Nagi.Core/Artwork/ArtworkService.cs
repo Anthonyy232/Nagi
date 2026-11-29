@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;

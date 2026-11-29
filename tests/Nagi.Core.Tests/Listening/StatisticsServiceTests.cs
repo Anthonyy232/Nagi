@@ -1,7 +1,6 @@
 using AwesomeAssertions;
-using Nagi.Core.Library;
 using Nagi.Core.Listening;
-using Nagi.Core.Playback;
+using Nagi.Core.Model;
 using Nagi.Core.Tests.Utils;
 using Xunit;
 

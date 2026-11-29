@@ -1,3 +1,5 @@
+using Nagi.Core.Model;
+
 namespace Nagi.Core.Playlists;
 
 public enum SmartPlaylistFieldKind

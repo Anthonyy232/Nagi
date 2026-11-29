@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Presentation.MusicServers;
 using Nagi.WinUI.Dialogs;
 

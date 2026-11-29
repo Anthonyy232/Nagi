@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Model;
 using System.Net;
-using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.MusicServers;

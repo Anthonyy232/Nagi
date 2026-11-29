@@ -37,7 +37,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("GenreSong");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Album", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Album", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -98,7 +98,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Albums");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.AlbumArtist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.AlbumArtist", b =>
             {
                 b.Property<Guid>("AlbumId")
                     .HasColumnType("TEXT");
@@ -118,7 +118,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AlbumArtists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Artist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Artist", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -172,7 +172,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Artists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Folder", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Folder", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -205,7 +205,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Folders");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Genre", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Genre", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -225,7 +225,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Genres");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Song", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Song", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -453,7 +453,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Songs");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.SongArtist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SongArtist", b =>
             {
                 b.Property<Guid>("SongId")
                     .HasColumnType("TEXT");
@@ -477,7 +477,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SongArtists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Listening.ListenHistory", b =>
+        modelBuilder.Entity("Nagi.Core.Model.ListenHistory", b =>
             {
                 b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -532,7 +532,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ListenHistory");
             });
 
-        modelBuilder.Entity("Nagi.Core.MusicServers.MusicServer", b =>
+        modelBuilder.Entity("Nagi.Core.Model.MusicServer", b =>
             {
                 b.Property<Guid>("FolderId")
                     .HasColumnType("TEXT");
@@ -564,7 +564,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MusicServers");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.Playlist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -609,7 +609,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Playlists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.PlaylistSong", b =>
+        modelBuilder.Entity("Nagi.Core.Model.PlaylistSong", b =>
             {
                 b.Property<Guid>("PlaylistId")
                     .HasColumnType("TEXT");
@@ -629,7 +629,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PlaylistSongs");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.SmartPlaylist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -677,7 +677,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SmartPlaylists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.SmartPlaylistRule", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylistRule", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
@@ -718,28 +718,28 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("GenreSong", b =>
             {
-                b.HasOne("Nagi.Core.Library.Genre", null)
+                b.HasOne("Nagi.Core.Model.Genre", null)
                     .WithMany()
                     .HasForeignKey("GenresId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Nagi.Core.Library.Song", null)
+                b.HasOne("Nagi.Core.Model.Song", null)
                     .WithMany()
                     .HasForeignKey("SongsId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.AlbumArtist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.AlbumArtist", b =>
             {
-                b.HasOne("Nagi.Core.Library.Album", "Album")
+                b.HasOne("Nagi.Core.Model.Album", "Album")
                     .WithMany("AlbumArtists")
                     .HasForeignKey("AlbumId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Nagi.Core.Library.Artist", "Artist")
+                b.HasOne("Nagi.Core.Model.Artist", "Artist")
                     .WithMany("AlbumArtists")
                     .HasForeignKey("ArtistId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -750,9 +750,9 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Artist");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Folder", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Folder", b =>
             {
-                b.HasOne("Nagi.Core.Library.Folder", "ParentFolder")
+                b.HasOne("Nagi.Core.Model.Folder", "ParentFolder")
                     .WithMany("SubFolders")
                     .HasForeignKey("ParentFolderId")
                     .OnDelete(DeleteBehavior.Cascade);
@@ -760,13 +760,13 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ParentFolder");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Song", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Song", b =>
             {
-                b.HasOne("Nagi.Core.Library.Album", "Album")
+                b.HasOne("Nagi.Core.Model.Album", "Album")
                     .WithMany("Songs")
                     .HasForeignKey("AlbumId");
 
-                b.HasOne("Nagi.Core.Library.Folder", "Folder")
+                b.HasOne("Nagi.Core.Model.Folder", "Folder")
                     .WithMany("Songs")
                     .HasForeignKey("FolderId")
                     .OnDelete(DeleteBehavior.NoAction)
@@ -777,15 +777,15 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Folder");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.SongArtist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SongArtist", b =>
             {
-                b.HasOne("Nagi.Core.Library.Artist", "Artist")
+                b.HasOne("Nagi.Core.Model.Artist", "Artist")
                     .WithMany("SongArtists")
                     .HasForeignKey("ArtistId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Nagi.Core.Library.Song", "Song")
+                b.HasOne("Nagi.Core.Model.Song", "Song")
                     .WithMany("SongArtists")
                     .HasForeignKey("SongId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -796,9 +796,9 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Song");
             });
 
-        modelBuilder.Entity("Nagi.Core.Listening.ListenHistory", b =>
+        modelBuilder.Entity("Nagi.Core.Model.ListenHistory", b =>
             {
-                b.HasOne("Nagi.Core.Library.Song", "Song")
+                b.HasOne("Nagi.Core.Model.Song", "Song")
                     .WithMany("ListenHistory")
                     .HasForeignKey("SongId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -807,20 +807,20 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Song");
             });
 
-        modelBuilder.Entity("Nagi.Core.MusicServers.MusicServer", b =>
+        modelBuilder.Entity("Nagi.Core.Model.MusicServer", b =>
             {
-                b.HasOne("Nagi.Core.Library.Folder", "Folder")
+                b.HasOne("Nagi.Core.Model.Folder", "Folder")
                     .WithOne("MusicServer")
-                    .HasForeignKey("Nagi.Core.MusicServers.MusicServer", "FolderId")
+                    .HasForeignKey("Nagi.Core.Model.MusicServer", "FolderId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
                 b.Navigation("Folder");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.Playlist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
             {
-                b.HasOne("Nagi.Core.Library.Folder", "ServerFolder")
+                b.HasOne("Nagi.Core.Model.Folder", "ServerFolder")
                     .WithMany()
                     .HasForeignKey("ServerFolderId")
                     .OnDelete(DeleteBehavior.Cascade);
@@ -828,15 +828,15 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ServerFolder");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.PlaylistSong", b =>
+        modelBuilder.Entity("Nagi.Core.Model.PlaylistSong", b =>
             {
-                b.HasOne("Nagi.Core.Playlists.Playlist", "Playlist")
+                b.HasOne("Nagi.Core.Model.Playlist", "Playlist")
                     .WithMany("PlaylistSongs")
                     .HasForeignKey("PlaylistId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Nagi.Core.Library.Song", "Song")
+                b.HasOne("Nagi.Core.Model.Song", "Song")
                     .WithMany("PlaylistSongs")
                     .HasForeignKey("SongId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -847,9 +847,9 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Song");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.SmartPlaylistRule", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylistRule", b =>
             {
-                b.HasOne("Nagi.Core.Playlists.SmartPlaylist", "SmartPlaylist")
+                b.HasOne("Nagi.Core.Model.SmartPlaylist", "SmartPlaylist")
                     .WithMany("Rules")
                     .HasForeignKey("SmartPlaylistId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -858,21 +858,21 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SmartPlaylist");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Album", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Album", b =>
             {
                 b.Navigation("AlbumArtists");
 
                 b.Navigation("Songs");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Artist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Artist", b =>
             {
                 b.Navigation("AlbumArtists");
 
                 b.Navigation("SongArtists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Folder", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Folder", b =>
             {
                 b.Navigation("MusicServer");
 
@@ -881,7 +881,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SubFolders");
             });
 
-        modelBuilder.Entity("Nagi.Core.Library.Song", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Song", b =>
             {
                 b.Navigation("ListenHistory");
 
@@ -890,12 +890,12 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SongArtists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.Playlist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
             {
                 b.Navigation("PlaylistSongs");
             });
 
-        modelBuilder.Entity("Nagi.Core.Playlists.SmartPlaylist", b =>
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
             {
                 b.Navigation("Rules");
             });

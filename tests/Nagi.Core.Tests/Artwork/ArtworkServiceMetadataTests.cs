@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;

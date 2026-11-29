@@ -1,7 +1,7 @@
+using Nagi.Core.Model;
 using System.Collections.Specialized;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Core.Library;
 using Nagi.Core.Playback;
 using Nagi.Presentation.Player;
 using NSubstitute;

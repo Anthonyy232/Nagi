@@ -1,11 +1,9 @@
+using Nagi.Core.Model;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nagi.Core.Library;
-using Nagi.Core.Listening;
-using Nagi.Core.MusicServers;
-using Nagi.Core.Playlists;
 
 namespace Nagi.Core.Data;
 

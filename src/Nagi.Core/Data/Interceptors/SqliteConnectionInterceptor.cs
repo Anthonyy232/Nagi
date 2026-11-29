@@ -1,8 +1,8 @@
 ﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Nagi.Core.Model;
 using System.Data.Common;
 using System.Globalization;
-using Nagi.Core.Library;
 
 namespace Nagi.Core.Data.Interceptors;
 

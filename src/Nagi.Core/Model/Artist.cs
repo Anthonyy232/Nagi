@@ -1,8 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Nagi.Core.Artwork;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Model;
 
 public class Artist
 {

@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -1,5 +1,5 @@
 using Microsoft.UI.Xaml.Media;
-using Nagi.Core.Playback;
+using Nagi.Core.Model;
 using Nagi.Presentation.Insights;
 
 namespace Nagi.WinUI.Helpers;

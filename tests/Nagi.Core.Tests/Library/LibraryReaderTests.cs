@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Artwork;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
-using Nagi.Core.MusicServers;
+using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Core.Settings;

@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 
 namespace Nagi.Presentation.Player;
 

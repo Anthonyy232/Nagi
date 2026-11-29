@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Globalization;
 using Nagi.Core.Platform;
 

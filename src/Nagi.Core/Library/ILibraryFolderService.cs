@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 
 namespace Nagi.Core.Library;

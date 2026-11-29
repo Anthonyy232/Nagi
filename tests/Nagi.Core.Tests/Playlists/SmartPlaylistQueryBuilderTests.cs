@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Nagi.Core.Model;
 using System.Globalization;
 using Nagi.Core.Library;
 using Nagi.Core.Playlists;

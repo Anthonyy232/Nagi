@@ -1,8 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
-using Nagi.Core.Library;
-using Nagi.Core.Playlists;
+using Nagi.Core.Model;
 
 namespace Nagi.Core.Tests.Utils;
 

@@ -1,8 +1,8 @@
+using Nagi.Core.Model;
 using System.Windows.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
-using Nagi.Core.Library;
 using Nagi.Presentation.Navigation;
 using ArtistNames = Nagi.Presentation.Lists.ArtistLinks;
 using Nagi.WinUI.Styles;

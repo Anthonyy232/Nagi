@@ -1,5 +1,4 @@
-﻿using Nagi.Core.Library;
-using Nagi.Core.Playlists;
+﻿using Nagi.Core.Model;
 
 namespace Nagi.Presentation.Common;
 

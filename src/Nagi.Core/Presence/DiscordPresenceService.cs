@@ -1,9 +1,9 @@
-﻿using System.Collections.Concurrent;
+﻿using Nagi.Core.Model;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
-using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;

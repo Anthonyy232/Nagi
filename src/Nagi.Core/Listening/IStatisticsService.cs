@@ -1,5 +1,4 @@
-﻿using Nagi.Core.Library;
-using Nagi.Core.Playback;
+﻿using Nagi.Core.Model;
 
 namespace Nagi.Core.Listening;
 

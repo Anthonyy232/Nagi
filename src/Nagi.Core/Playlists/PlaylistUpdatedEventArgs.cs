@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Artwork;
+﻿using Nagi.Core.Model;
 
 namespace Nagi.Core.Playlists;
 

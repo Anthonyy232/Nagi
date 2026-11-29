@@ -1,4 +1,4 @@
-namespace Nagi.Core.Playlists;
+namespace Nagi.Core.Model;
 
 public enum SmartPlaylistField
 {
@@ -10,7 +10,7 @@ public enum SmartPlaylistField
     Comment,
     Grouping,
 
-    /// <summary>One of <see cref="Library.Song.Tags" />, which <see cref="SmartPlaylistRule.TagName" /> names.</summary>
+    /// <summary>One of <see cref="Song.Tags" />, which <see cref="SmartPlaylistRule.TagName" /> names.</summary>
     Tag,
 
     PlayCount,

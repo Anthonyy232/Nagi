@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Playlists;
 using NSubstitute;
 using Xunit;

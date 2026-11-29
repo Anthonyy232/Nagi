@@ -1,10 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Nagi.Core.Library;
-using Nagi.Core.Listening;
+using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
-using Nagi.Core.Playlists;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;

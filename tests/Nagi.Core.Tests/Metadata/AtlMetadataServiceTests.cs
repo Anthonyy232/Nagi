@@ -1,5 +1,6 @@
 using ATL;
 using AwesomeAssertions;
+using Nagi.Core.Model;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;

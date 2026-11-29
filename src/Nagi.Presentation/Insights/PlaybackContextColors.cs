@@ -1,4 +1,4 @@
-using Nagi.Core.Playback;
+using Nagi.Core.Model;
 using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Insights;

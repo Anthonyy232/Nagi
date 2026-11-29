@@ -1,11 +1,10 @@
+using Nagi.Core.Model;
 using System.Net;
 using System.Web;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Nagi.Core.Library;
-using Nagi.Core.Listening;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;

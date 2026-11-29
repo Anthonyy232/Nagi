@@ -1,4 +1,5 @@
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
@@ -70,7 +71,7 @@ public class SongFileMetadata
         if (Artists.Count == 0) Artists = [Artist.UnknownArtistName];
         AlbumArtists = SplitNames(AlbumArtists, artistSplitCharacters);
         if (AlbumArtists.Count == 0) AlbumArtists = [.. Artists];
-        Album = TextNormalizer.Normalize(Album) ?? Library.Album.UnknownAlbumName;
+        Album = TextNormalizer.Normalize(Album) ?? Model.Album.UnknownAlbumName;
         Genres = SplitNames(Genres, genreSplitCharacters);
     }
 

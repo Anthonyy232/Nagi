@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Xunit;
 

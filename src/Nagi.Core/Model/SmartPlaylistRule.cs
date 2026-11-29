@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Nagi.Core.Playlists;
+namespace Nagi.Core.Model;
 
 public class SmartPlaylistRule
 {

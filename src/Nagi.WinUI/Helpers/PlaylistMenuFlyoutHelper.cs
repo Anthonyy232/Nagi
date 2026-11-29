@@ -1,6 +1,6 @@
+using Nagi.Core.Model;
 using System.Windows.Input;
 using Microsoft.UI.Xaml.Controls;
-using Nagi.Core.Playlists;
 using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Helpers;

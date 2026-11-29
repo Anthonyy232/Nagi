@@ -1,9 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using Nagi.Core.Artwork;
-using Nagi.Core.Library;
 
-namespace Nagi.Core.Playlists;
+namespace Nagi.Core.Model;
 
 public class SmartPlaylist
 {

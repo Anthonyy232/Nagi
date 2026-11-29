@@ -1,5 +1,5 @@
+using Nagi.Core.Model;
 using System.Diagnostics.CodeAnalysis;
-using Nagi.Core.Library;
 
 namespace Nagi.Core.Playback;
 

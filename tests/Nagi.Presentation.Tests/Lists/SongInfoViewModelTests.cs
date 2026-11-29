@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;

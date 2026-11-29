@@ -1,3 +1,4 @@
+using Nagi.Core.Model;
 using Windows.System;
 using System.ComponentModel;
 using System.Windows.Input;
