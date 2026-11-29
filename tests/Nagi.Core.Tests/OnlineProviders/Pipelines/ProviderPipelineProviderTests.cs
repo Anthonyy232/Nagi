@@ -1,10 +1,11 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Polly.CircuitBreaker;
+using Polly.RateLimiting;
 using Xunit;
 
 namespace Nagi.Core.Tests.OnlineProviders.Pipelines;
@@ -12,14 +13,15 @@ namespace Nagi.Core.Tests.OnlineProviders.Pipelines;
 public class ProviderPipelineProviderTests
 {
     private readonly NullLogger<ProviderPipelineProvider> _logger = NullLogger<ProviderPipelineProvider>.Instance;
+    private readonly FakeTimeProvider _time = new();
 
     private static ChannelPolicy ApiPolicy(int rps = 100, int concurrency = 8, int retries = 0) => new()
     {
         PermitsPerWindow = rps,
         MaxConcurrent = concurrency,
         MaxRetries = retries,
-        BaseRetryDelay = TimeSpan.FromMilliseconds(20),
-        MaxRetryDelay = TimeSpan.FromSeconds(1),
+        // No backoff, so retries without a retry header don't wait on the clock.
+        BaseRetryDelay = TimeSpan.Zero,
     };
 
     private static ProviderPolicy Policy(
@@ -33,7 +35,7 @@ public class ProviderPipelineProviderTests
         };
 
     private ProviderPipelineProvider Build(params ProviderPolicy[] policies)
-        => new(policies, _logger);
+        => new(policies, _logger, _time);
 
     private static HttpResponseMessage Resp(HttpStatusCode code) => new(code);
 
@@ -51,18 +53,19 @@ public class ProviderPipelineProviderTests
     [Fact]
     public async Task RateLimiter_QueuesCallsBeyondPermitsPerWindow()
     {
-        // Two permits per 200 ms window, so the third call has to wait for the bucket to refill. The clock starts
-        // before the limiter is built because its refill timer starts then.
-        var stopwatch = Stopwatch.StartNew();
-        await using var sut = Build(Policy("p", channel: ApiPolicy(rps: 2) with { Window = TimeSpan.FromMilliseconds(200) }));
+        // The limiter runs on real time; a long window keeps it from refilling during the test.
+        var sut = Build(Policy("p", channel: ApiPolicy(rps: 2) with { Window = TimeSpan.FromHours(1) }));
 
-        var tasks = Enumerable.Range(0, 3).Select(_ => sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK))).AsTask()).ToArray();
-        var responses = await Task.WhenAll(tasks);
-        stopwatch.Stop();
-        foreach (var response in responses) response.Dispose();
+        var calls = Enumerable.Range(0, 3)
+            .Select(_ => sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK))).AsTask())
+            .ToArray();
 
-        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(150),
-            "the third request must wait for the rate-limit bucket to refill");
+        calls.Select(c => c.IsCompleted).Should().Equal(true, true, false);
+        foreach (var call in calls[..2]) (await call).Dispose();
+
+        await sut.DisposeAsync();
+        var queued = () => calls[2];
+        await queued.Should().ThrowAsync<RateLimiterRejectedException>();
     }
 
     [Fact]
@@ -147,77 +150,58 @@ public class ProviderPipelineProviderTests
     }
 
     [Fact]
-    public async Task Retry_HonorsRetryAfterHeaderOn429()
-    {
-        var attempt = 0;
-        await using var sut = Build(Policy("p", channel: ApiPolicy(retries: 1)));
-
-        var stopwatch = Stopwatch.StartNew();
-        using var response = await sut.ExecuteAsync("p", _ =>
-        {
-            attempt++;
-            if (attempt == 1)
-            {
-                var rateLimited = Resp(HttpStatusCode.TooManyRequests);
-                rateLimited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMilliseconds(400));
-                return ValueTask.FromResult(rateLimited);
-            }
-            return ValueTask.FromResult(Resp(HttpStatusCode.OK));
-        });
-        stopwatch.Stop();
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(350),
-            "the retry must wait at least the Retry-After value");
-    }
+    public Task Retry_HonorsRetryAfterDeltaOn429()
+        => AssertRetryWaitsAsync(
+            ApiPolicy(retries: 1),
+            r => r.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(30)),
+            TimeSpan.FromSeconds(30));
 
     [Fact]
-    public async Task Retry_ClampsALongRetryAfterToMaxRetryDelay()
-    {
-        var attempt = 0;
-        await using var sut = Build(Policy("p",
-            channel: ApiPolicy(retries: 1) with { MaxRetryDelay = TimeSpan.FromMilliseconds(50) }));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-
-        using var response = await sut.ExecuteAsync("p", _ =>
-        {
-            attempt++;
-            if (attempt == 1)
-            {
-                var rateLimited = Resp(HttpStatusCode.TooManyRequests);
-                rateLimited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(60));
-                return ValueTask.FromResult(rateLimited);
-            }
-            return ValueTask.FromResult(Resp(HttpStatusCode.OK));
-        }, timeout.Token);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
+    public Task Retry_HonorsRetryAfterDateOn429()
+        => AssertRetryWaitsAsync(
+            ApiPolicy(retries: 1),
+            r => r.Headers.RetryAfter = new RetryConditionHeaderValue(_time.GetUtcNow().AddSeconds(30)),
+            TimeSpan.FromSeconds(30));
 
     [Fact]
-    public async Task Retry_HonorsXRateLimitResetInHeaderOn429()
-    {
-        // ListenBrainz returns X-RateLimit-Reset-In (seconds) instead of Retry-After.
-        var attempt = 0;
-        await using var sut = Build(Policy("p", channel: ApiPolicy(retries: 1)));
+    public Task Retry_HonorsXRateLimitResetInHeaderOn429()
+        => AssertRetryWaitsAsync(
+            ApiPolicy(retries: 1),
+            r => r.Headers.Add("X-RateLimit-Reset-In", "30"),
+            TimeSpan.FromSeconds(30));
 
-        var stopwatch = Stopwatch.StartNew();
-        using var response = await sut.ExecuteAsync("p", _ =>
+    [Fact]
+    public Task Retry_ClampsALongRetryAfterToMaxRetryDelay()
+        => AssertRetryWaitsAsync(
+            ApiPolicy(retries: 1) with { MaxRetryDelay = TimeSpan.FromSeconds(20) },
+            r => r.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1)),
+            TimeSpan.FromSeconds(20));
+
+    // The first attempt runs and starts the retry delay before ExecuteAsync returns.
+    private async Task AssertRetryWaitsAsync(
+        ChannelPolicy channel, Action<HttpResponseMessage> addRetryHeader, TimeSpan expectedDelay)
+    {
+        var attempt = 0;
+        await using var sut = Build(Policy("p", channel: channel));
+
+        var call = sut.ExecuteAsync("p", _ =>
         {
             attempt++;
-            if (attempt == 1)
-            {
-                var rateLimited = Resp(HttpStatusCode.TooManyRequests);
-                rateLimited.Headers.Add("X-RateLimit-Reset-In", "1");
-                return ValueTask.FromResult(rateLimited);
-            }
-            return ValueTask.FromResult(Resp(HttpStatusCode.OK));
-        });
-        stopwatch.Stop();
+            if (attempt > 1) return ValueTask.FromResult(Resp(HttpStatusCode.OK));
+            var rateLimited = Resp(HttpStatusCode.TooManyRequests);
+            addRetryHeader(rateLimited);
+            return ValueTask.FromResult(rateLimited);
+        }).AsTask();
 
+        _time.Advance(expectedDelay - TimeSpan.FromTicks(1));
+        call.IsCompleted.Should().BeFalse();
+        attempt.Should().Be(1);
+
+        _time.Advance(TimeSpan.FromTicks(1));
+        // Hang guard, shorter than the delay, so a retry on the real clock fails instead of waiting it out.
+        using var response = await call.WaitAsync(TimeSpan.FromSeconds(10));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(900),
-            "the retry must wait at least the X-RateLimit-Reset-In value");
+        attempt.Should().Be(2);
     }
 
     [Theory]
@@ -243,6 +227,36 @@ public class ProviderPipelineProviderTests
 
         var act = async () => await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK)));
         await act.Should().ThrowAsync<BrokenCircuitException>();
+    }
+
+    [Fact]
+    public async Task CircuitBreaker_AfterBreakDuration_ClosesOnASuccessfulTrial()
+    {
+        var breakDuration = TimeSpan.FromMinutes(5);
+        await using var sut = Build(Policy("p", channel: ApiPolicy(retries: 0), breaker: new CircuitBreakerSettings
+        {
+            MinimumThroughput = 3,
+            FailureRatio = 1.0,
+            BreakDuration = breakDuration,
+        }));
+        for (var i = 0; i < 3; i++)
+        {
+            using var failedResponse = await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.InternalServerError)));
+        }
+
+        _time.Advance(breakDuration - TimeSpan.FromTicks(1));
+        var early = async () => await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK)));
+        await early.Should().ThrowAsync<BrokenCircuitException>();
+
+        _time.Advance(TimeSpan.FromTicks(1));
+        using (var trial = await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK))))
+        {
+            trial.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        // Half-open would reopen on any failure; closed needs MinimumThroughput failures.
+        using var failure = await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.InternalServerError)));
+        sut.IsCircuitOpen("p").Should().BeFalse();
     }
 
     [Fact]
