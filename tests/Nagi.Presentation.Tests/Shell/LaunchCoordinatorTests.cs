@@ -167,6 +167,7 @@ public class LaunchCoordinatorTests : IDisposable
         await _library.Reader.DidNotReceiveWithAnyArgs().HasAnyFolderAsync(default);
         playbackReady.SetResult();
         await mainContentRequested.Task;
+        _lifecycle.DidNotReceive().ShowMainShell();
         _theme.DidNotReceiveWithAnyArgs().SetTheme(default);
         _musicServers.DidNotReceive().StartPeriodicSync();
         _playback.ServerSongFailed += Raise.Event<Action<Song>>(new Song { Title = "Song" });
