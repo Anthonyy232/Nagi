@@ -118,6 +118,26 @@ public class InsightsViewModelTests
     }
 
     [Fact]
+    public async Task Dispose_CancelsTheLoadInFlight()
+    {
+        var statistics = Substitute.For<IStatisticsService>();
+        var response = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var token = CancellationToken.None;
+        statistics.GetTotalListenTimeAsync(Arg.Any<TimeRange>(), Arg.Do<CancellationToken>(ct => token = ct))
+            .Returns(response.Task);
+        StubRankings(statistics, playedSongs: 1);
+        var viewModel = CreateViewModel(statistics);
+        var load = viewModel.LoadInsightsAsync();
+
+        viewModel.Dispose();
+
+        token.IsCancellationRequested.Should().BeTrue();
+        response.SetResult(TimeSpan.FromMinutes(1));
+        await load;
+        viewModel.HasData.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ChangingTheOpenCategorysMetric_ReloadsOverlayAndCard()
     {
         var statistics = Substitute.For<IStatisticsService>();

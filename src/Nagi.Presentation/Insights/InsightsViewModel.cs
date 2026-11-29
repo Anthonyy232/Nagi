@@ -332,7 +332,13 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
     private static StatisticsPage<InsightsRankedItem> ToItems<TStats>(StatisticsPage<TStats> page, Func<TStats, InsightsRankedItem> create) =>
         new(page.Items.Select(create).ToList(), page.TotalCount);
 
-    public void Dispose() => SeeAll.Dispose();
+    public void Dispose()
+    {
+        var cts = Interlocked.Exchange(ref _loadCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+        SeeAll.Dispose();
+    }
 
     private TimeRange BuildTimeRange()
     {
