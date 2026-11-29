@@ -259,6 +259,49 @@ public class LibraryReaderTests : IDisposable
         page.Items.Select(song => song.Title).Should().Equal(expected);
     }
 
+    // SQLite's LIKE folds ASCII case only.
+    [Theory]
+    [InlineData("Émile", "émile")]
+    [InlineData("αβγ", "ΑΒΓ")]
+    public async Task Search_IgnoresCaseBeyondAscii(string stored, string searchTerm)
+    {
+        var root = new Folder { Name = "Music", Path = @"C:\Music" };
+        var subFolder = new Folder { Name = stored, Path = $@"C:\Music\{stored}", ParentFolder = root };
+        var artist = new Artist { Name = stored };
+        var album = new Album { Title = stored };
+        var matches = new[]
+        {
+            new Song { Title = stored },
+            new Song { SongArtists = [new() { Artist = artist }] },
+            new Song { Album = album },
+            new Song { Genres = [new Genre { Name = stored }] }
+        };
+        var songs = matches.Append(new Song { Title = "Other" }).ToArray();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            for (var i = 0; i < songs.Length; i++)
+            {
+                songs[i].Folder = root;
+                songs[i].FilePath = $@"C:\Music\{i}.flac";
+                songs[i].DirectoryPath = root.Path;
+            }
+            context.Folders.Add(subFolder);
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        var songPage = await _libraryReader.GetSongsAsync(SongScope.Library, searchTerm, SongSortOrder.TitleAsc, 1, 10);
+        var artists = await _libraryReader.GetArtistsAsync(searchTerm, ArtistSortOrder.NameAsc, 1, 10);
+        var albums = await _libraryReader.GetAlbumsAsync(searchTerm, AlbumSortOrder.ArtistAsc, 1, 10);
+        var directory = await _libraryReader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, root.Path), searchTerm,
+            SongSortOrder.TitleAsc, 1, 10);
+
+        songPage.Items.Select(song => song.Id).Should().BeEquivalentTo(matches.Select(song => song.Id));
+        artists.Items.Should().ContainSingle().Which.Id.Should().Be(artist.Id);
+        albums.Items.Should().ContainSingle().Which.Id.Should().Be(album.Id);
+        directory.Folders.Should().ContainSingle().Which.Id.Should().Be(subFolder.Id);
+    }
+
     [Fact]
     public async Task DirectoryQueries_PreserveDriveRootAndIncludeDescendantsOnlyWhenRequested()
     {

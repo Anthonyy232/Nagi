@@ -203,6 +203,14 @@ public class MusicDbContext : DbContext
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
 
+        // lower() is the Unicode-aware one SqliteConnectionInterceptor registers; LIKE alone folds ASCII only.
+        modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
+            .HasTranslation(arguments => new LikeExpression(
+                new SqlFunctionExpression("lower", [arguments[0]], true, [true], typeof(string), arguments[0].TypeMapping),
+                arguments[1],
+                new SqlConstantExpression(LikePatternHelper.EscapeCharacter, arguments[1].TypeMapping),
+                null));
+
         modelBuilder.Entity<SmartPlaylist>(entity =>
         {
             entity.Property(sp => sp.Name).UseCollation("NOCASE");
