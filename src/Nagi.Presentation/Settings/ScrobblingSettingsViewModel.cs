@@ -111,25 +111,18 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
     private async Task ReadAccountAsync(ScrobblingAccount account)
     {
-        try
+        if (account == ScrobblingAccount.LastFm)
         {
-            if (account == ScrobblingAccount.LastFm)
-            {
-                var credentials = await _accounts.GetLastFmCredentialsAsync();
-                if (_isDisposed) return;
-                IsLastFmConnected = !string.IsNullOrEmpty(credentials?.SessionKey);
-            }
-            else
-            {
-                var token = await _accounts.GetListenBrainzUserTokenAsync();
-                if (_isDisposed) return;
-                ListenBrainzUserToken = token ?? string.Empty;
-                ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
-            }
+            var credentials = await _accounts.GetLastFmCredentialsAsync();
+            if (_isDisposed) return;
+            IsLastFmConnected = !string.IsNullOrEmpty(credentials?.SessionKey);
         }
-        catch (Exception ex)
+        else
         {
-            _logger.LogError(ex, "Failed to read the {Account} account.", account);
+            var token = await _accounts.GetListenBrainzUserTokenAsync();
+            if (_isDisposed) return;
+            ListenBrainzUserToken = token ?? string.Empty;
+            ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
         }
     }
 
