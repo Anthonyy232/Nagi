@@ -17,6 +17,7 @@ using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;
 using Nagi.Core.Presence;
+using Nagi.Core.Scanning;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 

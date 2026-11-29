@@ -165,7 +165,7 @@ public class Song
     public string? MusicBrainzReleaseGroupId { get; set; }
 
     /// <summary>
-    ///     The file's tags beyond the standard fields in the form <see cref="SongTags" /> gives, or null when it has none.
+    ///     The file's tags beyond the standard fields in the form <see cref="Library.SongTags" /> gives, or null when it has none.
     /// </summary>
     public string? Tags { get; set; }
 

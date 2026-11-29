@@ -6,6 +6,7 @@ using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
+using Nagi.Core.Scanning;
 using Nagi.Core.Settings;
 
 namespace Nagi.Core.MusicServers;

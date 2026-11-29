@@ -4,6 +4,7 @@ using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Playback;
+using Nagi.Core.Scanning;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Navigation;

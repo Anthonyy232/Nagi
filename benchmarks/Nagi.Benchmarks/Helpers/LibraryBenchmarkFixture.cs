@@ -11,6 +11,7 @@ using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;
+using Nagi.Core.Scanning;
 using Nagi.Core.Settings;
 using NSubstitute;
 

@@ -3,6 +3,7 @@ using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Playlists;
 using NSubstitute;
+using Nagi.Core.Scanning;
 
 namespace Nagi.Core.Tests.Utils;
 

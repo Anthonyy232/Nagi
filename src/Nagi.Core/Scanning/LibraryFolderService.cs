@@ -1,3 +1,4 @@
+using Nagi.Core.Library;
 using Nagi.Core.Model;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
@@ -11,7 +12,7 @@ using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Scanning;
 
 public sealed class LibraryFolderService : ILibraryFolderService
 {

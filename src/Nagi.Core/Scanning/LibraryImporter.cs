@@ -1,13 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Artwork;
 using Nagi.Core.Data;
+using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Scanning;
 
 /// <summary>
 ///     Writes a root folder's songs: turns metadata read from files or a music server into songs, albums, artists and

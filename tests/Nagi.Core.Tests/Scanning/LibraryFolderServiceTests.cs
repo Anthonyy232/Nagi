@@ -5,12 +5,13 @@ using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
+using Nagi.Core.Scanning;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
-namespace Nagi.Core.Tests.Library;
+namespace Nagi.Core.Tests.Scanning;
 
 public class LibraryFolderServiceTests : LibraryTestBase
 {

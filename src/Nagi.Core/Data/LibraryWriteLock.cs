@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Data;
 
 /// <summary>
 ///     Lets one bulk library write run at a time (a scan, a server import, a folder removal, a reset), and lets a

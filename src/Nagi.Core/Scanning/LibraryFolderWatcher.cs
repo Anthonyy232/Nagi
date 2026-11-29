@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Library;
 using Nagi.Core.Metadata;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Scanning;
 
 /// <summary>
 ///     Watches the library's root folders and refreshes a folder in the background when audio files

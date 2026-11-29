@@ -1,7 +1,7 @@
+using Nagi.Core.Library;
 using Nagi.Core.Model;
-using Nagi.Core.MusicServers;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Scanning;
 
 /// <summary>
 ///     The library's folders on disk: adding and removing them, and scanning them for songs.
@@ -16,7 +16,7 @@ public interface ILibraryFolderService
     Task<Folder?> AddFolderAsync(string path);
 
     /// <summary>
-    ///     Removes a folder on disk and its songs. A music server is removed with <see cref="IMusicServerService.RemoveAsync" />,
+    ///     Removes a folder on disk and its songs. A music server is removed with <see cref="MusicServers.IMusicServerService.RemoveAsync" />,
     ///     which also signs out of it.
     /// </summary>
     /// <returns>False if the folder isn't a folder on disk in the library or couldn't be removed.</returns>

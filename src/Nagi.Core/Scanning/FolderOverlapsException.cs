@@ -1,4 +1,4 @@
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Scanning;
 
 /// <summary>
 ///     Thrown when adding a library folder that is inside, or contains, a folder already in the library.

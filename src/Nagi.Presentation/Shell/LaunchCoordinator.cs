@@ -1,3 +1,4 @@
+using Nagi.Core.Scanning;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;

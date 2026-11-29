@@ -4,9 +4,10 @@ using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using NSubstitute;
 using Nagi.Core.Model;
+using Nagi.Core.Scanning;
 using Xunit;
 
-namespace Nagi.Core.Tests.Library;
+namespace Nagi.Core.Tests.Scanning;
 
 public sealed class LibraryFolderWatcherTests : IDisposable
 {

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
+using Nagi.Core.Scanning;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.MusicServers;
 using Nagi.Presentation.Resources;

@@ -1,11 +1,11 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Core.Library;
+using Nagi.Core.Metadata;
 using Nagi.Core.Platform;
 using NSubstitute;
 using Xunit;
 
-namespace Nagi.Core.Tests.Library;
+namespace Nagi.Core.Tests.Metadata;
 
 public class MediaFileFinderTests
 {

@@ -8,7 +8,7 @@ using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
-namespace Nagi.Core.Tests.Library;
+namespace Nagi.Core.Tests.Backup;
 
 public class LibraryResetTests : LibraryTestBase
 {

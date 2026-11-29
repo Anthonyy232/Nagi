@@ -1,9 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
-using Nagi.Core.Metadata;
 using Nagi.Core.Platform;
 
-namespace Nagi.Core.Library;
+namespace Nagi.Core.Metadata;
 
 /// <summary>
 ///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. It lists each directory once, so a
