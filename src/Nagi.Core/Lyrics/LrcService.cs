@@ -53,13 +53,13 @@ public class LrcService : ILrcService, IDisposable
 
         if (!string.IsNullOrWhiteSpace(song.LrcFilePath))
         {
-            var isLegacyCachePath = LrcCache.IsLegacy(_pathConfig.LrcCachePath, song.LrcFilePath, LrcCache.Identity(song));
-            if (!isLegacyCachePath && _fileSystemService.FileExists(song.LrcFilePath))
+            var isStaleCachePath = LrcCache.IsStale(_pathConfig.LrcCachePath, song.LrcFilePath, LrcCache.Identity(song));
+            if (!isStaleCachePath && _fileSystemService.FileExists(song.LrcFilePath))
                 return await ReadLyricsFileAsync(song.LrcFilePath).ConfigureAwait(false) ?? LyricsParser.Parse(song.Lyrics);
 
             forceOnlineRefresh = true;
             _logger.LogInformation("Ignoring {Reason} lyrics path while refreshing song {SongId}.",
-                isLegacyCachePath ? "legacy collision-prone cache" : "missing",
+                isStaleCachePath ? "stale cache" : "missing",
                 song.Id);
         }
 
