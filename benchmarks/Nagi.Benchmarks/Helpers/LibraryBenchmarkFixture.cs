@@ -34,7 +34,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         services.AddDbContextFactory<MusicDbContext>(options =>
             options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString()));
 
-        services.AddSingleton<IFileSystemService, TestFileSystemService>();
+        services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<IPathConfiguration>(_ =>
         {
             var pathConfig = Substitute.For<IPathConfiguration>();
@@ -44,13 +44,12 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
             return pathConfig;
         });
 
-        services.AddSingleton<IImageProcessor>(Substitute.For<IImageProcessor>());
+        services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
         services.AddSingleton<IArtistMetadataService>(Substitute.For<IArtistMetadataService>());
         services.AddSingleton<IAlbumCoverService>(Substitute.For<IAlbumCoverService>());
 
-        var settingsService = Substitute.For<ISettingsService>();
-        settingsService.Get(CoreSettings.VolumeNormalization).Returns(false);
-        services.AddSingleton<ISettingsService>(settingsService);
+        services.AddSingleton<ISettingsStore, MemorySettingsStore>();
+        services.AddSingleton<ISettingsService, SettingsService>();
 
         services.AddSingleton<IReplayGainService>(Substitute.For<IReplayGainService>());
         services.AddSingleton(new ProviderPipelineProvider([], NullLogger<ProviderPipelineProvider>.Instance));
@@ -82,34 +81,8 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         Directory.Delete(RootPath, recursive: true);
     }
 
-    private class TestFileSystemService : IFileSystemService
+    private sealed class MemorySettingsStore : ISettingsStore
     {
-        public void CreateDirectory(string path) => Directory.CreateDirectory(path);
-        public void DeleteDirectory(string path, bool recursive) => Directory.Delete(path, recursive);
-        public void DeleteFile(string path) => File.Delete(path);
-        public bool DirectoryExists(string path) => Directory.Exists(path);
-        public IEnumerable<string> EnumerateDirectories(string path) => Directory.EnumerateDirectories(path);
-        public void MoveDirectory(string source, string dest) => Directory.Move(source, dest);
-        public Stream OpenRead(string path) => File.OpenRead(path);
-        public Stream CreateFile(string path) => File.Create(path);
-        public IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption) => Directory.EnumerateFiles(path, searchPattern, searchOption);
-        public IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(string path, string searchPattern, SearchOption searchOption) =>
-            new DirectoryInfo(path).EnumerateFiles(searchPattern, searchOption).Select(fi => (fi.FullName, fi.LastWriteTimeUtc));
-        public bool FileExists(string path) => File.Exists(path);
-        public string[] GetFiles(string path, string searchPattern) => Directory.GetFiles(path, searchPattern);
-        public DateTime GetLastWriteTimeUtc(string path) => File.GetLastWriteTimeUtc(path);
-        public Task<byte[]> ReadAllBytesAsync(string path) => File.ReadAllBytesAsync(path);
-        public Task<string> ReadAllTextAsync(string path) => File.ReadAllTextAsync(path);
-        public Task WriteAllBytesAsync(string path, byte[] bytes) => File.WriteAllBytesAsync(path, bytes);
-        public Task WriteAllTextAsync(string path, string contents) => File.WriteAllTextAsync(path, contents);
-        public void MoveFile(string source, string dest, bool overwrite) => File.Move(source, dest, overwrite);
-        public FileInfo GetFileInfo(string path) => new FileInfo(path);
-        public bool IsHiddenOrSystemFile(string path)
-        {
-            var attributes = File.GetAttributes(path);
-            return (attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
-        }
-        public string NormalizePath(string path) => PathCanonicalizer.Normalize(path);
-        public bool IsNetworkPath(string path) => false;
+        public IDictionary<string, object> Values { get; } = new Dictionary<string, object>();
     }
 }
