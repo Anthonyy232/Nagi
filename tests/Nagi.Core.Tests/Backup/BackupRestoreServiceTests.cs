@@ -147,7 +147,7 @@ public class BackupRestoreServiceTests : IDisposable
 
         for (var i = 0; i < 4; i++)
         {
-            _settings.ExportAsync().Returns($"version {i}");
+            _settings.Export().Returns($"version {i}");
             var result = await _service.CreateBackupAsync(destinationDir);
             result.Success.Should().BeTrue();
             paths.Add(result.BackupFilePath!);
@@ -422,7 +422,7 @@ public class BackupRestoreServiceTests : IDisposable
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
         await File.WriteAllTextAsync(Path.Combine(sourceDir, "settings.json"), "legacy settings");
-        _settings.ExportAsync().Returns("snapshot");
+        _settings.Export().Returns("snapshot");
 
         var result = await _service.CreateBackupAsync(destDir);
 
@@ -441,7 +441,7 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeTrue();
-        await _settings.Received(1).ImportAsync("snapshot");
+        _settings.Received(1).Import("snapshot");
         File.Exists(Path.Combine(destDir, "settings.json")).Should().BeFalse();
     }
 
@@ -451,7 +451,7 @@ public class BackupRestoreServiceTests : IDisposable
         var zipPath = CreateDatabaseBackup("Backup track", ("settings.json", "{\"Volume\":0.5}"));
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(destDir);
-        _settings.ImportAsync(Arg.Any<string>()).Returns(Task.FromException(new JsonException("old format")));
+        _settings.When(settings => settings.Import(Arg.Any<string>())).Do(_ => throw new JsonException("old format"));
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
@@ -468,7 +468,7 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
         result.Success.Should().BeFalse();
-        await _settings.DidNotReceiveWithAnyArgs().ImportAsync(default!);
+        _settings.DidNotReceiveWithAnyArgs().Import(default!);
     }
 
     private string CreateTempDir()

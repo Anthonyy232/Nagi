@@ -20,12 +20,12 @@ public interface ISettingsService
     ///     Captures every stored setting, for a backup. Account credentials live in the operating system's
     ///     credential store and are not included.
     /// </summary>
-    Task<string> ExportAsync();
+    string Export();
 
     /// <summary>
-    ///     Replaces every stored setting with a snapshot from <see cref="ExportAsync" />, without raising
+    ///     Replaces every stored setting with a snapshot from <see cref="Export" />, without raising
     ///     <see cref="SettingChanged" />: it takes full effect after a restart. Throws
     ///     <see cref="System.Text.Json.JsonException" /> without changing anything if the snapshot isn't valid.
     /// </summary>
-    Task ImportAsync(string snapshot);
+    void Import(string snapshot);
 }

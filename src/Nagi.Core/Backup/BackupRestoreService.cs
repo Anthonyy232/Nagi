@@ -68,7 +68,7 @@ public class BackupRestoreService : IBackupRestoreService
                 }).ConfigureAwait(false);
 
                 await File.WriteAllTextAsync(Path.Combine(stagingPath, SettingsFileName),
-                    await _settingsService.ExportAsync().ConfigureAwait(false)).ConfigureAwait(false);
+                    _settingsService.Export()).ConfigureAwait(false);
 
                 var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
                 var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
@@ -270,7 +270,7 @@ public class BackupRestoreService : IBackupRestoreService
                 {
                     try
                     {
-                        await _settingsService.ImportAsync(settingsSnapshot).ConfigureAwait(false);
+                        _settingsService.Import(settingsSnapshot);
                         restoredCount++;
                     }
                     catch (JsonException ex)

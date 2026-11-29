@@ -52,17 +52,17 @@ public sealed class SettingsService : ISettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
-    public Task<string> ExportAsync()
+    public string Export()
     {
         var snapshot = new Dictionary<string, StoredSetting>();
         // The Last.fm auth token is only valid during one sign-in.
         foreach (var setting in _settings.Where(setting => setting != CoreSettings.LastFmAuthToken))
             if (_store.Values.TryGetValue(setting.Key, out var value))
                 snapshot[setting.Key] = new StoredSetting(value.GetType().Name, JsonSerializer.SerializeToElement(value));
-        return Task.FromResult(JsonSerializer.Serialize(snapshot));
+        return JsonSerializer.Serialize(snapshot);
     }
 
-    public Task ImportAsync(string snapshot)
+    public void Import(string snapshot)
     {
         Dictionary<string, object> values;
         try
@@ -79,7 +79,6 @@ public sealed class SettingsService : ISettingsService
         _store.Values.Clear();
         foreach (var (key, value) in values) _store.Values[key] = value;
         _logger.LogInformation("Imported {Count} settings.", values.Count);
-        return Task.CompletedTask;
     }
 
     private object? StoredFormOf(Setting setting)
