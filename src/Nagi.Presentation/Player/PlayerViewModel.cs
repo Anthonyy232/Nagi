@@ -502,11 +502,8 @@ public partial class PlayerViewModel : ObservableObject
     }
 
     /// <summary>Queues dropped files and folders in file name order.</summary>
-    public async Task AddFilesToQueueAsync(IEnumerable<string> paths)
-    {
-        try { await _playbackService.AddTransientFilesToQueueAsync(paths.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)); }
-        catch (Exception ex) { _logger.LogError(ex, "Failed to add dropped files to the playback queue."); }
-    }
+    public Task AddFilesToQueueAsync(IEnumerable<string> paths) =>
+        _playbackService.AddTransientFilesToQueueAsync(paths.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase));
 
     public AppIcon VolumeIcon => IsMuted || CurrentVolume == 0
         ? AppIcon.Mute
