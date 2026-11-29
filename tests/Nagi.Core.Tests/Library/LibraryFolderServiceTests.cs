@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
@@ -1269,7 +1270,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         var act = () => _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
-        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("disk full");
+        (await act.Should().ThrowAsync<DbUpdateException>()).WithInnerException<SqliteException>().WithMessage("*disk full*");
     }
 
     [Fact]
