@@ -45,7 +45,7 @@ dotnet_diagnostic.CA1001.severity = none
 [src/Nagi.Core/Data/Migrations/**.cs]
 generated_code = true
 
-[src/Nagi.Core/{Playlists/SmartPlaylistQueryBuilder,Listening/StatisticsService}.cs]
+[src/Nagi.Core/Playlists/SmartPlaylistQueryBuilder.cs]
 # EF Core turns these into SQL; the culture and comparison overloads don't translate
 dotnet_diagnostic.CA1304.severity = none
 dotnet_diagnostic.CA1310.severity = none
