@@ -104,7 +104,6 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppDataReset, AppDataReset>();
         services.AddSingleton<IStatisticsService, StatisticsService>();
 
-        services.AddSingleton<IFFmpegService, FFmpegService>();
         services.AddSingleton<ILoudnessAnalyzer, FFmpegLoudnessAnalyzer>();
         services.AddSingleton<IReplayGainService, ReplayGainService>();
 

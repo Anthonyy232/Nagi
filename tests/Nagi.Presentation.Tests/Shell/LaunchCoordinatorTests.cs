@@ -84,7 +84,7 @@ public class LaunchCoordinatorTests : IDisposable
             new AppearanceSettingsViewModel(_settings, _ui, appInfo, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _time),
             new AudioSettingsViewModel(_equalizer, Substitute.For<IAudioPlayer>(), _settings, _ui,
-                Substitute.For<IFFmpegService>(), Substitute.For<IReplayGainService>(), operation, _dispatcher,
+                Substitute.For<ILoudnessAnalyzer>(), Substitute.For<IReplayGainService>(), operation, _dispatcher,
                 NullLogger<AudioSettingsViewModel>.Instance, _time),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, _musicServers, operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _time),
