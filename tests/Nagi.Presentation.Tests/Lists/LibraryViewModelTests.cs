@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
-using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
@@ -137,7 +136,7 @@ public class LibraryViewModelTests
                 TotalCount = 1,
                 Items = [new Song { Title = "New song" }]
             });
-        var dispatcher = new HeldDispatcher();
+        var dispatcher = new QueuedDispatcher();
         using var viewModel = new LibraryViewModel(library.Reader, library.Listening, library.Notifier, library.Playlists,
             Substitute.For<IMusicPlaybackService>(),
             Substitute.For<IMusicNavigationService>(), dispatcher, settings, Substitute.For<IUIService>(),
@@ -145,7 +144,8 @@ public class LibraryViewModelTests
 
         library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(
             library.Notifier, new LibraryChange(LibraryChangeKind.LibraryRescanned));
-        var update = await dispatcher.Queued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var update = await dispatcher.NextAsync();
+        dispatcher.Hold = false;
         if (reset) viewModel.ResetState();
         await update();
 
@@ -159,18 +159,5 @@ public class LibraryViewModelTests
         {
             viewModel.Songs.Should().ContainSingle().Which.Title.Should().Be("New song");
         }
-    }
-
-    private sealed class HeldDispatcher : IDispatcherService
-    {
-        public TaskCompletionSource<Func<Task>> Queued { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public bool HasThreadAccess => true;
-        public bool TryEnqueue(Action action) { action(); return true; }
-        public Task EnqueueAsync(Func<Task> function)
-        {
-            Queued.TrySetResult(function);
-            return Task.CompletedTask;
-        }
-        public Task<T> EnqueueAsync<T>(Func<T> function) => Task.FromResult(function());
     }
 }

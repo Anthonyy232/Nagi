@@ -1,4 +1,3 @@
-using System.Threading.Channels;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
@@ -73,7 +72,7 @@ public class LyricsPageViewModelTests
                 events.Add($"line {viewModel.CurrentLineIndex}");
         };
         await viewModel.PendingLoad;
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
 
         events.Should().Equal("replaced at -1", "line 1");
     }
@@ -83,16 +82,16 @@ public class LyricsPageViewModelTests
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var oldSong = ConfigureSong("Old");
         ChangeTrack(oldSong);
-        dispatcher.Actions.Reader.TryRead(out var oldReset).Should().BeTrue();
+        dispatcher.TryDequeue(out var oldReset).Should().BeTrue();
 
         var nextSong = ConfigureSong("Next");
         ChangeTrack(nextSong);
         await viewModel.PendingLoad;
-        dispatcher.Drain();
-        oldReset!();
+        await dispatcher.DrainAsync();
+        await oldReset!();
 
         viewModel.SongTitle.Should().Be("Next");
         viewModel.LyricLines.Should().ContainSingle().Which.Text.Should().Be("Next");
@@ -105,12 +104,12 @@ public class LyricsPageViewModelTests
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var oldSong = new Song { Title = "Old" };
         var pending = new TaskCompletionSource<SongLyrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _lyrics.GetLyricsAsync(oldSong, Arg.Any<CancellationToken>()).Returns(pending.Task);
         ChangeTrack(oldSong);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         var next = new TaskCompletionSource<SongLyrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (dispose) viewModel.Dispose();
         else
@@ -118,12 +117,12 @@ public class LyricsPageViewModelTests
             var nextSong = new Song { Title = "Next" };
             _lyrics.GetLyricsAsync(nextSong, Arg.Any<CancellationToken>()).Returns(next.Task);
             ChangeTrack(nextSong);
-            dispatcher.Drain();
+            await dispatcher.DrainAsync();
         }
 
         pending.SetException(new IOException("Old fetch failed"));
-        var failedUpdate = await dispatcher.ReadAsync();
-        failedUpdate();
+        var failedUpdate = await dispatcher.NextAsync();
+        await failedUpdate();
 
         viewModel.IsLoading.Should().BeTrue();
         viewModel.CanEditLyrics.Should().BeFalse();
@@ -135,19 +134,19 @@ public class LyricsPageViewModelTests
     {
         var dispatcher = new QueuedDispatcher();
         using var viewModel = CreateViewModel(dispatcher);
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         ChangeTrack(ConfigureSong("Old"));
         await viewModel.PendingLoad;
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
         _playback.CurrentPosition.Returns(TimeSpan.FromMinutes(4));
         _playback.PositionChanged += Raise.Event<Action>();
-        dispatcher.Actions.Reader.TryRead(out var oldPosition).Should().BeTrue();
+        dispatcher.TryDequeue(out var oldPosition).Should().BeTrue();
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(3));
         ChangeTrack(ConfigureSong("Next"));
         await viewModel.PendingLoad;
-        dispatcher.Drain();
+        await dispatcher.DrainAsync();
 
-        oldPosition!();
+        await oldPosition!();
 
         viewModel.CurrentPosition.Should().Be(TimeSpan.FromSeconds(3));
     }
@@ -335,18 +334,4 @@ public class LyricsPageViewModelTests
         _playback, dispatcher ?? new ImmediateDispatcher(), _lyrics, _library, _romanization,
         Substitute.For<ISettingsService>(), Substitute.For<IRomanizationPackManager>(), _ui,
         NullLogger<LyricsPageViewModel>.Instance);
-
-    private sealed class QueuedDispatcher : IDispatcherService
-    {
-        public Channel<Action> Actions { get; } = Channel.CreateUnbounded<Action>();
-        public bool HasThreadAccess => false;
-        public bool TryEnqueue(Action action) => Actions.Writer.TryWrite(action);
-        public Task EnqueueAsync(Func<Task> function) => function();
-        public Task<T> EnqueueAsync<T>(Func<T> function) => Task.FromResult(function());
-        public Task<Action> ReadAsync() => Actions.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
-        public void Drain()
-        {
-            while (Actions.Reader.TryRead(out var action)) action();
-        }
-    }
 }
