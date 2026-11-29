@@ -130,17 +130,16 @@ public sealed class LibraryFolderWatcherTests : IDisposable
     }
 
     // A fresh write raises Created and then Changed events on the watcher's thread. A late one re-arms the debounce,
-    // as in production, and one that lands inside FakeTimeProvider.Advance can make it skip the due timer, so the
-    // test keeps advancing until the refresh fires. The timer callback runs inside Advance, so the call is visible
-    // as soon as it returns.
+    // as in production, and one that lands inside FakeTimeProvider.Advance can make it skip the due timer. A timer
+    // armed before Advance always fires inside it, so a missed refresh means a later re-arm: wait for it and advance again.
     private async Task AdvanceUntilRefreshedAsync()
     {
-        var deadline = DateTime.UtcNow + EventTimeout;
         while (true)
         {
+            var rearmed = _time.NextRearm();
             _time.Advance(LibraryFolderWatcher.QuietPeriod);
-            if (_folderService.ReceivedCalls().Any() || DateTime.UtcNow > deadline) return;
-            await Task.Delay(10);
+            if (_folderService.ReceivedCalls().Any()) return;
+            await rearmed.WaitAsync(EventTimeout);
         }
     }
 
@@ -161,10 +160,18 @@ public sealed class LibraryFolderWatcherTests : IDisposable
     {
         private readonly TaskCompletionSource _scheduled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _secondFolderWatched = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _rearmed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _created;
         private int _disposed;
 
         public Task Scheduled => _scheduled.Task;
+
+        public Task NextRearm()
+        {
+            var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref _rearmed, next);
+            return next.Task;
+        }
 
         public Task SecondFolderWatched => _secondFolderWatched.Task;
 
@@ -183,6 +190,7 @@ public sealed class LibraryFolderWatcherTests : IDisposable
             {
                 var changed = timer.Change(dueTime, period);
                 owner._scheduled.TrySetResult();
+                Volatile.Read(ref owner._rearmed).TrySetResult();
                 return changed;
             }
 
