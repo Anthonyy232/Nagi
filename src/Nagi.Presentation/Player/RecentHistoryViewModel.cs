@@ -13,6 +13,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposab
 {
     private readonly ILibraryReader _library;
     private readonly IListeningService _listening;
+    private readonly TimeProvider _timeProvider;
     private readonly HistoryEntries _entries;
     private CancellationTokenSource? _loadCts;
     private bool _isDisposed;
@@ -20,11 +21,12 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposab
     public ObservableRangeCollection<object> Entries => _entries;
 
     public RecentHistoryViewModel(ILibraryReader library, IListeningService listening, IDispatcherService dispatcher,
-        ILogger logger)
+        ILogger logger, TimeProvider? timeProvider = null)
         : base(dispatcher, logger)
     {
         _library = library;
         _listening = listening;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _entries = new HistoryEntries(this);
     }
 
@@ -101,15 +103,17 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposab
                 return (listens, songs);
             }, loadToken);
             if (cts.IsCancellationRequested || _isDisposed) return 0;
-            var previousDay = reset ? (DateTime?)null : Entries.OfType<RecentListenEntry>().LastOrDefault()?.Listen.TimestampUtc.ToLocalTime().Date;
+            var lastListen = reset ? null : Entries.OfType<RecentListenEntry>().LastOrDefault()?.Listen;
+            DateTime? previousDay = lastListen is null ? null : LocalDay(lastListen);
+            var today = _timeProvider.GetLocalNow().Date;
             var rows = new List<object>();
             foreach (var listen in listens)
             {
-                var day = listen.TimestampUtc.ToLocalTime().Date;
+                var day = LocalDay(listen);
                 if (previousDay != day)
                 {
-                    var title = day == DateTime.Today ? Strings.Listening_Today
-                        : day == DateTime.Today.AddDays(-1) ? Strings.Listening_Yesterday : day.ToString("D");
+                    var title = day == today ? Strings.Listening_Today
+                        : day == today.AddDays(-1) ? Strings.Listening_Yesterday : day.ToString("D");
                     rows.Add(new RecentListenDateHeader(day, title));
                 }
                 rows.Add(new RecentListenEntry(listen, songs.GetValueOrDefault(listen.SongId)));
@@ -143,6 +147,9 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposab
         }
         return 0;
     }
+
+    private DateTime LocalDay(RecentListen listen) =>
+        TimeZoneInfo.ConvertTimeFromUtc(listen.TimestampUtc, _timeProvider.LocalTimeZone).Date;
 
     public void Dispose()
     {

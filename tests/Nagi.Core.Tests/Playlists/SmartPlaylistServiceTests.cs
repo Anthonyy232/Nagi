@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Platform;
@@ -19,6 +20,7 @@ public class SmartPlaylistServiceTests : IDisposable
     private readonly IFileSystemService _fileSystem;
     private readonly IPathConfiguration _pathConfig;
     private readonly IImageProcessor _imageProcessor;
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly SmartPlaylistService _service;
 
     public SmartPlaylistServiceTests()
@@ -32,7 +34,7 @@ public class SmartPlaylistServiceTests : IDisposable
         _pathConfig.PlaylistImageCachePath.Returns("C:\\cache\\playlists");
 
         _service = new SmartPlaylistService(_dbHelper.ContextFactory, _fileSystem, _pathConfig, _imageProcessor, TestSettings.Create(),
-            _logger);
+            _logger, _time);
 
         SeedTestData();
     }
@@ -541,12 +543,14 @@ public class SmartPlaylistServiceTests : IDisposable
     [Fact]
     public async Task UpdateSmartPlaylistAsync_SavesDraftAndReplacesRules()
     {
+        var created = _time.GetUtcNow().UtcDateTime;
         var draft = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
         {
             Name = "Replace rules",
             Rules = [new SmartPlaylistRule { Field = SmartPlaylistField.IsLoved, Operator = SmartPlaylistOperator.IsTrue }]
         });
         var oldRuleId = draft.Rules.Single().Id;
+        _time.Advance(TimeSpan.FromMinutes(1));
         draft.Name = "Updated Name";
         draft.Description = "Updated Description";
         draft.MatchAllRules = false;
@@ -564,7 +568,8 @@ public class SmartPlaylistServiceTests : IDisposable
         var saved = await _service.UpdateSmartPlaylistAsync(draft);
 
         saved!.Id.Should().Be(draft.Id);
-        saved.DateCreated.Should().Be(draft.DateCreated);
+        saved.DateCreated.Should().Be(created);
+        saved.DateModified.Should().Be(_time.GetUtcNow().UtcDateTime);
         var fetched = await _service.GetSmartPlaylistByIdAsync(draft.Id);
         fetched!.Rules.Select(rule => (rule.Value, rule.TagName)).Should().Equal(("Pop", null), ("Calm", "MY MOOD"));
         fetched.Name.Should().Be("Updated Name");

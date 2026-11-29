@@ -28,6 +28,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private readonly LibraryNotifier _notifier;
     private readonly LibraryWriteLock _writeLock;
     private readonly ILogger<LibraryFolderService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public LibraryFolderService(
         IDbContextFactory<MusicDbContext> contextFactory,
@@ -42,7 +43,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
         LibraryArtwork libraryArtwork,
         LibraryNotifier notifier,
         LibraryWriteLock writeLock,
-        ILogger<LibraryFolderService> logger)
+        ILogger<LibraryFolderService> logger,
+        TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _fileSystem = fileSystem;
@@ -57,6 +59,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         _notifier = notifier;
         _writeLock = writeLock;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -876,7 +879,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 Name = Path.GetFileName(path),
                 Path = path,
                 ParentFolderId = parentId,
-                LastModifiedDate = DateTime.UtcNow
+                LastModifiedDate = _timeProvider.GetUtcNow().UtcDateTime
             };
             context.Folders.Add(folder);
             foldersByPath.Add(path, folder);

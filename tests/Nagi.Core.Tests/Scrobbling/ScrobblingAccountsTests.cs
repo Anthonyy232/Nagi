@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
@@ -12,6 +13,7 @@ public class ScrobblingAccountsTests
 {
     private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
     private readonly ILastFmAuthService _lastFmAuth = Substitute.For<ILastFmAuthService>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly SettingsService _settings;
     private readonly ScrobblingAccounts _accounts;
 
@@ -21,7 +23,7 @@ public class ScrobblingAccountsTests
         _settings = TestSettings.Create();
         _lastFmAuth.GetAuthenticationTokenAsync().Returns(("token", "https://last.fm/auth"));
         _lastFmAuth.GetSessionAsync("token").Returns(("user", "session"));
-        _accounts = TestSettings.Accounts(_settings, _credentials, _lastFmAuth);
+        _accounts = TestSettings.Accounts(_settings, _credentials, _lastFmAuth, _time);
     }
 
     [Fact]
@@ -56,11 +58,11 @@ public class ScrobblingAccountsTests
     [Fact]
     public async Task ListenBrainz_CountsListensFromTheFirstConnectionUntilDisconnected()
     {
+        var connected = _time.GetUtcNow().UtcDateTime;
         (await _accounts.ConnectListenBrainzAsync("token")).Should().BeTrue();
-        var since = _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc);
-        since.Should().NotBeNull();
+        _time.Advance(TimeSpan.FromDays(1));
         (await _accounts.ConnectListenBrainzAsync("new-token")).Should().BeTrue();
-        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().Be(since);
+        _settings.Get(CoreSettings.ListenBrainzEnabledSinceUtc).Should().Be(connected);
         _settings.Set(CoreSettings.ListenBrainzScrobbling, true);
 
         await _accounts.DisconnectListenBrainzAsync();

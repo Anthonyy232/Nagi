@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
@@ -39,6 +40,7 @@ public abstract class LibraryTestBase : IDisposable
     protected readonly IAlbumCoverService _albumCoverService = Substitute.For<IAlbumCoverService>();
     protected readonly IImageProcessor _imageProcessor;
     private readonly ProviderPipelineProvider _pipelines;
+    protected readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
 
     protected LibraryTestBase(bool useFileDatabase = false)
     {
@@ -91,7 +93,8 @@ public abstract class LibraryTestBase : IDisposable
             _settingsService,
             _replayGainService,
             _imageProcessor,
-            _pipelines);
+            _pipelines,
+            _time);
     }
 
     public void Dispose()
@@ -109,5 +112,5 @@ public abstract class LibraryTestBase : IDisposable
             new ArtistMetadataService(_lastFmService, _musicBrainzService, _fanartTvService, _theAudioDbService,
                 _deezerService, Substitute.For<IWikipediaService>(), _settingsService, _artistMetadataLogger),
             _albumCoverService, _httpClientFactory, _pathConfig, _settingsService, _replayGainService,
-            _imageProcessor, _pipelines);
+            _imageProcessor, _pipelines, _time);
 }

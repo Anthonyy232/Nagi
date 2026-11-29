@@ -9,6 +9,8 @@ namespace Nagi.Core.Tests.Playlists;
 
 public class SmartPlaylistQueryBuilderTests : IDisposable
 {
+    private static readonly DateTime Now = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+
     private readonly DbContextFactoryTestHelper _dbHelper;
 
     private readonly Artist _artist1;
@@ -52,8 +54,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1969,
             IsLoved = true,
             Duration = TimeSpan.FromMinutes(4.5),
-            DateAddedToLibrary = DateTime.UtcNow.AddDays(-10),
-            LastPlayedDate = DateTime.UtcNow.AddDays(-1),
+            DateAddedToLibrary = Now.AddDays(-10),
+            LastPlayedDate = Now.AddDays(-1),
             Composer = "Lennon-McCartney",
             Comment = "Classic rock song",
             Grouping = "Favorites",
@@ -62,8 +64,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             DiscNumber = 1,
             Bitrate = 320,
             SampleRate = 44100,
-            FileCreatedDate = DateTime.UtcNow.AddDays(-365),
-            FileModifiedDate = DateTime.UtcNow.AddDays(-30)
+            FileCreatedDate = Now.AddDays(-365),
+            FileModifiedDate = Now.AddDays(-30)
         };
         _song1.SongArtists.Add(new SongArtist { Artist = _artist1, Order = 0 });
         _song1.Genres.Add(_genreRock);
@@ -80,16 +82,16 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1969,
             IsLoved = true,
             Duration = TimeSpan.FromMinutes(3),
-            DateAddedToLibrary = DateTime.UtcNow.AddDays(-30),
-            LastPlayedDate = DateTime.UtcNow.AddDays(-7),
+            DateAddedToLibrary = Now.AddDays(-30),
+            LastPlayedDate = Now.AddDays(-7),
             Composer = "George Harrison",
             Bpm = 66,
             TrackNumber = 2,
             DiscNumber = 1,
             Bitrate = 256,
             SampleRate = 44100,
-            FileCreatedDate = DateTime.UtcNow.AddDays(-365),
-            FileModifiedDate = DateTime.UtcNow.AddDays(-60)
+            FileCreatedDate = Now.AddDays(-365),
+            FileModifiedDate = Now.AddDays(-60)
         };
         _song2.SongArtists.Add(new SongArtist { Artist = _artist1, Order = 0 });
         _song2.Genres.Add(_genreRock);
@@ -107,15 +109,15 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1979,
             IsLoved = false,
             Duration = TimeSpan.FromMinutes(6.5),
-            DateAddedToLibrary = DateTime.UtcNow.AddDays(-60),
-            LastPlayedDate = DateTime.UtcNow.AddDays(-14),
+            DateAddedToLibrary = Now.AddDays(-60),
+            LastPlayedDate = Now.AddDays(-14),
             LrcFilePath = "C:\\Lyrics\\wall.lrc",
             TrackNumber = 5,
             DiscNumber = 2,
             Bitrate = 192,
             SampleRate = 48000,
-            FileCreatedDate = DateTime.UtcNow.AddDays(-200),
-            FileModifiedDate = DateTime.UtcNow.AddDays(-90)
+            FileCreatedDate = Now.AddDays(-200),
+            FileModifiedDate = Now.AddDays(-90)
         };
         _song3.SongArtists.Add(new SongArtist { Artist = _artist2, Order = 0 });
         _song3.Genres.Add(_genreRock);
@@ -132,7 +134,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1970,
             IsLoved = false,
             Duration = TimeSpan.FromMinutes(4),
-            DateAddedToLibrary = DateTime.UtcNow.AddDays(-5)
+            DateAddedToLibrary = Now.AddDays(-5)
         };
         _song4.SongArtists.Add(new SongArtist { Artist = _artist1, Order = 0 });
         _song4.Genres.Add(_genrePop);
@@ -148,7 +150,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1964,
             IsLoved = false,
             Duration = TimeSpan.FromMinutes(2.5),
-            DateAddedToLibrary = DateTime.UtcNow.AddDays(-100)
+            DateAddedToLibrary = Now.AddDays(-100)
         };
         _song5.Genres.Add(_genreJazz);
 
@@ -237,7 +239,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Title).ToList()
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().BeEquivalentTo(expectedTitles);
     }
 
@@ -255,7 +257,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Title).ToList()
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().BeEquivalentTo(expectedTitles);
     }
 
@@ -267,9 +269,9 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         playlist.SortTag = "ENERGY";
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Title).ToList()
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().Equal("Let It Be", "Fly Me to the Moon", "Another Brick in the Wall", "Come Together", "Something");
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, sortOrderOverride: SongSortOrder.TagDesc)
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, sortOrderOverride: SongSortOrder.TagDesc)
             .Select(song => song.Title).ToList()
             .Should().Equal("Something", "Come Together", "Another Brick in the Wall", "Fly Me to the Moon", "Let It Be");
     }
@@ -307,7 +309,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = CreatePlaylist(new SmartPlaylistRule { Field = field, Operator = ruleOperator, Value = value });
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Title).ToList()
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().BeEquivalentTo(expectedTitles);
     }
 
@@ -343,7 +345,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
 
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+            var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
             results.Should().ContainSingle().Which.Title.Should().Be("Collaboration");
         }
@@ -380,7 +382,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
 
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, "Different Album Artist").ToList();
+            var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, "Different Album Artist").ToList();
 
             results.Should().ContainSingle().Which.Title.Should().Be("Album Track");
         }
@@ -404,7 +406,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             });
             using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-            SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(song => song.Id).ToList()
+            SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Id).ToList()
                 .Should().BeEquivalentTo(new[] { _song2.Id, _song5.Id });
         }
         finally
@@ -438,7 +440,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     {
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, new SmartPlaylist { SortOrder = sortOrder }, false)
+        SmartPlaylistQueryBuilder.BuildQuery(context, new SmartPlaylist { SortOrder = sortOrder }, Now, false)
             .Select(song => song.Title).ToList().Should().Equal(expectedTitles);
     }
 
@@ -460,7 +462,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(2);
         results.Should().OnlyContain(s => s.IsLoved && s.ArtistName == "The Beatles");
@@ -485,7 +487,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(2);
     }
@@ -503,7 +505,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Count().Should().Be(5);
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Count().Should().Be(5);
     }
 
     [Fact]
@@ -517,7 +519,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, searchTerm: "beatles").ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "beatles").ToList();
 
         results.Should().HaveCount(2);
         results.Should().OnlyContain(s => s.ArtistName.Contains("Beatles", StringComparison.OrdinalIgnoreCase));
@@ -546,11 +548,11 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = CreatePlaylist();
         using var context = _dbHelper.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, searchTerm: "%").Select(song => song.Title)
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "%").Select(song => song.Title)
             .Should().Equal("100% Real");
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, searchTerm: "_").Select(song => song.Title)
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "_").Select(song => song.Title)
             .Should().Equal("Under_score");
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, searchTerm: "!").Select(song => song.Title)
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "!").Select(song => song.Title)
             .Should().Equal("Bang! Now");
     }
 
@@ -565,10 +567,31 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Select(song => song.Title).Should().BeEquivalentTo(
             "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon");
+    }
+
+    [Theory]
+    [InlineData(SmartPlaylistOperator.IsInTheLast, 0, "Come Together", "Let It Be")]
+    [InlineData(SmartPlaylistOperator.IsInTheLast, 1, "Let It Be")]
+    [InlineData(SmartPlaylistOperator.IsNotInTheLast, 0, "Something", "Another Brick in the Wall", "Fly Me to the Moon")]
+    [InlineData(SmartPlaylistOperator.IsNotInTheLast, 1,
+        "Come Together", "Something", "Another Brick in the Wall", "Fly Me to the Moon")]
+    public void BuildQuery_InTheLastDays_CountsASongAddedExactlyThatLongAgo(
+        SmartPlaylistOperator ruleOperator, int secondsLater, params string[] expectedTitles)
+    {
+        var playlist = CreatePlaylist(new SmartPlaylistRule
+        {
+            Field = SmartPlaylistField.DateAdded,
+            Operator = ruleOperator,
+            Value = "10"
+        });
+        using var context = _dbHelper.ContextFactory.CreateDbContext();
+
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now.AddSeconds(secondsLater), false)
+            .Select(song => song.Title).ToList().Should().BeEquivalentTo(expectedTitles);
     }
 
     [Fact]
@@ -590,7 +613,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(3);
     }
@@ -606,7 +629,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = CreatePlaylist(new SmartPlaylistRule { Field = field, Operator = ruleOperator, Value = value });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(5);
     }
@@ -617,7 +640,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = new SmartPlaylist { SortOrder = SongSortOrder.Random };
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
         results.Should().HaveCount(5);
     }
 
@@ -632,7 +655,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(5);
     }
@@ -650,7 +673,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         using var context = _dbHelper.ContextFactory.CreateDbContext();
         foreach (var searchTerm in new string?[] { null, "", "   " })
         {
-            var titles = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, searchTerm)
+            var titles = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm)
                 .Select(song => song.Title).ToList();
 
             titles.Should().BeEquivalentTo("Come Together", "Something", "Another Brick in the Wall");
@@ -660,7 +683,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [Fact]
     public void BuildQuery_FileModifiedDateGreaterThan_ReturnsMatchingSongs()
     {
-        var targetDate = DateTime.UtcNow.AddDays(-50).ToString("yyyy-MM-dd");
+        var targetDate = Now.AddDays(-50).ToString("yyyy-MM-dd");
         var playlist = CreatePlaylist(new SmartPlaylistRule
         {
             Field = SmartPlaylistField.FileModifiedDate,
@@ -669,7 +692,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().ContainSingle().Which.Title.Should().Be("Come Together");
     }
@@ -693,7 +716,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().ContainSingle().Which.Title.Should().Be("Something");
     }
@@ -704,7 +727,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = new SmartPlaylist { SortOrder = SongSortOrder.AlbumAsc };
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(5);
         // Null albums (sorted by track number, nulls first)
@@ -723,7 +746,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = new SmartPlaylist { SortOrder = SongSortOrder.LastPlayedDesc };
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(5);
         results[0].Title.Should().Be("Come Together");
@@ -785,7 +808,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false, sortOrderOverride: SongSortOrder.TrackNumberAsc).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, sortOrderOverride: SongSortOrder.TrackNumberAsc).ToList();
 
         results.Select(s => s.Title).Should().ContainInOrder("Compilation Track 1", "Compilation Track 2");
     }
@@ -797,7 +820,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var playlist = new SmartPlaylist { SortOrder = SongSortOrder.LastPlayedAsc };
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Last().Title.Should().Be("Come Together", "played most recently (-1 day) comes last in ascending");
     }
@@ -805,7 +828,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [Fact]
     public void BuildQuery_DateAddedLessThan_ReturnsOlderSongs()
     {
-        var threshold = DateTime.UtcNow.AddDays(-20).ToString("o");
+        var threshold = Now.AddDays(-20).ToString("o");
         var playlist = CreatePlaylist(new SmartPlaylistRule
         {
             Field = SmartPlaylistField.DateAdded,
@@ -814,7 +837,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).ToList();
+        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(3);
         results.Should().NotContain(s => s.Title == "Come Together");
@@ -842,7 +865,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             new SmartPlaylistRule { Field = SmartPlaylistField.Genre, Operator = SmartPlaylistOperator.Is, Value = "éLECTRO" });
         using var context = fileDb.ContextFactory.CreateDbContext();
 
-        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, false).Select(s => s.Title).ToList().Should().Equal("Énorme");
+        SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(s => s.Title).ToList().Should().Equal("Énorme");
     }
 
     [Fact]
@@ -865,7 +888,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
                 };
                 var rule = new SmartPlaylistRule { Field = field, TagName = "MOOD", Operator = ruleOperator, Value = value, SecondValue = secondValue };
 
-                SmartPlaylistQueryBuilder.BuildRulePredicate(rule).Should().NotBeNull($"{field} offers {ruleOperator}");
+                SmartPlaylistQueryBuilder.BuildRulePredicate(rule, Now).Should().NotBeNull($"{field} offers {ruleOperator}");
             }
         }
     }

@@ -14,16 +14,18 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
     private readonly ICredentialLockerService _credentials;
     private readonly ILastFmAuthService _lastFmAuth;
     private readonly ILogger<ScrobblingAccounts> _logger;
+    private readonly TimeProvider _timeProvider;
     // Bumped when a Last.fm sign-in starts or ends, so a reply that arrives after the user cancelled is ignored.
     private int _lastFmSignInVersion;
 
     public ScrobblingAccounts(ISettingsService settingsService, ICredentialLockerService credentials,
-        ILastFmAuthService lastFmAuth, ILogger<ScrobblingAccounts> logger)
+        ILastFmAuthService lastFmAuth, ILogger<ScrobblingAccounts> logger, TimeProvider? timeProvider = null)
     {
         _settingsService = settingsService;
         _credentials = credentials;
         _lastFmAuth = lastFmAuth;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public event Action<ScrobblingAccount>? CredentialsChanged;
@@ -95,7 +97,7 @@ public sealed class ScrobblingAccounts : IScrobblingAccounts
             return Task.FromResult(false);
         // Sending every listen ever made would flood the account with history it may already have.
         if (_settingsService.Get(CoreSettings.ListenBrainzEnabledSinceUtc) is null)
-            _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, DateTime.UtcNow);
+            _settingsService.Set(CoreSettings.ListenBrainzEnabledSinceUtc, _timeProvider.GetUtcNow().UtcDateTime);
         return Task.FromResult(true);
     }
 

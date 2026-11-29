@@ -71,7 +71,7 @@ public partial class PlayerViewModel : ObservableObject
         SongTitle = Strings.Status_NoTrackPlaying;
         ArtistName = string.Empty;
         Queue = new PlaybackQueueCollection(_playbackService, _logger);
-        History = new RecentHistoryViewModel(_libraryReader, _listening, _dispatcherService, _logger);
+        History = new RecentHistoryViewModel(_libraryReader, _listening, _dispatcherService, _logger, _timeProvider);
         CurrentTimeText = "0:00";
         TotalDurationText = "0:00";
 

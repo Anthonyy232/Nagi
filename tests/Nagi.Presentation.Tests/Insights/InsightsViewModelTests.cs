@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Settings;
@@ -16,6 +17,8 @@ namespace Nagi.Presentation.Tests.Insights;
 
 public class InsightsViewModelTests
 {
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
     [Theory]
     [InlineData("ru-RU", 1, "Воспроизведений: 1")]
     [InlineData("es-ES", 2, "Reproducciones: 2")]
@@ -133,6 +136,19 @@ public class InsightsViewModelTests
     }
 
     [Fact]
+    public async Task LoadInsights_CoversTheSelectedRangeUpToNow()
+    {
+        var statistics = Substitute.For<IStatisticsService>();
+        StubRankings(statistics, playedSongs: 0);
+        var viewModel = CreateViewModel(statistics);
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        await viewModel.LoadInsightsAsync();
+
+        await statistics.Received(1).GetTotalListenTimeAsync(new TimeRange(now.AddDays(-30), now), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ResetListenHistory_WhenClearingFails_TellsTheUser()
     {
         var statistics = Substitute.For<IStatisticsService>();
@@ -166,7 +182,7 @@ public class InsightsViewModelTests
             .Returns(new StatisticsPage<GenreStats>([], 0));
     }
 
-    private static InsightsViewModel CreateViewModel(IStatisticsService statistics, ISettingsService? settings = null)
+    private InsightsViewModel CreateViewModel(IStatisticsService statistics, ISettingsService? settings = null)
     {
         if (settings is null)
         {
@@ -177,6 +193,6 @@ public class InsightsViewModelTests
         return new InsightsViewModel(statistics, Substitute.For<ILibraryReader>(),
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
             Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
-            NullLogger<InsightsViewModel>.Instance);
+            NullLogger<InsightsViewModel>.Instance, _time);
     }
 }

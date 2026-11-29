@@ -85,6 +85,7 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
     private readonly IListeningService _listening;
     private readonly IUIService _uiService;
     private readonly ILogger<InsightsViewModel> _logger;
+    private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _loadCts;
     private InsightsTimeRange _selectedTimeRange = Last30Days;
 
@@ -97,13 +98,15 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         IListeningService listening,
         IUIService uiService,
         ISettingsService settingsService,
-        ILogger<InsightsViewModel> logger)
+        ILogger<InsightsViewModel> logger,
+        TimeProvider? timeProvider = null)
     {
         _statisticsService = statisticsService;
         _navigationService = navigationService;
         _listening = listening;
         _uiService = uiService;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         Songs = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopSongs, SortMetric.PlayCount,
             async (range, metric, offset, limit, searchTerm, ct) => ToItems(
@@ -334,7 +337,7 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
 
     private TimeRange BuildTimeRange()
     {
-        var now = DateTime.UtcNow;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         return new TimeRange(SelectedTimeRange.Start?.Invoke(now), now);
     }
 

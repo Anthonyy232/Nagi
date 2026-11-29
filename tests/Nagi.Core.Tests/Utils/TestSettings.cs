@@ -23,9 +23,9 @@ public static class TestSettings
     ///     The real scrobbling accounts, over a credential store that accepts every sign-in unless one is given.
     /// </summary>
     public static ScrobblingAccounts Accounts(ISettingsService settings, ICredentialLockerService? credentials = null,
-        ILastFmAuthService? lastFmAuth = null) =>
+        ILastFmAuthService? lastFmAuth = null, TimeProvider? time = null) =>
         new(settings, credentials ?? AcceptingCredentials(), lastFmAuth ?? Substitute.For<ILastFmAuthService>(),
-            NullLogger<ScrobblingAccounts>.Instance);
+            NullLogger<ScrobblingAccounts>.Instance, time);
 
     private static ICredentialLockerService AcceptingCredentials()
     {

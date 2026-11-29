@@ -11,14 +11,18 @@ public sealed class ListeningService : IListeningService
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly LibraryNotifier _notifier;
     private readonly ILogger<ListeningService> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ListeningService(IDbContextFactory<MusicDbContext> contextFactory, LibraryNotifier notifier,
-        ILogger<ListeningService> logger)
+        ILogger<ListeningService> logger, TimeProvider? timeProvider = null)
     {
         _contextFactory = contextFactory;
         _notifier = notifier;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
+
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public async Task<bool> SetSongsLovedAsync(IEnumerable<Guid> songIds, bool loved)
     {
@@ -48,7 +52,7 @@ public sealed class ListeningService : IListeningService
         var historyEntry = new ListenHistory
         {
             SongId = songId,
-            ListenTimestampUtc = DateTime.UtcNow,
+            ListenTimestampUtc = UtcNow,
             ContextType = context.Type,
             ContextId = context.ContextId,
             EndReason = PlaybackEndReason.PausedAndAbandoned // Default until finalized
@@ -97,7 +101,7 @@ public sealed class ListeningService : IListeningService
             var wasSkip = ListenRules.CountsAsSkip(historyEntry);
             historyEntry.IsEligibleForScrobbling = true;
             historyEntry.Song.PlayCount++;
-            historyEntry.Song.LastPlayedDate = DateTime.UtcNow;
+            historyEntry.Song.LastPlayedDate = UtcNow;
             historyEntry.Song.SkipCount += SkipCountChange(wasSkip, historyEntry);
             await dbContext.SaveChangesAsync().ConfigureAwait(false);
         }
@@ -135,7 +139,7 @@ public sealed class ListeningService : IListeningService
 
     public async Task<RediscoverySuggestion?> GetRediscoverySuggestionAsync(CancellationToken token = default)
     {
-        var cutoff = DateTime.UtcNow.AddDays(-90);
+        var cutoff = UtcNow.AddDays(-90);
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         return await context.Songs.AsNoTracking().Where(s => s.PlayCount >= 3 && s.LastPlayedDate < cutoff)
             .OrderByDescending(s => s.IsLoved).ThenByDescending(s => s.PlayCount).ThenBy(s => s.LastPlayedDate).ThenBy(s => s.Id)

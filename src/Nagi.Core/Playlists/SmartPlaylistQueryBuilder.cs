@@ -8,25 +8,26 @@ namespace Nagi.Core.Playlists;
 
 internal static class SmartPlaylistQueryBuilder
 {
-    public static IQueryable<Song> BuildQuery(MusicDbContext context, SmartPlaylist smartPlaylist, bool ignoreArticles,
-        string? searchTerm = null, SongSortOrder? sortOrderOverride = null)
+    public static IQueryable<Song> BuildQuery(MusicDbContext context, SmartPlaylist smartPlaylist, DateTime utcNow,
+        bool ignoreArticles, string? searchTerm = null, SongSortOrder? sortOrderOverride = null)
     {
-        var query = BuildCountQuery(context, smartPlaylist, searchTerm).Include(s => s.Album);
+        var query = BuildCountQuery(context, smartPlaylist, utcNow, searchTerm).Include(s => s.Album);
         return SongQuery.Sort(query, sortOrderOverride ?? smartPlaylist.SortOrder, ignoreArticles, sortTag: smartPlaylist.SortTag);
     }
 
-    public static IQueryable<Song> BuildCountQuery(MusicDbContext context, SmartPlaylist smartPlaylist, string? searchTerm = null)
+    public static IQueryable<Song> BuildCountQuery(MusicDbContext context, SmartPlaylist smartPlaylist, DateTime utcNow,
+        string? searchTerm = null)
     {
-        return SongQuery.Matching(context, ApplyRuleFilters(context.Songs.AsNoTracking(), smartPlaylist), searchTerm);
+        return SongQuery.Matching(context, ApplyRuleFilters(context.Songs.AsNoTracking(), smartPlaylist, utcNow), searchTerm);
     }
 
-    private static IQueryable<Song> ApplyRuleFilters(IQueryable<Song> query, SmartPlaylist smartPlaylist)
+    private static IQueryable<Song> ApplyRuleFilters(IQueryable<Song> query, SmartPlaylist smartPlaylist, DateTime utcNow)
     {
         if (smartPlaylist.MatchAllRules)
         {
             foreach (var rule in smartPlaylist.Rules)
             {
-                var predicate = BuildRulePredicate(rule);
+                var predicate = BuildRulePredicate(rule, utcNow);
                 if (predicate != null)
                     query = query.Where(predicate);
             }
@@ -34,7 +35,7 @@ internal static class SmartPlaylistQueryBuilder
         else
         {
             var predicates = smartPlaylist.Rules
-                .Select(BuildRulePredicate)
+                .Select(rule => BuildRulePredicate(rule, utcNow))
                 .OfType<Expression<Func<Song, bool>>>()
                 .ToList();
 
@@ -49,7 +50,7 @@ internal static class SmartPlaylistQueryBuilder
     }
 
     /// <returns>The rule's filter, or null when the rule can't filter and is ignored.</returns>
-    internal static Expression<Func<Song, bool>>? BuildRulePredicate(SmartPlaylistRule rule)
+    internal static Expression<Func<Song, bool>>? BuildRulePredicate(SmartPlaylistRule rule, DateTime utcNow)
     {
         if (!SmartPlaylistFields.Allows(rule.Field, rule.Operator)) return null;
 
@@ -80,10 +81,10 @@ internal static class SmartPlaylistQueryBuilder
             SmartPlaylistField.IsLoved => BuildBooleanPredicate(s => s.IsLoved, rule),
             SmartPlaylistField.HasLyrics => BuildBooleanPredicate(s => !string.IsNullOrEmpty(s.LrcFilePath) || !string.IsNullOrEmpty(s.Lyrics), rule),
 
-            SmartPlaylistField.DateAdded => BuildDatePredicate(s => s.DateAddedToLibrary, rule),
-            SmartPlaylistField.LastPlayed => BuildDatePredicate(s => s.LastPlayedDate, rule),
-            SmartPlaylistField.FileCreatedDate => BuildDatePredicate(s => s.FileCreatedDate, rule),
-            SmartPlaylistField.FileModifiedDate => BuildDatePredicate(s => s.FileModifiedDate, rule),
+            SmartPlaylistField.DateAdded => BuildDatePredicate(s => s.DateAddedToLibrary, rule, utcNow),
+            SmartPlaylistField.LastPlayed => BuildDatePredicate(s => s.LastPlayedDate, rule, utcNow),
+            SmartPlaylistField.FileCreatedDate => BuildDatePredicate(s => s.FileCreatedDate, rule, utcNow),
+            SmartPlaylistField.FileModifiedDate => BuildDatePredicate(s => s.FileModifiedDate, rule, utcNow),
 
             _ => null
         };
@@ -218,14 +219,13 @@ internal static class SmartPlaylistQueryBuilder
     }
 
     private static Expression<Func<Song, bool>>? BuildDatePredicate(
-        Expression<Func<Song, DateTime?>> selector, SmartPlaylistRule rule)
+        Expression<Func<Song, DateTime?>> selector, SmartPlaylistRule rule, DateTime utcNow)
     {
         if (rule.Operator is SmartPlaylistOperator.IsInTheLast or SmartPlaylistOperator.IsNotInTheLast)
         {
             if (!int.TryParse(rule.Value, out var days) || days < 0) return null;
-            var now = DateTime.UtcNow;
-            if (days > (now - DateTime.MinValue).TotalDays) return null;
-            var threshold = now.AddDays(-days);
+            if (days > (utcNow - DateTime.MinValue).TotalDays) return null;
+            var threshold = utcNow.AddDays(-days);
             return rule.Operator == SmartPlaylistOperator.IsInTheLast
                 ? CombineSelector(selector, v => v.HasValue && v.Value >= threshold)
                 : CombineSelector(selector, v => !v.HasValue || v.Value < threshold);
