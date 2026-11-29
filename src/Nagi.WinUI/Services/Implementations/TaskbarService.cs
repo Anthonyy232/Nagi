@@ -12,7 +12,6 @@ using Nagi.Presentation.Resources;
 using Windows.Foundation;
 using Windows.UI;
 using WinRT.Interop;
-using Nagi.WinUI.Helpers;
 using static Nagi.WinUI.Helpers.NativeMethods;
 using Nagi.WinUI.Styles;
 

@@ -1,5 +1,4 @@
 using BenchmarkDotNet.Attributes;
-using Microsoft.EntityFrameworkCore;
 using Nagi.Benchmarks.Helpers;
 using Nagi.Core.Library;
 using Nagi.Core.Model;

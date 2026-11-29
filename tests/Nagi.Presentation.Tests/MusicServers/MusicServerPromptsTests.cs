@@ -1,4 +1,3 @@
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Model;
 using Nagi.Core.MusicServers;

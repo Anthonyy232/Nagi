@@ -2,7 +2,6 @@ using Nagi.Core.Model;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Nagi.Core.Lyrics;

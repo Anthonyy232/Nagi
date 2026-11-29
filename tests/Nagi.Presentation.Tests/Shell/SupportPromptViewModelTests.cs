@@ -3,7 +3,6 @@ using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Shell;
-using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
 

@@ -1,7 +1,6 @@
 using Nagi.Core.Model;
 using Nagi.Core.Scanning;
 using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;

@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
-using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
