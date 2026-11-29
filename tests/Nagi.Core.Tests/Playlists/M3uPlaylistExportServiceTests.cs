@@ -211,6 +211,24 @@ public class M3uPlaylistExportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportAllPlaylistsAsync_WhenOneFileCannotBeWritten_ExportsTheOthers()
+    {
+        var tempDir = Path.Combine(_tempDirectory, "exports");
+        Directory.CreateDirectory(Path.Combine(tempDir, "Blocked.m3u8"));
+        var blocked = new Playlist { Id = Guid.NewGuid(), Name = "Blocked" };
+        var open = new Playlist { Id = Guid.NewGuid(), Name = "Open" };
+        _playlistService.GetAllPlaylistsAsync().Returns(new[] { blocked, open });
+        _playlistService.GetSongsInPlaylistOrderedAsync(blocked.Id).Returns(new[] { CreateSong("First", @"C:\music\first.mp3") });
+        _playlistService.GetSongsInPlaylistOrderedAsync(open.Id).Returns(new[] { CreateSong("Second", @"C:\music\second.mp3") });
+
+        var result = await _service.ExportAllPlaylistsAsync(tempDir);
+
+        result.Success.Should().BeTrue();
+        result.PlaylistsExported.Should().Be(1);
+        File.Exists(Path.Combine(tempDir, "Open.m3u8")).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ImportMultiplePlaylistsAsync_AggregatesResultsAcrossAllFiles()
     {
         var tempDir = Path.Combine(_tempDirectory, "exports");
