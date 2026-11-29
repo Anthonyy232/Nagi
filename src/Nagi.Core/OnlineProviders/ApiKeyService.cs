@@ -77,7 +77,7 @@ public class ApiKeyService : IApiKeyService
         }.Uri;
 
         // One fetch serves every caller, so no single caller can cancel it.
-        var result = await _client.SendAsync<string>(_ =>
+        var result = await _client.SendAsync<ServiceResult<string>>(_ =>
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
                 request.Headers.Add("X-API-KEY", serverKey);
@@ -106,6 +106,7 @@ public class ApiKeyService : IApiKeyService
                     keyName, response.StatusCode, errorContent);
                 return ServiceResult<string>.FromTemporaryError();
             },
+            ServiceResult<string>.FromTemporaryError(),
             $"API key '{keyName}'",
             CancellationToken.None).ConfigureAwait(false);
         return result.Data;

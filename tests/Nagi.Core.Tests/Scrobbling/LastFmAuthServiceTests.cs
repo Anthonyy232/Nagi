@@ -147,6 +147,8 @@ public class LastFmAuthServiceTests : IDisposable
 
         result!.Value.AuthUrl.Should().Contain("api_key=rotated-key");
         _httpMessageHandler.Requests.Should().HaveCount(2);
+        HttpUtility.ParseQueryString(_httpMessageHandler.Requests[1].RequestUri!.Query)["api_sig"]
+            .Should().Be("d39d471571a7499d1f4fe5a33516568c");
     }
 
     [Fact]
