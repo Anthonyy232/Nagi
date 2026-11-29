@@ -187,7 +187,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayInternalAsync(IEnumerable<Guid> songIds, int startIndex, bool? startShuffled, PlaybackContext? context, CancellationToken request, IReadOnlyList<Guid>? shuffleOrder = null, ShuffleMode mode = ShuffleMode.Random)
     {
-        var requestedIds = songIds?.ToList() ?? [];
+        var requestedIds = songIds.ToList();
         var requestedStartId = startIndex >= 0 && startIndex < requestedIds.Count ? requestedIds[startIndex] : Guid.Empty;
         var idList = requestedIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (idList.Count == 0) return;

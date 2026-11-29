@@ -17,10 +17,9 @@ public sealed partial class InsightsSeeAllViewModel : PagedListViewModelBase<Ins
 {
     private readonly Func<TimeRange> _timeRange;
 
-    internal InsightsSeeAllViewModel(Func<TimeRange> timeRange, ILibraryReader libraryReader,
-        ILibraryNotifier libraryNotifier, SettingsService settingsService, IDispatcherService dispatcherService,
-        ILogger logger)
-        : base(libraryReader, libraryNotifier, settingsService, dispatcherService, logger)
+    internal InsightsSeeAllViewModel(Func<TimeRange> timeRange, ILibraryNotifier libraryNotifier,
+        SettingsService settingsService, IDispatcherService dispatcherService, ILogger logger)
+        : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
         _timeRange = timeRange;
     }

@@ -159,14 +159,11 @@ public class LrcService : ILrcService, IDisposable
 
     public Task SaveLyricsAsync(Song song, string lrcContent)
     {
-        ArgumentNullException.ThrowIfNull(song);
-        ArgumentException.ThrowIfNullOrWhiteSpace(lrcContent);
         return WriteLyricsCacheAsync(song, lrcContent, true);
     }
 
     public async Task<bool> RemoveCachedLyricsAsync(Song song)
     {
-        ArgumentNullException.ThrowIfNull(song);
         if (!HasCachedLyrics(song)) return false;
 
         var removedPath = song.LrcFilePath!;
@@ -191,7 +188,6 @@ public class LrcService : ILrcService, IDisposable
 
     public bool HasCachedLyrics(Song song)
     {
-        ArgumentNullException.ThrowIfNull(song);
         return LrcCache.Contains(_pathConfig.LrcCachePath, song.LrcFilePath);
     }
 

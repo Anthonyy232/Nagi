@@ -197,7 +197,7 @@ public class InsightsSeeAllViewModelTests
             settings.Set(AppSettings.SongsPerPage, 25);
         }
 
-        return new InsightsViewModel(statistics.Service, Substitute.For<ILibraryReader>(),
+        return new InsightsViewModel(statistics.Service,
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
             Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
             NullLogger<InsightsViewModel>.Instance, _time);

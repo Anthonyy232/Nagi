@@ -2,7 +2,7 @@
 
 namespace Nagi.Core.Playback;
 
-public interface IReplayGainService : IDisposable
+public interface IReplayGainService
 {
     /// <summary>
     ///     Scans the library for songs missing ReplayGain data and calculates/writes it. Only one scan runs at a

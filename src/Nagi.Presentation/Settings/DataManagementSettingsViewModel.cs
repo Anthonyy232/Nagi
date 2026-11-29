@@ -80,7 +80,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
 
         var result = await _playlistExportService.ImportMultiplePlaylistsAsync(filePaths);
 
-        if (result.Success)
+        if (result.PlaylistsImported > 0)
         {
             var message = ResourceFormatter.Format(Strings.Settings_Import_Success_Message, result.PlaylistsImported, result.TotalMatchedSongs);
             if (result.TotalUnmatchedSongs > 0)

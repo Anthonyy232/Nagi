@@ -492,7 +492,7 @@ public class AtlMetadataServiceTests : IDisposable
 
             var analyzer = Substitute.For<ILoudnessAnalyzer>();
             analyzer.AnalyzeAsync(filePath, Arg.Any<CancellationToken>()).Returns((-9.03, 0.5));
-            using var service = new ReplayGainService(database.ContextFactory, analyzer, _metadataService,
+            var service = new ReplayGainService(database.ContextFactory, analyzer, _metadataService,
                 Substitute.For<ILogger<ReplayGainService>>());
 
             await service.ScanLibraryAsync();

@@ -15,8 +15,6 @@ public static class SortOrderHelper
     private static string DateCreatedOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateCreated);
     private static string DateModifiedNewestLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_DateModified);
     private static string DateModifiedOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateModified);
-    private static string ModifiedNewestLabel => ResourceFormatter.Format(Strings.Format_TemporalNewest, Strings.Label_DateModified);
-    private static string ModifiedOldestLabel => ResourceFormatter.Format(Strings.Format_TemporalOldest, Strings.Label_DateModified);
     private static string ArtistAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, CoreStrings.Label_Artist);
     private static string ArtistDescLabel => ResourceFormatter.Format(Strings.Format_AlphaDesc, CoreStrings.Label_Artist);
     private static string AlbumAscLabel => ResourceFormatter.Format(Strings.Format_AlphaAsc, CoreStrings.Label_Album);
@@ -77,8 +75,8 @@ public static class SortOrderHelper
         PlaylistSortOrder.NameDesc => TitleDescLabel,
         PlaylistSortOrder.DateCreatedDesc => DateCreatedNewestLabel,
         PlaylistSortOrder.DateCreatedAsc => DateCreatedOldestLabel,
-        PlaylistSortOrder.DateModifiedDesc => ModifiedNewestLabel,
-        PlaylistSortOrder.DateModifiedAsc => ModifiedOldestLabel,
+        PlaylistSortOrder.DateModifiedDesc => DateModifiedNewestLabel,
+        PlaylistSortOrder.DateModifiedAsc => DateModifiedOldestLabel,
         PlaylistSortOrder => TitleAscLabel,
 
         GenreSortOrder.NameDesc => TitleDescLabel,

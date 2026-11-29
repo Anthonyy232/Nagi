@@ -118,6 +118,26 @@ public class InsightsViewModelTests
     }
 
     [Fact]
+    public async Task Dispose_CancelsTheLoadInFlight()
+    {
+        var statistics = Substitute.For<IStatisticsService>();
+        var response = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var token = CancellationToken.None;
+        statistics.GetTotalListenTimeAsync(Arg.Any<TimeRange>(), Arg.Do<CancellationToken>(ct => token = ct))
+            .Returns(response.Task);
+        StubRankings(statistics, playedSongs: 1);
+        var viewModel = CreateViewModel(statistics);
+        var load = viewModel.LoadInsightsAsync();
+
+        viewModel.Dispose();
+
+        token.IsCancellationRequested.Should().BeTrue();
+        response.SetResult(TimeSpan.FromMinutes(1));
+        await load;
+        viewModel.HasData.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ChangingTheOpenCategorysMetric_ReloadsOverlayAndCard()
     {
         var statistics = Substitute.For<IStatisticsService>();
@@ -156,7 +176,7 @@ public class InsightsViewModelTests
         var ui = Substitute.For<IUIService>();
         ui.ShowConfirmationDialogAsync(default!, default!, default, default, default).ReturnsForAnyArgs(true);
         listening.ClearListenHistoryAsync().Returns(Task.FromException(new IOException("Database locked")));
-        var viewModel = new InsightsViewModel(statistics, Substitute.For<ILibraryReader>(),
+        var viewModel = new InsightsViewModel(statistics,
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
             listening, ui, TestSettings.Create(), NullLogger<InsightsViewModel>.Instance);
 
@@ -190,7 +210,7 @@ public class InsightsViewModelTests
             settings.Set(AppSettings.SongsPerPage, 25);
         }
 
-        return new InsightsViewModel(statistics, Substitute.For<ILibraryReader>(),
+        return new InsightsViewModel(statistics,
             Substitute.For<ILibraryNotifier>(), new ImmediateDispatcher(), Substitute.For<IMusicNavigationService>(),
             Substitute.For<IListeningService>(), Substitute.For<IUIService>(), settings,
             NullLogger<InsightsViewModel>.Instance, _time);
