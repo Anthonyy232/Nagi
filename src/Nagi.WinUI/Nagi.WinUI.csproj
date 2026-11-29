@@ -23,8 +23,6 @@
         <WindowsPackageType>MSIX</WindowsPackageType>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <PublishProfile>win-$(Platform).pubxml</PublishProfile>
-        <ApplicationDisplayVersion>$(AppxPackageVersion)</ApplicationDisplayVersion>
-        <ApplicationVersion>$(AppxPackageVersion.Replace('.', ''))</ApplicationVersion>
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
     </PropertyGroup>
 
@@ -49,16 +47,8 @@
             correct for sideloaded MSIX where language packs are not separately distributed.
         -->
         <AppxBundleAutoResourcePackageQualifiers>Scale|DXFeatureLevel</AppxBundleAutoResourcePackageQualifiers>
-        <AppxPackageSigningEnabled>False</AppxPackageSigningEnabled>
-        <PackageCertificateThumbprint></PackageCertificateThumbprint>
-        <GenerateTemporaryStoreCertificate>False</GenerateTemporaryStoreCertificate>
-        <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-        <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-        <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
-        <GenerateTestArtifacts>True</GenerateTestArtifacts>
         <AppxBundle>Always</AppxBundle>
-        <AppxBundlePlatforms>x64|arm64</AppxBundlePlatforms>
-        <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+        <AppxBundlePlatforms>x64|ARM64</AppxBundlePlatforms>
     </PropertyGroup>
 
     <ItemGroup>

@@ -191,10 +191,6 @@ jobs:
           dotnet msbuild src/Nagi.WinUI/Nagi.WinUI.csproj
           /p:Configuration=Release /p:Platform=x64
           /p:GenerateAppxPackageOnBuild=true
-          /p:AppxBundle=Always /p:AppxBundlePlatforms="x64|ARM64"
-          /p:AppxPackageSigningEnabled=False
-          /p:PackageCertificateThumbprint=""
-          /p:GenerateTemporaryStoreCertificate=False
           /p:UapAppxPackageBuildMode=SideloadOnly
           /p:AppxPackageDir=${{ github.workspace }}/bundle-output/
 
@@ -251,10 +247,6 @@ jobs:
           dotnet msbuild src/Nagi.WinUI/Nagi.WinUI.csproj
           /p:Configuration=Release /p:Platform=x64
           /p:GenerateAppxPackageOnBuild=true
-          /p:AppxBundle=Always /p:AppxBundlePlatforms="x64|ARM64"
-          /p:AppxPackageSigningEnabled=False
-          /p:PackageCertificateThumbprint=""
-          /p:GenerateTemporaryStoreCertificate=False
           /p:UapAppxPackageBuildMode=StoreUpload
           "/p:MsPdbCmfExeFullpath=${{ steps.mspdbcmf.outputs.x64 }}"
           "/p:PdbCmfx64ExeFullPath=${{ steps.mspdbcmf.outputs.x64 }}"
