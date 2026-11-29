@@ -42,22 +42,6 @@ public class MusicDbContext : DbContext
     public DbSet<SmartPlaylistRule> SmartPlaylistRules { get; set; } = null!;
     public DbSet<MusicServer> MusicServers { get; set; } = null!;
 
-    public Task BackfillSortKeysAsync(CancellationToken cancellationToken = default)
-    {
-        // Uses the same Unicode normalization as new writes, without tracking the library in memory.
-        return Database.ExecuteSqlRawAsync("""
-            UPDATE Artists SET SortName = nagi_sort_key(Name) WHERE SortName = '';
-            UPDATE Albums
-            SET SortTitle = nagi_sort_key(Title),
-                PrimaryArtistSortName = nagi_sort_key(PrimaryArtistName)
-            WHERE SortTitle = '' OR PrimaryArtistSortName = '';
-            UPDATE Songs
-            SET SortTitle = nagi_sort_key(Title),
-                PrimaryArtistSortName = nagi_sort_key(PrimaryArtistName)
-            WHERE SortTitle = '' OR PrimaryArtistSortName = '';
-            """, cancellationToken);
-    }
-
     [DbFunction("json_extract", IsBuiltIn = true)]
     public static string? JsonExtract(string? json, string path) => throw new NotSupportedException();
 

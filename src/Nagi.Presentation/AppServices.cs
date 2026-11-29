@@ -30,7 +30,7 @@ public static class AppServices
         var equalizerTask = services.GetRequiredService<IEqualizerService>().InitializeAsync();
 
         // Playback and settings both need EF ready. Scrobbling queries ListenHistory, including columns
-        // added by recent migrations, so start it only after database migration/backfill has completed.
+        // added by recent migrations, so start it only after database migration has completed.
         await databaseReady;
         services.GetRequiredService<ScrobbleCoordinator>().Start();
         // Off this thread: each one's first query builds its plan before it first yields.
@@ -91,6 +91,5 @@ public static class AppServices
             // Migrating takes a lock and a transaction even when there is nothing to apply.
             var pending = await dbContext.Database.GetPendingMigrationsAsync().ConfigureAwait(false);
             if (pending.Any()) await dbContext.Database.MigrateAsync().ConfigureAwait(false);
-            await dbContext.BackfillSortKeysAsync().ConfigureAwait(false);
         });
 }

@@ -10,7 +10,6 @@ using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;
-using Nagi.Core.Tests.Utils;
 using Xunit;
 
 namespace Nagi.Core.Tests.Data;
@@ -97,6 +96,10 @@ public class DatabaseMigrationTests
         song.SkipCount.Should().Be(3);
         song.IsLoved.Should().BeTrue();
         song.SongArtists.Should().ContainSingle().Which.ArtistId.Should().Be(artistId);
+        (song.SortTitle, song.PrimaryArtistSortName).Should().Be(("song", "artist"));
+        (await context.Artists.SingleAsync()).SortName.Should().Be("artist");
+        var album = await context.Albums.SingleAsync();
+        (album.SortTitle, album.PrimaryArtistSortName).Should().Be(("album", "artist"));
         (await context.PlaylistSongs.SingleAsync()).Order.Should().Be(17);
         (await context.AlbumArtists.SingleAsync()).ArtistId.Should().Be(artistId);
 
@@ -113,54 +116,41 @@ public class DatabaseMigrationTests
         (await context.Songs.SingleAsync()).Duration.Should().Be(duration);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task BackfillSortKeys_HandlesBlankValuesAndLargeLibrariesWithoutTracking(bool useFileDatabase)
+    [Fact]
+    public async Task BackfillSortKeys_FillsEmptyKeysAndLeavesBlankNamesBlank()
     {
-        using var database = new DbContextFactoryTestHelper(useFileDatabase);
-        await using var context = database.ContextFactory.CreateDbContext();
-        var artist = new Artist { Name = "The Ärtist" };
-        var album = new Album { Title = "An Étude" };
-        album.AlbumArtists.Add(new AlbumArtist { Artist = artist });
-        var folder = new Folder { Name = "Music", Path = "C:\\Music" };
-        context.Artists.Add(new Artist { Name = "" });
-        context.Albums.Add(new Album { Title = "" });
-        for (var index = 0; index < 501; index++)
-        {
-            var song = new Song
-            {
-                Title = index == 0 ? "" : $"The Élan {index}",
-                FilePath = $"C:\\Music\\{index}.mp3",
-                DirectoryPath = "C:\\Music",
-                Album = album,
-                Folder = folder
-            };
-            song.SongArtists.Add(new SongArtist { Artist = artist });
-            context.Songs.Add(song);
-        }
-        await context.SaveChangesAsync();
-        await context.Database.ExecuteSqlRawAsync("""
-            UPDATE Artists SET SortName = '';
-            UPDATE Albums SET SortTitle = '', PrimaryArtistSortName = '';
-            UPDATE Songs SET SortTitle = '', PrimaryArtistSortName = '';
+        await using var context = new MusicDbContext(
+            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await context.Database.OpenConnectionAsync();
+        await context.GetService<IMigrator>().MigrateAsync("20261125071358_AddSongTagsAndPinnedViews");
+        var folderId = await AddFolderAsync(context);
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO Artists (Id, Name, SortName) VALUES ({Guid.NewGuid()}, 'The Ärtist', ''), ({Guid.NewGuid()}, '', '');
+            INSERT INTO Albums (Id, Title, SortTitle, ArtistName, PrimaryArtistName, PrimaryArtistSortName) VALUES
+                ({Guid.NewGuid()}, 'An Étude', '', 'The Ärtist', 'The Ärtist', ''),
+                ({Guid.NewGuid()}, '', '', '', '', '');
             """);
-        context.ChangeTracker.Clear();
+        // The last one's artist key came from an artist sort tag.
+        foreach (var (file, title, artistSortName) in new[] { ("a", "The Élan", ""), ("b", "", ""), ("c", "", "Ärtist, The") })
+            await context.Database.ExecuteSqlAsync($"""
+                INSERT INTO Songs (Id, Title, SortTitle, ArtistName, PrimaryArtistName, PrimaryArtistSortName, FolderId, FilePath,
+                    DirectoryPath, DurationTicks, IsLoved, IsLovedSyncPending, PlayCount, SkipCount, TotalListenTimeTicks)
+                VALUES ({Guid.NewGuid()}, {title}, '', 'The Ärtist', 'The Ärtist', {artistSortName}, {folderId}, {file}, '', 0, 0, 0, 0, 0, 0);
+                """);
 
-        await context.BackfillSortKeysAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await context.Database.MigrateAsync();
 
-        context.ChangeTracker.Entries().Should().BeEmpty();
-        (await context.Artists.AsNoTracking().SingleAsync(a => a.Name == "The Ärtist")).SortName.Should().Be("ärtist");
-        (await context.Artists.AsNoTracking().SingleAsync(a => a.Name == "")).SortName.Should().BeEmpty();
-        var updatedAlbum = await context.Albums.AsNoTracking().SingleAsync(a => a.Id == album.Id);
-        updatedAlbum.SortTitle.Should().Be("étude");
-        updatedAlbum.PrimaryArtistSortName.Should().Be("ärtist");
-        (await context.Songs.CountAsync(s => s.PrimaryArtistSortName == "ärtist")).Should().Be(501);
-        (await context.Songs.CountAsync(s => s.SortTitle.StartsWith("élan "))).Should().Be(500);
-        (await context.Songs.AsNoTracking().SingleAsync(s => s.Title == "")).SortTitle.Should().BeEmpty();
-
-        await context.BackfillSortKeysAsync().WaitAsync(TimeSpan.FromSeconds(5));
-        (await context.Songs.CountAsync()).Should().Be(501);
+        (await context.Artists.ToDictionaryAsync(a => a.Name, a => a.SortName)).Should().Equal(
+            new Dictionary<string, string> { ["The Ärtist"] = "ärtist", [""] = "" });
+        (await context.Albums.ToDictionaryAsync(a => a.Title, a => (a.SortTitle, a.PrimaryArtistSortName))).Should().Equal(
+            new Dictionary<string, (string, string)> { ["An Étude"] = ("étude", "ärtist"), [""] = ("", "") });
+        (await context.Songs.ToDictionaryAsync(s => s.FilePath, s => (s.SortTitle, s.PrimaryArtistSortName))).Should().Equal(
+            new Dictionary<string, (string, string)>
+            {
+                ["a"] = ("élan", "ärtist"),
+                ["b"] = ("", "ärtist"),
+                ["c"] = ("", "Ärtist, The")
+            });
     }
 
     [Fact]
