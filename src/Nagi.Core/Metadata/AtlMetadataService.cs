@@ -56,8 +56,7 @@ public partial class AtlMetadataService : IMetadataService
             var track = await ReadTrackAsync(filePath).ConfigureAwait(false);
 
             // Readable is a property of the format, not the file; ATL reports a damaged file as an unknown format.
-            if (!track.AudioFormat.Readable || track.AudioFormat.ID == -1 ||
-                track.AudioFormat.Name?.Equals("Unknown", StringComparison.OrdinalIgnoreCase) == true)
+            if (!track.AudioFormat.Readable || track.AudioFormat.MainID == Format.UNKNOWN_FORMAT.MainID)
             {
                 metadata.Failure = ExtractionFailure.UnsupportedFormat;
             }
