@@ -45,10 +45,11 @@ public sealed class LibraryArtwork
     internal async Task<int> ClearMissingArtistImagesAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var folderArtistIds = FolderArtistIds(context, folderId);
+        var folderAlbumIds = FolderAlbumIds(context, folderId);
         var cachedImages = await context.Artists
             .Where(a => a.LocalImageCachePath != null &&
-                        (a.SongArtists.Any(sa => sa.Song.FolderId == folderId) ||
-                         a.AlbumArtists.Any(aa => aa.Album.Songs.Any(s => s.FolderId == folderId))))
+                        (folderArtistIds.Contains(a.Id) || a.AlbumArtists.Any(aa => folderAlbumIds.Contains(aa.AlbumId))))
             .Select(a => new { a.Id, Path = a.LocalImageCachePath! })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -73,8 +74,9 @@ public sealed class LibraryArtwork
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
         // A folder image replaces a fetched one, but never a custom image or an earlier folder image.
+        var folderArtistIds = FolderArtistIds(context, folderId);
         var artistsNeedingImages = await context.Artists
-            .Where(a => a.SongArtists.Any(sa => sa.Song.FolderId == folderId))
+            .Where(a => folderArtistIds.Contains(a.Id))
             .Where(ImageStorageHelper.HasNoUserOrFolderImage())
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -265,6 +267,13 @@ public sealed class LibraryArtwork
         }
     }
 
+    // Uncorrelated, so SQLite lists the folder's songs once instead of once per artist or album.
+    private static IQueryable<Guid> FolderArtistIds(MusicDbContext context, Guid folderId) =>
+        context.SongArtists.Where(sa => sa.Song.FolderId == folderId).Select(sa => sa.ArtistId);
+
+    private static IQueryable<Guid> FolderAlbumIds(MusicDbContext context, Guid folderId) =>
+        context.Songs.Where(s => s.FolderId == folderId && s.AlbumId != null).Select(s => s.AlbumId!.Value);
+
     private bool IsExistingCacheFile(string? filePath, string cachePath)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return false;
@@ -289,9 +298,10 @@ public sealed class LibraryArtwork
     private async Task<int> SyncAlbumCoversWithTracksAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var folderAlbumIds = FolderAlbumIds(context, folderId);
         // A cover a track uses is current; if its file is missing, scanning the folder of that track recreates it.
         var albums = await context.Albums
-            .Where(a => a.Songs.Any(s => s.FolderId == folderId) &&
+            .Where(a => folderAlbumIds.Contains(a.Id) &&
                         (a.CoverArtUri == null || !a.Songs.Any(s => s.AlbumArtUriFromTrack == a.CoverArtUri)))
             .Select(a => new
             {
