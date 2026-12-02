@@ -1220,7 +1220,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task ForceRescanMetadataAsync_AddsChangesAndRemovesEmbeddedLyrics()
+    public async Task ForceRescanMetadataAsync_StoresAddsChangesAndRemovesEmbeddedLyrics()
     {
         var folder = new Folder { Id = Guid.NewGuid(), Path = "C:\\Music\\Lyrics", Name = "Lyrics" };
         var modified = DateTime.UtcNow.AddDays(-1);
@@ -1230,6 +1230,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             ["Changed"] = ("Old words", "New words"),
             ["Removed"] = ("Old words", null)
         };
+        var newFilePath = $"{folder.Path}\\New.mp3";
         var songs = lyrics.Select(pair => new Song
         {
             Title = pair.Key,
@@ -1248,17 +1249,20 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(songs.Select(song => (song.FilePath, modified.AddHours(1))).ToArray());
-        foreach (var song in songs)
-            _metadataService.ExtractMetadataAsync(song.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
+            .Returns([.. songs.Select(song => (song.FilePath, modified.AddHours(1))), (newFilePath, modified)]);
+        foreach (var (filePath, title, text) in songs.Select(song => (song.FilePath, song.Title, lyrics[song.Title].After))
+                     .Append((newFilePath, "New", "New words")))
+        {
+            _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
                 .Returns(new SongFileMetadata
                 {
-                    FilePath = song.FilePath,
+                    FilePath = filePath,
                     FileModifiedDate = modified.AddHours(1),
-                    Title = song.Title,
+                    Title = title,
                     Artists = ["Artist"],
-                    Lyrics = lyrics[song.Title].After
+                    Lyrics = text
                 });
+        }
 
         (await _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
 
@@ -1266,6 +1270,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
         foreach (var song in songs)
             stored[song.Title] = (await _library.Reader.GetSongByIdAsync(song.Id))!.EmbeddedLyrics?.Text;
         stored.Should().Equal(lyrics.ToDictionary(pair => pair.Key, pair => pair.Value.After));
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        (await verify.Songs.Where(s => s.FilePath == newFilePath).Select(s => s.EmbeddedLyrics!.Text).SingleAsync())
+            .Should().Be("New words");
     }
 
     [Fact]
