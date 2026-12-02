@@ -2,7 +2,6 @@
 using System.Security.Cryptography;
 using MaterialColorUtilities.Palettes;
 using MaterialColorUtilities.Schemes;
-using MaterialColorUtilities.Utils;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using SixLabors.ImageSharp;
@@ -167,14 +166,7 @@ public class ImageSharpProcessor : IImageProcessor
             // Read as little-endian integers, BGRA bytes are MaterialColorUtilities' ARGB values.
             colorImage.CopyPixelDataTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(pixels.AsSpan()));
 
-            var seedColor = ImageUtils.ColorsFromImage(pixels).FirstOrDefault();
-            if (seedColor == default)
-            {
-                _logger.LogWarning("Could not determine a seed color from the image.");
-                return (null, null);
-            }
-
-            var corePalette = CorePalette.ContentOf(seedColor);
+            var corePalette = CorePalette.ContentOf(CoverColorQuantizer.SeedColor(pixels));
             var lightScheme = new LightSchemeMapper().Map(corePalette);
             var darkScheme = new DarkSchemeMapper().Map(corePalette);
 
