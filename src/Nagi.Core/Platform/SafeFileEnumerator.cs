@@ -40,8 +40,7 @@ internal static class SafeFileEnumerator
         {
             var directory = pending.Pop();
             // Files and subdirectories in one listing: each costs a round trip on a network share.
-            foreach (var entry in EnumerateSafely(() => directory.EnumerateFileSystemInfos(),
-                         () => unlistedDirectories?.Add(directory.FullName)))
+            foreach (var entry in EnumerateSafely(directory, unlistedDirectories))
             {
                 if (entry is DirectoryInfo child)
                 {
@@ -96,16 +95,16 @@ internal static class SafeFileEnumerator
                == (FileAttributes.Hidden | FileAttributes.System);
     }
 
-    private static IEnumerable<T> EnumerateSafely<T>(Func<IEnumerable<T>> enumerate, Action onFailure)
+    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string>? unlistedDirectories)
     {
-        IEnumerator<T> enumerator;
+        IEnumerator<FileSystemInfo> enumerator;
         try
         {
-            enumerator = enumerate().GetEnumerator();
+            enumerator = directory.EnumerateFileSystemInfos().GetEnumerator();
         }
         catch (Exception ex) when (IsRecoverableFileSystemException(ex))
         {
-            onFailure();
+            unlistedDirectories?.Add(directory.FullName);
             yield break;
         }
 
@@ -122,7 +121,7 @@ internal static class SafeFileEnumerator
                 {
                     // An iterator that throws is not guaranteed to advance. Stop this directory
                     // instead of retrying the same failing MoveNext forever.
-                    onFailure();
+                    unlistedDirectories?.Add(directory.FullName);
                     yield break;
                 }
 
