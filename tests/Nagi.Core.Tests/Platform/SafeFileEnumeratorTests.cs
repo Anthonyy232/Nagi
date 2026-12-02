@@ -34,6 +34,18 @@ public sealed class SafeFileEnumeratorTests : IDisposable
     }
 
     [Fact]
+    public void EnumerateFilesWithLastWriteTime_DescendsIntoADirectoryTheSearchPatternMatchesWithoutReturningIt()
+    {
+        var nested = Directory.CreateDirectory(Path.Combine(_root, "Live.mp3"));
+        var nestedSong = Path.Combine(nested.FullName, "song.mp3");
+        File.WriteAllText(nestedSong, "nested");
+
+        SafeFileEnumerator
+            .EnumerateFilesWithLastWriteTime(_root, "*.mp3", SearchOption.AllDirectories)
+            .Should().Equal((nestedSong, File.GetLastWriteTimeUtc(nestedSong)));
+    }
+
+    [Fact]
     public void EnumerateFilesWithLastWriteTime_TopDirectoryOnlyDoesNotDescend()
     {
         var nested = Directory.CreateDirectory(Path.Combine(_root, "Album"));

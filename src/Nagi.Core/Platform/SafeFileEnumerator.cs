@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace Nagi.Core.Platform;
 
 /// <summary>
@@ -29,20 +31,30 @@ internal static class SafeFileEnumerator
     {
         if (string.IsNullOrWhiteSpace(rootPath)) yield break;
 
+        var expression = FileSystemName.TranslateWin32Expression(searchPattern);
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new DirectoryInfo(rootPath));
 
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            foreach (var file in EnumerateSafely(() => directory.EnumerateFiles(searchPattern)))
+            // Files and subdirectories in one listing: each costs a round trip on a network share.
+            foreach (var entry in EnumerateSafely(() => directory.EnumerateFileSystemInfos()))
             {
+                if (entry is DirectoryInfo child)
+                {
+                    if (searchOption == SearchOption.AllDirectories && !IsExcludedDirectory(child)) pending.Push(child);
+                    continue;
+                }
+
+                if (!FileSystemName.MatchesWin32Expression(expression, entry.Name)) continue;
+
                 string path;
                 DateTime lastWriteTimeUtc;
                 try
                 {
-                    path = file.FullName;
-                    lastWriteTimeUtc = file.LastWriteTimeUtc;
+                    path = entry.FullName;
+                    lastWriteTimeUtc = entry.LastWriteTimeUtc;
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
@@ -50,14 +62,6 @@ internal static class SafeFileEnumerator
                 }
 
                 yield return (path, lastWriteTimeUtc);
-            }
-
-            if (searchOption == SearchOption.TopDirectoryOnly) continue;
-
-            foreach (var child in EnumerateSafely(() => directory.EnumerateDirectories()))
-            {
-                if (IsExcludedDirectory(child)) continue;
-                pending.Push(child);
             }
         }
     }
