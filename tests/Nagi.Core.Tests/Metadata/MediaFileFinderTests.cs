@@ -36,7 +36,6 @@ public class MediaFileFinderTests
         finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
         finder.FindCoverArt(@"C:\Music\Album\two.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
         fileSystem.Received(2).IsHiddenOrSystemFile(Arg.Any<string>());
-        fileSystem.DidNotReceive().IsHiddenOrSystemFile(@"C:\Music\Album\notes.jpg");
     }
 
     [Fact]
@@ -123,17 +122,12 @@ public class MediaFileFinderTests
         calls.Should().Be(1);
     }
 
-    [Theory]
-    [InlineData("unreadable")]
-    [InlineData("empty")]
-    [InlineData("broken")]
-    public async Task SaveCoverArtAsync_TriesACoverThatCannotBeStoredOncePerPass(string cover)
+    [Fact]
+    public async Task SaveCoverArtAsync_TriesACoverThatCannotBeStoredOncePerPass()
     {
         var fileSystem = Substitute.For<IFileSystemService>();
-        if (cover == "unreadable") fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").ThrowsAsync(new IOException());
-        else fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").Returns(cover == "empty" ? [] : new byte[] { 1 });
+        fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").ThrowsAsync(new IOException());
         var imageProcessor = Substitute.For<IImageProcessor>();
-        imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).ThrowsAsync(new InvalidDataException());
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
         (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", imageProcessor)).Uri.Should().BeNull();

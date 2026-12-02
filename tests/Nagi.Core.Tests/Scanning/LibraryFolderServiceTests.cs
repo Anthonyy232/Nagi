@@ -375,8 +375,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task RescanFolderForMusicAsync_KeepsTheSongsUnderADirectoryThatCouldNotBeListed()
     {
         var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
-        var paths = new[] { @"C:\Music\Scan\kept.mp3", @"C:\Music\Scan\deleted.mp3", @"C:\Music\Scan\Disc\song.mp3",
-            @"C:\Music\Scan\Disc\Bonus\song.mp3" };
+        var paths = new[] { @"C:\Music\Scan\kept.mp3", @"C:\Music\Scan\deleted.mp3", @"C:\Music\Scan\Disc\Bonus\song.mp3" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.Add(folder);

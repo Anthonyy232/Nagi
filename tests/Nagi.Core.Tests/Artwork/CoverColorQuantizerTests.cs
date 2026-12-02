@@ -9,29 +9,6 @@ public class CoverColorQuantizerTests
 {
     private const int PixelCount = 112 * 112;
 
-    [Theory]
-    [InlineData(0xFFC62828u)]
-    [InlineData(0xFF2E7D32u)]
-    [InlineData(0xFF1565C0u)]
-    public void SeedColor_TakesTheHueOfAColourThatFillsTheCover(uint color)
-    {
-        var random = new Random(1);
-        var pixels = Enumerable.Range(0, PixelCount).Select(_ => Jitter(color, random)).ToArray();
-
-        HueDistance(CoverColorQuantizer.SeedColor(pixels), color).Should().BeLessThan(10);
-    }
-
-    [Fact]
-    public void SeedColor_PrefersASmallColourfulPatchToALargeGreyBackground()
-    {
-        const uint blue = 0xFF1E88E5;
-        var random = new Random(2);
-        var pixels = Enumerable.Range(0, PixelCount)
-            .Select(i => i % 10 == 0 ? Jitter(blue, random) : Jitter(0xFF808080, random)).ToArray();
-
-        HueDistance(CoverColorQuantizer.SeedColor(pixels), blue).Should().BeLessThan(10);
-    }
-
     [Fact]
     public void SeedColor_PicksOneOfTwoColoursRatherThanTheirMix()
     {

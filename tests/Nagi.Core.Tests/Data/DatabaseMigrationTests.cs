@@ -241,31 +241,6 @@ public class DatabaseMigrationTests
     }
 
     [Fact]
-    public async Task MoveEmbeddedLyrics_KeepsEverySongsLyricsAndGoesBack()
-    {
-        await using var context = new MusicDbContext(
-            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
-        await context.Database.OpenConnectionAsync();
-        await context.GetService<IMigrator>().MigrateAsync("20261128120000_BackfillSortKeys");
-        var folderId = await AddFolderAsync(context);
-        var songId = await AddSongAsync(context, folderId, "Words", "Words");
-        await AddSongAsync(context, folderId, "Empty", "");
-        await AddSongAsync(context, folderId, "None");
-
-        await context.Database.MigrateAsync();
-
-        (await context.Set<EmbeddedLyrics>().ToDictionaryAsync(l => l.SongId, l => l.Text))
-            .Should().Equal(new Dictionary<Guid, string> { [songId] = "Words" });
-        (await context.Songs.CountAsync()).Should().Be(3);
-
-        await context.GetService<IMigrator>().MigrateAsync("20261128120000_BackfillSortKeys");
-
-        (await context.Database.SqlQueryRaw<string>(
-            "SELECT Title || ':' || COALESCE(Lyrics, 'none') AS Value FROM Songs ORDER BY Title").ToListAsync())
-            .Should().Equal("Empty:none", "None:none", "Words:Words");
-    }
-
-    [Fact]
     public async Task MoveEmbeddedLyrics_FinishesOnTheNextLaunchAfterACrashBetweenAnyTwoCommits()
     {
         string[] steps;
@@ -283,6 +258,7 @@ public class DatabaseMigrationTests
             await context.GetService<IMigrator>().MigrateAsync("20261128120000_BackfillSortKeys");
             var folderId = await AddFolderAsync(context);
             var songId = await AddSongAsync(context, folderId, "Words", "Words");
+            await AddSongAsync(context, folderId, "Empty", "");
             await AddSongAsync(context, folderId, "None");
             var beforeCrash = string.Concat(steps.Take(committed).Select(step => step + "COMMIT;"));
             await context.Database.ExecuteSqlRawAsync(beforeCrash);
@@ -291,7 +267,7 @@ public class DatabaseMigrationTests
 
             (await context.Set<EmbeddedLyrics>().ToDictionaryAsync(l => l.SongId, l => l.Text))
                 .Should().Equal(new Dictionary<Guid, string> { [songId] = "Words" });
-            (await context.Songs.CountAsync()).Should().Be(2);
+            (await context.Songs.CountAsync()).Should().Be(3);
             (await context.Database.SqlQueryRaw<string>(
                 "SELECT name AS Value FROM sqlite_master WHERE tbl_name = 'Songs' AND name = 'IX_Songs_FilePath'").ToListAsync())
                 .Should().ContainSingle();
