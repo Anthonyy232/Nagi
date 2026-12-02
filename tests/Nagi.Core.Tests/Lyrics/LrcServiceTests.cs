@@ -275,7 +275,7 @@ public class LrcServiceTests : IDisposable
     [InlineData("online")]
     public async Task GetLyricsAsync_PrefersTheLyricsFileThenTheTagsThenOnline(string source)
     {
-        var song = new Song { Title = "Song", Lyrics = source == "online" ? null : "Embedded lyrics" };
+        var song = new Song { Title = "Song", EmbeddedLyrics = source == "online" ? null : new() { Text = "Embedded lyrics" } };
         if (source == "file")
         {
             song.LrcFilePath = LrcPath;

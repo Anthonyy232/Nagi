@@ -288,7 +288,7 @@ public class LyricsPageViewModelTests
 
     private Song PlayingSongWithLyrics(string raw, bool cached)
     {
-        var song = new Song { Title = "Song", Lyrics = raw };
+        var song = new Song { Title = "Song", EmbeddedLyrics = new() { Text = raw } };
         _lyrics.GetLyricsAsync(song, Arg.Any<CancellationToken>()).Returns(LyricsParser.Parse(raw));
         _lyrics.HasCachedLyrics(song).Returns(cached);
         _library.GetSongByIdAsync(song.Id).Returns(song);

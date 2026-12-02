@@ -69,6 +69,7 @@ public partial class LibraryReader : ILibraryReader
             .Include(s => s.Album).ThenInclude(a => a!.AlbumArtists).ThenInclude(aa => aa.Artist)
             .Include(s => s.Folder)
             .Include(s => s.Genres)
+            .Include(s => s.EmbeddedLyrics)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == songId).ConfigureAwait(false);
     }

@@ -118,9 +118,6 @@ public class Song
 
     public long TotalListenTimeTicks { get; set; }
 
-    [MaxLength(50000)]
-    public string? Lyrics { get; set; }
-
     [MaxLength(1000)]
     public string? LrcFilePath { get; set; }
 
@@ -167,6 +164,7 @@ public class Song
     /// </summary>
     public string? Tags { get; set; }
 
+    public virtual EmbeddedLyrics? EmbeddedLyrics { get; set; }
     public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();
     public virtual ICollection<Genre> Genres { get; set; } = new List<Genre>();
     public virtual ICollection<PlaylistSong> PlaylistSongs { get; set; } = new List<PlaylistSong>();

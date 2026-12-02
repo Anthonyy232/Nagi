@@ -104,6 +104,11 @@ public class MusicDbContext : DbContext
 
             entity.HasMany(s => s.Genres)
                 .WithMany(g => g.Songs);
+
+            entity.HasOne(s => s.EmbeddedLyrics)
+                .WithOne()
+                .HasForeignKey<EmbeddedLyrics>(l => l.SongId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Album>(entity =>

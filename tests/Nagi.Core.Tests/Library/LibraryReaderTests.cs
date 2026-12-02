@@ -64,7 +64,7 @@ public class LibraryReaderTests : IDisposable
             var stored = await context.Songs.SingleAsync();
             foreach (var property in context.Model.FindEntityType(typeof(Song))!.GetProperties())
             {
-                var expected = property.Name is nameof(Song.Lyrics) or nameof(Song.Comment) or nameof(Song.Tags)
+                var expected = property.Name is nameof(Song.Comment) or nameof(Song.Tags)
                     ? null
                     : property.PropertyInfo!.GetValue(stored);
                 property.PropertyInfo!.GetValue(row).Should().Be(expected, $"a list row carries {property.Name}");
@@ -422,7 +422,6 @@ public class LibraryReaderTests : IDisposable
             Folder = folder,
             Duration = TimeSpan.FromSeconds(60),
             Genres = [genre],
-            Lyrics = "Heavy lyrics",
             AlbumArtUriFromTrack = "C:\\cache\\cover.jpg",
             SongArtists = artists.Select((artist, order) => new SongArtist { Artist = artist, Order = order }).ToList()
         }).ToArray();
@@ -436,7 +435,7 @@ public class LibraryReaderTests : IDisposable
         var queue = await _libraryReader.GetQueueSongsAsync(ids);
         queue.Should().HaveCount(601);
         queue.Values.Should().OnlyContain(s => s.Genres.Count == 1 && s.Genres.First().Name == "Rock");
-        queue.Values.Should().OnlyContain(s => s.Lyrics == null && s.AlbumArtUriFromTrack == null);
+        queue.Values.Should().OnlyContain(s => s.AlbumArtUriFromTrack == null);
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Id)
             .Should().Equal(artists.Select(a => a.Id));
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Name)
@@ -879,7 +878,6 @@ public class LibraryReaderTests : IDisposable
         var row = page.Items.Should().ContainSingle().Subject;
         row.Id.Should().Be(songs[2].Id);
         row.Grouping.Should().Be("Group");
-        row.Lyrics.Should().BeNull();
 
         var search = await _libraryReader.GetSongsAsync(new SongScope.Playlist(playlist.Id), "Song", SongSortOrder.PlaylistOrder, 2, 1);
         search.TotalCount.Should().Be(3);

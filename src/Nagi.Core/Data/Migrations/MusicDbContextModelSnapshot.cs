@@ -15,7 +15,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125071358_AddSongTagsAndPinnedViews";
+    public override string LastMigrationId => "20261202085409_DropSongsLyricsColumn";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -172,6 +172,21 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Artists");
             });
 
+        modelBuilder.Entity("Nagi.Core.Model.EmbeddedLyrics", b =>
+            {
+                b.Property<Guid>("SongId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(50000)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("SongId");
+
+                b.ToTable("EmbeddedLyrics");
+            });
+
         modelBuilder.Entity("Nagi.Core.Model.Folder", b =>
             {
                 b.Property<Guid>("Id")
@@ -324,10 +339,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("LrcFilePath")
                     .HasMaxLength(1000)
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Lyrics")
-                    .HasMaxLength(50000)
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("LyricsLastCheckedUtc")
@@ -750,6 +761,15 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Artist");
             });
 
+        modelBuilder.Entity("Nagi.Core.Model.EmbeddedLyrics", b =>
+            {
+                b.HasOne("Nagi.Core.Model.Song", null)
+                    .WithOne("EmbeddedLyrics")
+                    .HasForeignKey("Nagi.Core.Model.EmbeddedLyrics", "SongId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Nagi.Core.Model.Folder", b =>
             {
                 b.HasOne("Nagi.Core.Model.Folder", "ParentFolder")
@@ -883,6 +903,8 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Nagi.Core.Model.Song", b =>
             {
+                b.Navigation("EmbeddedLyrics");
+
                 b.Navigation("ListenHistory");
 
                 b.Navigation("PlaylistSongs");

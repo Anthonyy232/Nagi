@@ -351,7 +351,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _service.CurrentTrack!.Title.Should().Be("Transient Song");
         _service.PlayOrder.Should().Equal(_service.CurrentTrack.Id);
         _service.CurrentTrack!.ArtistName.Should().Be("Temp Artist");
-        _service.CurrentTrack!.Lyrics.Should().Be("Embedded lyrics");
+        _service.CurrentTrack!.EmbeddedLyrics!.Text.Should().Be("Embedded lyrics");
         _service.CurrentTrack!.LrcFilePath.Should().Be("C:\\temp\\transient.lrc");
         await _audioPlayer.Received(1).LoadAsync(Arg.Is<Song>(s => s != null && s.FilePath == filePath));
         await _audioPlayer.Received(1).PlayAsync();

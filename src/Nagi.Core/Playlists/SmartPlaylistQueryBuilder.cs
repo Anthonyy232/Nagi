@@ -80,7 +80,7 @@ internal static class SmartPlaylistQueryBuilder
             SmartPlaylistField.SampleRate => BuildNumericPredicate(s => s.SampleRate, rule),
 
             SmartPlaylistField.IsLoved => BuildBooleanPredicate(s => s.IsLoved, rule),
-            SmartPlaylistField.HasLyrics => BuildBooleanPredicate(s => !string.IsNullOrEmpty(s.LrcFilePath) || !string.IsNullOrEmpty(s.Lyrics), rule),
+            SmartPlaylistField.HasLyrics => BuildBooleanPredicate(s => !string.IsNullOrEmpty(s.LrcFilePath) || s.EmbeddedLyrics != null, rule),
 
             SmartPlaylistField.DateAdded => BuildDatePredicate(s => s.DateAddedToLibrary, rule, utcNow),
             SmartPlaylistField.LastPlayed => BuildDatePredicate(s => s.LastPlayedDate, rule, utcNow),

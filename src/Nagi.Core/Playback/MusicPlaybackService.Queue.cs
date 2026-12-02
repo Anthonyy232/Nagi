@@ -119,7 +119,7 @@ public partial class MusicPlaybackService
             Duration = metadata.Duration,
             Genres = metadata.Genres.Select(g => new Genre { Name = g }).ToList(),
             AlbumArtUriFromTrack = metadata.CoverArtUri,
-            Lyrics = metadata.Lyrics,
+            EmbeddedLyrics = metadata.Lyrics is { } lyrics ? new EmbeddedLyrics { Text = lyrics } : null,
             LrcFilePath = metadata.LrcFilePath
         };
     }

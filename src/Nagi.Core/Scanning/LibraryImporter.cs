@@ -352,6 +352,7 @@ internal sealed class SongImport(
             : await context.Songs
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
+                .Include(s => s.EmbeddedLyrics)
                 .Where(s => updatePaths.Contains(s.FilePath))
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
@@ -629,7 +630,9 @@ internal sealed class SongImport(
         song.FolderId = folderId;
         song.Composer = metadata.Composer;
         song.Bpm = metadata.Bpm;
-        song.Lyrics = metadata.Lyrics;
+        if (metadata.Lyrics is null) song.EmbeddedLyrics = null;
+        else if (song.EmbeddedLyrics is { } embedded) embedded.Text = metadata.Lyrics;
+        else song.EmbeddedLyrics = new EmbeddedLyrics { Text = metadata.Lyrics };
 
         song.Album = album;
         song.AlbumId = album.Id;
