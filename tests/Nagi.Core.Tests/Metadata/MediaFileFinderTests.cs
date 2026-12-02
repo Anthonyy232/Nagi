@@ -24,6 +24,22 @@ public class MediaFileFinderTests
     }
 
     [Fact]
+    public void FindCoverArt_ChecksOnlyCoverNamedImagesForHiddenOnesWhenAsked()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.IsHiddenOrSystemFile(@"C:\Music\Album\cover.jpg").Returns(true);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+
+        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\notes.jpg", @"C:\Music\Album\folder.jpg", @"C:\Music\Album\cover.jpg"]);
+        fileSystem.DidNotReceive().IsHiddenOrSystemFile(Arg.Any<string>());
+
+        finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
+        finder.FindCoverArt(@"C:\Music\Album\two.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
+        fileSystem.Received(2).IsHiddenOrSystemFile(Arg.Any<string>());
+        fileSystem.DidNotReceive().IsHiddenOrSystemFile(@"C:\Music\Album\notes.jpg");
+    }
+
+    [Fact]
     public void AddListings_AnswersForTheWalkedDirectoriesWithoutListingThem()
     {
         var fileSystem = Substitute.For<IFileSystemService>();

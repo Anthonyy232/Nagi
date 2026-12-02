@@ -51,7 +51,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         var directory = Path.GetDirectoryName(songFilePath);
         while (!string.IsNullOrEmpty(directory))
         {
-            var coverArt = Listing(directory)?.CoverArt;
+            var coverArt = Listing(directory)?.CoverArt.Value;
             if (coverArt is not null) return coverArt;
             if (normalizedRoot is not null &&
                 PathCanonicalizer.NormalizeDirectoryPath(directory).Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase))
@@ -145,14 +145,18 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     private DirectoryFiles Files(string[] files) => new(CoverArt(files), ArtistImage(files), LyricsByName(files));
 
-    private string? CoverArt(string[] files) =>
-        files
-            .Where(path => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)) &&
-                           !fileSystem.IsHiddenOrSystemFile(path))
+    private Lazy<string?> CoverArt(string[] files)
+    {
+        var candidates = files
+            .Where(path => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)))
             .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
             .Where(candidate => candidate.Priority < int.MaxValue)
             .OrderBy(candidate => candidate.Priority)
-            .FirstOrDefault().Path;
+            .Select(candidate => candidate.Path)
+            .ToArray();
+        // A file-system round trip each, so only once a song asks for this directory's cover.
+        return new Lazy<string?>(() => candidates.FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
+    }
 
     private static string? ArtistImage(string[] files) =>
         files.FirstOrDefault(path =>
@@ -171,8 +175,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         return lyrics;
     }
 
-    private sealed record DirectoryFiles(string? CoverArt, string? ArtistImage, Dictionary<string, string> LyricsByName)
+    private sealed record DirectoryFiles(Lazy<string?> CoverArt, string? ArtistImage, Dictionary<string, string> LyricsByName)
     {
-        public static readonly DirectoryFiles Empty = new(null, null, []);
+        public static readonly DirectoryFiles Empty = new(new Lazy<string?>(() => null), null, []);
     }
 }
