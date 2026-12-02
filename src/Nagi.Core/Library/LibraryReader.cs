@@ -123,12 +123,10 @@ public partial class LibraryReader : ILibraryReader
     public async Task<TimeSpan> GetSongsDurationAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
-        long ticks = 0;
+        var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var chunk in songIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-            ticks += await context.Songs.Where(s => chunk.Contains(s.Id))
-                .SumAsync(s => s.DurationTicks, cancellationToken).ConfigureAwait(false);
-        return TimeSpan.FromTicks(ticks);
+        return TimeSpan.FromTicks(await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id))
+            .SumAsync(s => s.DurationTicks, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<Artist?> GetArtistByNameAsync(string name)
