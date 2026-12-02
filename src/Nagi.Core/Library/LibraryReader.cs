@@ -97,7 +97,6 @@ public partial class LibraryReader : ILibraryReader
         CancellationToken cancellationToken = default)
     {
         var ids = songIds.ToArray();
-        if (ids.Length == 0) return new Dictionary<Guid, Song>();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await context.Songs.AsNoTracking().Where(s => EF.Parameter(ids).Contains(s.Id))
             .Select(s => new Song

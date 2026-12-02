@@ -966,7 +966,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private static async Task<int> UpdateSongsAsync<T>(MusicDbContext context, Dictionary<Guid, T> values,
         Action<Song, T> update, CancellationToken cancellationToken)
     {
-        if (values.Count == 0) return 0;
         var ids = values.Keys.ToArray();
         var songs = await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var song in songs) update(song, values[song.Id]);

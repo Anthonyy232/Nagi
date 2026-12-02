@@ -234,7 +234,6 @@ public sealed class LibraryArtwork
     internal async Task DeleteUnreferencedCoverArtAsync(IEnumerable<string> paths, CancellationToken token)
     {
         var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (candidates.Length == 0) return;
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var references = await context.Songs
             .Where(s => s.AlbumArtUriFromTrack != null && EF.Parameter(candidates).Contains(s.AlbumArtUriFromTrack))

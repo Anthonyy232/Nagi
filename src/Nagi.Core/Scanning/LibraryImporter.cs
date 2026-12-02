@@ -206,7 +206,6 @@ public sealed class LibraryImporter
         CancellationToken cancellationToken)
     {
         var ids = artistIds.ToArray();
-        if (ids.Length == 0) return;
         // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
         // can leave theirs stale.
         var tagSorted = context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
