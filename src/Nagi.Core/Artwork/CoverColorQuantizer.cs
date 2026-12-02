@@ -2,10 +2,7 @@ using MaterialColorUtilities.Score;
 
 namespace Nagi.Core.Artwork;
 
-/// <summary>
-///     Picks a cover's seed colour: Wu's quantizer splits the pixels into boxes of like colours, and MaterialColorUtilities'
-///     scorer picks the box colour that is both common and colourful.
-/// </summary>
+/// <summary>Wu's quantizer, giving each box's colour and population to MaterialColorUtilities' scorer.</summary>
 internal static class CoverColorQuantizer
 {
     private const int MaxColors = 128;
@@ -22,7 +19,6 @@ internal static class CoverColorQuantizer
         var totals = new Moment[Side * Side * Side];
         foreach (var pixel in pixels)
         {
-            // A transparent background doesn't show.
             if (pixel >> 24 != 0xFF) continue;
             int r = (int)(pixel >> 16 & 0xFF), g = (int)(pixel >> 8 & 0xFF), b = (int)(pixel & 0xFF);
             totals[Index((r >> 8 - Bits) + 1, (g >> 8 - Bits) + 1, (b >> 8 - Bits) + 1)] += new Moment(1, r, g, b, r * r + g * g + b * b);

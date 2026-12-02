@@ -210,8 +210,8 @@ public class MusicDbContext : DbContext
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
 
-        // LIKE folds only ASCII, so other text goes through the Unicode-aware lower() SqliteConnectionInterceptor registers.
-        // That calls into .NET for every row, so ASCII text (one byte per character) skips it.
+        // LIKE folds only ASCII. The Unicode-aware lower() SqliteConnectionInterceptor registers calls into .NET per row,
+        // so only text with more bytes than characters takes it.
         modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
             .HasTranslation(arguments =>
             {

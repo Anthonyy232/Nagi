@@ -5,9 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Nagi.Core.Data.Migrations;
 
-/// <summary>
-///     Lyrics made song rows long enough to spill onto overflow pages, which every scan of the songs table read.
-/// </summary>
 public partial class MoveEmbeddedLyrics : Migration
 {
     /// <inheritdoc />

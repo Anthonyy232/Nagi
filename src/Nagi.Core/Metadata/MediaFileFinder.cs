@@ -6,8 +6,8 @@ using Nagi.Core.Platform;
 namespace Nagi.Core.Metadata;
 
 /// <summary>
-///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. It lists each directory and
-///     stores each cover file once, so a pass over many songs is cheap; each pass makes its own, as files change between passes.
+///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. Lists each directory and
+///     stores each cover file once; one per pass, as files change between passes.
 /// </summary>
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
