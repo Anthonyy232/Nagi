@@ -16,7 +16,7 @@ public interface ILibraryReader
     /// <summary>Includes lyrics, heavy fields, and artist relationships for playback and lyrics display.</summary>
     Task<Song?> GetSongByIdAsync(Guid songId);
     Task<Song?> GetSongByFilePathAsync(string filePath);
-    Task<IReadOnlyDictionary<Guid, Song>> GetSongsByIdsAsync(IEnumerable<Guid> songIds);
+    Task<IReadOnlySet<Guid>> GetExistingSongIdsAsync(IEnumerable<Guid> songIds);
 
     Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds, CancellationToken cancellationToken = default);
     Task<TimeSpan> GetSongsDurationAsync(IEnumerable<Guid> songIds, CancellationToken cancellationToken = default);

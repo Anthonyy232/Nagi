@@ -377,7 +377,7 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSongsByIdsAsync_WithLargeBatch_ReturnsAllSongsInChunks()
+    public async Task GetExistingSongIdsAsync_ReturnsOnlyIdsInTheLibrary()
     {
         var folder = new Folder { Name = "Large", Path = "C:\\Large" };
         var artist = new Artist { Name = "Batch Artist" };
@@ -404,9 +404,9 @@ public class LibraryReaderTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        var result = await _libraryReader.GetSongsByIdsAsync(songIds);
+        var result = await _libraryReader.GetExistingSongIdsAsync([.. songIds, Guid.NewGuid()]);
 
-        result.Keys.Should().BeEquivalentTo(songIds);
+        result.Should().BeEquivalentTo(songIds);
     }
 
     [Fact]

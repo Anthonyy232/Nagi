@@ -65,11 +65,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         {
             _library.Reader.GetSongByIdAsync(song.Id).Returns(song);
         }
-        _library.Reader.GetSongsByIdsAsync(Arg.Any<IEnumerable<Guid>>()).Returns(call =>
-        {
-            var ids = call.Arg<IEnumerable<Guid>>().ToHashSet();
-            return (IReadOnlyDictionary<Guid, Song>)_testSongs.Where(s => ids.Contains(s.Id)).ToDictionary(s => s.Id);
-        });
+        _library.Reader.GetExistingSongIdsAsync(Arg.Any<IEnumerable<Guid>>()).Returns(call =>
+            (IReadOnlySet<Guid>)call.Arg<IEnumerable<Guid>>().Intersect(Ids(_testSongs)).ToHashSet());
         _library.Reader.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var ids = call.Arg<IEnumerable<Guid>>().ToHashSet();
@@ -636,7 +633,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState { PlaybackQueueTrackIds = Ids(_testSongs).ToList() });
-        _library.Reader.GetSongsByIdsAsync(Arg.Any<IEnumerable<Guid>>()).ThrowsAsync(new IOException("Database locked"));
+        _library.Reader.GetExistingSongIdsAsync(Arg.Any<IEnumerable<Guid>>()).ThrowsAsync(new IOException("Database locked"));
 
         await _service.InitializeAsync();
 
@@ -1361,8 +1358,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         const string path = "C:\\temp\\queue.mp3";
         _metadataService.ExtractMetadataAsync(path).Returns(Extracted(new SongFileMetadata { Title = "Before edit" }));
-        _library.Reader.GetSongsByIdsAsync(Arg.Any<IEnumerable<Guid>>())
-            .Returns(new Dictionary<Guid, Song>());
+        _library.Reader.GetExistingSongIdsAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(new HashSet<Guid>());
         await _service.InitializeAsync();
         await _service.AddTransientFilesToQueueAsync([path]);
         var previousId = _service.CurrentTrack!.Id;

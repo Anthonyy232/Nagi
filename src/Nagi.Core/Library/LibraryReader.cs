@@ -85,28 +85,13 @@ public partial class LibraryReader : ILibraryReader
             .FirstOrDefaultAsync(s => s.FilePath == filePath).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, Song>> GetSongsByIdsAsync(IEnumerable<Guid> songIds)
+    public async Task<IReadOnlySet<Guid>> GetExistingSongIdsAsync(IEnumerable<Guid> songIds)
     {
-        var result = new Dictionary<Guid, Song>();
+        var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        foreach (var chunk in songIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-
-            var query = context.Songs.AsNoTracking()
-                .Where(s => chunk.Contains(s.Id))
-                .Include(s => s.Album);
-
-            var batch = await SongQuery.ExcludeHeavyFields(context, query)
-                .AsSplitQuery()
-                .ToListAsync().ConfigureAwait(false);
-
-            foreach (var song in batch)
-            {
-                result[song.Id] = song;
-            }
-        }
-
-        return result;
+        // One JSON parameter: for a large queue, chunked IN lists cost several times more.
+        return await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).Select(s => s.Id)
+            .ToHashSetAsync().ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds,
