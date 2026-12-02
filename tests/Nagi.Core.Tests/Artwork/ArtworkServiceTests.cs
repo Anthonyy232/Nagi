@@ -34,7 +34,7 @@ public class ArtworkServiceTests : LibraryTestBase
         _fileSystem.ReadAllBytesAsync(Arg.Any<string>()).Returns(Task.FromResult(Array.Empty<byte>()));
 
         _fileSystem.DirectoryExists(ArtistImageCachePath).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(_ => _filesOnDisk.Select(path => (path, Timestamp)).ToArray());
 
         _imageProcessor.ProcessImageBytesAsync(ImageBytes).Returns(Task.FromResult(ProcessedBytes));

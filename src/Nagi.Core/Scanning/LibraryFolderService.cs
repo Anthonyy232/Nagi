@@ -466,8 +466,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         if (missingCovers.Count > 0)
             _logger.LogInformation("Re-reading songs for {Count} missing cached covers.", missingCovers.Count);
 
-        var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories).ToList();
-        mediaFiles.AddListings(folderPath, filesOnDisk.Select(x => x.Path));
+        var unlistedDirectories = new List<string>();
+        var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories,
+            unlistedDirectories).ToList();
+        mediaFiles.AddListings(folderPath, filesOnDisk.Select(x => x.Path), unlistedDirectories);
         var diskFileMap = filesOnDisk
             .Where(x => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(x.Path)))
             .ToDictionary(x => x.Path, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
@@ -514,7 +516,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        var removed = dbFileMap.Keys.Where(path => !diskFileMap.ContainsKey(path)).ToList();
+        // A listing that failed, as a share hiccups, doesn't mean the songs under it are gone.
+        var removed = dbFileMap.Keys
+            .Where(path => !diskFileMap.ContainsKey(path) &&
+                           !unlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))
+            .ToList();
         return new FolderChanges(added, updated, keepMediaAssets, removed, untouched, dbFiles.Count);
     }
 

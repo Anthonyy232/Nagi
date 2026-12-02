@@ -28,7 +28,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         const string songPath = @"C:\Music\song.mp3";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (songPath, DateTime.UtcNow) });
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var metadata = new TaskCompletionSource<SongFileMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -70,9 +70,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var firstPath = firstFolder.Path + @"\first.mp3";
         var secondPath = secondFolder.Path + @"\second.mp3";
         _fileSystem.DirectoryExists(Arg.Any<string>()).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(firstFolder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(firstFolder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (firstPath, DateTime.UtcNow) });
-        _fileSystem.EnumerateFilesWithLastWriteTime(secondFolder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(secondFolder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (secondPath, DateTime.UtcNow) });
 
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -184,7 +184,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         _fileSystem.DirectoryExists(root.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(root.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(root.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (filePath, DateTime.UtcNow) });
         _metadataService.ExtractMetadataAsync(filePath, root.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
         {
@@ -344,7 +344,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories).Returns(new[]
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(new[]
         {
             ("C:\\Music\\Scan\\unchanged.mp3", new DateTime(2023, 1, 1)),
             ("C:\\Music\\Scan\\updated.mp3",   new DateTime(2023, 2, 2)),
@@ -369,6 +369,35 @@ public class LibraryFolderServiceTests : LibraryTestBase
         songs.Should().Contain(s => s.FilePath == "C:\\Music\\Scan\\updated.mp3" && s.Title == "Updated Song");
         songs.Should().Contain(s => s.FilePath == "C:\\Music\\Scan\\new.mp3" && s.Title == "New Song");
         songs.Should().NotContain(s => s.FilePath == "C:\\Music\\Scan\\deleted.mp3");
+    }
+
+    [Fact]
+    public async Task RescanFolderForMusicAsync_KeepsTheSongsUnderADirectoryThatCouldNotBeListed()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
+        var paths = new[] { @"C:\Music\Scan\kept.mp3", @"C:\Music\Scan\deleted.mp3", @"C:\Music\Scan\Disc\song.mp3",
+            @"C:\Music\Scan\Disc\Bonus\song.mp3" };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Folders.Add(folder);
+            context.Songs.AddRange(paths.Select(path =>
+                new Song { FilePath = path, FileModifiedDate = new DateTime(2023, 1, 1), FolderId = folder.Id }));
+            await context.SaveChangesAsync();
+        }
+
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
+            .Returns(call =>
+            {
+                call.Arg<ICollection<string>>().Add(@"C:\Music\Scan\Disc");
+                return new[] { (@"C:\Music\Scan\kept.mp3", new DateTime(2023, 1, 1)) };
+            });
+
+        (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
+
+        await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
+        (await assertContext.Songs.Select(s => s.FilePath).ToListAsync())
+            .Should().BeEquivalentTo(paths.Where(path => path != @"C:\Music\Scan\deleted.mp3"));
     }
 
     [Fact]
@@ -426,7 +455,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>())
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>(), Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\Scan\\file1.mp3", DateTime.UtcNow) });
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -459,7 +488,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var lyricsPath = "C:\\Music\\Scan\\song.txt";
         var coverPath = "C:\\Music\\Scan\\cover.jpg";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (song.FilePath, lastWriteTime), (lyricsPath, lastWriteTime), (coverPath, lastWriteTime) });
         _fileSystem.ReadAllBytesAsync(coverPath).Returns(new byte[] { 1, 2, 3 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
@@ -500,7 +529,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (songPath, lastWriteTime) });
         const string embeddedLyricsPath = @"C:\cache\lrc\embedded.lrc";
         _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
@@ -549,7 +578,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         const string sidecarPath = @"C:\Music\Scan\song.ttml";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (songPath, lastWriteTime), (sidecarPath, lastWriteTime) });
         var lrcCacheReads = 0;
         _pathConfig.LrcCachePath.Returns(_ =>
@@ -608,7 +637,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         var lastWriteTime = DateTime.UtcNow;
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (songPath, lastWriteTime) });
         _fileSystem.FileExists(lrcPath).Returns(true);
         _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
@@ -783,7 +812,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(Array.Empty<(string, DateTime)>());
 
         var changed = removeFolder
@@ -824,7 +853,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.FileExists(albumCover).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories).Returns(new[]
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(new[]
         {
             (@"C:\Music\with-art.mp3", timestamp), (@"C:\Music\without-art.mp3", timestamp), (@"C:\Music\unknown.mp3", timestamp)
         });
@@ -882,7 +911,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(retagged.Concat(bonus).Concat(online).Append(uncovered)
                 .Select(s => (s.FilePath, changed.Contains(s) ? timestamp.AddDays(1) : timestamp)).ToArray());
         foreach (var song in changed)
@@ -963,7 +992,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories).Returns(new[]
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(new[]
         {
             (@"C:\Music\Embedded.mp3", timestamp), (@"C:\Music\Online.mp3", timestamp), (@"C:\Music\Split.mp3", timestamp)
         });
@@ -1019,7 +1048,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories).Returns(new[]
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(new[]
         {
             (@"C:\Music\first.mp3", timestamp.AddDays(1)), (@"C:\Music\second.mp3", timestamp.AddDays(1)),
             (@"C:\Music\unchanged.mp3", timestamp)
@@ -1078,7 +1107,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\Scan\\song.mp3", DateTime.UtcNow) });
 
         var collaboratorName = "Collaborator";
@@ -1164,7 +1193,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.FileExists("cached-cover.jpg").Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (filePath, modified), ("cached-lyrics.lrc", modified) });
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, false, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata
@@ -1218,7 +1247,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(songs.Select(song => (song.FilePath, modified.AddHours(1))).ToArray());
         foreach (var song in songs)
             _metadataService.ExtractMetadataAsync(song.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
@@ -1262,7 +1291,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (filePath, modified.AddHours(1)) });
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata
@@ -1311,7 +1340,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
                 "CREATE TRIGGER FailSongs BEFORE INSERT ON Songs BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (filePath, DateTime.UtcNow) });
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata { FilePath = filePath, Title = "Song", Artists = ["Artist"] });
@@ -1334,7 +1363,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\TrimTest\\song1.mp3", DateTime.UtcNow), ("C:\\Music\\TrimTest\\song2.mp3", DateTime.UtcNow) });
 
         _metadataService.ExtractMetadataAsync("C:\\Music\\TrimTest\\song1.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())

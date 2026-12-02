@@ -30,7 +30,7 @@ public class MediaFileFinderTests
         fileSystem.IsHiddenOrSystemFile(@"C:\Music\Album\cover.jpg").Returns(true);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
-        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\notes.jpg", @"C:\Music\Album\folder.jpg", @"C:\Music\Album\cover.jpg"]);
+        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\notes.jpg", @"C:\Music\Album\folder.jpg", @"C:\Music\Album\cover.jpg"], []);
         fileSystem.DidNotReceive().IsHiddenOrSystemFile(Arg.Any<string>());
 
         finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
@@ -46,13 +46,25 @@ public class MediaFileFinderTests
         fileSystem.GetFiles(@"C:\", "*.*").Returns([@"C:\artist.jpg"]);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
-        finder.AddListings(@"C:\Music\", [@"C:\Music\cover.jpg", @"C:\Music\Artist\Album\song.mp3", @"C:\Music\Artist\Album\song.lrc"]);
+        finder.AddListings(@"C:\Music\", [@"C:\Music\cover.jpg", @"C:\Music\Artist\Album\song.mp3", @"C:\Music\Artist\Album\song.lrc"], []);
 
         finder.FindCoverArt(@"C:\Music\Artist\Album\song.mp3", @"C:\Music\").Should().Be(@"C:\Music\cover.jpg");
         finder.FindSidecarLyrics(@"C:\Music\Artist\Album\song.mp3").Should().Be(@"C:\Music\Artist\Album\song.lrc");
         finder.FindArtistImage(@"C:\Music\Artist").Should().BeNull();
         finder.FindArtistImage(@"C:\").Should().Be(@"C:\artist.jpg");
         fileSystem.Received(1).GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public void AddListings_ListsADirectoryTheWalkListedOnlyInPart()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.GetFiles(@"C:\Music\Album", "*.*").Returns([@"C:\Music\Album\song.mp3", @"C:\Music\Album\song.lrc"]);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+
+        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\song.mp3"], [@"C:\Music\Album"]);
+
+        finder.FindSidecarLyrics(@"C:\Music\Album\song.mp3").Should().Be(@"C:\Music\Album\song.lrc");
     }
 
     [Theory]

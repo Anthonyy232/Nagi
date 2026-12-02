@@ -61,13 +61,15 @@ public sealed class SafeFileEnumeratorTests : IDisposable
     }
 
     [Fact]
-    public void EnumerateFilesWithLastWriteTime_MissingRootReturnsEmptySequence()
+    public void EnumerateFilesWithLastWriteTime_MissingRootReturnsEmptySequenceAndReportsItUnlisted()
     {
         var missing = Path.Combine(_root, "missing");
+        var unlisted = new List<string>();
 
         SafeFileEnumerator
-            .EnumerateFilesWithLastWriteTime(missing, "*", SearchOption.AllDirectories)
+            .EnumerateFilesWithLastWriteTime(missing, "*", SearchOption.AllDirectories, unlisted)
             .Should().BeEmpty();
+        unlisted.Should().Equal(missing);
     }
 
     [Theory]

@@ -19,9 +19,9 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     /// <summary>
     ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories, so they aren't
-    ///     listed again.
+    ///     listed again. The <paramref name="unlistedDirectories" /> the walk couldn't list in full are listed when asked.
     /// </summary>
-    public void AddListings(string rootPath, IEnumerable<string> files)
+    public void AddListings(string rootPath, IEnumerable<string> files, IEnumerable<string> unlistedDirectories)
     {
         var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
         foreach (var directory in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
@@ -30,6 +30,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
             AddEmptyParents(directory.Key!);
         }
+
+        foreach (var directory in unlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
 
         // The walk went through every directory between a file and the root, so one not seen has no files.
         void AddEmptyParents(string directory)

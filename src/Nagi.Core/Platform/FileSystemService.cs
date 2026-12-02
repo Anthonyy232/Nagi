@@ -38,9 +38,9 @@ public class FileSystemService : IFileSystemService
     }
 
     public IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(
-        string path, string searchPattern, SearchOption searchOption)
+        string path, string searchPattern, SearchOption searchOption, ICollection<string> unlistedDirectories)
     {
-        return SafeFileEnumerator.EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption);
+        return SafeFileEnumerator.EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption, unlistedDirectories);
     }
 
     public string[] GetFiles(string path, string searchPattern)
