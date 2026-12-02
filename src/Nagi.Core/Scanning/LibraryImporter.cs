@@ -332,6 +332,12 @@ internal sealed class SongImport(
     TimeProvider timeProvider) : IAsyncDisposable
 {
     /// <summary>
+    ///     Songs per batch: each batch has a fixed cost to save and commit, and past about this many its commands land
+    ///     on the large object heap.
+    /// </summary>
+    public const int BatchSize = 200;
+
+    /// <summary>
     ///     The covers songs used before they were read again, which may be unused once the import is done.
     /// </summary>
     public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);

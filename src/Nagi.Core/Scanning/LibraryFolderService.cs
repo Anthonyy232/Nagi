@@ -532,8 +532,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private async Task<FileImport> ImportFilesAsync(Guid folderId, string baseFolderPath, List<string> filesToProcess,
         FolderChanges changes, MediaFileFinder mediaFiles, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
-        const int channelCapacity = 100; // ~2 batches of buffer for backpressure
-        var channel = Channel.CreateBounded<SongFileMetadata>(new BoundedChannelOptions(channelCapacity)
+        var channel = Channel.CreateBounded<SongFileMetadata>(new BoundedChannelOptions(2 * SongImport.BatchSize)
         {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
@@ -628,7 +627,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         {
             try
             {
-                await foreach (var batch in channel.Reader.ReadAllAsync(pipelineToken).Chunk(50).ConfigureAwait(false))
+                await foreach (var batch in channel.Reader.ReadAllAsync(pipelineToken).Chunk(SongImport.BatchSize).ConfigureAwait(false))
                 {
                     foreach (var metadata in batch)
                     {
