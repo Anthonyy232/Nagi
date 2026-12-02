@@ -19,8 +19,10 @@ public class ArtworkServiceTests : LibraryTestBase
     private const string ArtistImagePath = "C:\\Music\\Artist\\artist.jpg";
     private const string AlbumArtistImagePath = "C:\\Music\\Artist\\Album\\artist.jpg";
 
+    private static readonly DateTime Timestamp = new(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly byte[] ImageBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 };
     private static readonly byte[] ProcessedBytes = new byte[] { 0x10, 0x20, 0x30 };
+    private readonly List<string> _filesOnDisk = [];
 
     public ArtworkServiceTests()
     {
@@ -32,6 +34,8 @@ public class ArtworkServiceTests : LibraryTestBase
         _fileSystem.ReadAllBytesAsync(Arg.Any<string>()).Returns(Task.FromResult(Array.Empty<byte>()));
 
         _fileSystem.DirectoryExists(ArtistImageCachePath).Returns(true);
+        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories)
+            .Returns(_ => _filesOnDisk.Select(path => (path, Timestamp)).ToArray());
 
         _imageProcessor.ProcessImageBytesAsync(ImageBytes).Returns(Task.FromResult(ProcessedBytes));
 
@@ -74,8 +78,6 @@ public class ArtworkServiceTests : LibraryTestBase
     private async Task<(Folder folder, Artist artist, Song song)> SeedUpToDateSongAsync(
         string? localImageCachePath = null)
     {
-        var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-
         var folder = new Folder { Id = Guid.NewGuid(), Name = "Artist", Path = FolderPath };
         var artist = new Artist { Name = "Test Artist", LocalImageCachePath = localImageCachePath, MetadataLastCheckedUtc = null };
         var song = new Song
@@ -84,7 +86,7 @@ public class ArtworkServiceTests : LibraryTestBase
             FilePath = SongPath,
             DirectoryPath = AlbumDir,
             FolderId = folder.Id,
-            FileModifiedDate = timestamp
+            FileModifiedDate = Timestamp
         };
         song.SongArtists.Add(new SongArtist { Artist = artist, Order = 0 });
         song.SyncDenormalizedFields();
@@ -96,7 +98,7 @@ public class ArtworkServiceTests : LibraryTestBase
         await ctx.SaveChangesAsync();
 
         _fileSystem.DirectoryExists(FolderPath).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories).Returns(new[] { (SongPath, timestamp) });
+        PutOnDisk(SongPath);
 
         return (folder, artist, song);
     }
@@ -110,10 +112,16 @@ public class ArtworkServiceTests : LibraryTestBase
             .FirstOrDefaultAsync();
     }
 
+    private void PutOnDisk(params string[] paths)
+    {
+        _filesOnDisk.AddRange(paths);
+        foreach (var directory in _filesOnDisk.GroupBy(Path.GetDirectoryName))
+            _fileSystem.GetFiles(directory.Key!, "*.*").Returns(directory.ToArray());
+    }
+
     private void SetupArtistImageAt(string imagePath)
     {
-        var dir = Path.GetDirectoryName(imagePath)!;
-        _fileSystem.GetFiles(dir, "*.*").Returns(new[] { imagePath });
+        PutOnDisk(imagePath);
         _fileSystem.ReadAllBytesAsync(imagePath).Returns(Task.FromResult(ImageBytes));
     }
 
@@ -234,10 +242,8 @@ public class ArtworkServiceTests : LibraryTestBase
         var parentBytes = new byte[] { 0x01, 0x02 };
         var albumBytes = new byte[] { 0x03, 0x04 };
 
-        _fileSystem.GetFiles(FolderPath, "*.*").Returns(new[] { parentImagePath });
+        PutOnDisk(parentImagePath, albumImagePath);
         _fileSystem.ReadAllBytesAsync(parentImagePath).Returns(Task.FromResult(parentBytes));
-
-        _fileSystem.GetFiles(AlbumDir, "*.*").Returns(new[] { albumImagePath });
         _fileSystem.ReadAllBytesAsync(albumImagePath).Returns(Task.FromResult(albumBytes));
 
         _imageProcessor.ProcessImageBytesAsync(parentBytes).Returns(Task.FromResult(ProcessedBytes));
@@ -252,7 +258,7 @@ public class ArtworkServiceTests : LibraryTestBase
     public async Task RescanFolder_ArtistFolderImageCannotBeRead_UsesTheAlbumFolderImage()
     {
         var (folder, artist, _) = await SeedUpToDateSongAsync();
-        _fileSystem.GetFiles(FolderPath, "*.*").Returns(new[] { ArtistImagePath });
+        PutOnDisk(ArtistImagePath);
         _fileSystem.ReadAllBytesAsync(ArtistImagePath).ThrowsAsync(new IOException("File is locked"));
         SetupArtistImageAt(AlbumArtistImagePath);
 
@@ -265,7 +271,6 @@ public class ArtworkServiceTests : LibraryTestBase
     [Fact]
     public async Task RescanFolder_ImageProcessingThrows_SkipsThatArtistAndContinues()
     {
-        var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
         var folder = new Folder { Id = Guid.NewGuid(), Name = "Artist", Path = FolderPath };
         var artist1 = new Artist { Name = "Artist One" };
         var artist2 = new Artist { Name = "Artist Two" };
@@ -274,11 +279,11 @@ public class ArtworkServiceTests : LibraryTestBase
         const string song2Path = "C:\\Music\\Artist\\Album2\\song2.mp3";
         const string album2ImagePath = "C:\\Music\\Artist\\Album2\\artist.jpg";
 
-        var song1 = new Song { Title = "S1", FilePath = SongPath, DirectoryPath = AlbumDir, FolderId = folder.Id, FileModifiedDate = timestamp };
+        var song1 = new Song { Title = "S1", FilePath = SongPath, DirectoryPath = AlbumDir, FolderId = folder.Id, FileModifiedDate = Timestamp };
         song1.SongArtists.Add(new SongArtist { Artist = artist1, Order = 0 });
         song1.SyncDenormalizedFields();
 
-        var song2 = new Song { Title = "S2", FilePath = song2Path, DirectoryPath = album2Dir, FolderId = folder.Id, FileModifiedDate = timestamp };
+        var song2 = new Song { Title = "S2", FilePath = song2Path, DirectoryPath = album2Dir, FolderId = folder.Id, FileModifiedDate = Timestamp };
         song2.SongArtists.Add(new SongArtist { Artist = artist2, Order = 0 });
         song2.SyncDenormalizedFields();
 
@@ -291,13 +296,10 @@ public class ArtworkServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(FolderPath).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories).Returns(new[] { (SongPath, timestamp), (song2Path, timestamp) });
+        PutOnDisk(SongPath, song2Path, AlbumArtistImagePath, album2ImagePath);
 
         var artist1Bytes = new byte[] { 0x01, 0x02 };
         var artist2Bytes = new byte[] { 0x03, 0x04 };
-
-        _fileSystem.GetFiles(AlbumDir, "*.*").Returns(new[] { AlbumArtistImagePath });
-        _fileSystem.GetFiles(album2Dir, "*.*").Returns(new[] { album2ImagePath });
         _fileSystem.ReadAllBytesAsync(AlbumArtistImagePath).Returns(Task.FromResult(artist1Bytes));
         _fileSystem.ReadAllBytesAsync(album2ImagePath).Returns(Task.FromResult(artist2Bytes));
 
@@ -319,7 +321,7 @@ public class ArtworkServiceTests : LibraryTestBase
     {
         var (folder, artist, _) = await SeedUpToDateSongAsync();
 
-        _fileSystem.GetFiles(FolderPath, "*.*").Returns(new[] { ArtistImagePath });
+        PutOnDisk(ArtistImagePath);
         _fileSystem.ReadAllBytesAsync(ArtistImagePath).Returns(Task.FromResult(Array.Empty<byte>()));
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
@@ -383,7 +385,7 @@ public class ArtworkServiceTests : LibraryTestBase
         var artistJpgPath = Path.Combine(FolderPath, "artist.jpg");
         var artistBytes = new byte[] { 0x01, 0x02 };
 
-        _fileSystem.GetFiles(FolderPath, "*.*").Returns(new[] { otherJpgPath, artistJpgPath });
+        PutOnDisk(otherJpgPath, artistJpgPath);
 
         _fileSystem.ReadAllBytesAsync(artistJpgPath).Returns(Task.FromResult(artistBytes));
         _imageProcessor.ProcessImageBytesAsync(artistBytes).Returns(Task.FromResult(ProcessedBytes));
@@ -413,10 +415,11 @@ public class ArtworkServiceTests : LibraryTestBase
             ctx.Songs.Add(streamed);
             await ctx.SaveChangesAsync();
         }
+        SetupArtistImageAt(AlbumArtistImagePath);
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
-        _fileSystem.Received().GetFiles(AlbumDir, "*.*");
+        (await GetArtistLocalImagePathAsync(artist.Id)).Should().Be(Path.Combine(ArtistImageCachePath, $"{artist.Id}.local.jpg"));
         _fileSystem.DidNotReceive().GetFiles(Arg.Is<string>(dir => dir.StartsWith("nagi-server:")), Arg.Any<string>());
     }
 }

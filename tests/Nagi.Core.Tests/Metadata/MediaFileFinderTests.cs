@@ -23,6 +23,22 @@ public class MediaFileFinderTests
         finder.FindCoverArt(@"C:\Music\Other\song.mp3", @"C:\Music\").Should().BeNull();
     }
 
+    [Fact]
+    public void AddListings_AnswersForTheWalkedDirectoriesWithoutListingThem()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.GetFiles(@"C:\", "*.*").Returns([@"C:\artist.jpg"]);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+
+        finder.AddListings(@"C:\Music\", [@"C:\Music\cover.jpg", @"C:\Music\Artist\Album\song.mp3", @"C:\Music\Artist\Album\song.lrc"]);
+
+        finder.FindCoverArt(@"C:\Music\Artist\Album\song.mp3", @"C:\Music\").Should().Be(@"C:\Music\cover.jpg");
+        finder.FindSidecarLyrics(@"C:\Music\Artist\Album\song.mp3").Should().Be(@"C:\Music\Artist\Album\song.lrc");
+        finder.FindArtistImage(@"C:\Music\Artist").Should().BeNull();
+        finder.FindArtistImage(@"C:\").Should().Be(@"C:\artist.jpg");
+        fileSystem.Received(1).GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
     [Theory]
     [InlineData(typeof(DirectoryNotFoundException))]
     [InlineData(typeof(UnauthorizedAccessException))]

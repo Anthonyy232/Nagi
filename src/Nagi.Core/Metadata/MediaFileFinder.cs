@@ -18,6 +18,30 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     private readonly ConcurrentDictionary<string, byte> _failedCoverArtReads = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories, so they aren't
+    ///     listed again.
+    /// </summary>
+    public void AddListings(string rootPath, IEnumerable<string> files)
+    {
+        var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
+        foreach (var directory in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+        {
+            var listing = Files(directory.ToArray());
+            _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
+            AddEmptyParents(directory.Key!);
+        }
+
+        // The walk went through every directory between a file and the root, so one not seen has no files.
+        void AddEmptyParents(string directory)
+        {
+            while (!PathCanonicalizer.NormalizeDirectoryPath(directory).Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase) &&
+                   Path.GetDirectoryName(directory) is { Length: > 0 } parent &&
+                   _directories.TryAdd(parent, new Lazy<DirectoryFiles?>(() => DirectoryFiles.Empty)))
+                directory = parent;
+        }
+    }
+
+    /// <summary>
     ///     The cover art (cover.jpg, folder.png and the like) nearest the song: in its directory, else in the
     ///     directories above it up to and including <paramref name="rootPath" />.
     /// </summary>
@@ -116,8 +140,10 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             return null;
         }
 
-        return new DirectoryFiles(CoverArt(files), ArtistImage(files), LyricsByName(files));
+        return Files(files);
     }
+
+    private DirectoryFiles Files(string[] files) => new(CoverArt(files), ArtistImage(files), LyricsByName(files));
 
     private string? CoverArt(string[] files) =>
         files
@@ -145,5 +171,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         return lyrics;
     }
 
-    private sealed record DirectoryFiles(string? CoverArt, string? ArtistImage, Dictionary<string, string> LyricsByName);
+    private sealed record DirectoryFiles(string? CoverArt, string? ArtistImage, Dictionary<string, string> LyricsByName)
+    {
+        public static readonly DirectoryFiles Empty = new(null, null, []);
+    }
 }

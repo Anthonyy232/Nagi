@@ -456,13 +456,11 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
-        _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
-            .Returns(new[] { (song.FilePath, lastWriteTime) });
-
         var lyricsPath = "C:\\Music\\Scan\\song.txt";
         var coverPath = "C:\\Music\\Scan\\cover.jpg";
-        _fileSystem.GetFiles("C:\\Music\\Scan", "*.*").Returns(new[] { lyricsPath, coverPath });
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
+            .Returns(new[] { (song.FilePath, lastWriteTime), (lyricsPath, lastWriteTime), (coverPath, lastWriteTime) });
         _fileSystem.ReadAllBytesAsync(coverPath).Returns(new byte[] { 1, 2, 3 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
             .Returns(("C:\\cache\\albumart\\cover.jpg", "light", "dark"));
@@ -476,6 +474,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         updatedSong.Should().NotBeNull();
         updatedSong!.LrcFilePath.Should().Be(lyricsPath);
         updatedSong.AlbumArtUriFromTrack.Should().Be("C:\\cache\\albumart\\cover.jpg");
+        _fileSystem.DidNotReceive().GetFiles(Arg.Any<string>(), Arg.Any<string>());
         await _metadataService.DidNotReceive().ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>());
     }
 
@@ -528,7 +527,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
         bool isOverride, bool editSavedDuringScan)
     {
         const string cacheRoot = @"C:\cache\lrc";
-        _pathConfig.LrcCachePath.Returns(cacheRoot);
         var lastWriteTime = DateTime.UtcNow;
         var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
         const string songPath = @"C:\Music\Scan\song.mp3";
@@ -549,25 +547,29 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
+        const string sidecarPath = @"C:\Music\Scan\song.ttml";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
-            .Returns(new[] { (songPath, lastWriteTime) });
-        const string sidecarPath = @"C:\Music\Scan\song.ttml";
-        _fileSystem.GetFiles(folder.Path, "*.*").Returns(_ =>
+            .Returns(new[] { (songPath, lastWriteTime), (sidecarPath, lastWriteTime) });
+        var lrcCacheReads = 0;
+        _pathConfig.LrcCachePath.Returns(_ =>
         {
-            if (editSavedDuringScan)
+            // The second read is the lyrics step picking songs, after it loaded them.
+            if (++lrcCacheReads == 2 && editSavedDuringScan)
             {
                 using var context = _dbHelper.ContextFactory.CreateDbContext();
                 context.Songs.Find(song.Id)!.LrcFilePath = overridePath;
                 context.SaveChanges();
             }
 
-            return [sidecarPath];
+            return cacheRoot;
         });
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
+        // Another read would move the edit off the step it races with.
+        if (editSavedDuringScan) lrcCacheReads.Should().Be(2);
         var keepsEdit = isOverride || editSavedDuringScan;
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Songs.FindAsync(song.Id))!.LrcFilePath.Should().Be(keepsEdit ? overridePath : sidecarPath);

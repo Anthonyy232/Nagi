@@ -311,7 +311,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
 
         progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_PreparingScanCaches, IsIndeterminate = true });
-        var changes = await AnalyzeFolderChangesAsync(folderId, folder.Path, kind == ScanKind.Forced, token).ConfigureAwait(false);
+        var mediaFiles = new MediaFileFinder(_fileSystem, _logger);
+        var changes = await AnalyzeFolderChangesAsync(folderId, folder.Path, kind == ScanKind.Forced, mediaFiles, token)
+            .ConfigureAwait(false);
         if (changes.Added.Count > 0 || changes.Updated.Count > 0 || changes.Removed.Count > 0)
             _logger.LogInformation("Changes detected: +{New} ~{Updated} -{Removed}",
                 changes.Added.Count, changes.Updated.Count, changes.Removed.Count);
@@ -326,7 +328,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var clearedArtistImages = await _libraryArtwork.ClearMissingArtistImagesAsync(folderId, token).ConfigureAwait(false);
 
         var filesToRead = changes.Added.Concat(changes.Updated).ToList();
-        var mediaFiles = new MediaFileFinder(_fileSystem, _logger);
         var import = filesToRead.Count > 0
             ? await ImportFilesAsync(folderId, folder.Path, filesToRead, changes, mediaFiles, progress, token).ConfigureAwait(false)
             : new FileImport(0, [], [], []);
@@ -448,7 +449,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         List<string> Removed, int Untouched, int ExistingCount);
 
     private async Task<FolderChanges> AnalyzeFolderChangesAsync(Guid folderId, string folderPath, bool readAllFiles,
-        CancellationToken cancellationToken)
+        MediaFileFinder mediaFiles, CancellationToken cancellationToken)
     {
         await using var analysisContext = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
@@ -466,6 +467,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             _logger.LogInformation("Re-reading songs for {Count} missing cached covers.", missingCovers.Count);
 
         var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories).ToList();
+        mediaFiles.AddListings(folderPath, filesOnDisk.Select(x => x.Path));
         var diskFileMap = filesOnDisk
             .Where(x => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(x.Path)))
             .ToDictionary(x => x.Path, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
