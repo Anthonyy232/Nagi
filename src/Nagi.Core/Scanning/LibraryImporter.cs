@@ -395,9 +395,7 @@ internal sealed class SongImport(
                 ReplacedLyrics.Add(previousLyrics);
         }
 
-        // With AutoDetectChangesEnabled=false, collection operations (Clear/Add on navigation properties)
-        // may not be reflected in entity states until DetectChanges is called explicitly. Added entities are saved as
-        // they are, so only loaded ones need it.
+        // Automatic change detection is off, so edited navigation collections need it; added entities are saved as they are.
         foreach (var entry in context.ChangeTracker.Entries().Where(entry => entry.State != EntityState.Added).ToList())
             entry.DetectChanges();
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))

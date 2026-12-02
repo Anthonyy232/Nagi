@@ -89,7 +89,6 @@ public partial class LibraryReader : ILibraryReader
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        // One JSON parameter: for a large queue, chunked IN lists cost several times more.
         return await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).Select(s => s.Id)
             .ToHashSetAsync().ConfigureAwait(false);
     }
