@@ -152,7 +152,7 @@ public class PagedListViewModelTests
             {
                 PageNumber = page,
                 PageSize = size,
-                TotalCount = 1500,
+                TotalCount = 3 * Paging.MaxPageSize,
                 Items = Enumerable.Range((page - 1) * size, size).ToArray()
             });
         }, dispatcher);
@@ -165,7 +165,7 @@ public class PagedListViewModelTests
         await applyBatch();
         batchApplied.SetResult();
 
-        viewModel.Items.Should().Equal(Enumerable.Range(0, 500));
+        viewModel.Items.Should().Equal(Enumerable.Range(0, Paging.MaxPageSize));
     }
 
     [Fact]
