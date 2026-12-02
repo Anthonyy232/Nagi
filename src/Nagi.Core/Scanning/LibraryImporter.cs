@@ -177,11 +177,16 @@ public sealed class LibraryImporter
         await context.Albums.Where(a => !a.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.Genres.Where(g => !g.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
-        // Removal can drop the sort tag an artist sorted by.
-        var resortedArtistIds = await context.Artists
-            .Where(a => a.SortName != (a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)))
-            .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        await ApplyArtistSortTagsAsync(context, resortedArtistIds, cancellationToken).ConfigureAwait(false);
+        // Removal can drop the sort tag an artist sorted by. One transaction: once the artist's key is saved, a later run
+        // no longer finds the songs still on the old key.
+        await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var resortedArtistIds = await context.Artists
+                .Where(a => a.SortName != (a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)))
+                .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            await ApplyArtistSortTagsAsync(context, resortedArtistIds, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         var orphanedArtistIds = await context.Artists
             .Where(a => !a.SongArtists.Any() && !a.AlbumArtists.Any())
@@ -203,7 +208,7 @@ public sealed class LibraryImporter
         var ids = artistIds.ToArray();
         if (ids.Length == 0) return;
         // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
-        // can leave theirs stale. Checking every song of a prolific artist each batch adds up.
+        // can leave theirs stale.
         var tagSorted = context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
             .Select(a => a.Id);
         var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
