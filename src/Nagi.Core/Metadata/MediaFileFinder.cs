@@ -118,8 +118,8 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
         try
         {
             return fileSystem.GetFiles(directory, "*.*")
-                .Where(path => !fileSystem.IsHiddenOrSystemFile(path) &&
-                               FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)))
+                .Where(path => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)) &&
+                               !fileSystem.IsHiddenOrSystemFile(path))
                 .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
                 .Where(candidate => candidate.Priority < int.MaxValue)
                 .OrderBy(candidate => candidate.Priority)
