@@ -56,12 +56,11 @@ public sealed class LibraryArtwork
         var artistIds = cachedImages.Where(a => !_fileSystem.FileExists(a.Path)).Select(a => a.Id).ToList();
         if (artistIds.Count == 0) return 0;
 
-        foreach (var chunk in artistIds.Chunk(MusicDbContext.MaxParametersPerQuery))
-            await context.Artists.Where(a => chunk.Contains(a.Id))
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(a => a.LocalImageCachePath, (string?)null)
-                    .SetProperty(a => a.MetadataLastCheckedUtc, (DateTime?)null), cancellationToken)
-                .ConfigureAwait(false);
+        await context.Artists.Where(a => EF.Parameter(artistIds).Contains(a.Id))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(a => a.LocalImageCachePath, (string?)null)
+                .SetProperty(a => a.MetadataLastCheckedUtc, (DateTime?)null), cancellationToken)
+            .ConfigureAwait(false);
         _logger.LogInformation("Cleared the missing cached image of {Count} artists.", artistIds.Count);
         _notifier.RaiseArtistImagesChanged(artistIds.Select(id => new ArtistImageChange(id, null, null)).ToList());
         return artistIds.Count;
@@ -143,23 +142,16 @@ public sealed class LibraryArtwork
     internal static async Task<Dictionary<Guid, IReadOnlyList<string?>>> LoadSongDirectoriesByArtistAsync(
         MusicDbContext context, List<Guid> artistIds, CancellationToken ct)
     {
-        var directories = new Dictionary<Guid, IReadOnlyList<string?>>();
-        foreach (var chunk in artistIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            var rows = await context.Songs
-                .AsNoTracking()
-                .OnDisk()
-                .SelectMany(s => s.SongArtists.Where(sa => chunk.Contains(sa.ArtistId)),
-                    (s, sa) => new { sa.ArtistId, s.DirectoryPath })
-                .Distinct()
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-
-            foreach (var group in rows.GroupBy(r => r.ArtistId))
-                directories[group.Key] = group.Select(r => r.DirectoryPath).ToList();
-        }
-
-        return directories;
+        var rows = await context.Songs
+            .AsNoTracking()
+            .OnDisk()
+            .SelectMany(s => s.SongArtists.Where(sa => EF.Parameter(artistIds).Contains(sa.ArtistId)),
+                (s, sa) => new { sa.ArtistId, s.DirectoryPath })
+            .Distinct()
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return rows.GroupBy(r => r.ArtistId)
+            .ToDictionary(g => g.Key, IReadOnlyList<string?> (g) => g.Select(r => r.DirectoryPath).ToList());
     }
 
     /// <summary>
@@ -241,28 +233,27 @@ public sealed class LibraryArtwork
     /// </summary>
     internal async Task DeleteUnreferencedCoverArtAsync(IEnumerable<string> paths, CancellationToken token)
     {
+        var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (candidates.Length == 0) return;
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        foreach (var batch in paths.Distinct(StringComparer.OrdinalIgnoreCase).Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            var references = await context.Songs
-                .Where(s => s.AlbumArtUriFromTrack != null && batch.Contains(s.AlbumArtUriFromTrack))
-                .Select(s => s.AlbumArtUriFromTrack!)
-                .Union(context.Albums
-                    .Where(a => a.CoverArtUri != null && batch.Contains(a.CoverArtUri) && a.Songs.Any())
-                    .Select(a => a.CoverArtUri!))
-                .ToListAsync(token).ConfigureAwait(false);
+        var references = await context.Songs
+            .Where(s => s.AlbumArtUriFromTrack != null && EF.Parameter(candidates).Contains(s.AlbumArtUriFromTrack))
+            .Select(s => s.AlbumArtUriFromTrack!)
+            .Union(context.Albums
+                .Where(a => a.CoverArtUri != null && EF.Parameter(candidates).Contains(a.CoverArtUri) && a.Songs.Any())
+                .Select(a => a.CoverArtUri!))
+            .ToListAsync(token).ConfigureAwait(false);
 
-            foreach (var path in batch.Except(references, StringComparer.OrdinalIgnoreCase))
+        foreach (var path in candidates.Except(references, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!IsExistingCacheFile(path, _pathConfig.AlbumArtCachePath)) continue;
+            try
             {
-                if (!IsExistingCacheFile(path, _pathConfig.AlbumArtCachePath)) continue;
-                try
-                {
-                    _fileSystem.DeleteFile(path);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogWarning(ex, "Failed to delete unreferenced cover art {FilePath}.", path);
-                }
+                _fileSystem.DeleteFile(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Failed to delete unreferenced cover art {FilePath}.", path);
             }
         }
     }

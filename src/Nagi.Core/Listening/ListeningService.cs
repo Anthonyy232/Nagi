@@ -27,20 +27,17 @@ public sealed class ListeningService : IListeningService
 
     public async Task<bool> SetSongsLovedAsync(IEnumerable<Guid> songIds, bool loved)
     {
+        var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
-        var updated = 0;
-        foreach (var ids in songIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-            updated += await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved != loved)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(s => s.IsLoved, loved)
-                    // The server is told in the background; until then a sync keeps the local value.
-                    .SetProperty(s => s.IsLovedSyncPending, s => s.RemoteId != null)
-                    // The song no longer matches what the server last said, so the next sync must read it again
-                    // even if the server describes it as before, for instance after a favorite changed in another app.
-                    .SetProperty(s => s.RemoteHash, (string?)null))
-                .ConfigureAwait(false);
-        await transaction.CommitAsync().ConfigureAwait(false);
+        var updated = await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id) && s.IsLoved != loved)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(s => s.IsLoved, loved)
+                // The server is told in the background; until then a sync keeps the local value.
+                .SetProperty(s => s.IsLovedSyncPending, s => s.RemoteId != null)
+                // The song no longer matches what the server last said, so the next sync must read it again
+                // even if the server describes it as before, for instance after a favorite changed in another app.
+                .SetProperty(s => s.RemoteHash, (string?)null))
+            .ConfigureAwait(false);
         if (updated > 0) _notifier.Raise(LibraryChangeKind.FavoritesChanged);
         return updated > 0;
     }
@@ -150,12 +147,10 @@ public sealed class ListeningService : IListeningService
 
     public async Task<IReadOnlyList<MixCandidate>> GetMixCandidatesAsync(IEnumerable<Guid> songIds, CancellationToken token = default)
     {
+        var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        var result = new List<MixCandidate>();
-        foreach (var ids in songIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-            result.AddRange(await context.Songs.AsNoTracking().Where(s => ids.Contains(s.Id))
-                .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks, s.PlayCount, s.LastPlayedDate))
-                .ToListAsync(token).ConfigureAwait(false));
-        return result;
+        return await context.Songs.AsNoTracking().Where(s => EF.Parameter(ids).Contains(s.Id))
+            .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks, s.PlayCount, s.LastPlayedDate))
+            .ToListAsync(token).ConfigureAwait(false);
     }
 }

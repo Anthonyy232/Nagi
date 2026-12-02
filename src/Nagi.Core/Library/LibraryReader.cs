@@ -97,27 +97,23 @@ public partial class LibraryReader : ILibraryReader
     public async Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
-        var result = new Dictionary<Guid, Song>();
+        var ids = songIds.ToArray();
+        if (ids.Length == 0) return new Dictionary<Guid, Song>();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var chunk in songIds.Distinct().Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            var songs = await context.Songs.AsNoTracking().Where(s => chunk.Contains(s.Id))
-                .Select(s => new Song
+        return await context.Songs.AsNoTracking().Where(s => EF.Parameter(ids).Contains(s.Id))
+            .Select(s => new Song
+            {
+                Id = s.Id,
+                Title = s.Title,
+                ArtistName = s.ArtistName,
+                DurationTicks = s.DurationTicks,
+                Genres = s.Genres,
+                SongArtists = s.SongArtists.Select(sa => new SongArtist
                 {
-                    Id = s.Id,
-                    Title = s.Title,
-                    ArtistName = s.ArtistName,
-                    DurationTicks = s.DurationTicks,
-                    Genres = s.Genres,
-                    SongArtists = s.SongArtists.Select(sa => new SongArtist
-                    {
-                        Order = sa.Order,
-                        Artist = new Artist { Id = sa.Artist.Id, Name = sa.Artist.Name }
-                    }).ToList()
-                }).AsSplitQuery().ToListAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var song in songs) result[song.Id] = song;
-        }
-        return result;
+                    Order = sa.Order,
+                    Artist = new Artist { Id = sa.Artist.Id, Name = sa.Artist.Name }
+                }).ToList()
+            }).AsSplitQuery().ToDictionaryAsync(s => s.Id, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<TimeSpan> GetSongsDurationAsync(IEnumerable<Guid> songIds,
