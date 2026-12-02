@@ -75,11 +75,11 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
                 .Load();
         }
 
+        // Bulk scans disable automatic change detection; added entities are saved as they are.
         foreach (var song in songsToSync)
         {
             song.SyncDenormalizedFields();
-            // Bulk scans disable automatic change detection.
-            trackedSongsById[song.Id].DetectChanges();
+            if (trackedSongsById[song.Id].State != EntityState.Added) trackedSongsById[song.Id].DetectChanges();
         }
 
         var nonAddedAlbumIds = albumsToSync
@@ -97,7 +97,7 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         foreach (var album in albumsToSync)
         {
             album.SyncDenormalizedFields();
-            trackedAlbumsById[album.Id].DetectChanges();
+            if (trackedAlbumsById[album.Id].State != EntityState.Added) trackedAlbumsById[album.Id].DetectChanges();
         }
 
         foreach (var entry in context.ChangeTracker.Entries<Artist>()
