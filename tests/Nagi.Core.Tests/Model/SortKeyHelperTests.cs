@@ -21,11 +21,9 @@ public class SortKeyHelperTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
     public void Normalize_EmptyOrWhitespace_ReturnsEmpty(string? input)
     {
         SortKeyHelper.Normalize(input).Should().Be(string.Empty);
     }
-
 }

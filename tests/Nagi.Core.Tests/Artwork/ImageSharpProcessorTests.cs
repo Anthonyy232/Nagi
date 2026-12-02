@@ -205,5 +205,4 @@ public class ImageSharpProcessorTests
         var hashBytes = SHA256.HashData(pictureData);
         return Convert.ToHexStringLower(hashBytes);
     }
-
 }

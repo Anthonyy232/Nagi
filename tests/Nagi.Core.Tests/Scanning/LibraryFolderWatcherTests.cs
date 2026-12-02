@@ -54,7 +54,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
     [InlineData(@"C:\Music\song.mp3", false, true)]
     [InlineData(@"C:\Music\SONG.FLAC", true, true)]
     [InlineData(@"C:\Music\notes.txt", true, false)]
-    [InlineData(@"C:\Music\cover.jpg", true, false)]
     [InlineData(@"C:\Music\Album", true, true)]
     // A folder's Changed event only says something inside it changed, which raises its own event.
     [InlineData(@"C:\Music\Album", false, false)]

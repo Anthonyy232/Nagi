@@ -5,10 +5,6 @@ using NSubstitute;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     Provides a test-specific HttpMessageHandler that intercepts outgoing HTTP requests,
-///     records them, and returns a configurable mock response.
-/// </summary>
 public class TestHttpMessageHandler : HttpMessageHandler
 {
     private readonly Queue<(HttpStatusCode Status, string Body)> _sequence = new();

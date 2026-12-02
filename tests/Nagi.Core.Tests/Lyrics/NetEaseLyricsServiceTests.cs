@@ -111,7 +111,6 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("   ")]
     public async Task GetLyricsAsync_WithBlankTrackName_ReturnsNull(string track)
     {

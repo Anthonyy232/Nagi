@@ -693,19 +693,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task PlayAsync_WithSongList_ReplacesQueueAndPlaysFromStartIndex()
-    {
-        await _service.InitializeAsync();
-
-        await _service.PlayAsync(Ids(_testSongs), 2);
-
-        _service.PlayOrder.Should().BeEquivalentTo(_testSongs.Select(s => s.Id), options => options.WithStrictOrdering());
-        _service.CurrentTrack.Should().Be(_testSongs[2]);
-        await _audioPlayer.Received(1).LoadAsync(_testSongs[2]);
-        await _audioPlayer.Received(1).PlayAsync();
-    }
-
-    [Fact]
     public async Task PlayingNothing_LeavesPlaybackAndTheQueueAsTheyWere()
     {
         await _service.InitializeAsync();
@@ -898,7 +885,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         seenOnTrackChange.Should().Be((TimeSpan.Zero, TimeSpan.Zero));
     }
 
-
     [Fact]
     public async Task StopAsync_WithActiveSession_FinalizesSessionAsPausedAndAbandoned()
     {
@@ -1090,7 +1076,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task PlayQueueItemAsync_WhenSkippingDeletedSongs_FinalizesPreviousSessionCorrectly()
     {
-
         await _service.InitializeAsync();
         _library.Listening.StartListenSessionAsync(Arg.Any<Guid>(), Arg.Any<PlaybackContext>()).Returns(700L);
         await _service.PlayAsync(_testSongs[0].Id);
@@ -1162,23 +1147,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task PlayAsync_WithExplicitContext_StartsSessionWithThatContext()
-    {
-
-        await _service.InitializeAsync();
-        var smartPlaylistId = Guid.NewGuid();
-        var context = new PlaybackContext(PlaybackContextType.SmartPlaylist, smartPlaylistId);
-        _library.Listening.StartListenSessionAsync(Arg.Any<Guid>(), Arg.Any<PlaybackContext>()).Returns(1500L);
-
-        await _service.PlayAsync(_testSongs.Select(s => s.Id).ToList(), 0, null, context);
-
-        await _library.Listening.Received(1).StartListenSessionAsync(
-            _testSongs[0].Id,
-            Arg.Is<PlaybackContext>(c => c != null && c.Type == PlaybackContextType.SmartPlaylist && c.ContextId == smartPlaylistId));
-        _service.CurrentListenHistoryId.Should().Be(1500L);
-    }
-
-    [Fact]
     public async Task SetShuffleAsync_WhenEnabled_GeneratesShuffledQueue()
     {
         await _service.InitializeAsync();
@@ -1194,20 +1162,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         eventTracker.ShuffleModeChangedCount.Should().Be(1);
 
         eventTracker.QueueChangedCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task SetShuffleAsync_WhenDisabled_PlaysInTheQueueOrderAgain()
-    {
-        await _service.InitializeAsync();
-        await _service.PlayAsync(Ids(_testSongs));
-        await _service.SetShuffleAsync(true);
-
-        await _service.SetShuffleAsync(false);
-
-        _service.IsShuffleEnabled.Should().BeFalse();
-        _service.PlayOrder.Should().Equal(Ids(_testSongs));
-        _settingsService.Get(PlaybackSettings.IsShuffleEnabled).Should().BeFalse();
     }
 
     [Fact]

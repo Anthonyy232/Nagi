@@ -314,6 +314,7 @@ public sealed class RomanizationPackTests : IDisposable
         (await RomanizationPackFiles.ValidateAsync(new FileSystemService(), provider, pack, CancellationToken.None))
             .Should().BeTrue();
     }
+
     [Fact]
     public void JapaneseProvider_WithOverlappingRules_SelectsLongestPhraseAndNormalizedSequence()
     {

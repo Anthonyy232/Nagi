@@ -236,5 +236,4 @@ public class PlaybackQueueCollectionTests
         queue.Select(entry => entry.Position).Should().Equal(1, 2, 3);
         await playback.Received(1).GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
     }
-
 }

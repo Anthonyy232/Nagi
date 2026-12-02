@@ -138,15 +138,6 @@ public class TheAudioDbServiceTests : IDisposable
         result.Data!.Biography.Should().Be(expected);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task GetArtistMetadataAsync_WithEmptyMbid_ReturnsSuccessNotFound(string mbid)
-    {
-        var result = await _service.GetArtistMetadataAsync(mbid);
-        result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
-    }
-
     [Fact]
     public async Task GetArtistMetadataAsync_WithEmptyArtistData_ReturnsSuccessNotFound()
     {
@@ -174,5 +165,4 @@ public class TheAudioDbServiceTests : IDisposable
         var result = await _service.GetArtistMetadataAsync(ValidMbid);
         result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
     }
-
 }

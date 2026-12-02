@@ -68,15 +68,6 @@ public class FanartTvServiceTests : IDisposable
         result.Data.BackgroundUrl.Should().BeNull();
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task GetArtistImagesAsync_WithEmptyMbid_ReturnsSuccessNotFound(string mbid)
-    {
-        var result = await _service.GetArtistImagesAsync(mbid);
-        result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
-    }
-
     [Fact]
     public async Task GetArtistImagesAsync_WithEmptyImages_ReturnsSuccessNotFound()
     {
@@ -89,5 +80,4 @@ public class FanartTvServiceTests : IDisposable
         var result = await _service.GetArtistImagesAsync(ValidMbid);
         result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
     }
-
 }

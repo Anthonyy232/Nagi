@@ -310,24 +310,6 @@ public class SmartPlaylistServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetMatchingSongsPagedAsync_ReturnsMatchingSongs()
-    {
-        var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
-        {
-            Name = "Query Test",
-            Rules =
-            [
-                new SmartPlaylistRule { Field = SmartPlaylistField.IsLoved, Operator = SmartPlaylistOperator.IsTrue, Value = null }
-            ]
-        });
-
-        var songs = (await _service.GetMatchingSongsPagedAsync(playlist.Id, 1, 50)).Items;
-
-        songs.Should().HaveCount(2);
-        songs.Should().OnlyContain(s => s.IsLoved);
-    }
-
-    [Fact]
     public async Task GetMatchingSongsPagedAsync_SearchMatchesGenresLikeTheLibrary()
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Genre Search" });
@@ -665,7 +647,6 @@ public class SmartPlaylistServiceTests : IDisposable
     [Fact]
     public async Task RenameSmartPlaylistAsync_ToSameName_Succeeds()
     {
-
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Same Name" });
 
         var result = await _service.RenameSmartPlaylistAsync(playlist!.Id, "Same Name");

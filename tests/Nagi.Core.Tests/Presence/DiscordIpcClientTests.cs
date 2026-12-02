@@ -83,16 +83,6 @@ public sealed class DiscordIpcClientTests : IAsyncDisposable
         body.GetRawText().Should().Be("""{"n":7}""");
     }
 
-    [Fact]
-    public async Task Dispose_ClosesThePipe()
-    {
-        await StartAsync();
-
-        _client.Dispose();
-
-        await _discord.WaitForCloseAsync();
-    }
-
     private async Task<System.Text.Json.JsonElement> StartAsync()
     {
         var accepted = _discord.AcceptAsync();

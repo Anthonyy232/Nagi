@@ -5,9 +5,6 @@ using Xunit;
 
 namespace Nagi.Core.Tests.Playback;
 
-// Tests that verify the playback service independently marks listen sessions as
-// eligible for scrobbling once the standard threshold is met (track > 30 s, played ≥ 50% or
-// ≥ 4 min), regardless of whether Last.fm is configured.
 public partial class MusicPlaybackServiceTests
 {
     private int _eligibilityEvents;

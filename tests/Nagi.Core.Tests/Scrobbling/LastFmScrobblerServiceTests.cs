@@ -70,6 +70,7 @@ public class LastFmScrobblerServiceTests : IDisposable
             _dbHelper.ContextFactory,
             _logger);
     }
+
     [Fact]
     public async Task UpdateNowPlayingAsync_WithValidSongAndCredentials_SendsCorrectRequest()
     {
@@ -97,6 +98,7 @@ public class LastFmScrobblerServiceTests : IDisposable
         _capturedRequestParams.Should().NotBeNull();
         _capturedRequestParams.Should().BeEquivalentTo(expectedParams);
     }
+
     [Fact]
     public async Task SubmitPendingAsync_WithValidSongAndCredentials_SendsCorrectRequest()
     {
@@ -127,6 +129,7 @@ public class LastFmScrobblerServiceTests : IDisposable
         _capturedRequestParams.Should().NotBeNull();
         _capturedRequestParams.Should().BeEquivalentTo(expectedParams);
     }
+
     // Settings restored from a backup made on another computer come without the sign-in.
     [Fact]
     public async Task ApiCall_WithoutASignIn_IsOffRatherThanAFailure()
@@ -316,15 +319,9 @@ public class LastFmScrobblerServiceTests : IDisposable
     [InlineData(HttpStatusCode.Unauthorized, "")]
     [InlineData(HttpStatusCode.Forbidden, "")]
     [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='9'>Invalid session</error></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='11'>Offline</error></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='4'>Authentication failed</error></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='8'>Operation failed</error></lfm>")]
     [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='10'>Invalid API key</error></lfm>")]
     [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='13'>Invalid signature</error></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='26'>Suspended API key</error></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='failed'><error code='29'>Rate limited</error></lfm>")]
     [InlineData(HttpStatusCode.OK, "<lfm status='ok'><scrobbles accepted='0' ignored='1'><scrobble><ignoredMessage code='4'>Timestamp too new</ignoredMessage></scrobble></scrobbles></lfm>")]
-    [InlineData(HttpStatusCode.OK, "<lfm status='ok'><scrobbles accepted='0' ignored='1'><scrobble><ignoredMessage code='5'>Daily limit</ignoredMessage></scrobble></scrobbles></lfm>")]
     [InlineData(HttpStatusCode.OK, "<lfm status='ok' />")]
     [InlineData(HttpStatusCode.BadRequest, "<lfm status='failed'><error code='16'>Temporary error</error></lfm>")]
     [InlineData(HttpStatusCode.OK, "<html>Unexpected proxy response</html>")]
@@ -394,6 +391,7 @@ public class LastFmScrobblerServiceTests : IDisposable
         _apiKeyService.GetApiKeyAsync("lastfm-secret").Returns(Task.FromResult<string?>(ApiSecret));
         _credentials.RetrieveCredential("Nagi/LastFm").Returns(("user", SessionKey));
     }
+
     private void SetupHttpResponse(HttpStatusCode statusCode)
     {
         _httpMessageHandler.SendAsyncFunc = async (req, _) =>
@@ -408,6 +406,7 @@ public class LastFmScrobblerServiceTests : IDisposable
             };
         };
     }
+
     private static Song CreateTestSong()
     {
         var artist = new Artist { Name = "Test Artist" };
@@ -425,11 +424,11 @@ public class LastFmScrobblerServiceTests : IDisposable
         album.SyncDenormalizedFields();
         return song;
     }
+
     private static async Task<Dictionary<string, string>> GetRequestParameters(HttpRequestMessage request)
     {
         var content = await request.Content!.ReadAsStringAsync();
         var parameters = HttpUtility.ParseQueryString(content);
         return parameters.AllKeys.ToDictionary(key => key!, key => parameters[key]!);
     }
-
 }

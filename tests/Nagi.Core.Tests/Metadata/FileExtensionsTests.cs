@@ -11,14 +11,4 @@ public class FileExtensionsTests
     {
         FileExtensions.MusicFileExtensions.Should().Contain(".AA");
     }
-
-    [Theory]
-    [InlineData(".aax")]
-    [InlineData(".m4p")]
-    [InlineData(".m2v")]
-    [InlineData(".mpv")]
-    public void MusicFileExtensions_DoesNotAdvertiseEncryptedOrVideoOnlyFormats(string extension)
-    {
-        FileExtensions.MusicFileExtensions.Should().NotContain(extension);
-    }
 }

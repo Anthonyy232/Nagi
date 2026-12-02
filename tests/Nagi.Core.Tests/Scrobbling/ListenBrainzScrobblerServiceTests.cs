@@ -147,7 +147,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!);
         body!.ListenType.Should().Be("playing_now");
         body.Payload[0].ListenedAt.Should().BeNull();
-        // listened_at must be OMITTED from the wire format for playing_now.
         _capturedRequestBody.Should().NotContain("listened_at");
     }
 
@@ -184,7 +183,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     [Fact]
     public async Task ValidateTokenAsync_OnValidResponse_ReturnsUsername()
     {
-
         SetupHttpResponse(HttpStatusCode.OK, "{\"valid\":true,\"user_name\":\"alice\"}");
 
         var service = CreateService();
@@ -201,7 +199,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     [Fact]
     public async Task ValidateTokenAsync_OnInvalidResponse_ReturnsError()
     {
-
         SetupHttpResponse(HttpStatusCode.OK, "{\"valid\":false,\"message\":\"Token invalid\"}");
 
         var service = CreateService();
@@ -212,7 +209,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         result.Error.Should().NotBeNull();
         result.Error.Should().ContainEquivalentOf("invalid");
     }
-
 
     [Theory]
     [InlineData("tok", false)]
@@ -395,5 +391,4 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         song.SyncDenormalizedFields();
         return song;
     }
-
 }

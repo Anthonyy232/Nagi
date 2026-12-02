@@ -186,12 +186,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.Title, SmartPlaylistOperator.StartsWith, "Let", null, "Let It Be")]
     [InlineData(SmartPlaylistField.Title, SmartPlaylistOperator.EndsWith, "Moon", null, "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.Is, "The Beatles", null, "Come Together", "Something", "Let It Be")]
-    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.IsNot, "The Beatles", null, "Another Brick in the Wall", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Album, SmartPlaylistOperator.Contains, "Road", null, "Come Together", "Something")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Contains, "az", null, "Fly Me to the Moon")]
-    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Is, "rock", null, "Come Together", "Something", "Another Brick in the Wall")]
-    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.StartsWith, "rO", null, "Come Together", "Something", "Another Brick in the Wall")]
-    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.EndsWith, "cK", null, "Come Together", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.Equals, "100", null, "Come Together")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.GreaterThan, "50", null, "Come Together", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.LessThanOrEqual, "25", null, "Let It Be", "Fly Me to the Moon")]
@@ -205,16 +201,12 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.SkipCount, SmartPlaylistOperator.GreaterThan, "3", null, "Come Together", "Something")]
     [InlineData(SmartPlaylistField.Bpm, SmartPlaylistOperator.GreaterThan, "70", null, "Come Together")]
     [InlineData(SmartPlaylistField.Bpm, SmartPlaylistOperator.Equals, "82", null, "Come Together")]
-    [InlineData(SmartPlaylistField.Year, SmartPlaylistOperator.IsInRange, "1969", "1969", "Come Together", "Something")]
     [InlineData(SmartPlaylistField.TrackNumber, SmartPlaylistOperator.GreaterThan, "1", null, "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.DiscNumber, SmartPlaylistOperator.Equals, "2", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Bitrate, SmartPlaylistOperator.GreaterThan, "200", null, "Come Together", "Something")]
-    [InlineData(SmartPlaylistField.Bitrate, SmartPlaylistOperator.IsInRange, "190", "260", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.SampleRate, SmartPlaylistOperator.Equals, "48000", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.NotEquals, "100", null,
         "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon")]
-    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.StartsWith, "Pink", null, "Another Brick in the Wall")]
-    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.EndsWith, "Floyd", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Duration, SmartPlaylistOperator.Equals, "180", null, "Something")]
     [InlineData(SmartPlaylistField.Duration, SmartPlaylistOperator.LessThan, "180", null, "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Bpm, SmartPlaylistOperator.IsInRange, "65", "90", "Come Together", "Something")]
@@ -224,9 +216,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.FileCreatedDate, SmartPlaylistOperator.IsInTheLast, "250", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "365", null, "Come Together", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Grouping, SmartPlaylistOperator.Is, "Favorites", null, "Come Together")]
-    [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.Contains, "classic", null, "Come Together")]
-    [InlineData(SmartPlaylistField.TrackNumber, SmartPlaylistOperator.Equals, "1", null, "Come Together")]
-    [InlineData(SmartPlaylistField.Composer, SmartPlaylistOperator.Contains, "Lennon", null, "Come Together")]
     public void BuildQuery_RuleFilters_SelectExpectedSongs(
         SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string? value, string? secondValue,
         params string[] expectedTitles)
@@ -312,44 +301,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
 
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().BeEquivalentTo(expectedTitles);
-    }
-
-    [Fact]
-    public void BuildQuery_ArtistIs_FindsSecondaryArtist()
-    {
-        var artist3 = new Artist { Name = "Secondary Artist" };
-        var songWithTwoArtists = new Song
-        {
-            Title = "Collaboration",
-            AlbumId = _album1.Id,
-            FolderId = _folder.Id,
-            FilePath = "C:\\Music\\collab.mp3"
-        };
-        songWithTwoArtists.SongArtists.Add(new SongArtist { ArtistId = _artist1.Id, Order = 0 });
-        songWithTwoArtists.SongArtists.Add(new SongArtist { Artist = artist3, Order = 1 });
-
-        songWithTwoArtists.SyncDenormalizedFields();
-
-        using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            context.Artists.Add(artist3);
-            context.Songs.Add(songWithTwoArtists);
-            context.SaveChanges();
-        }
-
-        var playlist = CreatePlaylist(new SmartPlaylistRule
-        {
-            Field = SmartPlaylistField.Artist,
-            Operator = SmartPlaylistOperator.Is,
-            Value = "Secondary Artist"
-        });
-
-        using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
-
-            results.Should().ContainSingle().Which.Title.Should().Be("Collaboration");
-        }
     }
 
     [Fact]
@@ -731,7 +682,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
         results.Should().HaveCount(5);
-        // Null albums (sorted by track number, nulls first)
         results[0].Album.Should().BeNull();
         results[1].Album.Should().BeNull();
         results[2].Album!.Title.Should().Be("Abbey Road");

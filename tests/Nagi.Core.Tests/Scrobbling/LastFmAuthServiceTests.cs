@@ -37,6 +37,7 @@ public class LastFmAuthServiceTests : IDisposable
         _pipelines.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _httpMessageHandler.Dispose();
     }
+
     [Fact]
     public async Task GetAuthenticationTokenAsync_WithValidCredentialsAndResponse_ReturnsTokenAndUrl()
     {
@@ -56,6 +57,7 @@ public class LastFmAuthServiceTests : IDisposable
         requestUri.Should().Contain($"api_key={ApiKey}");
         requestUri.Should().Contain("api_sig=050abf1f3226ab7ef429858d6a602d70");
     }
+
     [Fact]
     public async Task GetSessionAsync_WithValidTokenAndResponse_ReturnsUsernameAndSessionKey()
     {
@@ -78,6 +80,7 @@ public class LastFmAuthServiceTests : IDisposable
         requestUri.Should().Contain($"token={token}");
         requestUri.Should().Contain("api_sig=245ea1b9f387cc3b8018285f5271b065");
     }
+
     [Theory]
     [InlineData(null, ApiSecret)]
     [InlineData(ApiKey, null)]
@@ -93,6 +96,7 @@ public class LastFmAuthServiceTests : IDisposable
         sessionResult.Should().BeNull();
         _httpMessageHandler.Requests.Should().BeEmpty();
     }
+
     [Fact]
     public async Task GetAuthenticationTokenAsync_WhenApiCallFails_ReturnsNull()
     {
@@ -103,6 +107,7 @@ public class LastFmAuthServiceTests : IDisposable
 
         result.Should().BeNull();
     }
+
     [Fact]
     public async Task GetSessionAsync_WhenResponseIsMalformed_ReturnsNull()
     {
@@ -113,6 +118,7 @@ public class LastFmAuthServiceTests : IDisposable
 
         result.Should().BeNull();
     }
+
     [Fact]
     public async Task ApiCall_WhenHttpCallThrowsException_ReturnsNull()
     {
@@ -177,5 +183,4 @@ public class LastFmAuthServiceTests : IDisposable
         _apiKeyService.GetApiKeyAsync("lastfm").Returns(Task.FromResult<string?>(ApiKey));
         _apiKeyService.GetApiKeyAsync("lastfm-secret").Returns(Task.FromResult<string?>(ApiSecret));
     }
-
 }

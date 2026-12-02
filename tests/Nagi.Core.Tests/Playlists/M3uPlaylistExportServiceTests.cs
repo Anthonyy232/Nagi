@@ -342,6 +342,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
         song.SyncDenormalizedFields();
         return song;
     }
+
     [Theory]
     [InlineData("invalid\0path.mp3")]
     [InlineData("https://example.com/stream.mp3")]

@@ -307,6 +307,7 @@ public class StatisticsServiceTests : IDisposable
 
         result.Should().Be(new ListeningPatternStats(DayOfWeek.Monday, 12));
     }
+
     [Fact]
     public async Task GetListeningPatternsAsync_ComputesDayAndHourFromTheSameHistory()
     {

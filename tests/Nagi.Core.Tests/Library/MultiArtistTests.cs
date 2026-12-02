@@ -16,7 +16,6 @@ public class MultiArtistTests : LibraryTestBase
     [InlineData(false)]
     public async Task RescanFolderForMusicAsync_WithMultipleArtists_CorrectlyPopulatesDenormalizedFields(bool hasAlbumArtists)
     {
-
         var folderId = Guid.NewGuid();
         var folderPath = "C:\\Music\\MultiArtist";
         var filePath = Path.Combine(folderPath, "song.mp3");
@@ -215,7 +214,6 @@ public class MultiArtistTests : LibraryTestBase
     [Fact]
     public void Song_SyncDenormalizedFields_CorrectlyJoinsArtists()
     {
-
         var song = new Song { Title = "Test" };
         song.SongArtists.Add(new SongArtist { Order = 1, Artist = new Artist { Name = "Artist B" } });
         song.SongArtists.Add(new SongArtist { Order = 0, Artist = new Artist { Name = "Artist A" } });

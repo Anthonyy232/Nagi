@@ -12,7 +12,6 @@ namespace Nagi.Presentation.Tests.Lists;
 
 public class PagedListViewModelTests
 {
-
     [Fact]
     public async Task LoadAsync_WhenLibraryBecomesEmpty_ResetsPagerToFirstPage()
     {
@@ -273,5 +272,4 @@ public class PagedListViewModelTests
             Items.AddRange(result.Items);
         }
     }
-
 }

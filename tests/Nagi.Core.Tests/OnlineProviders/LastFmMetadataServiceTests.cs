@@ -38,6 +38,7 @@ public class LastFmMetadataServiceTests : IDisposable
         _pipelines.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _httpMessageHandler.Dispose();
     }
+
     [Fact]
     public async Task GetArtistInfoAsync_WithValidResponse_ReturnsSuccessWithMappedData()
     {
@@ -112,6 +113,7 @@ public class LastFmMetadataServiceTests : IDisposable
         _httpMessageHandler.Requests[1].RequestUri!.ToString().Should().Contain($"api_key={RefreshedApiKey}");
         await _apiKeyService.Received(1).RefreshApiKeyAsync("lastfm", Arg.Any<CancellationToken>());
     }
+
     [Fact]
     public async Task GetArtistInfoAsync_WhenApiKeyIsInvalidAndRefreshFails_RemainsRetryable()
     {
@@ -126,6 +128,7 @@ public class LastFmMetadataServiceTests : IDisposable
         result.IsConclusive.Should().BeFalse();
         _httpMessageHandler.Requests.Should().HaveCount(1);
     }
+
     [Theory]
     [InlineData("<a href=\"https://www.last.fm/music/Test\">Read more on Last.fm</a>")]
     [InlineData("   ")]
@@ -152,6 +155,7 @@ public class LastFmMetadataServiceTests : IDisposable
 
         result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
     }
+
     [Fact]
     public async Task GetArtistInfoAsync_WhenApiResponseIsNotFound_ReturnsSuccessNotFound()
     {
@@ -177,6 +181,7 @@ public class LastFmMetadataServiceTests : IDisposable
 
         result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
     }
+
     [Fact]
     public async Task GetArtistInfoAsync_WhenSuccessfulHttpResponseContainsApiError_ReturnsTemporaryError()
     {
@@ -187,6 +192,7 @@ public class LastFmMetadataServiceTests : IDisposable
 
         result.Status.Should().Be(ServiceResultStatus.TemporaryError);
     }
+
     [Theory]
     [InlineData(null, "http://large.jpg", "http://large.jpg")]
     [InlineData(null, null, "http://small.jpg")]
@@ -240,6 +246,7 @@ public class LastFmMetadataServiceTests : IDisposable
     {
         _apiKeyService.GetApiKeyAsync("lastfm", Arg.Any<CancellationToken>()).Returns(Task.FromResult<string?>(key));
     }
+
     private static object CreateValidArtistResponse(string summary, string extraLargeUrl, string largeUrl)
     {
         return new
@@ -256,6 +263,7 @@ public class LastFmMetadataServiceTests : IDisposable
             }
         };
     }
+
     private static object CreateErrorResponse(int errorCode, string message)
     {
         return new { error = errorCode, message };

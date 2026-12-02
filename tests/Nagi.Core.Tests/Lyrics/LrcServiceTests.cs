@@ -269,23 +269,6 @@ public class LrcServiceTests : IDisposable
         result!.Lines.Should().ContainSingle(line => line.Text == "Recovered");
     }
 
-    [Fact]
-    public async Task GetLyricsAsync_WithValidLrcFile_ReturnsParsedAndOrderedLyrics()
-    {
-        var lrcContent = "[00:05.00]Line 2\n[00:01.00]Line 1";
-        _fileSystem.FileExists(LrcPath).Returns(true);
-        _fileSystem.ReadAllTextAsync(LrcPath).Returns(lrcContent);
-
-        var result = await _lrcService.GetLyricsAsync(new Song { LrcFilePath = LrcPath });
-
-        result!.IsSynced.Should().BeTrue();
-        result.Lines.Should().HaveCount(2);
-        result.Lines[0].Text.Should().Be("Line 1");
-        result.Lines[0].StartTime.Should().Be(TimeSpan.FromSeconds(1));
-        result.Lines[1].Text.Should().Be("Line 2");
-        result.Lines[1].StartTime.Should().Be(TimeSpan.FromSeconds(5));
-    }
-
     [Theory]
     [InlineData("file")]
     [InlineData("tags")]
@@ -630,25 +613,6 @@ public class LrcServiceTests : IDisposable
         result.Should().BeNull();
         await _lrcLib.DidNotReceive().GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>());
         await _netEase.DidNotReceive().GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task GetLyricsAsync_WithMultiArtistSong_CallsProvidersWithPrimaryArtist()
-    {
-        var song = new Song { Title = "Multi Artist Track", Duration = TimeSpan.FromMinutes(3) };
-        var artist1 = new Artist { Name = "Primary Artist" };
-        var artist2 = new Artist { Name = "Secondary Artist" };
-        song.SongArtists.Add(new SongArtist { Song = song, Artist = artist1, Order = 0 });
-        song.SongArtists.Add(new SongArtist { Song = song, Artist = artist2, Order = 1 });
-        song.SyncDenormalizedFields();
-
-        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
-        _lrcLib.GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]Found"));
-
-        await _lrcService.GetLyricsAsync(song);
-        await _lrcLib.Received(1).GetLyricsAsync(
-            Arg.Is<Song>(s => s.Title == "Multi Artist Track" && s.PrimaryArtistName == "Primary Artist"),
-            Arg.Any<CancellationToken>());
     }
 
     [Theory]

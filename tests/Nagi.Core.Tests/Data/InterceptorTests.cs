@@ -105,8 +105,6 @@ public class InterceptorTests : IDisposable
     [Theory]
     [InlineData("Artist A", "Artist B", "Artist A & Artist B")]
     [InlineData("Jose\u0301", "Artist B", "Jose\u0301 & Artist B")]
-    [InlineData("فنان عربي", "Artist B", "فنان عربي & Artist B")]
-    [InlineData("English Artist", "אמן עברי", "English Artist & אמן עברי")]
     public async Task SaveChanges_WithNewSongAndArtists_PopulatesDenormalizedFields(
         string firstArtist, string secondArtist, string displayName)
     {

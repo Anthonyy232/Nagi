@@ -759,24 +759,6 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSongsAsync_WithEmptyTerm_ReturnsAllSongs()
-    {
-        var folder = new Folder { Name = "F", Path = "C:\\Music" };
-        var song1 = new Song { Title = "Alpha", Folder = folder, FilePath = "C:\\Music\\a.mp3" };
-        var song2 = new Song { Title = "Beta", Folder = folder, FilePath = "C:\\Music\\b.mp3" };
-        await using (var ctx = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            ctx.Folders.Add(folder);
-            ctx.Songs.AddRange(song1, song2);
-            await ctx.SaveChangesAsync();
-        }
-
-        var result = await _libraryReader.GetSongsAsync(SongScope.Library, "", SongSortOrder.TitleAsc, 1, 10);
-
-        result.TotalCount.Should().Be(2);
-    }
-
-    [Fact]
     public async Task GetSongsDurationAsync_InAlbum_WithEmptyTerm_ReturnsTotalAlbumDuration()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };

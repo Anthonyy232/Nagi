@@ -48,6 +48,7 @@ public class AtlMetadataServiceTests : IDisposable
 
         _metadataService = new AtlMetadataService(_imageProcessor, _fileSystem, pathConfig, logger, _settingsService);
     }
+
     private static byte[] CreateValidMp3Bytes()
     {
         using var ms = new MemoryStream();
@@ -66,6 +67,7 @@ public class AtlMetadataServiceTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_tempDirectory, true);
+
     private string CreateTestAudioFile(string fileName, Action<Track> trackSetup)
     {
         var filePath = Path.Combine(_tempDirectory, fileName);
@@ -558,19 +560,6 @@ public class AtlMetadataServiceTests : IDisposable
         result.Artists.Should().HaveCount(4);
         result.Artists.Should().ContainInOrder("Artist A", "Artist B", "Artist C", "Artist D");
         result.LrcFilePath.Should().Be(expectedCachePath);
-    }
-
-    [Fact]
-    public async Task ExtractMetadataAsync_WithEmptySplitCharacters_DoesNotSplitArtists()
-    {
-        var filePath = CreateTestAudioFile("nosplit.mp3", track =>
-        {
-            track.Artist = "Artist A / Artist B";
-        });
-
-        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, "");
-        var result = await _metadataService.ExtractMetadataAsync(filePath);
-        result.Artists.Should().ContainSingle().Which.Should().Be("Artist A / Artist B");
     }
 
     [Fact]

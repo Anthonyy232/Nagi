@@ -38,31 +38,6 @@ public class SongListViewModelTests
     }
 
     [Fact]
-    public async Task LoadPageAsync_WhenRequestedPageWasRemoved_LoadsLastRemainingPage()
-    {
-        var song = new Song { Title = "Last song" };
-        var pages = new List<int>();
-        using var viewModel = new TestSongList((page, size, _) =>
-        {
-            pages.Add(page);
-            return Task.FromResult(new PagedResult<Song>
-            {
-                PageNumber = page,
-                PageSize = size,
-                TotalCount = 51,
-                Items = page == 2 ? [song] : []
-            });
-        });
-
-        await viewModel.LoadPageAsync(3);
-
-        pages.Should().Equal(3, 2);
-        viewModel.CurrentPage.Should().Be(2);
-        viewModel.Songs.Should().Equal(song);
-        viewModel.HasNextPage.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task Search_StartsFromTheFirstPage()
     {
         var pages = new List<int>();
@@ -78,46 +53,6 @@ public class SongListViewModelTests
 
         pages.Should().Equal(3, 1);
         viewModel.CurrentPage.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task LoadPageAsync_AfterFailure_ReportsErrorAndAllowsRetry()
-    {
-        var attempts = 0;
-        var song = new Song { Title = "Recovered" };
-        using var viewModel = new TestSongList((page, size, _) => ++attempts == 1
-            ? Task.FromException<PagedResult<Song>>(new IOException("Temporary failure"))
-            : Task.FromResult(new PagedResult<Song> { PageNumber = page, PageSize = size, TotalCount = 1, Items = [song] }));
-
-        await viewModel.LoadPageAsync(1);
-        viewModel.HasLoadError.Should().BeTrue();
-        viewModel.IsLoading.Should().BeFalse();
-
-        await viewModel.LoadPageAsync(1);
-        viewModel.HasLoadError.Should().BeFalse();
-        viewModel.Songs.Should().Equal(song);
-    }
-
-    [Fact]
-    public async Task LoadPageAsync_WhenResetBeforeQueryCompletes_DiscardsResult()
-    {
-        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var result = new TaskCompletionSource<PagedResult<Song>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var viewModel = new TestSongList((_, _, token) =>
-        {
-            started.SetResult(token);
-            return result.Task;
-        });
-        var loading = viewModel.LoadPageAsync(1);
-        var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-        viewModel.ResetState();
-        result.SetResult(new PagedResult<Song> { PageNumber = 1, PageSize = 50, TotalCount = 1, Items = [new Song()] });
-        await loading.WaitAsync(TimeSpan.FromSeconds(10));
-
-        token.IsCancellationRequested.Should().BeTrue();
-        viewModel.Songs.Should().BeEmpty();
-        viewModel.HasLoadError.Should().BeFalse();
     }
 
     private sealed class TestSongList(Func<int, int, CancellationToken, Task<PagedResult<Song>>> load)

@@ -44,9 +44,6 @@ public sealed class FakeDiscord : IAsyncDisposable
         return (BinaryPrimitives.ReadInt32LittleEndian(header), JsonDocument.Parse(body).RootElement);
     }
 
-    /// <summary>
-    ///     Reads the next activity the client set.
-    /// </summary>
     public async Task<string> ReadActivityAsync()
     {
         var (opcode, body) = await ReadAsync();
@@ -65,9 +62,6 @@ public sealed class FakeDiscord : IAsyncDisposable
         await _current!.WriteAsync(frame);
     }
 
-    /// <summary>
-    ///     Waits until the client closes the current connection.
-    /// </summary>
     public async Task WaitForCloseAsync()
     {
         var read = await _current!.ReadAsync(new byte[1]).AsTask().WaitAsync(Timeout);

@@ -27,5 +27,4 @@ public class ObservableRangeCollectionTests
             notification.NewItems!.Cast<int>().Should().Equal(20, 30);
         }
     }
-
 }

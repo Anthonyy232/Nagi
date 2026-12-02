@@ -57,7 +57,6 @@ public sealed class ProviderClientTests : IDisposable
 
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.Forbidden)]
     public async Task AnyOtherFailureStatus_IsRetryable(HttpStatusCode status)

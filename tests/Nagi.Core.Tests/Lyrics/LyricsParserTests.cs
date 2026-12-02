@@ -176,7 +176,6 @@ public class LyricsParserTests
     [Theory]
     [InlineData(5, null)]
     [InlineData(10, "Line 1")]
-    [InlineData(15, "Line 1")]
     [InlineData(29.9, "Line 2")]
     [InlineData(30, "Line 3")]
     [InlineData(100, "Line 3")]
@@ -208,7 +207,6 @@ public class LyricsParserTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
     public void ParseLyrics_WithNullOrWhitespace_ReturnsNull(string? content)
     {

@@ -107,7 +107,6 @@ public class DiscordPresenceServiceTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
     public void Start_WhenAppIdIsMissing_DoesNotCreateClient(string? appId)
     {

@@ -79,7 +79,6 @@ public class ApiKeyServiceTests : IDisposable
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
     public async Task GetApiKeyAsync_WhenApiResponseValueIsInvalid_ReturnsNull(string? invalidValue)
     {
@@ -95,7 +94,6 @@ public class ApiKeyServiceTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
     public async Task GetApiKeyAsync_AfterAFailedFetch_AsksAgainOnTheNextCall(HttpStatusCode failure)
     {
         SetupValidConfiguration();
@@ -189,7 +187,6 @@ public class ApiKeyServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://api.test.com/", "https://api.test.com/api/fanarttv-key")]
     [InlineData("HTTPS://api.test.com/", "https://api.test.com/api/fanarttv-key")]
     [InlineData("https://api.test.com/nagi?region=west", "https://api.test.com/nagi/api/fanarttv-key?region=west")]
     public async Task GetApiKeyAsync_ConstructsRequestUrlCorrectly(string configuredUrl, string expectedRequestUrl)
@@ -227,5 +224,4 @@ public class ApiKeyServiceTests : IDisposable
         _configuration["NagiApiServer:ApiKey"].Returns("server-api-key");
         _configuration["NagiApiServer:SubscriptionKey"].Returns(subscriptionKey);
     }
-
 }

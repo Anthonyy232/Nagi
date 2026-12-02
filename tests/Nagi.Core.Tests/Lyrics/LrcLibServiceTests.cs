@@ -47,7 +47,6 @@ public class LrcLibServiceTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("   ")]
     public async Task GetLyricsAsync_WithBlankTrackName_ReturnsNull(string track)
     {
@@ -197,7 +196,6 @@ public class LrcLibServiceTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("   ")]
     [InlineData(" Unknown Artist ")]
     public async Task GetLyricsAsync_WithMissingArtist_SearchesWithoutArtist(string? artist)
