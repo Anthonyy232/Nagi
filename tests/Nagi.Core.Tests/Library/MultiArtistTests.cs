@@ -212,6 +212,20 @@ public class MultiArtistTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task RescanFolderForMusicAsync_SortsSongsNotReadAgainByTheArtistsNameOnceItsLastSortTagIsRemoved()
+    {
+        var folder = await AddFolderAsync();
+        await ScanAsync(folder, (Tags("tagged", "Zed", "Aaa"), FirstScan), (Tags("plain", "Zed"), FirstScan),
+            (Tags("abba", "ABBA"), FirstScan));
+
+        await ScanAsync(folder, (Tags("tagged", "Zed"), FirstScan.AddMinutes(1)), (Tags("plain", "Zed"), FirstScan),
+            (Tags("abba", "ABBA"), FirstScan));
+
+        (await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.ArtistAsc, 1, 10)).Items.Select(s => s.Title)
+            .Should().Equal("abba", "plain", "tagged");
+    }
+
+    [Fact]
     public void Song_SyncDenormalizedFields_CorrectlyJoinsArtists()
     {
         var song = new Song { Title = "Test" };

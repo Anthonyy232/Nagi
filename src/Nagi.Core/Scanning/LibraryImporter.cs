@@ -208,12 +208,19 @@ public sealed class LibraryImporter
     {
         foreach (var ids in artistIds.Chunk(MusicDbContext.MaxParametersPerQuery))
         {
+            // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
+            // can leave theirs stale. Checking every song of a prolific artist each batch adds up.
+            var tagSorted = context.Artists.Where(a => ids.Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
+                .Select(a => a.Id);
+            var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
             await context.Artists.Where(a => ids.Contains(a.Id))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.SortName,
                     a => a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)), cancellationToken)
                 .ConfigureAwait(false);
+            resortedIds.AddRange(await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false));
+            if (resortedIds.Count == 0) continue;
 
-            var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && ids.Contains(sa.ArtistId));
+            var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && resortedIds.Contains(sa.ArtistId));
             var staleSongIds = primarySongArtists.Where(sa => sa.Artist.SortName != sa.Song.PrimaryArtistSortName)
                 .Select(sa => sa.SongId);
             await context.Songs.Where(s => staleSongIds.Contains(s.Id))
@@ -221,7 +228,7 @@ public sealed class LibraryImporter
                     s => primarySongArtists.Where(sa => sa.SongId == s.Id).Select(sa => sa.Artist.SortName).First()), cancellationToken)
                 .ConfigureAwait(false);
 
-            var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && ids.Contains(aa.ArtistId));
+            var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && resortedIds.Contains(aa.ArtistId));
             var staleAlbumIds = primaryAlbumArtists.Where(aa => aa.Artist.SortName != aa.Album.PrimaryArtistSortName)
                 .Select(aa => aa.AlbumId);
             await context.Albums.Where(a => staleAlbumIds.Contains(a.Id))
