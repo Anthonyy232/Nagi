@@ -93,33 +93,6 @@ public class MediaFileFinderTests
     }
 
     [Fact]
-    public async Task SaveCoverArtAsync_ReadsTheFileAgainAfterAFailedRead()
-    {
-        var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").Returns(_ => throw new IOException(), _ => Task.FromResult(new byte[] { 1 }));
-        var imageProcessor = Substitute.For<IImageProcessor>();
-        imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns(("cover-uri", "light", "dark"));
-        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
-
-        (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", imageProcessor)).Uri.Should().BeNull();
-        (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", imageProcessor)).Uri.Should().Be("cover-uri");
-        (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", imageProcessor)).Uri.Should().Be("cover-uri");
-        await fileSystem.Received(2).ReadAllBytesAsync(@"C:\Music\cover.jpg");
-    }
-
-    [Fact]
-    public async Task SaveCoverArtAsync_GivesUpOnAFileAfterTwoFailedReads()
-    {
-        var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").ThrowsAsync(new UnauthorizedAccessException());
-        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
-
-        for (var song = 0; song < 3; song++)
-            (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", Substitute.For<IImageProcessor>())).Uri.Should().BeNull();
-        await fileSystem.Received(2).ReadAllBytesAsync(@"C:\Music\cover.jpg");
-    }
-
-    [Fact]
     public void FindCoverArt_ListsADirectoryOnceForSongsLookingAtTheSameTime()
     {
         var fileSystem = Substitute.For<IFileSystemService>();
@@ -151,12 +124,14 @@ public class MediaFileFinderTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SaveCoverArtAsync_ReadsAnEmptyOrBrokenImageOnce(bool empty)
+    [InlineData("unreadable")]
+    [InlineData("empty")]
+    [InlineData("broken")]
+    public async Task SaveCoverArtAsync_TriesACoverThatCannotBeStoredOncePerPass(string cover)
     {
         var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").Returns(empty ? [] : new byte[] { 1 });
+        if (cover == "unreadable") fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").ThrowsAsync(new IOException());
+        else fileSystem.ReadAllBytesAsync(@"C:\Music\cover.jpg").Returns(cover == "empty" ? [] : new byte[] { 1 });
         var imageProcessor = Substitute.For<IImageProcessor>();
         imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).ThrowsAsync(new InvalidDataException());
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);

@@ -13,9 +13,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
     private readonly ConcurrentDictionary<string, Lazy<DirectoryFiles?>> _directories = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)?>>> _savedCoverArt =
+    private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, byte> _failedCoverArtReads = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories, so they aren't
@@ -66,45 +65,28 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     }
 
     /// <summary>
-    ///     Stores the image file as a cached cover with its theme colours, or returns nothing when it can't be read.
+    ///     Stores the image file as a cached cover with its theme colours, or returns nothing when it can't be read. Each
+    ///     file is tried once per pass.
     /// </summary>
-    public async Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
+    public Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
+        IImageProcessor imageProcessor) =>
+        _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)>>(
+            () => ReadAndSaveCoverArtAsync(path, imageProcessor))).Value;
+
+    private async Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> ReadAndSaveCoverArtAsync(string coverArtPath,
         IImageProcessor imageProcessor)
     {
-        var save = _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)?>>(
-            () => ReadAndSaveCoverArtAsync(path, imageProcessor)));
-        var cover = await save.Value.ConfigureAwait(false);
-        // A failed read is tried once more, by the next song, for a share that stalls for a moment; an empty or broken
-        // image isn't.
-        if (cover is null && _failedCoverArtReads.TryAdd(coverArtPath, 0))
-            _savedCoverArt.TryRemove(KeyValuePair.Create(coverArtPath, save));
-        return cover ?? default;
-    }
-
-    private async Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)?> ReadAndSaveCoverArtAsync(string coverArtPath,
-        IImageProcessor imageProcessor)
-    {
-        byte[] imageBytes;
         try
         {
-            imageBytes = await fileSystem.ReadAllBytesAsync(coverArtPath).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to read cover art file {CoverArtPath}.", coverArtPath);
-            return null;
-        }
-
-        if (imageBytes.Length == 0) return default((string?, string?, string?));
-        try
-        {
-            return await imageProcessor.SaveCoverArtAndExtractColorsAsync(imageBytes).ConfigureAwait(false);
+            var imageBytes = await fileSystem.ReadAllBytesAsync(coverArtPath).ConfigureAwait(false);
+            if (imageBytes.Length > 0) return await imageProcessor.SaveCoverArtAndExtractColorsAsync(imageBytes).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to process cover art file {CoverArtPath}.", coverArtPath);
-            return default((string?, string?, string?));
         }
+
+        return default;
     }
 
     /// <summary>
