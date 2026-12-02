@@ -352,7 +352,7 @@ public class LrcServiceTests : IDisposable
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), LrcFilePath = Path.Combine(cacheRoot, "song.lrc") });
         var sidecarPath = Path.ChangeExtension(song.FilePath, ".lrc");
         _pathConfig.LrcCachePath.Returns(cacheRoot);
-        _fileSystem.GetFiles(Path.GetDirectoryName(song.FilePath)!, "*.lrc").Returns([sidecarPath]);
+        _fileSystem.GetFiles(Path.GetDirectoryName(song.FilePath)!, "*.*").Returns([sidecarPath]);
 
         await _lrcService.RemoveCachedLyricsAsync(song);
 

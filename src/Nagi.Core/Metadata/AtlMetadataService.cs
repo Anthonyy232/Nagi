@@ -40,8 +40,9 @@ public partial class AtlMetadataService : IMetadataService
     }
 
     public async Task<SongFileMetadata> ExtractMetadataAsync(string filePath, string? baseFolderPath = null,
-        bool includeMediaAssets = true)
+        bool includeMediaAssets = true, MediaFileFinder? mediaFiles = null)
     {
+        mediaFiles ??= new MediaFileFinder(_fileSystem, _logger);
         var metadata = new SongFileMetadata { FilePath = filePath };
         var splitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
@@ -70,7 +71,7 @@ public partial class AtlMetadataService : IMetadataService
                     {
                         metadata.LrcFilePath = await GetLrcPathAsync(filePath, fileInfo.LastWriteTimeUtc,
                                 metadata.Artists[0], metadata.Album,
-                                metadata.Title, track)
+                                metadata.Title, track, mediaFiles)
                             .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
                     }
                     catch (TimeoutException)
@@ -81,7 +82,7 @@ public partial class AtlMetadataService : IMetadataService
                     try
                     {
                         (metadata.CoverArtUri, metadata.LightSwatchId, metadata.DarkSwatchId) =
-                            await ProcessAlbumArtAsync(filePath, track, baseFolderPath)
+                            await ProcessAlbumArtAsync(filePath, track, baseFolderPath, mediaFiles)
                                 .WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
                     }
                     catch (TimeoutException)
@@ -212,12 +213,11 @@ public partial class AtlMetadataService : IMetadataService
     private static string? Text(string? tag) => MultiValues(tag) is { Count: > 0 } values ? string.Join("; ", values) : null;
 
     private async Task<(string? Uri, string? Light, string? Dark)> ProcessAlbumArtAsync(
-        string filePath, Track track, string? baseFolderPath)
+        string filePath, Track track, string? baseFolderPath, MediaFileFinder mediaFiles)
     {
-        var finder = new MediaFileFinder(_fileSystem, _logger);
-        if (finder.FindCoverArt(filePath, baseFolderPath) is { } coverArtPath)
+        if (mediaFiles.FindCoverArt(filePath, baseFolderPath) is { } coverArtPath)
         {
-            var directoryArt = await finder.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
+            var directoryArt = await mediaFiles.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
             if (directoryArt.Uri != null) return directoryArt;
         }
 
@@ -237,7 +237,7 @@ public partial class AtlMetadataService : IMetadataService
         {
             var track = await ReadTrackAsync(filePath).ConfigureAwait(false);
             return await GetLrcPathAsync(filePath, metadata.FileModifiedDate!.Value, metadata.Artists[0], metadata.Album,
-                metadata.Title, track).ConfigureAwait(false);
+                metadata.Title, track, new MediaFileFinder(_fileSystem, _logger)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -251,12 +251,13 @@ public partial class AtlMetadataService : IMetadataService
         Task.Run(() => new Track(filePath)).WaitAsync(TimeSpan.FromSeconds(30));
 
     // The user's override wins; lyrics extracted from the tags are reused until the audio file changes.
-    private async Task<string?> GetLrcPathAsync(string audioFilePath, DateTime audioFileLastWriteTime, string? artist, string? album, string? title, Track track)
+    private async Task<string?> GetLrcPathAsync(string audioFilePath, DateTime audioFileLastWriteTime, string? artist, string? album, string? title, Track track,
+        MediaFileFinder mediaFiles)
     {
         var overridePath = LrcCache.OverridePath(_pathConfig.LrcCachePath, audioFilePath);
         if (_fileSystem.FileExists(overridePath)) return overridePath;
 
-        if (new MediaFileFinder(_fileSystem, _logger).FindSidecarLyrics(audioFilePath) is { } sidecarPath) return sidecarPath;
+        if (mediaFiles.FindSidecarLyrics(audioFilePath) is { } sidecarPath) return sidecarPath;
 
         var cachedLrcPath = LrcCache.CachedPath(_pathConfig.LrcCachePath, audioFilePath, artist, album, title);
 

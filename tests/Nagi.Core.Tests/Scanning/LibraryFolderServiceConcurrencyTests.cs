@@ -32,7 +32,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories)
             .Returns(songFiles);
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path)
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(call => new SongFileMetadata
             {
                 FilePath = call.ArgAt<string>(0),
@@ -76,7 +76,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
         var releaseSlowExtraction = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var onlySlowFileLeft = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var filesRead = 0;
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path)
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(async call =>
             {
                 var path = call.ArgAt<string>(0);
@@ -123,7 +123,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
 
         var extractionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowExtractionToFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _metadataService.ExtractMetadataAsync(filePath, Arg.Any<string?>())
+        _metadataService.ExtractMetadataAsync(filePath, Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
             .Returns(async _ =>
             {
                 extractionStarted.TrySetResult();
@@ -170,7 +170,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
         var extractionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowExtractionToFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var extractionCount = 0;
-        _metadataService.ExtractMetadataAsync(filePath, Arg.Any<string?>())
+        _metadataService.ExtractMetadataAsync(filePath, Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
             .Returns(async _ =>
             {
                 Interlocked.Increment(ref extractionCount);
@@ -219,7 +219,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var metadata = new TaskCompletionSource<SongFileMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(_ =>
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>()).Returns(_ =>
         {
             started.TrySetResult();
             return metadata.Task;
@@ -245,7 +245,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
 
         (await Task.WhenAll(first, second, third).WaitAsync(TimeSpan.FromSeconds(5)))
             .Should().Equal(false, false, true);
-        await _metadataService.Received(2).ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>());
+        await _metadataService.Received(2).ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>());
 
         await using (var assertContext = database.ContextFactory.CreateDbContext())
         {

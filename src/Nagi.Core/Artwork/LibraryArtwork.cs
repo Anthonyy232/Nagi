@@ -67,7 +67,8 @@ public sealed class LibraryArtwork
     }
 
     /// <summary>Looks for an artist image (such as artist.jpg) beside the songs in the folder.</summary>
-    internal async Task<int> UpdateMissingArtistImagesFromFoldersAsync(Guid folderId, CancellationToken cancellationToken)
+    internal async Task<int> UpdateMissingArtistImagesFromFoldersAsync(Guid folderId, MediaFileFinder finder,
+        CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
@@ -85,9 +86,6 @@ public sealed class LibraryArtwork
 
         var songDirsByArtistId = await LoadSongDirectoriesByArtistAsync(context,
             artistsNeedingImages.Select(a => a.Id).ToList(), cancellationToken).ConfigureAwait(false);
-
-        // Artists often share directories, which the finder then lists once.
-        var finder = new MediaFileFinder(_fileSystem, _logger);
 
         var changes = new List<ArtistImageChange>();
         foreach (var artist in artistsNeedingImages)
