@@ -189,9 +189,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         catch (Exception ex) { _logger.LogError(ex, "Failed to seek to lyric line"); }
     }
 
-    /// <summary>
-    ///     Opens the lyrics editor for the current song and saves or removes its lyrics as chosen.
-    /// </summary>
     [RelayCommand]
     private async Task EditLyricsAsync()
     {

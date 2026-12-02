@@ -18,9 +18,6 @@ public abstract class Setting
     /// </summary>
     public string Key { get; }
 
-    /// <summary>
-    ///     Whether a backup includes the setting.
-    /// </summary>
     public bool IsBackedUp { get; init; } = true;
 
     // The effective value in its stored form, so the service can compare values without knowing their type.

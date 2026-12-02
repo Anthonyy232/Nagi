@@ -5,9 +5,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Dialogs;
 
-/// <summary>
-///     The view for <see cref="SmartPlaylistEditorViewModel" />: creates or edits a smart playlist.
-/// </summary>
 public sealed partial class SmartPlaylistEditorDialog : ContentDialog
 {
     public SmartPlaylistEditorDialog(SmartPlaylistEditorViewModel viewModel)

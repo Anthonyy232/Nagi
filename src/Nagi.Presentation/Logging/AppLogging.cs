@@ -8,9 +8,6 @@ namespace Nagi.Presentation.Logging;
 /// </summary>
 public static class AppLogging
 {
-    /// <summary>
-    ///     Configures the global Serilog logger, writing a log file per day to <paramref name="logsDirectory" />.
-    /// </summary>
     public static void Configure(string logsDirectory)
     {
         var logFilePath = Path.Combine(logsDirectory, "log.txt");

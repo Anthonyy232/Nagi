@@ -4,9 +4,6 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     Picks the header or song template for lists that group songs under <see cref="IListHeader" /> rows.
-/// </summary>
 public sealed class HeaderedListTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? HeaderTemplate { get; set; }
@@ -16,9 +13,6 @@ public sealed class HeaderedListTemplateSelector : DataTemplateSelector
         item is IListHeader ? HeaderTemplate : SongTemplate;
 }
 
-/// <summary>
-///     Picks the header or song container style for lists that group songs under <see cref="IListHeader" /> rows.
-/// </summary>
 public sealed class HeaderedListStyleSelector : StyleSelector
 {
     public Style? HeaderStyle { get; set; }

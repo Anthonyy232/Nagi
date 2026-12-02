@@ -5,9 +5,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Presentation.Common;
 
-/// <summary>
-///     Base class for ViewModels that provide debounced search functionality.
-/// </summary>
 public abstract partial class SearchableViewModelBase : ObservableObject
 {
     protected readonly IDispatcherService _dispatcherService;

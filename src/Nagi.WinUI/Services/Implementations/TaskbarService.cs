@@ -266,7 +266,6 @@ public sealed class TaskbarService : IDisposable
     }
 
     /// <summary>
-    ///     Renders a glyph to an HICON using Win2D.
     ///     This method uses GPU-accelerated rendering and does not require the UI thread.
     /// </summary>
     /// <returns>A handle to the created icon, or IntPtr.Zero on failure.</returns>
@@ -349,7 +348,7 @@ public sealed class TaskbarService : IDisposable
 
         var hIcon = CreateIconIndirect(ref iconInfo);
 
-        // Clean up GDI objects (the icon has its own copy)
+        // The icon has its own copy
         DeleteObject(hBmColor);
         DeleteObject(hBmMask);
 

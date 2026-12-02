@@ -3,7 +3,6 @@ using Nagi.Core.OnlineProviders;
 
 namespace Nagi.Core.Lyrics;
 
-/// <summary>An online source of lyrics.</summary>
 public interface ILyricsProvider
 {
     /// <summary>The provider's id in <see cref="ProviderCatalog" />.</summary>

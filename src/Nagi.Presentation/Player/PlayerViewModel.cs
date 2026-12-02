@@ -170,9 +170,6 @@ public partial class PlayerViewModel : ObservableObject
 
     public bool IsArtworkAvailable => !string.IsNullOrWhiteSpace(AlbumArtUri);
 
-    /// <summary>
-    ///     Whether the tray flyout shows the track's cover art behind its controls.
-    /// </summary>
     public bool IsTrayCoverArtVisible =>
         IsArtworkAvailable && _settingsService.Get(PlayerSettings.ShowCoverArtInTrayFlyout);
 

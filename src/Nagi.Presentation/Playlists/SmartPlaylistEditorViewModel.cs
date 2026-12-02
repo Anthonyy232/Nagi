@@ -22,10 +22,6 @@ public enum SmartPlaylistSaveResult
     Failed
 }
 
-/// <summary>
-///     State and behaviour of the smart playlist editor: name, cover, match logic, sort order,
-///     rules, a live count of matching songs, and saving.
-/// </summary>
 public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposable
 {
     private readonly ISmartPlaylistService _smartPlaylistService;
@@ -104,10 +100,6 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
     /// </summary>
     public SmartPlaylist? ResultPlaylist { get; private set; }
 
-    /// <summary>
-    ///     Loads the editor for a new playlist (<paramref name="editing" /> is null) or an existing one,
-    ///     then starts counting matches.
-    /// </summary>
     public void Initialize(SmartPlaylist? editing)
     {
         _editingPlaylist = editing;

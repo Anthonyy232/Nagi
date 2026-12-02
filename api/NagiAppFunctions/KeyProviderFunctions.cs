@@ -15,9 +15,6 @@ file sealed class KeyResponse
     public string Value { get; set; } = string.Empty;
 }
 
-/// <summary>
-///     Provides secure endpoints for client applications to retrieve necessary third-party API keys.
-/// </summary>
 public class KeyProviderFunctions
 {
     private readonly IConfiguration _config;

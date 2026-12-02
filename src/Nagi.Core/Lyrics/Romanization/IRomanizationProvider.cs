@@ -10,7 +10,6 @@ public interface IRomanizationProvider
 
     bool Supports(string text);
 
-    /// <summary>Reads the rules file.</summary>
     /// <returns>The rules, to pass to <see cref="Romanize" />.</returns>
     object ParseRules(string json);
 

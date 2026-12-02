@@ -39,10 +39,6 @@ public sealed class FolderViewModelItem
     public override string ToString() => Name;
 }
 
-/// <summary>
-///     Manages the library's folders and music servers: adding and removing them, rescanning folders and syncing
-///     servers.
-/// </summary>
 public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderViewModelItem>, ICollectionViewModel
 {
     private readonly ILibraryReader _libraryReader;
@@ -130,9 +126,6 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         }, _logger, _uiService, failureMessage: Strings.Folders_Error_RandomPlayback);
     }
 
-    /// <summary>
-    ///     Lets the user pick a folder, then adds it to the library and scans it.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanStartAction))]
     private async Task AddFolderAsync()
     {
@@ -244,9 +237,6 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         if (error != null) await _uiService.ShowMessageDialogAsync(Strings.Generic_Error, error);
     }
 
-    /// <summary>
-    ///     Lets the user add a music server, then syncs its songs into the library.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanStartAction))]
     private async Task AddServerAsync()
     {

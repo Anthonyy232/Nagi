@@ -1,8 +1,5 @@
 namespace Nagi.Core.Platform;
 
-/// <summary>
-///     Where the project lives and how users reach its author.
-/// </summary>
 public static class AppLinks
 {
     public const string Repository = "https://github.com/Anthonyy232/Nagi";

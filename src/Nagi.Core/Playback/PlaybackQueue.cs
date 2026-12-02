@@ -76,7 +76,6 @@ internal sealed class PlaybackQueue
     }
 
     /// <summary>Appends the songs not queued yet; while shuffling they join the shuffled order in random order.</summary>
-    /// <returns>Whether anything was added.</returns>
     public bool Add(IEnumerable<Guid> songIds)
     {
         var added = songIds.Where(id => id != Guid.Empty).Distinct().Where(id => !Contains(id)).ToList();
@@ -114,7 +113,6 @@ internal sealed class PlaybackQueue
     ///     Moves <paramref name="songId" /> in play order before <paramref name="beforeSongId" />, or to the end when it
     ///     is null.
     /// </summary>
-    /// <returns>Whether anything moved.</returns>
     public bool Move(Guid songId, Guid? beforeSongId)
     {
         var queue = ActiveOrder;

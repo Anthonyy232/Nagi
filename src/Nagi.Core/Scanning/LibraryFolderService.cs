@@ -892,7 +892,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     Gives songs the .lrc, .ttml or .txt file the user put beside them since the song was read, in place of lyrics
     ///     Nagi cached from the tags or online. The user's own edit is kept.
     /// </summary>
-    /// <returns>The number of songs updated.</returns>
     private async Task<int> UpdateSidecarLrcPathsAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -928,7 +927,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     Gives songs without art the cover art file (cover.jpg, folder.png and the like) the user put in their
     ///     directory or above it since the song was read.
     /// </summary>
-    /// <returns>The number of songs updated.</returns>
     private async Task<int> UpdateMissingCoverArtAsync(Guid folderId, string baseFolderPath, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);

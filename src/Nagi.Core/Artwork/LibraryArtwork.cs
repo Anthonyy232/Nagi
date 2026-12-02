@@ -42,7 +42,6 @@ public sealed class LibraryArtwork
     ///     Clears the image of artists linked to songs or albums in the given folder whose cached image file is missing,
     ///     so the folder scan and the online lookup look for one again.
     /// </summary>
-    /// <returns>The number of artists cleared.</returns>
     internal async Task<int> ClearMissingArtistImagesAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -68,7 +67,6 @@ public sealed class LibraryArtwork
     }
 
     /// <summary>Looks for an artist image (such as artist.jpg) beside the songs in the folder.</summary>
-    /// <returns>The number of artists updated with newly found local images.</returns>
     internal async Task<int> UpdateMissingArtistImagesFromFoldersAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -115,7 +113,6 @@ public sealed class LibraryArtwork
     ///     Looks for the artist's image in its song directories and saves it as the artist's folder image. The caller
     ///     saves the tracked artist.
     /// </summary>
-    /// <returns>Whether the artist's image was found and saved as its folder image.</returns>
     internal async Task<bool> UseFolderImageAsync(Artist artist, IReadOnlyList<string?> songDirectories,
         MediaFileFinder finder, CancellationToken cancellationToken)
     {
@@ -228,7 +225,6 @@ public sealed class LibraryArtwork
     /// </summary>
     /// <param name="replacedCovers">Covers songs used before they were read again, to delete once unused.</param>
     /// <param name="keepAlbumCovers">Whether albums keep their covers, because songs were only added to them.</param>
-    /// <returns>The number of albums and tracks that got another cover.</returns>
     internal async Task<(int Albums, int Tracks)> UpdateAlbumCoversAsync(Guid folderId, IEnumerable<string> replacedCovers,
         bool keepAlbumCovers, CancellationToken cancellationToken)
     {
@@ -292,7 +288,6 @@ public sealed class LibraryArtwork
     ///     art, a cover whose cached file is missing is cleared so the online pass looks for one again. Replaced covers
     ///     are deleted when nothing else uses them.
     /// </summary>
-    /// <returns>The number of albums updated.</returns>
     private async Task<int> SyncAlbumCoversWithTracksAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -339,7 +334,6 @@ public sealed class LibraryArtwork
     ///     Gives tracks without embedded or folder art the cover of their album, which may come from another
     ///     track or an online source.
     /// </summary>
-    /// <returns>The number of tracks updated.</returns>
     private async Task<int> ApplyAlbumCoversToTracksWithoutArtAsync(Guid folderId, CancellationToken cancellationToken)
     {
         // "Unknown Album" groups unrelated tracks, so one of them must not lend its art to the rest.

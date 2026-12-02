@@ -64,9 +64,6 @@ public class IncrementalLoadingConverter : IValueConverter
 
 public class BooleanToVisibilityConverter : IValueConverter
 {
-    /// <summary>
-    ///     If true, true becomes Collapsed and false becomes Visible.
-    /// </summary>
     public bool Invert { get; set; }
 
     public object Convert(object value, Type targetType, object parameter, string language)
@@ -82,9 +79,6 @@ public class BooleanToVisibilityConverter : IValueConverter
     }
 }
 
-/// <summary>
-///     Visible if the string is not null or whitespace.
-/// </summary>
 public class StringToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
@@ -98,9 +92,6 @@ public class StringToVisibilityConverter : IValueConverter
     }
 }
 
-/// <summary>
-///     Visible if the count is above zero.
-/// </summary>
 public class CollectionCountToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>

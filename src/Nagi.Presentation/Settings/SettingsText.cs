@@ -3,9 +3,6 @@ using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     The names settings choices are shown with.
-/// </summary>
 public static class SettingsText
 {
     public static string GetName(AppTheme theme) => theme switch

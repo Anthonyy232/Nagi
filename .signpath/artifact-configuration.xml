@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  SignPath Artifact Configuration for Nagi MSIX Bundle
-
   GitHub Actions wraps uploaded artifacts in a zip, so the structure SignPath
   receives is: GitHub zip -> Nagi.msixbundle
 

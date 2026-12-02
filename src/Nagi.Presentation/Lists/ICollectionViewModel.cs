@@ -20,6 +20,5 @@ public interface ICollectionViewModel : INotifyPropertyChanged
     /// <summary>Stops pending loads and searches when the page is left.</summary>
     void ResetState();
 
-    /// <param name="item">One of the collection's items.</param>
     void Open(object item);
 }

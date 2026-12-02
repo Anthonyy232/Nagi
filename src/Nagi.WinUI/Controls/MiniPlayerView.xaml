@@ -6,10 +6,8 @@
              xmlns:resources="using:Nagi.Presentation.Resources"
              xmlns:uihelpers="using:Nagi.WinUI.Helpers">
 
-    <!--  The root grid handles pointer enter/exit events to show or hide the controls.  -->
     <Grid x:Name="HoverDetector" Background="Transparent">
 
-        <!--  Blends album art with the theme colors  -->
         <Border Opacity="1.0">
             <Border.Background>
                 <media:ImageBlendBrush Mode="Multiply"
@@ -24,7 +22,6 @@
         <Border x:Name="DragHandle" Background="Transparent" />
 
         <Grid x:Name="HoverControlsContainer" Opacity="0">
-            <!--  Overlay for control readability  -->
             <Border Background="{StaticResource MediaOnImageControlsScrimBrush}" IsHitTestVisible="False" />
 
             <local:CompactPlayerView x:Name="Player"

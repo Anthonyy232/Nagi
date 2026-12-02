@@ -11,10 +11,6 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section for audio playback: volume normalization, exclusive mode, fades, the equalizer
-///     and the audio output device.
-/// </summary>
 public partial class AudioSettingsViewModel : SettingsSectionViewModel
 {
     internal const int EqualizerDebounceDelayMilliseconds = 300;

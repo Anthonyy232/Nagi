@@ -9,9 +9,6 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section for playlist import/export, backup and restore, and resetting the app.
-/// </summary>
 public partial class DataManagementSettingsViewModel : ObservableObject
 {
     private static readonly string[] BackupFileTypes = [".zip"];

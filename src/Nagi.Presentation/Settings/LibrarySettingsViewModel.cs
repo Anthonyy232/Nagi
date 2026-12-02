@@ -14,10 +14,6 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section for how the library is read and enriched: title sorting, artist and genre
-///     splitting, metadata rescans, and the online metadata and lyrics providers.
-/// </summary>
 public partial class LibrarySettingsViewModel : SettingsSectionViewModel
 {
     private readonly IUIService _uiService;

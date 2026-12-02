@@ -37,9 +37,6 @@ public sealed partial class MiniPlayerView : UserControl
 
     public PlayerViewModel ViewModel { get; }
 
-    /// <summary>
-    ///     The element the parent window should register as its title-bar drag region.
-    /// </summary>
     public UIElement TitleBarDragRegion => DragHandle;
 
     public event EventHandler? RestoreButtonClicked;

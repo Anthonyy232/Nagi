@@ -36,6 +36,5 @@ public interface IEqualizerService
     /// <summary>Flattens every band and restores the default preamp.</summary>
     Task ResetAsync();
 
-    /// <returns>The preset whose gains match, or null.</returns>
     EqualizerPreset? GetMatchingPreset(IEnumerable<float> bandGains);
 }

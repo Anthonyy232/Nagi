@@ -25,9 +25,7 @@ public sealed class BreadcrumbItem
 }
 
 /// <summary>
-///     Provides data and commands for displaying the contents (folders and songs) within a specific library folder or
-///     directory. Folders and songs are paged together in a single virtual list: folders appear first, then songs.
-///     Supports hierarchical navigation through subfolders and folder-name search.
+///     Folders and songs are paged together in a single virtual list: folders appear first, then songs.
 /// </summary>
 public partial class FolderSongListViewModel : DetailSongListViewModelBase<FolderSongViewNavigationParameter>
 {

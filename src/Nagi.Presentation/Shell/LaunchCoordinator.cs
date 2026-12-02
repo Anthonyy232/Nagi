@@ -174,9 +174,6 @@ public sealed class LaunchCoordinator
         _logger.LogInformation("Core services initialized successfully.");
     }
 
-    /// <summary>
-    ///     Shows the main shell when a library folder exists, or onboarding when there is none.
-    /// </summary>
     private async Task ShowMainContentAsync()
     {
         _logger.LogInformation("Showing the main content.");

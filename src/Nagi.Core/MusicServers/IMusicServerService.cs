@@ -16,9 +16,6 @@ public interface IMusicServerService
     /// </summary>
     event Action<Guid>? SignInRejected;
 
-    /// <summary>
-    ///     Whether servers of the kind can be signed in to with an API key instead of a password.
-    /// </summary>
     bool SupportsApiKey(MusicServerKind kind);
 
     /// <summary>

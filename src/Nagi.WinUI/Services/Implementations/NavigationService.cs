@@ -70,9 +70,6 @@ public class NavigationService : INavigationService
         _frame.Navigate(pageType, parameter);
     }
 
-    /// <summary>
-    ///     Opens the lyrics page, or leaves it when it is already open.
-    /// </summary>
     public void ToggleLyrics()
     {
         if (_frame?.CurrentSourcePageType == typeof(LyricsPage)) GoBack();

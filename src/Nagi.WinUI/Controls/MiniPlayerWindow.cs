@@ -110,10 +110,6 @@ public sealed class MiniPlayerWindow : Window
         if (args.DidSizeChange) MaintainSquareAspectRatio(sender);
     }
 
-    /// <summary>
-    ///     Enforces a square aspect ratio for the window during resizing,
-    ///     clamping the size between defined minimum and maximum values (in physical pixels).
-    /// </summary>
     private void MaintainSquareAspectRatio(AppWindow window)
     {
         var currentPosition = window.Position;

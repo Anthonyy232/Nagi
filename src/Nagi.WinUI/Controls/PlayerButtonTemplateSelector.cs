@@ -4,9 +4,6 @@ using Nagi.Presentation.Player;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     Selects the specialized player buttons and the shared command button template.
-/// </summary>
 public class PlayerButtonTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? DefaultButtonTemplate { get; set; }

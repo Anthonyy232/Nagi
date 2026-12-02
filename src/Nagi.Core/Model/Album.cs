@@ -52,11 +52,6 @@ public class Album
     [MaxLength(500)]
     public string PrimaryArtistSortName { get; set; } = string.Empty;
 
-    /// <summary>
-    ///     Updates the denormalized <see cref="ArtistName" />, <see cref="PrimaryArtistName" />,
-    ///     <see cref="SortTitle"/> and <see cref="PrimaryArtistSortName"/> fields based on the
-    ///     current <see cref="Title"/> and <see cref="AlbumArtists" /> collection.
-    /// </summary>
     public void SyncDenormalizedFields()
     {
         SortTitle = SortKeyHelper.Normalize(Title);

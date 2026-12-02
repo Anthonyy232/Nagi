@@ -4,9 +4,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Audio.LibVlc;
 
-/// <summary>
-///     Handlers for LibVLC media player and log events.
-/// </summary>
 public sealed partial class LibVlcAudioPlayerService
 {
     private void OnLibVlcLog(object? sender, LogEventArgs e)

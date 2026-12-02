@@ -230,9 +230,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         await _uiService.ShowSmartPlaylistEditorAsync();
     }
 
-    /// <summary>
-    ///     Asks for a name and optional cover image, then creates the playlist.
-    /// </summary>
     [RelayCommand]
     private async Task CreatePlaylistAsync()
     {
@@ -260,9 +257,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_CreateError);
     }
 
-    /// <summary>
-    ///     Asks for an image file and makes it the cover of <paramref name="playlist" />.
-    /// </summary>
     [RelayCommand]
     private async Task ChangePlaylistCoverAsync(PlaylistViewModelItem? playlist)
     {
@@ -295,9 +289,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, coverImageUri is null ? Strings.Playlist_Status_RemoveCoverError : Strings.Playlist_Status_UpdateCoverError);
     }
 
-    /// <summary>
-    ///     Asks for a new name and renames <paramref name="playlist" /> (regular or smart).
-    /// </summary>
     [RelayCommand]
     private async Task RenamePlaylistAsync(PlaylistViewModelItem? playlist)
     {
@@ -331,9 +322,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_RenameError);
     }
 
-    /// <summary>
-    ///     Asks for confirmation and deletes <paramref name="playlist" /> (regular or smart).
-    /// </summary>
     [RelayCommand]
     private async Task DeletePlaylistAsync(PlaylistViewModelItem? playlist)
     {

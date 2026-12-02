@@ -5,9 +5,6 @@ using System.Numerics;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-/// Runs element animations on the compositor thread.
-/// </summary>
 public static class CompositionAnimationHelper
 {
     public static void AnimateOpacity(UIElement element, float to, int durationMs, int delayMs = 0)

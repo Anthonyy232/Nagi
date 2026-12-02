@@ -2,9 +2,6 @@
 
 namespace Nagi.Presentation.Navigation;
 
-/// <summary>
-///     Opens the page that shows an album, an artist or another collection.
-/// </summary>
 public interface IMusicNavigationService
 {
     void OpenAlbum(Guid albumId);

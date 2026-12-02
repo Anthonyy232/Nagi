@@ -4,9 +4,6 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Player;
 
-/// <summary>
-///     The "Play for" dialog: how long to play and which kind of mix.
-/// </summary>
 public sealed partial class PlayForDialogViewModel : ObservableObject
 {
     public PlayForDialogViewModel()

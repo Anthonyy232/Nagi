@@ -7,9 +7,6 @@ internal static class MusicServerHttp
     public const int PageSize = 500;
     public const int CoverSize = 600;
 
-    /// <summary>
-    ///     The server's own name, or its host when it has none.
-    /// </summary>
     public static string ServerName(string? name, string baseUrl) => string.IsNullOrWhiteSpace(name) ? new Uri(baseUrl).Host : name;
 
     public static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;

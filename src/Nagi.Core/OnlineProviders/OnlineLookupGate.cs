@@ -15,7 +15,6 @@ internal sealed class OnlineLookupGate : IDisposable
     private readonly ProviderCapabilities? _capabilities;
     private CancellationTokenSource _running = new();
 
-    /// <param name="enabled">The setting that turns the lookups on.</param>
     /// <param name="providers">The setting that lists the lookups' sources in the user's order.</param>
     /// <param name="capabilities">
     ///     What an enabled source must be able to do for the lookup to run, or null to run with any enabled source.

@@ -4,9 +4,6 @@ using Nagi.Presentation.Settings;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The connect, finish, cancel and disconnect actions for a Last.fm account.
-/// </summary>
 public sealed partial class LastFmAccountButtons : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(

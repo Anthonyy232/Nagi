@@ -3,9 +3,6 @@ using Nagi.Presentation.MusicServers;
 
 namespace Nagi.WinUI.Dialogs;
 
-/// <summary>
-///     The view for <see cref="MusicServerDialogViewModel" />: adds a music server, or signs in to one again.
-/// </summary>
 public sealed partial class MusicServerDialog : ContentDialog
 {
     public MusicServerDialog(MusicServerDialogViewModel viewModel)

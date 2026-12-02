@@ -22,7 +22,6 @@ public class SmartPlaylist
     [MaxLength(2000)]
     public string? CoverImageUri { get; set; }
 
-    /// <summary>The cover for display, or null when the playlist has none.</summary>
     [NotMapped]
     public string? CoverUri => ArtworkUri.Versioned(CoverImageUri, DateModified);
 

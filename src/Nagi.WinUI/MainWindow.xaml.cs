@@ -49,9 +49,6 @@ public sealed partial class MainWindow : Window
         SystemVisualSettings.TransparencyEffectsEnabledChanged += OnTransparencyEffectsChanged;
     }
 
-    /// <summary>
-    ///     Raised after <see cref="SetContent" /> replaced the window content.
-    /// </summary>
     public event Action? ContentChanged;
 
     public void SetContent<TContent>(TContent content) where TContent : FrameworkElement, ICustomTitleBarProvider

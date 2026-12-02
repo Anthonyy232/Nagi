@@ -2,9 +2,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     Saving and restoring the queue and current track between sessions.
-/// </summary>
 public partial class MusicPlaybackService
 {
     public async Task SavePlaybackStateAsync()

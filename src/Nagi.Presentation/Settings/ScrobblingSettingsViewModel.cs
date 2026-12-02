@@ -10,9 +10,6 @@ using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section for Last.fm and ListenBrainz accounts and their submission toggles.
-/// </summary>
 public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 {
     private readonly IUIService _uiService;

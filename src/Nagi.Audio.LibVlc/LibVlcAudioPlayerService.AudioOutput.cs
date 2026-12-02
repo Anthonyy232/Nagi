@@ -3,9 +3,6 @@ using Nagi.Core.Playback;
 
 namespace Nagi.Audio.LibVlc;
 
-/// <summary>
-///     Choosing and restoring the audio output device.
-/// </summary>
 public sealed partial class LibVlcAudioPlayerService
 {
     private void ApplySavedAudioOutput(string outputDeviceId)

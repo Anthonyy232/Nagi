@@ -16,9 +16,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     Adds selection, playback, and infinite scrolling to song lists.
-/// </summary>
 public abstract partial class SongListViewModelBase : PagedListViewModelBase<Song>
 {
     protected readonly ILibraryReader _libraryReader;
@@ -95,7 +92,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     public virtual int SelectedItemsCount => SelectedSongs.Count;
 
-    /// <summary>The orders most song lists offer.</summary>
     protected static readonly SongSortOrder[] CommonSortOrders =
     [
         SongSortOrder.TitleAsc, SongSortOrder.TitleDesc, SongSortOrder.YearAsc, SongSortOrder.YearDesc,

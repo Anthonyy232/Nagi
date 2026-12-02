@@ -232,7 +232,6 @@ public interface IMusicPlaybackService : IDisposable, IAsyncDisposable
     ///     Moves a song within <see cref="UpcomingQueue" />, before another or, when <paramref name="beforeSongId" /> is
     ///     null, to its end. Its first song is the current one, so it can't be moved and nothing can go before it.
     /// </summary>
-    /// <returns>Whether the song moved.</returns>
     bool MoveQueueItem(Guid songId, Guid? beforeSongId);
 
     /// <summary>

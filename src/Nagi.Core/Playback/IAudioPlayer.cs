@@ -103,9 +103,5 @@ public interface IAudioPlayer : IDisposable
     /// </remarks>
     Task<IReadOnlyList<(uint Index, float Frequency)>> GetEqualizerBandsAsync();
 
-    /// <summary>
-    ///     Sets the ReplayGain adjustment for volume normalization.
-    /// </summary>
-    /// <param name="gainDb">The gain adjustment in decibels. Use 0 for no adjustment.</param>
     Task SetReplayGainAsync(double gainDb);
 }

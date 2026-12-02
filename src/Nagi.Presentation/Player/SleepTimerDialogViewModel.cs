@@ -2,9 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Nagi.Presentation.Player;
 
-/// <summary>
-///     The sleep timer dialog: how long until playback stops, and whether the playing track finishes first.
-/// </summary>
 public sealed partial class SleepTimerDialogViewModel : ObservableObject
 {
     [ObservableProperty]

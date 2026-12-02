@@ -125,7 +125,6 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
                     .HandleResult(static r => HttpStatusClassification.IsTransient(r.StatusCode)),
                 DelayGenerator = args =>
                 {
-                    // 429 with a Retry-After header: honor it, clamped by MaxRetryDelay.
                     if (args.Outcome.Result is { } resp &&
                         resp.StatusCode == HttpStatusCode.TooManyRequests &&
                         TryGetRetryAfter(resp, out var retryAfter))

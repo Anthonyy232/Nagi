@@ -4,9 +4,6 @@ using Nagi.Core.Model;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     Queue editing: adding, reordering and removing songs, files from outside the library, and queue lookups.
-/// </summary>
 public partial class MusicPlaybackService
 {
     private void CommitQueueChanges()

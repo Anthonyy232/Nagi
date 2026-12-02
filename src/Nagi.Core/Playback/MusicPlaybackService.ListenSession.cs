@@ -3,9 +3,6 @@ using Nagi.Core.Model;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     Recording listens: starting and ending them, and marking them eligible for scrobbling.
-/// </summary>
 public partial class MusicPlaybackService
 {
     private bool _isEligibilityMarked;
@@ -30,9 +27,6 @@ public partial class MusicPlaybackService
         _isEligibilityMarked = false;
     }
 
-    /// <summary>
-    ///     Records the end of the current listen, if one is being recorded.
-    /// </summary>
     /// <remarks>
     ///     The session and position are taken at once: stopping the player resets its position, and a track ending
     ///     at the same moment must not end the same session again.

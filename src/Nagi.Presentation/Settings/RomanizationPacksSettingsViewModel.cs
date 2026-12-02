@@ -7,9 +7,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section listing downloadable lyric romanization packs.
-/// </summary>
 public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly ILogger<RomanizationPacksSettingsViewModel> _logger;

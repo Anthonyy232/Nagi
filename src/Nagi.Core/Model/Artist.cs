@@ -40,7 +40,6 @@ public class Artist
     /// <summary>When <see cref="LocalImageCachePath" /> last got a new image, or null if not since this was recorded.</summary>
     public DateTime? ImageModifiedUtc { get; set; }
 
-    /// <summary>The artist's image for display, or null when it has none.</summary>
     [NotMapped]
     public string? ImageUri => ArtworkUri.Versioned(LocalImageCachePath, ImageModifiedUtc);
 
@@ -55,13 +54,11 @@ public class Artist
     }
 
     /// <summary>
-    ///     The date and time when the artist's metadata was last successfully checked.
     ///     Null means the metadata still needs checking or a previous lookup failed.
     /// </summary>
     public DateTime? MetadataLastCheckedUtc { get; set; }
 
     /// <summary>
-    ///     The MusicBrainz identifier for this artist.
     ///     Used to fetch metadata from services like Fanart.tv that require MBID.
     /// </summary>
     [MaxLength(100)]

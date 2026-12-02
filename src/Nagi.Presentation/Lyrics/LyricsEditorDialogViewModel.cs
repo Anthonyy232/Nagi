@@ -4,9 +4,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lyrics;
 
-/// <summary>
-///     The lyrics editor, which saves the edited lyrics or removes the saved ones.
-/// </summary>
 public sealed partial class LyricsEditorDialogViewModel : ObservableObject
 {
     private readonly string _savedLyrics;

@@ -25,9 +25,6 @@ namespace Nagi.Core;
 
 public static class CoreServiceRegistration
 {
-    /// <summary>
-    ///     The classes that declare Core's settings.
-    /// </summary>
     public static readonly Type[] SettingTypes =
     [
         typeof(PlaybackSettings), typeof(LibrarySettings), typeof(LyricsSettings), typeof(OnlineProviderSettings),

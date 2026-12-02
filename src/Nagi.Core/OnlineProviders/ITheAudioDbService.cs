@@ -2,9 +2,6 @@
 
 public interface ITheAudioDbService
 {
-    /// <summary>
-    ///     Fetches artist metadata (biography, images) using a MusicBrainz artist ID.
-    /// </summary>
     Task<ServiceResult<TheAudioDbArtistInfo>> GetArtistMetadataAsync(
         string musicBrainzId,
         string? languageCode = null,

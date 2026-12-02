@@ -32,9 +32,6 @@ public interface IWindowService
     /// </summary>
     event Action? UIStateChanged;
 
-    /// <summary>
-    ///     Hides the main window, typically to the system tray.
-    /// </summary>
     void Hide();
 
     /// <summary>

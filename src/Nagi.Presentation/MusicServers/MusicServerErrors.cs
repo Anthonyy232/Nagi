@@ -14,7 +14,6 @@ public static class MusicServerErrors
     /// <summary>
     ///     The message for a server that couldn't be added or signed in to again.
     /// </summary>
-    /// <param name="usesApiKey">Whether the sign-in was with an API key rather than a password.</param>
     /// <param name="server">The server being signed in to again, or null while one is being added.</param>
     public static string DescribeSignIn(MusicServerError error, MusicServerKind kind, bool usesApiKey, MusicServer? server)
     {

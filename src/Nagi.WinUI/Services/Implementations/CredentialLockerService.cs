@@ -4,9 +4,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     Implements credential management using the Windows PasswordVault for secure storage.
-/// </summary>
 public class CredentialLockerService : ICredentialLockerService
 {
     // The HResult for the "Element not found" exception, which PasswordVault

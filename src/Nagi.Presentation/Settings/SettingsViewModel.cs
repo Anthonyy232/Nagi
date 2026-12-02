@@ -11,7 +11,7 @@ using Nagi.Presentation.Shell;
 namespace Nagi.Presentation.Settings;
 
 /// <summary>
-///     ViewModel for the Settings page. Owns the player and startup behavior settings directly and
+///     Owns the player and startup behavior settings directly and
 ///     exposes the self-contained sections (<see cref="Appearance" />, <see cref="Audio" />,
 ///     <see cref="Library" />, <see cref="Scrobbling" />, <see cref="Romanization" />) as child view
 ///     models, loading and disposing them together, plus <see cref="DataManagement" />, which has nothing to load or dispose.

@@ -26,9 +26,6 @@ public readonly record struct LastFmSignInStart(Uri? ApprovalPage, bool WasCance
 /// </summary>
 public interface IScrobblingAccounts
 {
-    /// <summary>
-    ///     Raised when the credential of an account is saved or removed.
-    /// </summary>
     event Action<ScrobblingAccount>? CredentialsChanged;
 
     /// <returns>The username and session key, or null if not signed in.</returns>

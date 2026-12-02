@@ -40,9 +40,6 @@ public sealed class WindowBehavior
     private bool HideToTray => _settingsService.Get(ShellSettings.HideToTray);
     private bool MinimizeToMiniPlayer => _settingsService.Get(ShellSettings.MinimizeToMiniPlayer);
 
-    /// <summary>
-    ///     Shows the main window while the app loads, unless it starts minimized.
-    /// </summary>
     public void ShowWhileLoading()
     {
         if (!StartMinimized) _windowService.ShowAndActivate();

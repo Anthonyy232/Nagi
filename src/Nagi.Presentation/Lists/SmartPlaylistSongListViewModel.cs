@@ -14,10 +14,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     A specialized song list view model for displaying songs that match a smart playlist's rules.
-///     Unlike regular playlists, smart playlist songs are read-only and dynamically generated.
-/// </summary>
 public partial class SmartPlaylistSongListViewModel : DetailSongListViewModelBase<SmartPlaylistSongViewNavigationParameter>
 {
     public static IReadOnlyList<SongSortOrder> SortOrders { get; } =
@@ -54,9 +50,6 @@ public partial class SmartPlaylistSongListViewModel : DetailSongListViewModelBas
         _smartPlaylistService = smartPlaylistService;
     }
 
-    /// <summary>
-    ///     Opens the smart playlist editor for this playlist and reloads it if the user saved changes.
-    /// </summary>
     [RelayCommand]
     private async Task EditRulesAsync()
     {

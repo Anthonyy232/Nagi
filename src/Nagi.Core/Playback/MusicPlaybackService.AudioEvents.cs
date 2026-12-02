@@ -4,9 +4,6 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     Reactions to audio player, media control and settings events, and ReplayGain.
-/// </summary>
 public partial class MusicPlaybackService
 {
     private void OnAudioPlayerPlaybackEnded()

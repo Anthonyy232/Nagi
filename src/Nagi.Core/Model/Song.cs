@@ -83,8 +83,7 @@ public class Song
     public bool IsLovedSyncPending { get; set; }
 
     /// <summary>
-    ///     The directory path where the song file is located. This is used for efficient
-    ///     folder hierarchy navigation and querying songs by directory.
+    ///     This is used for efficient folder hierarchy navigation and querying songs by directory.
     /// </summary>
     [Required]
     [MaxLength(1000)]
@@ -126,7 +125,6 @@ public class Song
     public string? LrcFilePath { get; set; }
 
     /// <summary>
-    ///     The date and time when online lyrics were last searched.
     ///     Null indicates never checked. If set, online fetch will be skipped.
     /// </summary>
     public DateTime? LyricsLastCheckedUtc { get; set; }
@@ -202,11 +200,6 @@ public class Song
     public List<Artist> GetCreditedArtists() =>
         SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist).OfType<Artist>().ToList();
 
-    /// <summary>
-    ///     Updates the denormalized <see cref="ArtistName" />, <see cref="PrimaryArtistName" />,
-    ///     <see cref="SortTitle"/> and <see cref="PrimaryArtistSortName"/> fields based on the
-    ///     current <see cref="Title"/> and <see cref="SongArtists" /> collection.
-    /// </summary>
     public void SyncDenormalizedFields()
     {
         SortTitle = SortKeyHelper.Normalize(Title);

@@ -13,9 +13,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Insights;
 
-/// <summary>
-///     One segment of the playback source bar.
-/// </summary>
 public sealed class SourceSegment
 {
     public string Label { get; init; } = string.Empty;

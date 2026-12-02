@@ -14,10 +14,6 @@ using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Settings section for how the app looks and is laid out: theme, accent color, backdrop, player
-///     styling, display language, remembered window layout, the navigation menu and song list columns.
-/// </summary>
 public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
 {
     private const int VisualSettingDebounceMs = 200;

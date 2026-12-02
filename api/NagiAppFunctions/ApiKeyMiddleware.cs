@@ -7,9 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace NagiAppFunctions;
 
-/// <summary>
-///     Middleware to enforce API key authentication for HTTP-triggered functions.
-/// </summary>
 public class ApiKeyMiddleware : IFunctionsWorkerMiddleware
 {
     private const string ApiKeyHeaderName = "X-API-KEY";
@@ -35,7 +32,6 @@ public class ApiKeyMiddleware : IFunctionsWorkerMiddleware
         var request = httpContext.Request;
         var requestPath = request.Path.Value ?? string.Empty;
 
-        // Bypass authentication for public OpenAPI/Swagger documentation endpoints.
         if (requestPath.StartsWith("/api/swagger", StringComparison.Ordinal) || requestPath.StartsWith("/api/openapi", StringComparison.Ordinal))
         {
             await next(context);

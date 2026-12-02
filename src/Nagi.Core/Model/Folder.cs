@@ -17,9 +17,6 @@ public class Folder
 
     public DateTime? LastModifiedDate { get; set; }
 
-    /// <summary>
-    ///     The ID of the parent folder. Null if this is a root folder.
-    /// </summary>
     public Guid? ParentFolderId { get; set; }
 
     [ForeignKey("ParentFolderId")]

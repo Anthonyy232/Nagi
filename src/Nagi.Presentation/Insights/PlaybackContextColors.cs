@@ -3,9 +3,6 @@ using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Insights;
 
-/// <summary>
-///     The chart color for each playback source on the Insights page.
-/// </summary>
 public static class PlaybackContextColors
 {
     public static ArgbColor For(PlaybackContextType type) => type switch

@@ -16,9 +16,6 @@ namespace Nagi.Presentation;
 
 public static class PresentationServiceRegistration
 {
-    /// <summary>
-    ///     The classes that declare the interface's settings.
-    /// </summary>
     public static readonly Type[] SettingTypes =
     [
         typeof(ThemeSettings), typeof(ShellSettings), typeof(NavigationSettings), typeof(PlayerSettings),

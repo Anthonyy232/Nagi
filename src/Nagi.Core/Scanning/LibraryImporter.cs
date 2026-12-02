@@ -81,7 +81,6 @@ public sealed class LibraryImporter
     /// </summary>
     /// <param name="existingCount">The number of songs in the folder before the scan or sync.</param>
     /// <param name="addedCount">The number of songs the scan or sync added.</param>
-    /// <returns>The number of songs deleted.</returns>
     internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, int existingCount,
         int addedCount, CancellationToken cancellationToken)
     {
