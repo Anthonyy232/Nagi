@@ -21,7 +21,8 @@
 
         <Border x:Name="DragHandle" Background="Transparent" />
 
-        <Grid x:Name="HoverControlsContainer" Opacity="0">
+        <!--  Opacity is set through Composition.  -->
+        <Grid x:Name="HoverControlsContainer">
             <Border Background="{StaticResource MediaOnImageControlsScrimBrush}" IsHitTestVisible="False" />
 
             <local:CompactPlayerView x:Name="Player"
