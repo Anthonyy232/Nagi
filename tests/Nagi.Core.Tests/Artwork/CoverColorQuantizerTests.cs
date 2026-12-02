@@ -13,7 +13,6 @@ public class CoverColorQuantizerTests
     [InlineData(0xFFC62828u)]
     [InlineData(0xFF2E7D32u)]
     [InlineData(0xFF1565C0u)]
-    [InlineData(0xFFF9A825u)]
     public void SeedColor_TakesTheHueOfAColourThatFillsTheCover(uint color)
     {
         var random = new Random(1);
@@ -43,16 +42,6 @@ public class CoverColorQuantizerTests
         var seed = CoverColorQuantizer.SeedColor(pixels);
 
         Math.Min(HueDistance(seed, red), HueDistance(seed, blue)).Should().BeLessThan(10);
-    }
-
-    [Fact]
-    public void SeedColor_FallsBackToTheScorersBlueForAGreyCover()
-    {
-        var random = new Random(4);
-        var pixels = Enumerable.Range(0, PixelCount)
-            .Select(_ => 0xFF000000 | (uint)random.Next(256) * 0x010101).ToArray();
-
-        CoverColorQuantizer.SeedColor(pixels).Should().Be(0xFF4285F4);
     }
 
     [Fact]

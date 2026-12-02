@@ -1230,7 +1230,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
             ["Changed"] = ("Old words", "New words"),
             ["Removed"] = ("Old words", null)
         };
-        var newFilePath = $"{folder.Path}\\New.mp3";
         var songs = lyrics.Select(pair => new Song
         {
             Title = pair.Key,
@@ -1247,11 +1246,12 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
+        var files = songs.Select(song => (song.FilePath, song.Title, Lyrics: lyrics[song.Title].After))
+            .Append((FilePath: $"{folder.Path}\\New.mp3", Title: "New", Lyrics: "New words")).ToList();
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns([.. songs.Select(song => (song.FilePath, modified.AddHours(1))), (newFilePath, modified)]);
-        foreach (var (filePath, title, text) in songs.Select(song => (song.FilePath, song.Title, lyrics[song.Title].After))
-                     .Append((newFilePath, "New", "New words")))
+            .Returns(files.Select(file => (file.FilePath, modified.AddHours(1))).ToArray());
+        foreach (var (filePath, title, text) in files)
         {
             _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
                 .Returns(new SongFileMetadata
@@ -1266,13 +1266,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         (await _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
 
-        var stored = new Dictionary<string, string?>();
-        foreach (var song in songs)
-            stored[song.Title] = (await _library.Reader.GetSongByIdAsync(song.Id))!.EmbeddedLyrics?.Text;
-        stored.Should().Equal(lyrics.ToDictionary(pair => pair.Key, pair => pair.Value.After));
         await using var verify = _dbHelper.ContextFactory.CreateDbContext();
-        (await verify.Songs.Where(s => s.FilePath == newFilePath).Select(s => s.EmbeddedLyrics!.Text).SingleAsync())
-            .Should().Be("New words");
+        (await verify.Songs.Select(s => new { s.Title, s.EmbeddedLyrics!.Text }).ToDictionaryAsync(s => s.Title, string? (s) => s.Text))
+            .Should().Equal(files.ToDictionary(file => file.Title, file => file.Lyrics));
     }
 
     [Fact]

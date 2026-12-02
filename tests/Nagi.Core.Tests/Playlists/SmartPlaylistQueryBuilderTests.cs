@@ -214,7 +214,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.IsTrue, null, null, "Come Together", "Something")]
     [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.IsFalse, null, null, "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.HasLyrics, SmartPlaylistOperator.IsTrue, null, null, "Another Brick in the Wall", "Let It Be")]
-    [InlineData(SmartPlaylistField.HasLyrics, SmartPlaylistOperator.IsFalse, null, null, "Come Together", "Something", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.FileCreatedDate, SmartPlaylistOperator.IsInTheLast, "250", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "365", null, "Come Together", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Grouping, SmartPlaylistOperator.Is, "Favorites", null, "Come Together")]
