@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -137,13 +138,15 @@ public class LibraryViewModelTests
                 Items = [new Song { Title = "New song" }]
             });
         var dispatcher = new QueuedDispatcher();
+        var time = new FakeTimeProvider();
         using var viewModel = new LibraryViewModel(library.Reader, library.Listening, library.Notifier, library.Playlists,
             Substitute.For<IMusicPlaybackService>(),
             Substitute.For<IMusicNavigationService>(), dispatcher, settings, Substitute.For<IUIService>(),
-            NullLogger<LibraryViewModel>.Instance);
+            NullLogger<LibraryViewModel>.Instance, time);
 
         library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(
             library.Notifier, new LibraryChange(LibraryChangeKind.LibraryRescanned));
+        time.Advance(TimeSpan.FromSeconds(1));
         var update = await dispatcher.NextAsync();
         dispatcher.Hold = false;
         if (reset) viewModel.ResetState();

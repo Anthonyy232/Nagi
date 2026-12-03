@@ -21,8 +21,8 @@ public partial class GenreViewModel : ClientFilteredListViewModelBase<GenreSumma
 
     public GenreViewModel(ILibraryReader libraryReader, ILibraryNotifier libraryNotifier, IMusicPlaybackService musicPlaybackService,
         IMusicNavigationService navigationService, SettingsService settingsService, IDispatcherService dispatcherService, IUIService uiService,
-        ILogger<GenreViewModel> logger)
-        : base(libraryNotifier, dispatcherService, logger)
+        ILogger<GenreViewModel> logger, TimeProvider? timeProvider = null)
+        : base(libraryNotifier, dispatcherService, logger, timeProvider)
     {
         _libraryReader = libraryReader;
         _musicPlaybackService = musicPlaybackService;

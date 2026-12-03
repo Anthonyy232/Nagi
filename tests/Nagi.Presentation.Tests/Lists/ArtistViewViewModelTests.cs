@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -45,7 +46,8 @@ public class ArtistViewViewModelTests
         library.Artwork.GetArtistDetailsAsync(artistId, Arg.Any<CancellationToken>()).Returns(new Artist { Id = artistId, Name = "Artist" });
         Album[] albums = [new Album { Title = "First" }];
         library.Reader.GetAlbumsForArtistAsync(artistId).Returns(_ => albums);
-        using var viewModel = CreateViewModel(library);
+        var time = new FakeTimeProvider();
+        using var viewModel = CreateViewModel(library, time: time);
         await viewModel.OpenAsync(new ArtistViewNavigationParameter(artistId));
         viewModel.Albums.Select(album => album.Name).Should().Equal("First");
         library.Reader.ClearReceivedCalls();
@@ -59,6 +61,7 @@ public class ArtistViewViewModelTests
         albums = [albums[0], new Album { Title = "Second" }];
         library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(
             library.Notifier, new LibraryChange(LibraryChangeKind.FolderRescanned, Guid.NewGuid()));
+        time.Advance(TimeSpan.FromSeconds(1));
         await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         viewModel.Albums.Select(album => album.Name).Should().Equal("First", "Second");
@@ -79,7 +82,7 @@ public class ArtistViewViewModelTests
         await library.Artwork.DidNotReceiveWithAnyArgs().UpdateArtistImageAsync(default, default!);
     }
 
-    private static ArtistViewViewModel CreateViewModel(LibraryFakes library, IUIService? ui = null)
+    private static ArtistViewViewModel CreateViewModel(LibraryFakes library, IUIService? ui = null, TimeProvider? time = null)
     {
         library.Reader.GetSongsAsync(Arg.Any<SongScope>(), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new PagedResult<Song>
@@ -91,6 +94,6 @@ public class ArtistViewViewModelTests
         var settings = TestSettings.Create();
         return new ArtistViewViewModel(library.Reader, library.Listening, library.Notifier, library.Artwork, library.Playlists,
             Substitute.For<IMusicPlaybackService>(), Substitute.For<IMusicNavigationService>(),
-            settings, new ImmediateDispatcher(), ui ?? Substitute.For<IUIService>(), NullLogger<ArtistViewViewModel>.Instance);
+            settings, new ImmediateDispatcher(), ui ?? Substitute.For<IUIService>(), NullLogger<ArtistViewViewModel>.Instance, time);
     }
 }

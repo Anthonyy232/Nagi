@@ -49,8 +49,9 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         IUIService uiService,
         ILogger logger,
         IReadOnlyList<SongSortOrder> sortOrders,
-        Setting<SongSortOrder>? sortOrderSetting)
-        : base(libraryNotifier, settingsService, dispatcherService, logger)
+        Setting<SongSortOrder>? sortOrderSetting,
+        TimeProvider? timeProvider = null)
+        : base(libraryNotifier, settingsService, dispatcherService, logger, timeProvider)
     {
         _libraryReader = libraryReader;
         Sort = sortOrderSetting is null
