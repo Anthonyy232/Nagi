@@ -112,10 +112,6 @@ public partial class UIService : IUIService
         await ShowDialogAsync(dialog);
     }
 
-    /// <summary>
-    ///     Tells the user the app crashed, shows <paramref name="report" /> for an issue report, and offers a data reset.
-    /// </summary>
-    /// <returns>Whether the user asked for the reset.</returns>
     public async Task<bool> ShowCrashReportDialogAsync(string report)
     {
         // Startup can fail before the content first loads, when it has no XamlRoot yet, and can replace that content

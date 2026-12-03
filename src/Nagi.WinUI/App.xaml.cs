@@ -5,9 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
-using Nagi.Core.Backup;
 using Nagi.Core.Data;
-using Nagi.Core.Platform;
 using Nagi.Presentation.Logging;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Helpers;
@@ -26,7 +24,6 @@ public partial class App : Application
     private readonly SingleInstanceManager _singleInstanceManager;
     private readonly string? _launchFilePath;
     private readonly LaunchCommand _launchCommand;
-    private bool _isReportingCrash;
     private string? _logsDirectory;
     private MainWindow? _window;
 
@@ -81,8 +78,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Fatal(ex, "Application terminated unexpectedly during startup.");
-            await ShowCrashReportAndExitAsync(ex);
+            await ReportCrashAsync(ex);
         }
     }
 
@@ -149,45 +145,24 @@ public partial class App : Application
     private void OnAppUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        _ = ShowCrashReportAndExitAsync(e.Exception);
+        _ = ReportCrashAsync(e.Exception);
     }
 
-    private async Task ShowCrashReportAndExitAsync(Exception ex)
+    private async Task ReportCrashAsync(Exception ex)
     {
-        if (_isReportingCrash) return;
-        _isReportingCrash = true;
-        var restarting = false;
+        Log.Fatal(ex, "A critical error occurred. Logs are in {LogsDirectory}", _logsDirectory);
         try
         {
-            Log.Fatal(ex, "A critical error occurred. Application will now terminate. Logs are in {LogsDirectory}",
-                _logsDirectory);
-            var fullCrashReport = AppLogging.BuildCrashReport(ex);
-            if (Services?.GetService<UIService>() is not { } uiService) return;
+            if (Services is not null && !await Services.GetRequiredService<CrashReporter>().ReportAsync(ex)) return;
+        }
+        catch (Exception reportEx)
+        {
+            // A failed reset, or a crash from building the window the report needs.
+            Log.Error(reportEx, "Failed to report the crash");
+        }
 
-            await Services.GetRequiredService<IDispatcherService>().EnqueueAsync(async () =>
-            {
-                // Startup can fail before the window shows.
-                Services.GetRequiredService<IWindowService>().ShowAndActivate();
-                if (!await uiService.ShowCrashReportDialogAsync(fullCrashReport)) return;
-                Log.Information("User requested a full application data reset from the crash dialog.");
-                await Services.GetRequiredService<IAppDataReset>().ResetAsync();
-                Services.GetRequiredService<IApplicationLifecycle>().Restart();
-                restarting = true;
-            });
-        }
-        catch (Exception dialogEx)
-        {
-            Log.Error(dialogEx, "Failed to show the crash report dialog or reset the app");
-        }
-        finally
-        {
-            // A restart exits once the main window has closed and the services have stopped.
-            if (!restarting)
-            {
-                // Exit raises Closed, which would save the failed session and exit with 0.
-                _window?.Closed -= OnWindowClosed;
-                await ExitAsync(1);
-            }
-        }
+        // Exit raises Closed, which would save the failed session and exit with 0.
+        _window?.Closed -= OnWindowClosed;
+        await ExitAsync(1);
     }
 }

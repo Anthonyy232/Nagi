@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core;
+using Nagi.Core.Backup;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Insights;
 using Nagi.Presentation.Lists;
@@ -35,6 +36,8 @@ public static class PresentationServiceRegistration
         services.AddSingleton<ThemeCoordinator>();
         services.AddSingleton<WindowBehavior>();
         services.AddSingleton<LaunchCoordinator>();
+        services.AddSingleton<CrashReporter>();
+        services.AddSingleton<Func<IAppDataReset>>(sp => () => sp.GetRequiredService<IAppDataReset>());
 
         services.AddSingleton<PlayerViewModel>();
         services.AddSingleton<GlobalOperationViewModel>();
