@@ -691,6 +691,24 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ArtistScope_IncludesSongsWhereTheArtistIsFeatured()
+    {
+        var folder = new Folder { Name = "F", Path = "C:\\Music" };
+        var main = new Artist { Name = "Main" };
+        var guest = new Artist { Name = "Guest" };
+        var duet = new Song { Title = "Duet", Folder = folder, FilePath = "C:\\Music\\duet.mp3", SongArtists = [new() { Artist = main }, new() { Artist = guest, Order = 1 }] };
+        var solo = new Song { Title = "Solo", Folder = folder, FilePath = "C:\\Music\\solo.mp3", SongArtists = [new() { Artist = main }] };
+        await using (var ctx = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            ctx.Songs.AddRange(duet, solo);
+            await ctx.SaveChangesAsync();
+        }
+
+        (await _libraryReader.GetSongIdsAsync(new SongScope.Artist(guest.Id), null, SongSortOrder.TitleAsc)).Should().Equal(duet.Id);
+        (await _libraryReader.GetSongIdsAsync(new SongScope.Artist(main.Id), null, SongSortOrder.TitleAsc)).Should().Equal(duet.Id, solo.Id);
+    }
+
+    [Fact]
     public async Task GetSongsAsync_ByArtist_ReturnsSongsOrderedByAlbumTitleThenTrackNumber()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
