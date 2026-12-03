@@ -5,17 +5,11 @@ using Nagi.Core.Model;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     Creates an isolated SQLite database for each test.
-/// </summary>
 public class DbContextFactoryTestHelper : IDisposable
 {
     private readonly SqliteConnection? _connection;
     private readonly string? _databasePath;
 
-    /// <summary>
-    ///     Creates an in-memory database by default, or a file database for concurrency tests.
-    /// </summary>
     public DbContextFactoryTestHelper(bool useFileDatabase = false)
     {
         DbContextOptions<MusicDbContext> options;
@@ -28,9 +22,8 @@ public class DbContextFactoryTestHelper : IDisposable
         }
         else
         {
-            // Each context opens its own connection, as in the app. Contexts sharing one open connection collide when
-            // one is created while another runs a query: EF Core registers its SQL functions on the connection for
-            // every context, which SQLite refuses during an active statement. This connection keeps the database alive.
+            // A connection per context, as in the app: EF registers its SQL functions on each, which SQLite refuses
+            // during another context's query. This connection keeps the database alive.
             var connectionString = new SqliteConnectionStringBuilder
             {
                 DataSource = $"nagi-tests-{Guid.NewGuid():N}",
@@ -54,9 +47,7 @@ public class DbContextFactoryTestHelper : IDisposable
 
     public IDbContextFactory<MusicDbContext> ContextFactory { get; }
 
-    /// <summary>
-    ///     Seeds one playlist whose songs carry the given <see cref="PlaylistSong.Order" /> values, in order.
-    /// </summary>
+    /// <summary>One playlist whose songs carry these orders, in turn.</summary>
     public async Task<(Playlist Playlist, Song[] Songs)> SeedPlaylistAsync(params double[] orders)
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };
