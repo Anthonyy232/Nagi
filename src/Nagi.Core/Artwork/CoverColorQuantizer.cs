@@ -38,8 +38,9 @@ internal static class CoverColorQuantizer
         }
 
         var boxes = new List<Box> { new(0, Side - 1, 0, Side - 1, 0, Side - 1) };
-        if (Total(totals, boxes[0]).Count == 0) return [];
-        var variances = new List<double> { Total(totals, boxes[0]).Variance };
+        var image = Total(totals, boxes[0]);
+        if (image.Count == 0) return [];
+        var variances = new List<double> { image.Variance };
         while (boxes.Count < MaxColors)
         {
             var next = variances.IndexOf(variances.Max());
