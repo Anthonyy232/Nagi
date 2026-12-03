@@ -10,4 +10,18 @@
         <AnalysisLevel>latest-recommended</AnalysisLevel>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     </PropertyGroup>
+
+    <!-- Nagi's assemblies aren't trimmed, so their reflection over their own types is safe. Scoped to them so a trimmed dependency's warnings still show. -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <_Parameter1>Trimming</_Parameter1>
+            <_Parameter2>IL2026</_Parameter2>
+            <Scope>module</Scope>
+        </AssemblyAttribute>
+        <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <_Parameter1>Trimming</_Parameter1>
+            <_Parameter2>IL2070</_Parameter2>
+            <Scope>module</Scope>
+        </AssemblyAttribute>
+    </ItemGroup>
 </Project>

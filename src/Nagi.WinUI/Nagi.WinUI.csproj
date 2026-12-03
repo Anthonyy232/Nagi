@@ -28,12 +28,19 @@
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishReadyToRun>true</PublishReadyToRun>
+        <PublishTrimmed>true</PublishTrimmed>
+        <!-- Only assemblies marked trimmable: Nagi's own, EF Core and the other unmarked ones stay whole, so their reflection still works and their trim warnings are noise. -->
+        <TrimMode>partial</TrimMode>
+        <!-- Trimming turns it off; the taskbar's ComImport class needs it. -->
+        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
     <ItemGroup Condition="'$(Configuration)' == 'Release'">
         <!-- Precompiled, its generics add ~180 MB per platform for no startup gain. -->
         <PublishReadyToRunExclude Include="SixLabors.ImageSharp.dll" />
+        <!-- XAML reaches app overrides such as SelectTemplateCore through interfaces no managed code uses, which trimming drops. -->
+        <TrimmerRootAssembly Include="Microsoft.WinUI" />
     </ItemGroup>
 
     <PropertyGroup>
