@@ -6,10 +6,7 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Library;
 
-/// <summary>
-///     Read-only queries over the music library. This service is designed to be a singleton and is internally
-///     thread-safe.
-/// </summary>
+/// <summary>Thread-safe singleton.</summary>
 public partial class LibraryReader : ILibraryReader
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -202,7 +199,6 @@ public partial class LibraryReader : ILibraryReader
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
 
-        // Only select folders that actually contain songs to avoid playing empty directory structures
         var query = context.Folders.AsNoTracking().Where(f => f.Songs.Any());
         return await GetRandomEntityIdAsync(query).ConfigureAwait(false);
     }

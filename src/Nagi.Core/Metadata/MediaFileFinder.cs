@@ -33,10 +33,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         foreach (var directory in walk.UnlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
     }
 
-    /// <summary>
-    ///     The cover art (cover.jpg, folder.png and the like) nearest the song: in its directory, else in the
-    ///     directories above it up to and including <paramref name="rootPath" />.
-    /// </summary>
+    /// <summary>Nearest the song, up to and including <paramref name="rootPath" />.</summary>
     internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
         var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
@@ -72,9 +69,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             return default;
         })).Value;
 
-    /// <summary>
-    ///     The .lrc file, else the .ttml file, else the .txt file, beside the song with the song's file name.
-    /// </summary>
+    /// <summary>.lrc, else .ttml, else .txt.</summary>
     internal string? FindSidecarLyrics(string songFilePath) =>
         Path.GetDirectoryName(songFilePath) is { Length: > 0 } directory
             ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))

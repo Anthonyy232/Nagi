@@ -23,11 +23,7 @@ public static class PresentationServiceRegistration
         typeof(ListSettings)
     ];
 
-    /// <summary>
-    ///     Adds settings, navigation and view-model services plus the view models. The UI head must register
-    ///     its implementations of the abstractions it provides, such as <see cref="IUIService" />,
-    ///     <see cref="IWindowService" />, <see cref="IThemeService" /> and <see cref="INavigationService" />.
-    /// </summary>
+    /// <summary>The UI head registers its implementations, such as <see cref="IUIService" />.</summary>
     public static IServiceCollection AddNagiPresentation(this IServiceCollection services)
     {
         services.AddSettings(SettingTypes);
@@ -44,7 +40,7 @@ public static class PresentationServiceRegistration
         services.AddSingleton<TrayIconViewModel>();
         services.AddSingleton<SupportPromptViewModel>();
 
-        // List/Grid ViewModels - Singleton for fast navigation, refresh on data changes
+        // Singletons for fast navigation; they refresh on data changes.
         services.AddSingleton<LibraryViewModel>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<FolderViewModel>();

@@ -5,9 +5,6 @@ using Nagi.Core.Model;
 
 namespace Nagi.Core.Data.Interceptors;
 
-/// <summary>
-///     Keeps artist display names and article-stripped sort keys in sync before saving.
-/// </summary>
 public class DenormalizationInterceptor : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)

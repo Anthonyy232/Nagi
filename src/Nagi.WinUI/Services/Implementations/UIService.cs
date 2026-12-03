@@ -227,10 +227,7 @@ public partial class UIService : IUIService
         return xamlRoot is not null;
     }
 
-    /// <summary>
-    ///     Shows <paramref name="dialog" /> in the app's theme once any dialog before it has closed, since WinUI
-    ///     throws when a second one opens. A dialog that can't show is reported as a cancel.
-    /// </summary>
+    // One at a time, since WinUI throws when a second opens; one that can't show is a cancel.
     private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
     {
         await _dialogTurn.WaitAsync();

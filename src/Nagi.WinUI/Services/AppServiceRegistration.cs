@@ -19,15 +19,9 @@ using Serilog;
 
 namespace Nagi.WinUI.Services;
 
-/// <summary>
-///     Composes the whole app: Core, Presentation and the WinUI host's services, windows and pages.
-/// </summary>
 public static class AppServiceRegistration
 {
-    /// <summary>
-    ///     Resolve the <see cref="MainWindow" /> first, on the UI thread: the dispatcher queue that the window, theme,
-    ///     dialog and dispatcher services work with is the window's.
-    /// </summary>
+    /// <summary>Resolve <see cref="MainWindow" /> first, on the UI thread: services use its dispatcher queue.</summary>
     public static IServiceCollection AddNagiApp(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLogging(loggingBuilder => loggingBuilder.AddSerilog());
@@ -62,11 +56,7 @@ public static class AppServiceRegistration
         services.AddSingleton<JumpListService>();
     }
 
-    /// <summary>
-    ///     The main window, plus factories for the pages and windows that services create at runtime: the main shell,
-    ///     onboarding, the mini player and the tray popup. Each factory call builds a new instance, which the container
-    ///     does not keep, so closing it releases it.
-    /// </summary>
+    // Each factory call builds an instance the container doesn't keep, so closing it releases it.
     private static void AddShell(IServiceCollection services)
     {
         services.AddSingleton<MainWindow>();

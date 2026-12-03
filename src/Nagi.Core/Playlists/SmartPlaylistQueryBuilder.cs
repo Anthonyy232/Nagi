@@ -158,7 +158,7 @@ internal static class SmartPlaylistQueryBuilder
     {
         if (!SmartPlaylistRuleValue.TryParseNumber(rule.Value, out var value)) return null;
 
-        // Use range check instead of Math.Abs for better SQL translation
+        // A range translates to SQL better than Math.Abs.
         const double epsilon = 0.5; // BPM tolerance (e.g., 120 matches 119.5-120.5)
 
         return rule.Operator switch

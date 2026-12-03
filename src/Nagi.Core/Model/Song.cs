@@ -11,10 +11,6 @@ public class Song
 
     [Required][MaxLength(500)] public string Title { get; set; } = UnknownTitle;
 
-    /// <summary>
-    ///     Denormalized sort key for <see cref="Title"/> with leading articles stripped.
-    ///     Populated by <see cref="SyncDenormalizedFields"/>.
-    /// </summary>
     [Required]
     [MaxLength(500)]
     public string SortTitle { get; set; } = string.Empty;
@@ -29,9 +25,6 @@ public class Song
 
     [ForeignKey("FolderId")] public virtual Folder Folder { get; set; } = null!;
 
-    /// <summary>
-    ///     The duration of the song stored as ticks for database compatibility with SQLite.
-    /// </summary>
     public long DurationTicks { get; set; }
 
     [NotMapped]
@@ -43,48 +36,24 @@ public class Song
 
     [MaxLength(2000)] public string? AlbumArtUriFromTrack { get; set; }
 
-    /// <summary>
-    ///     The file on disk, or for a song on a music server a unique key that is not a file path. A server song's key
-    ///     ends in the extension of its file on the server, so <see cref="FileExtension" /> works for both.
-    /// </summary>
+    /// <summary>For a server song, a unique key ending in its file's extension, not a path.</summary>
     [Required][MaxLength(1000)] public string FilePath { get; set; } = string.Empty;
 
-    /// <summary>
-    ///     The song's ID on its music server, or null for a song on disk.
-    /// </summary>
     [MaxLength(200)] public string? RemoteId { get; set; }
 
-    /// <summary>
-    ///     Whether the song streams from a music server instead of playing from a file on disk. Queries use
-    ///     <see cref="Library.LibraryQueries.OnDisk(IQueryable{Song})" /> for the songs with files.
-    /// </summary>
     [NotMapped] public bool IsFromServer => RemoteId is not null;
 
-    /// <summary>
-    ///     The file's lowercase extension with its dot, or empty when it has none.
-    /// </summary>
     [NotMapped] public string FileExtension => Path.GetExtension(FilePath).ToLowerInvariant();
 
-    /// <summary>
-    ///     A hash of the song as its server last described it, so a sync can skip songs that haven't changed.
-    /// </summary>
+    /// <summary>The server's description as last synced; unchanged songs are skipped.</summary>
     [MaxLength(64)] public string? RemoteHash { get; set; }
 
-    /// <summary>
-    ///     The server's ID for the cover <see cref="AlbumArtUriFromTrack" /> was downloaded from, so a sync can tell
-    ///     when the server's cover changed.
-    /// </summary>
+    /// <summary>The server cover <see cref="AlbumArtUriFromTrack" /> came from.</summary>
     [MaxLength(200)] public string? RemoteCoverArtId { get; set; }
 
-    /// <summary>
-    ///     Set when <see cref="IsLoved" /> changed locally and the server hasn't been told yet, so a sync keeps the
-    ///     local value instead of the server's.
-    /// </summary>
+    /// <summary>The server hasn't been told of a local <see cref="IsLoved" /> change, so a sync keeps it.</summary>
     public bool IsLovedSyncPending { get; set; }
 
-    /// <summary>
-    ///     This is used for efficient folder hierarchy navigation and querying songs by directory.
-    /// </summary>
     [Required]
     [MaxLength(1000)]
     public string DirectoryPath { get; set; } = string.Empty;
@@ -103,9 +72,6 @@ public class Song
     [MaxLength(50)] public string? LightSwatchId { get; set; }
     [MaxLength(50)] public string? DarkSwatchId { get; set; }
 
-    /// <summary>
-    ///     A user-assigned rating, typically from 1 to 5.
-    /// </summary>
     public int? Rating { get; set; }
 
     public bool IsLoved { get; set; }
@@ -121,21 +87,15 @@ public class Song
     [MaxLength(1000)]
     public string? LrcFilePath { get; set; }
 
-    /// <summary>
-    ///     Null indicates never checked. If set, online fetch will be skipped.
-    /// </summary>
+    /// <summary>Null: never checked online. Set: not fetched again.</summary>
     public DateTime? LyricsLastCheckedUtc { get; set; }
 
     public double? Bpm { get; set; }
 
-    /// <summary>
-    ///     The ReplayGain track gain value in dB. Used for volume normalization.
-    /// </summary>
+    /// <summary>dB.</summary>
     public double? ReplayGainTrackGain { get; set; }
 
-    /// <summary>
-    ///     The ReplayGain track peak value (0.0 to 1.0). Used to prevent clipping.
-    /// </summary>
+    /// <summary>0.0 to 1.0.</summary>
     public double? ReplayGainTrackPeak { get; set; }
 
     [MaxLength(200)]
@@ -159,9 +119,7 @@ public class Song
     [MaxLength(100)]
     public string? MusicBrainzReleaseGroupId { get; set; }
 
-    /// <summary>
-    ///     The file's tags beyond the standard fields in the form <see cref="Library.SongTags" /> gives, or null when it has none.
-    /// </summary>
+    /// <summary>Non-standard tags in the <see cref="Library.SongTags" /> form; null when none.</summary>
     public string? Tags { get; set; }
 
     public virtual EmbeddedLyrics? EmbeddedLyrics { get; set; }
@@ -170,31 +128,18 @@ public class Song
     public virtual ICollection<PlaylistSong> PlaylistSongs { get; set; } = new List<PlaylistSong>();
     public virtual ICollection<ListenHistory> ListenHistory { get; set; } = new List<ListenHistory>();
 
-    /// <summary>
-    ///     The names of all associated artists joined by <see cref="Artist.ArtistSeparator"/>, which is localized.
-    ///     This is a denormalized field for efficient display and searching.
-    /// </summary>
+    /// <summary>Joined by the localised <see cref="Artist.ArtistSeparator"/>.</summary>
     [MaxLength(Artist.MaxCreditLength)]
     public string ArtistName { get; set; } = Artist.UnknownArtistName;
 
-    /// <summary>
-    ///     The name of the primary artist (the one with the lowest order).
-    ///     This is a denormalized field for efficient sorting.
-    /// </summary>
     [MaxLength(500)]
     public string PrimaryArtistName { get; set; } = Artist.UnknownArtistName;
 
-    /// <summary>
-    ///     Denormalized <see cref="Artist.SortName"/> of the primary artist, which a sort tag can set. Populated from
-    ///     the name by <see cref="SyncDenormalizedFields"/>.
-    /// </summary>
     [Required]
     [MaxLength(500)]
     public string PrimaryArtistSortName { get; set; } = string.Empty;
 
-    /// <summary>
-    ///     The credited artists in credit order. Empty when <see cref="SongArtists" /> and their artists aren't loaded.
-    /// </summary>
+    /// <summary>Empty when <see cref="SongArtists" /> and their artists aren't loaded.</summary>
     public List<Artist> GetCreditedArtists() =>
         SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist).OfType<Artist>().ToList();
 
@@ -202,7 +147,7 @@ public class Song
     {
         SortTitle = SortKeyHelper.Normalize(Title);
 
-        // Fast path: a single artist is the common case during scans, so skip the LINQ and joining.
+        // Common case during scans.
         if (SongArtists.Count == 1 && SongArtists.First().Artist?.Name is { Length: > 0 } name)
         {
             (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = (name, name, SortKeyHelper.Normalize(name));

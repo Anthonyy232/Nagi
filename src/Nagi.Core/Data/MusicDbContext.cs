@@ -128,10 +128,7 @@ public class MusicDbContext : DbContext
             entity.HasIndex(a => a.Name).IsUnique();
             entity.HasIndex(a => a.SortName);
 
-            // Filtered index for the metadata-fetch background loop, which repeatedly
-            // queries Artists.Where(a => a.MetadataLastCheckedUtc == null). Once most
-            // artists are checked, the unfiltered scan returns nothing useful;
-            // a partial index over the NULL rows turns the query O(matching rows).
+            // The metadata loop keeps asking for the few unchecked artists.
             entity.HasIndex(a => a.MetadataLastCheckedUtc)
                 .HasFilter("\"MetadataLastCheckedUtc\" IS NULL")
                 .HasDatabaseName("IX_Artists_MetadataLastCheckedUtc_NullOnly");
@@ -150,10 +147,7 @@ public class MusicDbContext : DbContext
             entity.HasIndex(lh => lh.IsScrobbled);
             entity.HasIndex(lh => new { lh.ContextType, lh.ContextId });
 
-            // Composite index for statistics range queries.
-            // StatisticsService filters by ListenTimestampUtc, then aggregates SongId, EndReason,
-            // IsEligibleForScrobbling, and ListenDurationTicks. This index allows SQLite to satisfy
-            // the range filter and grouping without a full table scan.
+            // Statistics filter by time, then group by song.
             entity.HasIndex(lh => new { lh.ListenTimestampUtc, lh.SongId });
         });
 

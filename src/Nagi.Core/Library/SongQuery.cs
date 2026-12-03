@@ -8,10 +8,7 @@ namespace Nagi.Core.Library;
 
 internal static class SongQuery
 {
-    /// <summary>
-    ///     The <paramref name="songs" /> whose title, artists, album, year or genres contain the search term, or all of
-    ///     them for a blank one. Every song list searches this way.
-    /// </summary>
+    /// <summary>Every song list searches this way; a blank term matches all.</summary>
     public static IQueryable<Song> Matching(MusicDbContext context, IQueryable<Song> songs, string? searchTerm)
     {
         if (LikePatternHelper.SearchPattern(searchTerm) is not { } term) return songs;
@@ -39,14 +36,8 @@ internal static class SongQuery
             );
     }
 
-    /// <param name="playlistId">
-    ///     The playlist whose order <see cref="SongSortOrder.PlaylistOrder" /> follows; without one, that order sorts by
-    ///     title.
-    /// </param>
-    /// <param name="sortTag">
-    ///     The <see cref="SongTags.NormalizeName">normalized</see> name of the tag <see cref="SongSortOrder.TagAsc" />
-    ///     and <see cref="SongSortOrder.TagDesc" /> sort by; without one, those orders sort by title.
-    /// </param>
+    /// <param name="playlistId">Without one, <see cref="SongSortOrder.PlaylistOrder" /> sorts by title.</param>
+    /// <param name="sortTag">A <see cref="SongTags.NormalizeName">normalized</see> tag name; without one, tag orders sort by title.</param>
     public static IOrderedQueryable<Song> Sort(IQueryable<Song> query, SongSortOrder sortOrder, bool ignoreArticles,
         Guid? playlistId = null, string? sortTag = null)
     {

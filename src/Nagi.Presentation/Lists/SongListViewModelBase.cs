@@ -121,18 +121,13 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     [ObservableProperty] public partial bool ShowsColumnHeader { get; set; }
 
-    /// <summary>
-    ///     The chosen columns, less any that every row would repeat, such as the album on an album's page.
-    /// </summary>
+    /// <summary>Less any that every row would repeat, such as the album on an album's page.</summary>
     public virtual SongListColumns VisibleColumns => ChosenColumns;
 
-    /// <summary>Whether a song's menu offers its album; not on the album's own page.</summary>
     public virtual bool ShowsGoToAlbum => true;
 
-    /// <summary>Whether a song's menu offers its artists; not on an artist's own page.</summary>
     public virtual bool ShowsGoToArtist => true;
 
-    /// <summary>Removes the selected songs from this list, for a list the user can remove songs from.</summary>
     public virtual ICommand? RemoveSelectionCommand => null;
 
     private void OnSettingChanged(Setting setting)
@@ -257,9 +252,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         }
     }
 
-    /// <summary>
-    ///     Replaces the cached play-all IDs with the order the user has just given the list.
-    /// </summary>
     /// <returns>False when the cache already holds that order.</returns>
     protected bool ReplaceCachedSongIds(IReadOnlyList<Guid> ids)
     {
@@ -285,7 +277,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     protected override string FormatTotalItemsText(PagedResult<Song> result) =>
         ResourceFormatter.Format(Strings.SongList_TotalItems_Format, result.TotalCount);
 
-    /// <summary>The songs this list shows, or <c>null</c> while nothing is open.</summary>
+    /// <summary>Null while nothing is open.</summary>
     protected virtual SongScope? Scope => null;
 
     protected virtual Task<PagedResult<Song>> LoadSongsPagedAsync(int pageNumber, int pageSize, SongSortOrder sortOrder,
@@ -349,9 +341,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
             ? new(PlaybackContextType.Search, null)
             : PlaybackContext.Of(Scope ?? SongScope.Library);
 
-    /// <summary>
-    ///     Runs a user action, logging a failure and telling the user instead of letting it reach the view.
-    /// </summary>
     protected Task RunActionAsync(Func<Task> action) => UserAction.RunAsync(action, _logger, _uiService, () => _isDisposed);
 
     [RelayCommand(CanExecute = nameof(CanExecutePlayAllCommands))]
@@ -442,9 +431,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     [RelayCommand]
     private Task GoToAlbumAsync(Song? song) => song is null ? Task.CompletedTask : _musicNavigationService.OpenAlbumAsync(song);
 
-    /// <summary>
-    ///     Loads a song's credited artists in credit order, for the "Go to artist" submenu.
-    /// </summary>
     /// <returns>The artists, or <c>null</c> if they couldn't be loaded.</returns>
     public async Task<IReadOnlyList<Artist>?> GetArtistsForSongAsync(Song song)
     {
@@ -463,7 +449,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     private Task GoToArtistAsync(ArtistNavigationRequest? request) =>
         request is null ? Task.CompletedTask : _musicNavigationService.OpenArtistAsync(request);
 
-    /// <summary>Whether play all, shuffle and mixes have anything to play.</summary>
     protected virtual bool HasPlayableSongs => Songs.Count > 0;
 
     private bool CanExecutePlayAllCommands() => !IsLoading && HasPlayableSongs;
@@ -495,9 +480,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         UpdateSelectionDependentCommands();
     }
 
-    /// <summary>
-    ///     The selected songs in list order, so playing or queueing a selection keeps the order shown.
-    /// </summary>
+    /// <summary>In list order.</summary>
     protected virtual Task<List<Guid>> GetCurrentSelectionIdsAsync()
     {
         var selected = SelectedSongs.Select(song => song.Id).ToHashSet();

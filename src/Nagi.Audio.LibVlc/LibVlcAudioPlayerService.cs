@@ -234,9 +234,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
             _logger.LogDebug("Loading media for song '{SongTitle}' from path: {FilePath}", song.Title,
                 song.FilePath);
 
-            // Offload to thread pool to prevent blocking the UI thread.
-            // VLC's Media constructor and Media setter internally parse file headers
-            // and initialize demuxers, which can block for 2-3 seconds on large FLAC files.
+            // Opening media can block on a stalled network share or stream.
             await Task.Run(() =>
             {
                 if (_isDisposed) return;

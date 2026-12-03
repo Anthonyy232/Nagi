@@ -15,11 +15,7 @@ public class Artist
     [MaxLength(500)]
     public string Name { get; set; } = UnknownArtistName;
 
-    /// <summary>
-    ///     Sort key used when the <c>IgnoreLeadingArticlesOnSort</c> setting is enabled: the alphabetically first of
-    ///     its songs' sort tags for it, or else <see cref="Name"/> with leading articles ("the", "a", "an") stripped.
-    ///     Populated from the name before saving; an import applies the tags.
-    /// </summary>
+    /// <summary>The first of its songs' sort tags, else the name's key; an import applies the tags.</summary>
     [Required]
     [MaxLength(500)]
     public string SortName { get; set; } = string.Empty;
@@ -27,40 +23,29 @@ public class Artist
     [MaxLength(50000)]
     public string? Biography { get; set; }
 
-    /// <summary>
-    ///     The id of the provider the biography came from, or null if it isn't known, for one found before sources
-    ///     were recorded.
-    /// </summary>
+    /// <summary>Null for a biography found before sources were recorded.</summary>
     [MaxLength(100)]
     public string? BiographySource { get; set; }
 
     [MaxLength(1000)]
     public string? LocalImageCachePath { get; set; }
 
-    /// <summary>When <see cref="LocalImageCachePath" /> last got a new image, or null if not since this was recorded.</summary>
+    /// <summary>Null if unchanged since this was recorded.</summary>
     public DateTime? ImageModifiedUtc { get; set; }
 
     [NotMapped]
     public string? ImageUri => ArtworkUri.Versioned(LocalImageCachePath, ImageModifiedUtc);
 
-    /// <summary>
-    ///     Points the artist at a new image, or none. Images are replaced in place under the same path, so the time
-    ///     is what tells <see cref="ImageUri" /> apart from the image shown before.
-    /// </summary>
+    // Images are replaced in place, so the time versions ImageUri.
     public void SetImage(string? path)
     {
         LocalImageCachePath = path;
         ImageModifiedUtc = DateTime.UtcNow;
     }
 
-    /// <summary>
-    ///     Null means the metadata still needs checking or a previous lookup failed.
-    /// </summary>
+    /// <summary>Null: still to check, or the last lookup failed.</summary>
     public DateTime? MetadataLastCheckedUtc { get; set; }
 
-    /// <summary>
-    ///     Used to fetch metadata from services like Fanart.tv that require MBID.
-    /// </summary>
     [MaxLength(100)]
     public string? MusicBrainzId { get; set; }
 
@@ -68,7 +53,6 @@ public class Artist
 
     public virtual ICollection<AlbumArtist> AlbumArtists { get; set; } = new List<AlbumArtist>();
 
-    /// <summary>The column length for a song's or album's joined artist names.</summary>
     public const int MaxCreditLength = 2000;
 
     public static string GetDisplayName(IEnumerable<string?>? artistNames)
@@ -77,10 +61,6 @@ public class Artist
         return displayName.Length == 0 ? UnknownArtistName : displayName;
     }
 
-    /// <summary>
-    ///     The joined display name, primary name and primary sort key for artists listed in credit order,
-    ///     falling back to the unknown artist when none has a name.
-    /// </summary>
     internal static (string Display, string Primary, string PrimarySortKey) GetCreditNames(IEnumerable<string?> namesInOrder)
     {
         var names = namesInOrder.Where(name => !string.IsNullOrEmpty(name)).Cast<string>().ToList();

@@ -156,10 +156,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     private sealed record ServerImport(int Added, int Updated, int Removed, List<ServerSongMetadata> SongsNeedingCovers,
         List<string> ReplacedCovers);
 
-    /// <summary>
-    ///     Makes the folder's songs match the server's list: adds new songs, updates the ones whose details changed,
-    ///     and removes the ones it no longer lists.
-    /// </summary>
     private async Task<ServerImport> ImportSongsAsync(Guid folderId, List<ServerSongMetadata> songs,
         IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
@@ -181,9 +177,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
         foreach (var song in songs)
         {
-            // Under the root, so folder browsing lists the song there, and escaped, so an ID with a slash can't make subfolders.
-            // The file's extension comes last, so the song is played and shown like a file of its type. Dots in the ID are
-            // escaped too, so an ID such as "track.flac" can't pass for an extension.
+            // Under the root for folder browsing; escaped so a slash or dot in the ID can't make a subfolder or extension.
             var extension = song.FileExtension is { } suffix ? "." + Uri.EscapeDataString(suffix.ToLowerInvariant()) : string.Empty;
             song.FilePath = $"{rootPath}{Path.DirectorySeparatorChar}{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
             // There's no file, so the date the server added the song stands in for its creation date in sorts and smart playlists.
@@ -246,18 +240,13 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     {
         song.RemoteId = remote.RemoteId;
         song.RemoteHash = remote.ComputeHash();
-        // The server counts plays and keeps favorites from every app the user listens with, so its values win,
-        // except for a favorite changed here that the server hasn't been told about yet.
+        // The server counts plays from every app, so it wins, except for a favorite it hasn't been told of.
         song.PlayCount = remote.PlayCount;
         song.LastPlayedDate = remote.LastPlayedUtc;
         if (!song.IsLovedSyncPending) song.IsLoved = remote.IsFavorite;
         if (isNew && remote.AddedUtc is { } addedUtc) song.DateAddedToLibrary = addedUtc;
     }
 
-    /// <summary>
-    ///     Downloads each needed cover once and gives it to every song that uses it.
-    /// </summary>
-    /// <returns>The number of songs that got a cover.</returns>
     private async Task<int> DownloadCoversAsync(Guid folderId, IMusicServerClient client,
         List<ServerSongMetadata> songsNeedingCovers, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
@@ -299,7 +288,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // Downloads stopped after a failure that every remaining cover would hit; the next sync tries them.
+            // Stopped by a failure every remaining cover would hit.
         }
 
         return updated;
