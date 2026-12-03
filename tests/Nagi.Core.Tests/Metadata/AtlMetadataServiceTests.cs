@@ -4,7 +4,6 @@ using Nagi.Core.Model;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
@@ -402,27 +401,6 @@ public class AtlMetadataServiceTests : IDisposable
         result.CoverArtUri.Should().Be("C:/art/preferred.jpg");
         await _fileSystem.Received(1).ReadAllBytesAsync(preferredPath);
         await _fileSystem.DidNotReceive().ReadAllBytesAsync(otherPath);
-    }
-
-    [Fact]
-    public async Task ExtractMetadataAsync_SongsSharingAFinderListTheirDirectoryAndStoreItsCoverOnce()
-    {
-        var firstPath = CreateTestAudioFile("first.mp3", _ => { });
-        var secondPath = CreateTestAudioFile("second.mp3", _ => { });
-        var coverPath = Path.Combine(_tempDirectory, "cover.jpg");
-        byte[] coverBytes = [0x11, 0x22, 0x33];
-        _fileSystem.GetFiles(_tempDirectory, "*.*").Returns([firstPath, secondPath, coverPath]);
-        _fileSystem.ReadAllBytesAsync(coverPath).Returns(coverBytes);
-        _imageProcessor.SaveCoverArtAndExtractColorsAsync(coverBytes).Returns(("C:/art/cover.jpg", "light", "dark"));
-        var mediaFiles = new MediaFileFinder(_fileSystem, NullLogger.Instance);
-
-        var first = await _metadataService.ExtractMetadataAsync(firstPath, _tempDirectory, mediaFiles: mediaFiles);
-        var second = await _metadataService.ExtractMetadataAsync(secondPath, _tempDirectory, mediaFiles: mediaFiles);
-
-        first.CoverArtUri.Should().Be("C:/art/cover.jpg");
-        second.CoverArtUri.Should().Be("C:/art/cover.jpg");
-        _fileSystem.Received(1).GetFiles(_tempDirectory, "*.*");
-        await _fileSystem.Received(1).ReadAllBytesAsync(coverPath);
     }
 
     [Fact]

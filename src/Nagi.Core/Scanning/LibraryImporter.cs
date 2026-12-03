@@ -335,10 +335,7 @@ internal sealed class SongImport(
     string genreSplitCharacters,
     TimeProvider timeProvider) : IAsyncDisposable
 {
-    /// <summary>
-    ///     Songs per batch: each batch has a fixed cost to save and commit, and past about this many its commands land
-    ///     on the large object heap.
-    /// </summary>
+    // Each batch costs a commit; past about this many its commands land on the large object heap.
     public const int BatchSize = 200;
 
     /// <summary>
