@@ -5,7 +5,8 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
 
-// Lists each directory and stores each cover once, so one per pass: files change between passes.
+// Lists each directory and stores each cover once, so one per pass: files change between passes. Public only to
+// appear in IMetadataService.
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
@@ -13,7 +14,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
         new(StringComparer.OrdinalIgnoreCase);
 
-    public void AddListings(string rootPath, FolderListing walk)
+    internal void AddListings(string rootPath, FolderListing walk)
     {
         var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
         foreach (var directory in walk.Files.Select(file => file.Path)
@@ -37,7 +38,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     ///     The cover art (cover.jpg, folder.png and the like) nearest the song: in its directory, else in the
     ///     directories above it up to and including <paramref name="rootPath" />.
     /// </summary>
-    public string? FindCoverArt(string songFilePath, string? rootPath)
+    internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
         var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
         var directory = Path.GetDirectoryName(songFilePath);
@@ -55,7 +56,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         return null;
     }
 
-    public Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
+    internal Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
         IImageProcessor imageProcessor) =>
         _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)>>(async () =>
         {
@@ -75,12 +76,12 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     /// <summary>
     ///     The .lrc file, else the .ttml file, else the .txt file, beside the song with the song's file name.
     /// </summary>
-    public string? FindSidecarLyrics(string songFilePath) =>
+    internal string? FindSidecarLyrics(string songFilePath) =>
         Path.GetDirectoryName(songFilePath) is { Length: > 0 } directory
             ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))
             : null;
 
-    public string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
+    internal string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
 
     private DirectoryFiles? Listing(string directory)
     {
