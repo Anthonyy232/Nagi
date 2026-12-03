@@ -10,7 +10,7 @@ namespace Nagi.Core.Listening;
 public class StatisticsService : IStatisticsService
 {
     private static readonly Expression<Func<ListenHistory, ScoredListen>> Score = WithPlayRule((listen, countsAsPlay) =>
-        new ScoredListen { SongId = listen.SongId, CountsAsPlay = countsAsPlay, DurationTicks = listen.ListenDurationTicks });
+        new ScoredListen { SongId = listen.SongId, Plays = countsAsPlay ? 1 : 0, DurationTicks = listen.ListenDurationTicks });
 
     // Inlines the rule's expression, since a call to it couldn't be translated to SQL.
     private static Expression<Func<ListenHistory, ScoredListen>> WithPlayRule(
@@ -31,7 +31,7 @@ public class StatisticsService : IStatisticsService
         (context, ids, ct) => context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct));
 
     private static readonly EntityKind<Artist> Artists = new(
-        (context, listens) => listens.Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
+        (context, listens) => BySong(listens).Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
             (listen, songArtist) => new Credit { EntityId = songArtist.ArtistId, Listen = listen }),
         (context, pattern) => context.Artists
             .Where(artist => LikePatternHelper.Matches(artist.Name, pattern))
@@ -39,7 +39,7 @@ public class StatisticsService : IStatisticsService
         (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => ids.Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct));
 
     private static readonly EntityKind<Album> Albums = new(
-        (context, listens) => listens.Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
+        (context, listens) => BySong(listens).Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
             (listen, song) => new Credit { EntityId = song.AlbumId!.Value, Listen = listen }),
         (context, pattern) => context.Albums
             .Where(album => LikePatternHelper.Matches(album.Title, pattern))
@@ -53,6 +53,15 @@ public class StatisticsService : IStatisticsService
             .Where(genre => LikePatternHelper.Matches(genre.Name, pattern))
             .Select(genre => genre.Id),
         (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
+
+    // Totals per song first, so the join probes each played song once rather than every song or credit.
+    private static IQueryable<ScoredListen> BySong(IQueryable<ScoredListen> listens) => listens.GroupBy(listen => listen.SongId)
+        .Select(group => new ScoredListen
+        {
+            SongId = group.Key,
+            Plays = group.Sum(listen => listen.Plays),
+            DurationTicks = group.Sum(listen => listen.DurationTicks)
+        });
 
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
 
@@ -96,7 +105,7 @@ public class StatisticsService : IStatisticsService
             .Select(group => new RankedRow
             {
                 Id = group.Key,
-                Plays = group.Sum(credit => credit.Listen.CountsAsPlay ? 1 : 0),
+                Plays = group.Sum(credit => credit.Listen.Plays),
                 DurationTicks = group.Sum(credit => credit.Listen.DurationTicks)
             })
             .Where(row => row.Plays > 0);
@@ -193,7 +202,7 @@ public class StatisticsService : IStatisticsService
     private sealed class ScoredListen
     {
         public Guid SongId { get; init; }
-        public bool CountsAsPlay { get; init; }
+        public int Plays { get; init; }
         public long DurationTicks { get; init; }
     }
 
