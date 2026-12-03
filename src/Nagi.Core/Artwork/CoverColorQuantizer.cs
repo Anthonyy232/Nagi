@@ -2,7 +2,6 @@ using MaterialColorUtilities.Score;
 
 namespace Nagi.Core.Artwork;
 
-// Wu's quantizer feeding MaterialColorUtilities' scorer.
 internal static class CoverColorQuantizer
 {
     private const int MaxColors = 128;
