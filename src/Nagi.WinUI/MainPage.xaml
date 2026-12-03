@@ -588,11 +588,11 @@
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
 
+                                    <!--  Opacity is set through Composition.  -->
                                     <StackPanel x:Name="SecondaryControlsContainer"
                                                 Grid.Column="2"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
-                                                Opacity="0"
                                                 Orientation="Horizontal"
                                                 Spacing="4">
 
@@ -637,9 +637,8 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Grid x:Name="SeekBarGrid"
-                                      VerticalAlignment="Bottom"
-                                      Opacity="0">
+                                <!--  Opacity is set through Composition.  -->
+                                <Grid x:Name="SeekBarGrid" VerticalAlignment="Bottom">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
