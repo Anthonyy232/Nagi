@@ -277,7 +277,7 @@ public class PlaylistService : IPlaylistService
         if (playlist is null) return false;
 
         await context.PlaylistSongs
-            .Where(ps => ps.PlaylistId == playlistId && uniqueSongIds.Contains(ps.SongId))
+            .Where(ps => ps.PlaylistId == playlistId && EF.Parameter(uniqueSongIds).Contains(ps.SongId))
             .ExecuteDeleteAsync().ConfigureAwait(false);
 
         await SaveChangesAsync(context, playlist).ConfigureAwait(false);

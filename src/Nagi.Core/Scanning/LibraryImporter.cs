@@ -363,7 +363,7 @@ internal sealed class SongImport(
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
                 .Include(s => s.EmbeddedLyrics)
-                .Where(s => updatePaths.Contains(s.FilePath))
+                .Where(s => EF.Parameter(updatePaths).Contains(s.FilePath))
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
