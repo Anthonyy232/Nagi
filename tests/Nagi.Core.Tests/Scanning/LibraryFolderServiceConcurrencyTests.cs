@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
@@ -30,8 +31,8 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
             .Select(i => ($"C:\\Music\\BrokenScan\\song{i}.mp3", DateTime.UtcNow))
             .ToList();
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(songFiles);
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing(songFiles, []));
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(call => new SongFileMetadata
             {
@@ -71,7 +72,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
             .Append((existingSong.FilePath, DateTime.UtcNow))
             .ToList();
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(files);
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing(files, []));
 
         var releaseSlowExtraction = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var onlySlowFileLeft = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -118,8 +119,8 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
 
         var filePath = "C:\\Music\\BusyScan\\song.mp3";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(new[] { (filePath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
 
         var extractionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowExtractionToFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -164,8 +165,8 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
 
         var filePath = "C:\\Music\\QueuedScan\\song.mp3";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(new[] { (filePath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
 
         var extractionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowExtractionToFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -214,8 +215,8 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>(), Arg.Any<ICollection<string>>())
-            .Returns(new[] { ("C:\\Music\\Concurrent\\song1.mp3", DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([("C:\\Music\\Concurrent\\song1.mp3", DateTime.UtcNow)], []));
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var metadata = new TaskCompletionSource<SongFileMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);

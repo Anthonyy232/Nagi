@@ -98,7 +98,7 @@ public sealed class TaskbarService : IDisposable
 
         try
         {
-            _taskbarList = (ITaskbarList4)Activator.CreateInstance(Type.GetTypeFromCLSID(TaskbarListGuid)!)!;
+            _taskbarList = (ITaskbarList4)new TaskbarList();
             Marshal.ThrowExceptionForHR(_taskbarList.HrInit());
         }
         catch (Exception ex)

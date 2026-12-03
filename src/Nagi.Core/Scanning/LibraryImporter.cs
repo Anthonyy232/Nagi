@@ -363,7 +363,7 @@ internal sealed class SongImport(
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
                 .Include(s => s.EmbeddedLyrics)
-                .Where(s => updatePaths.Contains(s.FilePath))
+                .Where(s => EF.Parameter(updatePaths).Contains(s.FilePath))
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
@@ -473,7 +473,7 @@ internal sealed class SongImport(
 
         var existingIds = taggedIds.Keys.Where(a => context.Entry(a).State != EntityState.Added).Select(a => a.Id).ToList();
         var unidentifiedIds = (await context.Artists
-            .Where(a => existingIds.Contains(a.Id) && a.MusicBrainzId == null)
+            .Where(a => EF.Parameter(existingIds).Contains(a.Id) && a.MusicBrainzId == null)
             .Select(a => a.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
 
@@ -557,7 +557,7 @@ internal sealed class SongImport(
             var cachedIds = cachedEntries.Select(e => e.Id).ToList();
             var loadedAlbums = await context.Albums
                 .Include(a => a.AlbumArtists).ThenInclude(aa => aa.Artist)
-                .Where(a => cachedIds.Contains(a.Id))
+                .Where(a => EF.Parameter(cachedIds).Contains(a.Id))
                 .ToDictionaryAsync(a => a.Id, cancellationToken).ConfigureAwait(false);
 
             foreach (var (albumId, albumKey) in cachedEntries)

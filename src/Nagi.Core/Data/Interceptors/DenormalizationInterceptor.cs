@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Nagi.Core.Model;
 
@@ -25,73 +26,55 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
     {
         if (context == null) return;
 
-        var songsToSync = new HashSet<Song>();
-        var albumsToSync = new HashSet<Album>();
-
-        var trackedSongsById = context.ChangeTracker.Entries<Song>().ToDictionary(e => e.Entity.Id);
-        foreach (var entry in trackedSongsById.Values)
+        var songs = context.ChangeTracker.Entries<Song>().ToDictionary(e => e.Entity.Id);
+        foreach (var entry in songs.Values)
         {
-            if (entry.State == EntityState.Added)
-                songsToSync.Add(entry.Entity);
-            else if (entry.State == EntityState.Modified && entry.Property(s => s.Title).IsModified)
+            if (entry.State == EntityState.Modified && entry.Property(s => s.Title).IsModified)
                 entry.Property(s => s.SortTitle).CurrentValue = SortKeyHelper.Normalize(entry.Entity.Title);
         }
 
-        var songArtistEntries = context.ChangeTracker.Entries<SongArtist>()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
-        foreach (var entry in songArtistEntries)
+        var albums = context.ChangeTracker.Entries<Album>().ToDictionary(e => e.Entity.Id);
+        foreach (var entry in albums.Values)
         {
-            if (trackedSongsById.TryGetValue(entry.Entity.SongId, out var songEntry))
-                songsToSync.Add(songEntry.Entity);
-        }
-
-        var trackedAlbumsById = context.ChangeTracker.Entries<Album>().ToDictionary(e => e.Entity.Id);
-        foreach (var entry in trackedAlbumsById.Values)
-        {
-            if (entry.State == EntityState.Added)
-                albumsToSync.Add(entry.Entity);
-            else if (entry.State == EntityState.Modified && entry.Property(a => a.Title).IsModified)
+            if (entry.State == EntityState.Modified && entry.Property(a => a.Title).IsModified)
                 entry.Property(a => a.SortTitle).CurrentValue = SortKeyHelper.Normalize(entry.Entity.Title);
         }
 
-        var albumArtistEntries = context.ChangeTracker.Entries<AlbumArtist>()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
-        foreach (var entry in albumArtistEntries)
+        // Added entities already have their relationships in memory.
+        var existingSongs = context.ChangeTracker.Entries<SongArtist>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => songs.GetValueOrDefault(e.Entity.SongId))
+            .OfType<EntityEntry<Song>>().Where(e => e.State != EntityState.Added).Distinct().ToList();
+        if (existingSongs.Count > 0)
         {
-            if (trackedAlbumsById.TryGetValue(entry.Entity.AlbumId, out var albumEntry))
-                albumsToSync.Add(albumEntry.Entity);
+            var ids = existingSongs.Select(e => e.Entity.Id).ToArray();
+            context.Set<SongArtist>().Include(sa => sa.Artist).Where(sa => EF.Parameter(ids).Contains(sa.SongId)).Load();
         }
 
-        // Added entities already have their relationships in memory.
-        var nonAddedSongIds = songsToSync
-            .Where(s => trackedSongsById[s.Id].State != EntityState.Added)
-            .Select(s => s.Id).ToArray();
-        if (nonAddedSongIds.Length > 0)
-            context.Set<SongArtist>()
-                .Include(sa => sa.Artist)
-                .Where(sa => EF.Parameter(nonAddedSongIds).Contains(sa.SongId))
-                .Load();
+        var existingAlbums = context.ChangeTracker.Entries<AlbumArtist>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => albums.GetValueOrDefault(e.Entity.AlbumId))
+            .OfType<EntityEntry<Album>>().Where(e => e.State != EntityState.Added).Distinct().ToList();
+        if (existingAlbums.Count > 0)
+        {
+            var ids = existingAlbums.Select(e => e.Entity.Id).ToArray();
+            context.Set<AlbumArtist>().Include(aa => aa.Artist).Where(aa => EF.Parameter(ids).Contains(aa.AlbumId)).Load();
+        }
+
+        foreach (var entry in songs.Values.Where(e => e.State == EntityState.Added)) entry.Entity.SyncDenormalizedFields();
+        foreach (var entry in albums.Values.Where(e => e.State == EntityState.Added)) entry.Entity.SyncDenormalizedFields();
 
         // Bulk scans disable automatic change detection; added entities are saved as they are.
-        foreach (var song in songsToSync)
+        foreach (var entry in existingSongs)
         {
-            song.SyncDenormalizedFields();
-            if (trackedSongsById[song.Id].State != EntityState.Added) trackedSongsById[song.Id].DetectChanges();
+            entry.Entity.SyncDenormalizedFields();
+            entry.DetectChanges();
         }
 
-        var nonAddedAlbumIds = albumsToSync
-            .Where(a => trackedAlbumsById[a.Id].State != EntityState.Added)
-            .Select(a => a.Id).ToArray();
-        if (nonAddedAlbumIds.Length > 0)
-            context.Set<AlbumArtist>()
-                .Include(aa => aa.Artist)
-                .Where(aa => EF.Parameter(nonAddedAlbumIds).Contains(aa.AlbumId))
-                .Load();
-
-        foreach (var album in albumsToSync)
+        foreach (var entry in existingAlbums)
         {
-            album.SyncDenormalizedFields();
-            if (trackedAlbumsById[album.Id].State != EntityState.Added) trackedAlbumsById[album.Id].DetectChanges();
+            entry.Entity.SyncDenormalizedFields();
+            entry.DetectChanges();
         }
 
         foreach (var entry in context.ChangeTracker.Entries<Artist>()

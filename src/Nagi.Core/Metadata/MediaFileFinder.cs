@@ -5,10 +5,8 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
 
-/// <summary>
-///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. Lists each directory and
-///     stores each cover file once; one per pass, as files change between passes.
-/// </summary>
+// Lists each directory and stores each cover once, so one per pass: files change between passes. Public only to
+// appear in IMetadataService.
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
@@ -16,14 +14,11 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories. The
-    ///     <paramref name="unlistedDirectories" /> it couldn't list in full are listed when asked.
-    /// </summary>
-    public void AddListings(string rootPath, IEnumerable<string> files, IEnumerable<string> unlistedDirectories)
+    internal void AddListings(string rootPath, FolderListing walk)
     {
         var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
-        foreach (var directory in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+        foreach (var directory in walk.Files.Select(file => file.Path)
+                     .GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
         {
             var listing = new DirectoryFiles(directory.ToArray(), fileSystem);
             _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
@@ -35,14 +30,15 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
                 parent = Path.GetDirectoryName(parent);
         }
 
-        foreach (var directory in unlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
+        // Listed when asked instead.
+        foreach (var directory in walk.UnlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
     }
 
     /// <summary>
     ///     The cover art (cover.jpg, folder.png and the like) nearest the song: in its directory, else in the
     ///     directories above it up to and including <paramref name="rootPath" />.
     /// </summary>
-    public string? FindCoverArt(string songFilePath, string? rootPath)
+    internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
         var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
         var directory = Path.GetDirectoryName(songFilePath);
@@ -60,7 +56,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         return null;
     }
 
-    public Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
+    internal Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
         IImageProcessor imageProcessor) =>
         _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)>>(async () =>
         {
@@ -80,13 +76,12 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     /// <summary>
     ///     The .lrc file, else the .ttml file, else the .txt file, beside the song with the song's file name.
     /// </summary>
-    public string? FindSidecarLyrics(string songFilePath) =>
+    internal string? FindSidecarLyrics(string songFilePath) =>
         Path.GetDirectoryName(songFilePath) is { Length: > 0 } directory
             ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))
             : null;
 
-    /// <summary>The image named "artist" in the directory, if it has one.</summary>
-    public string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
+    internal string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
 
     private DirectoryFiles? Listing(string directory)
     {
@@ -109,7 +104,14 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     private sealed class DirectoryFiles(string[] files, IFileSystemService fileSystem)
     {
-        public Lazy<string?> CoverArt { get; } = CoverArtOf(files, fileSystem);
+        // Lazy: the hidden check is a file-system round trip per candidate.
+        public Lazy<string?> CoverArt { get; } = new(() => files
+            .Where(IsImage)
+            .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
+            .Where(candidate => candidate.Priority < int.MaxValue)
+            .OrderBy(candidate => candidate.Priority)
+            .Select(candidate => candidate.Path)
+            .FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
 
         public string? ArtistImage { get; } = files.FirstOrDefault(path => IsImage(path) &&
             Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
@@ -118,19 +120,6 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             .SelectMany(extension => files.Where(path => Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase)))
             .DistinctBy(Path.GetFileNameWithoutExtension, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
-
-        private static Lazy<string?> CoverArtOf(string[] files, IFileSystemService fileSystem)
-        {
-            var candidates = files
-                .Where(IsImage)
-                .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
-                .Where(candidate => candidate.Priority < int.MaxValue)
-                .OrderBy(candidate => candidate.Priority)
-                .Select(candidate => candidate.Path)
-                .ToArray();
-            // A file-system round trip each, so only once a song asks for this directory's cover.
-            return new Lazy<string?>(() => candidates.FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
-        }
 
         private static bool IsImage(string path) => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path));
     }

@@ -1,5 +1,3 @@
-using System.IO.Enumeration;
-
 namespace Nagi.Core.Platform;
 
 /// <summary>
@@ -24,15 +22,12 @@ internal static class SafeFileEnumerator
         ".Spotlight-V100"
     };
 
-    public static IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(
-        string rootPath,
-        string searchPattern,
-        SearchOption searchOption,
-        ICollection<string>? unlistedDirectories = null)
+    public static FolderListing ListFolder(string rootPath)
     {
-        if (string.IsNullOrWhiteSpace(rootPath)) yield break;
+        var files = new List<(string Path, DateTime LastWriteTimeUtc)>();
+        var unlistedDirectories = new List<string>();
+        if (string.IsNullOrWhiteSpace(rootPath)) return new FolderListing(files, unlistedDirectories);
 
-        var expression = FileSystemName.TranslateWin32Expression(searchPattern);
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new DirectoryInfo(rootPath));
 
@@ -44,27 +39,22 @@ internal static class SafeFileEnumerator
             {
                 if (entry is DirectoryInfo child)
                 {
-                    if (searchOption == SearchOption.AllDirectories && !IsExcludedDirectory(child)) pending.Push(child);
+                    if (!IsExcludedDirectory(child)) pending.Push(child);
                     continue;
                 }
 
-                if (!FileSystemName.MatchesWin32Expression(expression, entry.Name)) continue;
-
-                string path;
-                DateTime lastWriteTimeUtc;
                 try
                 {
-                    path = entry.FullName;
-                    lastWriteTimeUtc = entry.LastWriteTimeUtc;
+                    files.Add((entry.FullName, entry.LastWriteTimeUtc));
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
-                    continue;
+                    // Gone since the listing.
                 }
-
-                yield return (path, lastWriteTimeUtc);
             }
         }
+
+        return new FolderListing(files, unlistedDirectories);
     }
 
     internal static bool IsExcludedDirectory(DirectoryInfo directory)
@@ -95,7 +85,7 @@ internal static class SafeFileEnumerator
                == (FileAttributes.Hidden | FileAttributes.System);
     }
 
-    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string>? unlistedDirectories)
+    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string> unlistedDirectories)
     {
         IEnumerator<FileSystemInfo> enumerator;
         try
@@ -104,7 +94,7 @@ internal static class SafeFileEnumerator
         }
         catch (Exception ex) when (IsRecoverableFileSystemException(ex))
         {
-            unlistedDirectories?.Add(directory.FullName);
+            unlistedDirectories.Add(directory.FullName);
             yield break;
         }
 
@@ -121,7 +111,7 @@ internal static class SafeFileEnumerator
                 {
                     // An iterator that throws is not guaranteed to advance. Stop this directory
                     // instead of retrying the same failing MoveNext forever.
-                    unlistedDirectories?.Add(directory.FullName);
+                    unlistedDirectories.Add(directory.FullName);
                     yield break;
                 }
 

@@ -2,7 +2,6 @@ using MaterialColorUtilities.Score;
 
 namespace Nagi.Core.Artwork;
 
-/// <summary>Wu's quantizer, giving each box's colour and population to MaterialColorUtilities' scorer.</summary>
 internal static class CoverColorQuantizer
 {
     private const int MaxColors = 128;
@@ -15,7 +14,7 @@ internal static class CoverColorQuantizer
 
     private static Dictionary<uint, uint> Quantize(uint[] pixels)
     {
-        // Running totals from the origin, with an empty plane on each low side, so a box's total is eight lookups.
+        // Cumulative from the origin over an empty low plane, so a box's total is eight lookups.
         var totals = new Moment[Side * Side * Side];
         foreach (var pixel in pixels)
         {
@@ -38,8 +37,9 @@ internal static class CoverColorQuantizer
         }
 
         var boxes = new List<Box> { new(0, Side - 1, 0, Side - 1, 0, Side - 1) };
-        if (Total(totals, boxes[0]).Count == 0) return [];
-        var variances = new List<double> { Total(totals, boxes[0]).Variance };
+        var image = Total(totals, boxes[0]);
+        if (image.Count == 0) return [];
+        var variances = new List<double> { image.Variance };
         while (boxes.Count < MaxColors)
         {
             var next = variances.IndexOf(variances.Max());

@@ -5,6 +5,7 @@ using Nagi.Core.Artwork;
 using Nagi.Core.Platform;
 using NSubstitute;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 
@@ -147,6 +148,24 @@ public class ImageSharpProcessorTests
         var palette = MaterialColorUtilities.Palettes.CorePalette.ContentOf(0xFFFF0000);
         light.Should().Be((new MaterialColorUtilities.Schemes.LightSchemeMapper().Map(palette).Primary & 0x00FFFFFF).ToString("x6"));
         dark.Should().Be((new MaterialColorUtilities.Schemes.DarkSchemeMapper().Map(palette).Primary & 0x00FFFFFF).ToString("x6"));
+    }
+
+    [Fact]
+    public async Task SaveCoverArtAndExtractColorsAsync_WithPng_SavesLossyJpegRatherThanSourceQuality()
+    {
+        byte[]? savedImage = null;
+        _fileSystem.WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>())
+            .Returns(call =>
+            {
+                savedImage = call.ArgAt<byte[]>(1);
+                return Task.CompletedTask;
+            });
+
+        await _imageProcessor.SaveCoverArtAndExtractColorsAsync(CreateTestImageBytes(800, 800));
+
+        var jpeg = Image.Identify(savedImage!).Metadata.GetJpegMetadata();
+        jpeg.Quality.Should().BeLessThan(100);
+        jpeg.ColorType.Should().NotBe(JpegColorType.Rgb);
     }
 
     [Fact]

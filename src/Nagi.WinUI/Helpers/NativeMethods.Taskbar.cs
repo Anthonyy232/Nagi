@@ -11,7 +11,9 @@ internal static partial class NativeMethods
     internal const int WM_COMMAND = 0x0111;
     internal const int THBN_CLICKED = 0x1800;
 
-    internal static readonly Guid TaskbarListGuid = new("56FDF344-FD6D-11d0-958A-006097C9A090");
+    [ComImport]
+    [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    internal class TaskbarList;
 
     [ComImport]
     [Guid("c43dc798-95d1-4bea-9030-bb99e2983a1a")]

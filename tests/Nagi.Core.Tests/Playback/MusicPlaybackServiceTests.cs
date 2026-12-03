@@ -448,8 +448,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     {
         const string folder = "C:\\drop";
         _fileSystem.DirectoryExists(folder).Returns(true);
-        _fileSystem.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Returns(["C:\\drop\\b.mp3", "C:\\drop\\cover.jpg", "C:\\drop\\a\\c.flac"]);
+        _fileSystem.ListFolder(folder).Returns(new FolderListing(
+            [("C:\\drop\\b.mp3", default), ("C:\\drop\\cover.jpg", default), ("C:\\drop\\a\\c.flac", default)], []));
         _metadataService.ExtractMetadataAsync(Arg.Any<string>())
             .Returns(call => Extracted(new SongFileMetadata { Title = Path.GetFileName(call.ArgAt<string>(0)) }));
         await _service.InitializeAsync();

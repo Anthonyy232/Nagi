@@ -15,7 +15,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202085409_DropSongsLyricsColumn";
+    public override string LastMigrationId => "20261203054817_DropListenHistoryEndReasonIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -527,8 +527,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
-
-                b.HasIndex("EndReason");
 
                 b.HasIndex("IsScrobbled");
 

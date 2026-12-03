@@ -139,7 +139,9 @@ public partial class LibraryReader
             SongScope.LibraryScope => songs,
             SongScope.FavoritesScope => songs.Where(s => s.IsLoved),
             SongScope.Album album => songs.Where(s => s.AlbumId == album.AlbumId),
-            SongScope.Artist artist => songs.Where(s => s.SongArtists.Any(sa => sa.ArtistId == artist.ArtistId)),
+            // IN rather than SongArtists.Any(), whose correlated EXISTS scans every song.
+            SongScope.Artist artist => songs.Where(s => context.SongArtists.Where(sa => sa.ArtistId == artist.ArtistId)
+                .Select(sa => sa.SongId).Contains(s.Id)),
             SongScope.Genre genre => songs.Where(s => s.Genres.Any(g => g.Id == genre.GenreId)),
             SongScope.Playlist playlist => context.PlaylistSongs.Where(ps => ps.PlaylistId == playlist.PlaylistId)
                 .Select(ps => ps.Song),

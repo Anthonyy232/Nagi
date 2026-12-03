@@ -5,7 +5,7 @@ namespace Nagi.Core.Model;
 
 public class Artist
 {
-    public static string UnknownArtistName => string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Artist);
+    public static string UnknownArtistName { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Artist);
     public static string ArtistSeparator => Resources.Strings.ArtistSeparator;
 
     [Key]

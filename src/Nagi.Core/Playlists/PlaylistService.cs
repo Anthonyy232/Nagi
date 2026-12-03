@@ -42,10 +42,18 @@ public class PlaylistService : IPlaylistService
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         return await context.Playlists.AsNoTracking()
-            .Include(p => p.PlaylistSongs)
             .Include(p => p.ServerFolder)
             .OrderBy(p => p.Name).ThenBy(p => p.Id)
             .ToListAsync(token).ConfigureAwait(false);
+    }
+
+    public async Task<Dictionary<Guid, int>> GetAllSongCountsAsync(CancellationToken token = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+        return await context.PlaylistSongs
+            .GroupBy(ps => ps.PlaylistId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Key, row => row.Count, token).ConfigureAwait(false);
     }
 
     public async Task<Playlist?> GetPlaylistByIdAsync(Guid playlistId)
@@ -269,7 +277,7 @@ public class PlaylistService : IPlaylistService
         if (playlist is null) return false;
 
         await context.PlaylistSongs
-            .Where(ps => ps.PlaylistId == playlistId && uniqueSongIds.Contains(ps.SongId))
+            .Where(ps => ps.PlaylistId == playlistId && EF.Parameter(uniqueSongIds).Contains(ps.SongId))
             .ExecuteDeleteAsync().ConfigureAwait(false);
 
         await SaveChangesAsync(context, playlist).ConfigureAwait(false);

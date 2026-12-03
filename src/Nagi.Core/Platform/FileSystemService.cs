@@ -30,17 +30,9 @@ public class FileSystemService : IFileSystemService
         Directory.Move(sourceDirName, destDirName);
     }
 
-    public IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption)
+    public FolderListing ListFolder(string path)
     {
-        return SafeFileEnumerator
-            .EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption)
-            .Select(entry => entry.Path);
-    }
-
-    public IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(
-        string path, string searchPattern, SearchOption searchOption, ICollection<string> unlistedDirectories)
-    {
-        return SafeFileEnumerator.EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption, unlistedDirectories);
+        return SafeFileEnumerator.ListFolder(path);
     }
 
     public string[] GetFiles(string path, string searchPattern)

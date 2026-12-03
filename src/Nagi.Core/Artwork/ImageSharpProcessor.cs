@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -29,6 +30,9 @@ public class ImageSharpProcessor : IImageProcessor
 
     private const int MaxImageSharpActiveAllocationMegabytes = 128;
     private static readonly SemaphoreSlim DecodeGate = new(1, 1);
+
+    // Left unset, both come from the source: quality 100 and RGB for a PNG.
+    private static readonly JpegEncoder CachedJpegEncoder = new() { Quality = 85, ColorType = JpegColorType.YCbCrRatio420 };
 
     private readonly string _albumArtStoragePath;
     private readonly IFileSystemService _fileSystem;
@@ -218,7 +222,7 @@ public class ImageSharpProcessor : IImageProcessor
         }
 
         using var memoryStream = new MemoryStream();
-        await image.SaveAsJpegAsync(memoryStream).ConfigureAwait(false);
+        await image.SaveAsJpegAsync(memoryStream, CachedJpegEncoder).ConfigureAwait(false);
         return memoryStream.ToArray();
     }
 

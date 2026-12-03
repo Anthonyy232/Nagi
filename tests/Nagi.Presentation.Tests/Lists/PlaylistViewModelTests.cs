@@ -25,6 +25,7 @@ public class PlaylistViewModelTests
     public PlaylistViewModelTests()
     {
         _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<Playlist>());
+        _library.Playlists.GetAllSongCountsAsync(Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
         _smart.GetAllSmartPlaylistsAsync().Returns(Array.Empty<SmartPlaylist>());
         _smart.GetAllMatchingSongCountsAsync().Returns(new Dictionary<Guid, int>());
     }

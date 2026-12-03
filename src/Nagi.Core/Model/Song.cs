@@ -7,7 +7,7 @@ public class Song
 {
     [Key] public Guid Id { get; set; } = Guid.NewGuid();
 
-    public static string UnknownTitle => string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Title);
+    public static string UnknownTitle { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Title);
 
     [Required][MaxLength(500)] public string Title { get; set; } = UnknownTitle;
 

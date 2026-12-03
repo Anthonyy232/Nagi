@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
+using Nagi.Core.Platform;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -34,8 +35,8 @@ public class ArtworkServiceTests : LibraryTestBase
         _fileSystem.ReadAllBytesAsync(Arg.Any<string>()).Returns(Task.FromResult(Array.Empty<byte>()));
 
         _fileSystem.DirectoryExists(ArtistImageCachePath).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(FolderPath, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(_ => _filesOnDisk.Select(path => (path, Timestamp)).ToArray());
+        _fileSystem.ListFolder(FolderPath)
+            .Returns(_ => new FolderListing(_filesOnDisk.Select(path => (path, Timestamp)).ToArray(), []));
 
         _imageProcessor.ProcessImageBytesAsync(ImageBytes).Returns(Task.FromResult(ProcessedBytes));
 

@@ -147,7 +147,6 @@ public class MusicDbContext : DbContext
             entity.HasIndex(lh => lh.ListenTimestampUtc);
             entity.HasIndex(lh => lh.IsScrobbled);
             entity.HasIndex(lh => new { lh.ContextType, lh.ContextId });
-            entity.HasIndex(lh => lh.EndReason);
 
             // Composite index for statistics range queries.
             // StatisticsService filters by ListenTimestampUtc, then aggregates SongId, EndReason,
