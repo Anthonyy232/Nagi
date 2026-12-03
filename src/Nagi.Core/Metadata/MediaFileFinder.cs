@@ -60,10 +60,6 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         return null;
     }
 
-    /// <summary>
-    ///     Stores the image file as a cached cover with its theme colours, or returns nothing when it can't be read. Each
-    ///     file is tried once per pass.
-    /// </summary>
     public Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
         IImageProcessor imageProcessor) =>
         _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)>>(async () =>

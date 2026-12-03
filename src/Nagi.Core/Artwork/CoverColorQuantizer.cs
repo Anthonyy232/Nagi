@@ -45,7 +45,6 @@ internal static class CoverColorQuantizer
             var next = variances.IndexOf(variances.Max());
             if (variances[next] <= 0) break;
 
-            // The cut leaving the least variance in the two halves.
             var whole = Total(totals, boxes[next]);
             var best = 0.0;
             var bestCut = default((Box Low, Box High));
