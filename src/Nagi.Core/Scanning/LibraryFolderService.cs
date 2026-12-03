@@ -516,7 +516,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        // A listing that failed, as a share hiccups, doesn't mean the songs under it are gone.
+        // A failed listing, as when a share hiccups, doesn't mean its songs are gone.
         var removed = dbFileMap.Keys
             .Where(path => !diskFileMap.ContainsKey(path) &&
                            !unlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))

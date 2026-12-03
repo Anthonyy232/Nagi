@@ -5,10 +5,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
 
-/// <summary>
-///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. Lists each directory and
-///     stores each cover file once; one per pass, as files change between passes.
-/// </summary>
+// Lists each directory and stores each cover once, so one per pass: files change between passes.
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
@@ -17,8 +14,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories. The
-    ///     <paramref name="unlistedDirectories" /> it couldn't list in full are listed when asked.
+    ///     Takes a walk's files as their directories' listings; <paramref name="unlistedDirectories" /> are listed when
+    ///     asked instead.
     /// </summary>
     public void AddListings(string rootPath, IEnumerable<string> files, IEnumerable<string> unlistedDirectories)
     {
@@ -85,7 +82,6 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))
             : null;
 
-    /// <summary>The image named "artist" in the directory, if it has one.</summary>
     public string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
 
     private DirectoryFiles? Listing(string directory)

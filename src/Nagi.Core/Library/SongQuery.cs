@@ -114,10 +114,6 @@ internal static class SongQuery
 
     private static Expression<Func<Song, Song>>? _listRow;
 
-    /// <summary>
-    ///     Songs as list rows: every mapped column except <see cref="HeavyFields" />, with the album but without the
-    ///     folder or collection navigations.
-    /// </summary>
     public static IQueryable<Song> ExcludeHeavyFields(MusicDbContext context, IQueryable<Song> query) =>
         query.Select(_listRow ??= BuildListRow(context));
 

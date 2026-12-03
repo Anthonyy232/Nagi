@@ -7,7 +7,7 @@ public interface IMetadataService
     ///     folder, up to and including this one, is used before embedded art.
     /// </param>
     /// <param name="includeMediaAssets">Whether to process cover art and synchronized lyrics.</param>
-    /// <param name="mediaFiles">Shared by the songs of one scan, so each directory is listed once.</param>
+    /// <param name="mediaFiles">Shared across a scan, so each directory is listed once.</param>
     /// <returns>
     ///     The file's tags, cleaned up the way the library stores them even when the file couldn't be read, which
     ///     <see cref="SongFileMetadata.Failure" /> tells.

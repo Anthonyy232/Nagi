@@ -29,7 +29,7 @@
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishReadyToRun>true</PublishReadyToRun>
         <PublishTrimmed>true</PublishTrimmed>
-        <!-- Only assemblies marked trimmable: Nagi's own, EF Core and the other unmarked ones stay whole, so their reflection still works and their trim warnings are noise. -->
+        <!-- Only assemblies marked trimmable; unmarked ones such as Nagi's and EF Core stay whole, so their reflection works. -->
         <TrimMode>partial</TrimMode>
         <!-- Trimming turns it off; the taskbar's ComImport class needs it. -->
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>

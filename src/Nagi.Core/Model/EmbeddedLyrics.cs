@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Nagi.Core.Model;
 
-/// <summary>
-///     Lyrics a song's file carries, in a table of their own so scans of the songs table don't read them.
-/// </summary>
+// Their own table, so scans of Songs don't read them.
 public class EmbeddedLyrics
 {
     [Key] public Guid SongId { get; set; }

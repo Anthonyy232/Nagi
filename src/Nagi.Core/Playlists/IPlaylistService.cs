@@ -11,7 +11,7 @@ public interface IPlaylistService
     /// <summary>Every playlist with its server folder, sorted by name.</summary>
     Task<IEnumerable<Playlist>> GetAllPlaylistsAsync(CancellationToken token = default);
 
-    /// <summary>How many songs each playlist holds; an empty playlist is left out.</summary>
+    /// <summary>Leaves out empty playlists.</summary>
     Task<Dictionary<Guid, int>> GetAllSongCountsAsync(CancellationToken token = default);
 
     Task<Playlist?> GetPlaylistByIdAsync(Guid playlistId);
