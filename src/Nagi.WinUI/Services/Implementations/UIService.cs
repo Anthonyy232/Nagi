@@ -10,6 +10,7 @@ using Nagi.Presentation.Lists;
 using Nagi.Presentation.Playlists;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
+using Nagi.Presentation.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Dialogs;
@@ -23,12 +24,14 @@ public partial class UIService : IUIService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<UIService> _logger;
     private readonly MainWindow _window;
+    private readonly IWindowService _windowService;
     private readonly SemaphoreSlim _dialogTurn = new(1, 1);
 
-    public UIService(MainWindow window, IServiceScopeFactory scopeFactory,
+    public UIService(MainWindow window, IWindowService windowService, IServiceScopeFactory scopeFactory,
         ILogger<UIService> logger)
     {
         _window = window;
+        _windowService = windowService;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -118,7 +121,15 @@ public partial class UIService : IUIService
     /// <returns>Whether the user asked for the reset.</returns>
     public async Task<bool> ShowCrashReportDialogAsync(string report)
     {
-        if (!TryGetXamlRoot(out var xamlRoot)) return false;
+        // Startup can fail before the window shows or its content first loads, when the content has no XamlRoot yet.
+        _windowService.ShowAndActivate();
+        var content = (FrameworkElement)_window.Content;
+        if (!content.IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            content.Loaded += (_, _) => loaded.TrySetResult();
+            await loaded.Task;
+        }
 
         var dialog = new ContentDialog
         {
@@ -127,10 +138,10 @@ public partial class UIService : IUIService
             PrimaryButtonText = Strings.CrashReport_Button_Reset,
             CloseButtonText = Strings.Generic_Close,
             DefaultButton = ContentDialogButton.Close,
-            XamlRoot = xamlRoot
+            XamlRoot = content.XamlRoot
         };
 
-        DialogThemeHelper.ApplyThemeOverrides(dialog, _window.Content as FrameworkElement);
+        DialogThemeHelper.ApplyThemeOverrides(dialog, content);
 
         try
         {
