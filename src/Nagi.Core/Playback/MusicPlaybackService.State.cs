@@ -53,7 +53,7 @@ public partial class MusicPlaybackService
         _queue.SetCurrent(positionId);
         if (!state.IsLoaded) return true;
 
-        var song = await _libraryReader.GetSongByIdAsync(positionId);
+        var song = await Task.Run(() => _libraryReader.GetSongByIdAsync(positionId));
         if (_isDisposed) return false;
         if (song is null) return true;
         var streamUri = await _musicServers.GetStreamUriAsync(song);
