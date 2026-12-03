@@ -35,7 +35,7 @@ public class LibraryReaderTests : IDisposable
     public async Task SongListRows_CarryEveryMappedColumnButTheLongTexts()
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };
-        var song = new Song { Folder = folder, FilePath = @"C:\Music\song.flac", DirectoryPath = folder.Path };
+        var song = new Song { Folder = folder, Album = new Album { Title = "Album" }, FilePath = @"C:\Music\song.flac", DirectoryPath = folder.Path };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             // A value other than the default for every column a test can set directly, so a column a row leaves out shows.
@@ -71,7 +71,7 @@ public class LibraryReaderTests : IDisposable
             }
         }
 
-        row.Folder.Path.Should().Be(folder.Path);
+        row.Album!.Title.Should().Be("Album");
     }
 
     [Fact]
