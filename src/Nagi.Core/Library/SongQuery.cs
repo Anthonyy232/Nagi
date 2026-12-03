@@ -115,8 +115,8 @@ internal static class SongQuery
     private static Expression<Func<Song, Song>>? _listRow;
 
     /// <summary>
-    ///     Songs as list rows: every mapped column except <see cref="HeavyFields" />, with the album and folder but
-    ///     without collection navigations.
+    ///     Songs as list rows: every mapped column except <see cref="HeavyFields" />, with the album but without the
+    ///     folder or collection navigations.
     /// </summary>
     public static IQueryable<Song> ExcludeHeavyFields(MusicDbContext context, IQueryable<Song> query) =>
         query.Select(_listRow ??= BuildListRow(context));
@@ -130,7 +130,7 @@ internal static class SongQuery
             .OfType<PropertyInfo>()
             .Where(property => !HeavyFields.Contains(property.Name));
         var bindings = columns
-            .Concat([typeof(Song).GetProperty(nameof(Song.Album))!, typeof(Song).GetProperty(nameof(Song.Folder))!])
+            .Append(typeof(Song).GetProperty(nameof(Song.Album))!)
             .Select(property => Expression.Bind(property, Expression.Property(song, property)));
         return Expression.Lambda<Func<Song, Song>>(Expression.MemberInit(Expression.New(typeof(Song)), bindings), song);
     }
