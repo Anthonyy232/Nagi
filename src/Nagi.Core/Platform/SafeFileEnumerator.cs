@@ -1,5 +1,3 @@
-using System.IO.Enumeration;
-
 namespace Nagi.Core.Platform;
 
 /// <summary>
@@ -24,22 +22,12 @@ internal static class SafeFileEnumerator
         ".Spotlight-V100"
     };
 
-    public static IEnumerable<string> EnumerateFiles(string rootPath, string searchPattern, SearchOption searchOption) =>
-        Enumerate(rootPath, searchPattern, searchOption, []).Select(file => file.Path);
-
     public static FolderListing ListFolder(string rootPath)
     {
+        var files = new List<(string Path, DateTime LastWriteTimeUtc)>();
         var unlistedDirectories = new List<string>();
-        var files = Enumerate(rootPath, "*", SearchOption.AllDirectories, unlistedDirectories).ToList();
-        return new FolderListing(files, unlistedDirectories);
-    }
+        if (string.IsNullOrWhiteSpace(rootPath)) return new FolderListing(files, unlistedDirectories);
 
-    private static IEnumerable<(string Path, DateTime LastWriteTimeUtc)> Enumerate(string rootPath, string searchPattern,
-        SearchOption searchOption, ICollection<string> unlistedDirectories)
-    {
-        if (string.IsNullOrWhiteSpace(rootPath)) yield break;
-
-        var expression = FileSystemName.TranslateWin32Expression(searchPattern);
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new DirectoryInfo(rootPath));
 
@@ -51,27 +39,22 @@ internal static class SafeFileEnumerator
             {
                 if (entry is DirectoryInfo child)
                 {
-                    if (searchOption == SearchOption.AllDirectories && !IsExcludedDirectory(child)) pending.Push(child);
+                    if (!IsExcludedDirectory(child)) pending.Push(child);
                     continue;
                 }
 
-                if (!FileSystemName.MatchesWin32Expression(expression, entry.Name)) continue;
-
-                string path;
-                DateTime lastWriteTimeUtc;
                 try
                 {
-                    path = entry.FullName;
-                    lastWriteTimeUtc = entry.LastWriteTimeUtc;
+                    files.Add((entry.FullName, entry.LastWriteTimeUtc));
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
-                    continue;
+                    // Gone since the listing.
                 }
-
-                yield return (path, lastWriteTimeUtc);
             }
         }
+
+        return new FolderListing(files, unlistedDirectories);
     }
 
     internal static bool IsExcludedDirectory(DirectoryInfo directory)

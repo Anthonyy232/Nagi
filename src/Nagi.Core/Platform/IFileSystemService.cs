@@ -11,7 +11,6 @@ public interface IFileSystemService
     void DeleteDirectory(string path, bool recursive);
     IEnumerable<string> EnumerateDirectories(string path);
     void MoveDirectory(string sourceDirName, string destDirName);
-    IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption);
     FolderListing ListFolder(string path);
     string[] GetFiles(string path, string searchPattern);
     Task WriteAllBytesAsync(string path, byte[] bytes);

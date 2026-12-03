@@ -32,7 +32,7 @@ public partial class MusicPlaybackService
 
     private List<string> ExpandToAudioFiles(IEnumerable<string> paths) => paths
         .SelectMany(path => _fileSystem.DirectoryExists(path)
-            ? _fileSystem.EnumerateFiles(path, "*", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase)
+            ? _fileSystem.ListFolder(path).Files.Select(file => file.Path).Order(StringComparer.OrdinalIgnoreCase)
             : (IEnumerable<string>)[path])
         .Where(file => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(file)))
         .Distinct(StringComparer.OrdinalIgnoreCase)

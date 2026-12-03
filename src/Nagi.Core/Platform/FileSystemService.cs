@@ -30,11 +30,6 @@ public class FileSystemService : IFileSystemService
         Directory.Move(sourceDirName, destDirName);
     }
 
-    public IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption)
-    {
-        return SafeFileEnumerator.EnumerateFiles(path, searchPattern, searchOption);
-    }
-
     public FolderListing ListFolder(string path)
     {
         return SafeFileEnumerator.ListFolder(path);

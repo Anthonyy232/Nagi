@@ -14,7 +14,7 @@ public sealed class SafeFileEnumeratorTests : IDisposable
     }
 
     [Fact]
-    public void EnumerateFiles_RecursesButSkipsSystemMetadataDirectories()
+    public void ListFolder_RecursesButSkipsSystemMetadataDirectories()
     {
         var nested = Directory.CreateDirectory(Path.Combine(_root, "Album"));
         var excluded = Directory.CreateDirectory(Path.Combine(_root, "$RECYCLE.BIN"));
@@ -23,31 +23,8 @@ public sealed class SafeFileEnumeratorTests : IDisposable
         File.WriteAllText(rootSong, "root");
         File.WriteAllText(nestedSong, "nested");
         File.WriteAllText(Path.Combine(excluded.FullName, "ghost.mp3"), "excluded");
-        File.WriteAllText(Path.Combine(nested.FullName, "notes.txt"), "not audio");
 
-        SafeFileEnumerator.EnumerateFiles(_root, "*.mp3", SearchOption.AllDirectories)
-            .Should().BeEquivalentTo(rootSong, nestedSong);
-    }
-
-    [Fact]
-    public void EnumerateFiles_DescendsIntoADirectoryTheSearchPatternMatchesWithoutReturningIt()
-    {
-        var nested = Directory.CreateDirectory(Path.Combine(_root, "Live.mp3"));
-        var nestedSong = Path.Combine(nested.FullName, "song.mp3");
-        File.WriteAllText(nestedSong, "nested");
-
-        SafeFileEnumerator.EnumerateFiles(_root, "*.mp3", SearchOption.AllDirectories).Should().Equal(nestedSong);
-    }
-
-    [Fact]
-    public void EnumerateFiles_TopDirectoryOnlyDoesNotDescend()
-    {
-        var nested = Directory.CreateDirectory(Path.Combine(_root, "Album"));
-        var rootSong = Path.Combine(_root, "root.flac");
-        File.WriteAllText(rootSong, "root");
-        File.WriteAllText(Path.Combine(nested.FullName, "nested.flac"), "nested");
-
-        SafeFileEnumerator.EnumerateFiles(_root, "*.flac", SearchOption.TopDirectoryOnly).Should().Equal(rootSong);
+        SafeFileEnumerator.ListFolder(_root).Files.Select(file => file.Path).Should().BeEquivalentTo(rootSong, nestedSong);
     }
 
     [Fact]
