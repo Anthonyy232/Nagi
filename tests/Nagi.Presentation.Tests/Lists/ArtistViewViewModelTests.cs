@@ -50,7 +50,11 @@ public class ArtistViewViewModelTests
         viewModel.Albums.Select(album => album.Name).Should().Equal("First");
         library.Reader.ClearReceivedCalls();
         var reloaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        viewModel.Albums.CollectionChanged += (_, _) => reloaded.TrySetResult();
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.IsLoading) && !viewModel.IsLoading)
+                reloaded.TrySetResult();
+        };
 
         albums = [albums[0], new Album { Title = "Second" }];
         library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(
