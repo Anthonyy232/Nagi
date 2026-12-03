@@ -109,7 +109,14 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     private sealed class DirectoryFiles(string[] files, IFileSystemService fileSystem)
     {
-        public Lazy<string?> CoverArt { get; } = CoverArtOf(files, fileSystem);
+        // Lazy: the hidden check is a file-system round trip per candidate.
+        public Lazy<string?> CoverArt { get; } = new(() => files
+            .Where(IsImage)
+            .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
+            .Where(candidate => candidate.Priority < int.MaxValue)
+            .OrderBy(candidate => candidate.Priority)
+            .Select(candidate => candidate.Path)
+            .FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
 
         public string? ArtistImage { get; } = files.FirstOrDefault(path => IsImage(path) &&
             Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
@@ -118,19 +125,6 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             .SelectMany(extension => files.Where(path => Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase)))
             .DistinctBy(Path.GetFileNameWithoutExtension, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
-
-        private static Lazy<string?> CoverArtOf(string[] files, IFileSystemService fileSystem)
-        {
-            var candidates = files
-                .Where(IsImage)
-                .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
-                .Where(candidate => candidate.Priority < int.MaxValue)
-                .OrderBy(candidate => candidate.Priority)
-                .Select(candidate => candidate.Path)
-                .ToArray();
-            // A file-system round trip each, so only once a song asks for this directory's cover.
-            return new Lazy<string?>(() => candidates.FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
-        }
 
         private static bool IsImage(string path) => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path));
     }
