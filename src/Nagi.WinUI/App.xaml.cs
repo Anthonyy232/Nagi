@@ -166,6 +166,8 @@ public partial class App : Application
 
             await Services.GetRequiredService<IDispatcherService>().EnqueueAsync(async () =>
             {
+                // Startup can fail before the window shows.
+                Services.GetRequiredService<IWindowService>().ShowAndActivate();
                 if (!await uiService.ShowCrashReportDialogAsync(fullCrashReport)) return;
                 Log.Information("User requested a full application data reset from the crash dialog.");
                 await Services.GetRequiredService<IAppDataReset>().ResetAsync();
