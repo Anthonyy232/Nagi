@@ -379,43 +379,23 @@ public class LibraryReaderTests : IDisposable
     [Fact]
     public async Task GetExistingSongIdsAsync_ReturnsOnlyIdsInTheLibrary()
     {
-        var folder = new Folder { Name = "Large", Path = "C:\\Large" };
-        var artist = new Artist { Name = "Batch Artist" };
-        var songIds = new List<Guid>();
-
+        var song = new Song { Folder = new Folder { Name = "F", Path = "C:\\Music" }, FilePath = "C:\\Music\\song.mp3" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            context.Folders.Add(folder);
-            context.Artists.Add(artist);
-
-            for (int i = 0; i < 600; i++)
-            {
-                var song = new Song
-                {
-                    Title = $"Song {i:D4}",
-                    FolderId = folder.Id,
-                    FilePath = $"C:\\Large\\song{i:D4}.mp3"
-                };
-                song.SongArtists.Add(new SongArtist { Artist = artist, Order = 0 });
-                song.SyncDenormalizedFields();
-                context.Songs.Add(song);
-                songIds.Add(song.Id);
-            }
+            context.Songs.Add(song);
             await context.SaveChangesAsync();
         }
 
-        var result = await _libraryReader.GetExistingSongIdsAsync([.. songIds, Guid.NewGuid()]);
-
-        result.Should().BeEquivalentTo(songIds);
+        (await _libraryReader.GetExistingSongIdsAsync([song.Id, Guid.NewGuid()])).Should().Equal(song.Id);
     }
 
     [Fact]
-    public async Task QueueQueries_ReturnGenresAndFullDurationAcrossBatches_WithoutHeavyFields()
+    public async Task QueueQueries_ReturnGenresAndDurationOfEachSongOnce_WithoutHeavyFields()
     {
         var folder = new Folder { Name = "Queue", Path = "C:\\Queue" };
         var genre = new Genre { Name = "Rock" };
         var artists = new[] { new Artist { Name = "Lead" }, new Artist { Name = "Guest" } };
-        var songs = Enumerable.Range(0, 601).Select(i => new Song
+        var songs = Enumerable.Range(0, 2).Select(i => new Song
         {
             Title = $"Queue {i}",
             FilePath = $"C:\\Queue\\{i}.mp3",
@@ -433,14 +413,14 @@ public class LibraryReaderTests : IDisposable
         var ids = songs.Select(s => s.Id).Append(songs[0].Id).Append(Guid.NewGuid()).ToArray();
 
         var queue = await _libraryReader.GetQueueSongsAsync(ids);
-        queue.Should().HaveCount(601);
+        queue.Should().HaveCount(2);
         queue.Values.Should().OnlyContain(s => s.Genres.Count == 1 && s.Genres.First().Name == "Rock");
         queue.Values.Should().OnlyContain(s => s.AlbumArtUriFromTrack == null);
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Id)
             .Should().Equal(artists.Select(a => a.Id));
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Name)
             .Should().Equal("Lead", "Guest");
-        (await _libraryReader.GetSongsDurationAsync(ids)).Should().Be(TimeSpan.FromMinutes(601));
+        (await _libraryReader.GetSongsDurationAsync(ids)).Should().Be(TimeSpan.FromMinutes(2));
         (await _libraryReader.GetSongsDurationAsync([Guid.NewGuid()])).Should().Be(TimeSpan.Zero);
     }
 

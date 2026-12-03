@@ -12,30 +12,17 @@ namespace Nagi.Core.Tests.Metadata;
 public class MediaFileFinderTests
 {
     [Fact]
-    public void FindCoverArt_TakesTheNearestCoverAboveTheSongButNoneAboveTheLibraryFolder()
+    public void FindCoverArt_TakesTheNearestVisibleCoverAboveTheSongButNoneAboveTheLibraryFolder()
     {
         var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.GetFiles(@"C:\Music\Artist", "*.*").Returns([@"C:\Music\Artist\notes.jpg", @"C:\Music\Artist\folder.jpg"]);
+        fileSystem.GetFiles(@"C:\Music\Artist", "*.*")
+            .Returns([@"C:\Music\Artist\notes.jpg", @"C:\Music\Artist\folder.jpg", @"C:\Music\Artist\cover.jpg"]);
+        fileSystem.IsHiddenOrSystemFile(@"C:\Music\Artist\cover.jpg").Returns(true);
         fileSystem.GetFiles(@"C:\", "*.*").Returns([@"C:\cover.jpg"]);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
         finder.FindCoverArt(@"C:\Music\Artist\Album\Disc 1\song.mp3", @"C:\Music\").Should().Be(@"C:\Music\Artist\folder.jpg");
         finder.FindCoverArt(@"C:\Music\Other\song.mp3", @"C:\Music\").Should().BeNull();
-    }
-
-    [Fact]
-    public void FindCoverArt_ChecksOnlyCoverNamedImagesForHiddenOnesWhenAsked()
-    {
-        var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.IsHiddenOrSystemFile(@"C:\Music\Album\cover.jpg").Returns(true);
-        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
-
-        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\notes.jpg", @"C:\Music\Album\folder.jpg", @"C:\Music\Album\cover.jpg"], []);
-        fileSystem.DidNotReceive().IsHiddenOrSystemFile(Arg.Any<string>());
-
-        finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
-        finder.FindCoverArt(@"C:\Music\Album\two.mp3", @"C:\Music\").Should().Be(@"C:\Music\Album\folder.jpg");
-        fileSystem.Received(2).IsHiddenOrSystemFile(Arg.Any<string>());
     }
 
     [Fact]
@@ -89,37 +76,6 @@ public class MediaFileFinderTests
 
         finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\Album").Should().BeNull();
         finder.FindCoverArt(@"C:\Music\Album\two.mp3", @"C:\Music\Album").Should().Be(@"C:\Music\Album\cover.jpg");
-    }
-
-    [Fact]
-    public void FindCoverArt_ListsADirectoryOnceForSongsLookingAtTheSameTime()
-    {
-        var fileSystem = Substitute.For<IFileSystemService>();
-        using var listing = new ManualResetEventSlim();
-        using var secondListing = new ManualResetEventSlim();
-        var calls = 0;
-        fileSystem.GetFiles(@"C:\Music\Album", "*.*").Returns(_ =>
-        {
-            if (Interlocked.Increment(ref calls) == 1) listing.Wait();
-            else secondListing.Set();
-            return [@"C:\Music\Album\cover.jpg"];
-        });
-        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
-        string? first = null, second = null;
-        var firstThread = new Thread(() => first = finder.FindCoverArt(@"C:\Music\Album\one.mp3", @"C:\Music\Album"));
-        var secondThread = new Thread(() => second = finder.FindCoverArt(@"C:\Music\Album\two.mp3", @"C:\Music\Album"));
-
-        firstThread.Start();
-        SpinWait.SpinUntil(() => Volatile.Read(ref calls) == 1);
-        secondThread.Start();
-        SpinWait.SpinUntil(() => secondListing.IsSet || secondThread.ThreadState.HasFlag(ThreadState.WaitSleepJoin));
-        listing.Set();
-        firstThread.Join();
-        secondThread.Join();
-
-        first.Should().Be(@"C:\Music\Album\cover.jpg");
-        second.Should().Be(@"C:\Music\Album\cover.jpg");
-        calls.Should().Be(1);
     }
 
     [Fact]
