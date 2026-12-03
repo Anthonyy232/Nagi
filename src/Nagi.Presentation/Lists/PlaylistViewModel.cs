@@ -17,7 +17,7 @@ namespace Nagi.Presentation.Lists;
 
 public partial class PlaylistViewModelItem : ObservableObject
 {
-    public PlaylistViewModelItem(Playlist playlist)
+    public PlaylistViewModelItem(Playlist playlist, int songCount)
     {
         Id = playlist.Id;
         Name = playlist.Name;
@@ -25,12 +25,12 @@ public partial class PlaylistViewModelItem : ObservableObject
         IsSmart = false;
         DateCreated = playlist.DateCreated;
         DateModified = playlist.DateModified;
-        SongCount = playlist.PlaylistSongs.Count;
+        SongCount = songCount;
         IsFromServer = playlist.IsFromServer;
         ServerName = playlist.ServerFolder?.Name;
     }
 
-    public PlaylistViewModelItem(SmartPlaylist smartPlaylist, int matchingSongCount = 0)
+    public PlaylistViewModelItem(SmartPlaylist smartPlaylist, int matchingSongCount)
     {
         Id = smartPlaylist.Id;
         Name = smartPlaylist.Name;
@@ -130,12 +130,13 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
     protected override async Task<IEnumerable<PlaylistViewModelItem>> LoadItemsAsync(CancellationToken token)
     {
         var playlistsTask = _playlistService.GetAllPlaylistsAsync(token);
+        var songCountsTask = _playlistService.GetAllSongCountsAsync(token);
         var smartPlaylistsTask = _smartPlaylistService.GetAllSmartPlaylistsAsync();
         var matchCountsTask = _smartPlaylistService.GetAllMatchingSongCountsAsync();
-        await Task.WhenAll(playlistsTask, smartPlaylistsTask, matchCountsTask);
+        await Task.WhenAll(playlistsTask, songCountsTask, smartPlaylistsTask, matchCountsTask);
 
-        var matchCounts = matchCountsTask.Result;
-        return playlistsTask.Result.Select(playlist => new PlaylistViewModelItem(playlist))
+        var (songCounts, matchCounts) = (songCountsTask.Result, matchCountsTask.Result);
+        return playlistsTask.Result.Select(playlist => new PlaylistViewModelItem(playlist, songCounts.GetValueOrDefault(playlist.Id)))
             .Concat(smartPlaylistsTask.Result.Select(playlist =>
                 new PlaylistViewModelItem(playlist, matchCounts.GetValueOrDefault(playlist.Id))))
             .ToList();
@@ -247,7 +248,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
             try
             {
                 var newPlaylist = await _playlistService.CreatePlaylistAsync(normalizedName, coverImageUri);
-                AllItems.Add(new PlaylistViewModelItem(newPlaylist));
+                AllItems.Add(new PlaylistViewModelItem(newPlaylist, 0));
                 ApplyFilter();
             }
             catch (PlaylistNameTakenException)

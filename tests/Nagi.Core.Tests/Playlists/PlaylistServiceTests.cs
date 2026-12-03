@@ -82,6 +82,24 @@ public class PlaylistServiceTests : IDisposable
         (await _playlistService.FindFreeNameAsync("Road Trip")).Should().Be("Road Trip");
     }
 
+    [Fact]
+    public async Task GetAllPlaylistsAsync_LoadsEachServerAndGetAllSongCountsAsyncCountsEachPlaylistsSongs()
+    {
+        var (server, songs) = await _dbHelper.SeedPlaylistAsync(1, 2, 3);
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            (await context.Playlists.FindAsync(server.Id))!.ServerFolderId = songs[0].FolderId;
+            await context.SaveChangesAsync();
+        }
+        var empty = await _playlistService.CreatePlaylistAsync("Empty");
+
+        var playlists = await _playlistService.GetAllPlaylistsAsync();
+        var counts = await _playlistService.GetAllSongCountsAsync();
+
+        playlists.Select(p => (p.Id, counts.GetValueOrDefault(p.Id), p.ServerFolder?.Name))
+            .Should().Equal((empty.Id, 0, null), (server.Id, 3, "Music"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
