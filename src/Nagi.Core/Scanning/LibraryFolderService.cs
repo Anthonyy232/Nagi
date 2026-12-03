@@ -965,7 +965,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         Action<Song, T> update, CancellationToken cancellationToken)
     {
         var ids = values.Keys.ToArray();
-        var songs = await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var songs = await context.Songs.Where(s => ids.Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var song in songs) update(song, values[song.Id]);
         if (songs.Count > 0) await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return songs.Count;

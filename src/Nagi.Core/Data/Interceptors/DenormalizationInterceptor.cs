@@ -48,7 +48,7 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         if (existingSongs.Count > 0)
         {
             var ids = existingSongs.Select(e => e.Entity.Id).ToArray();
-            context.Set<SongArtist>().Include(sa => sa.Artist).Where(sa => EF.Parameter(ids).Contains(sa.SongId)).Load();
+            context.Set<SongArtist>().Include(sa => sa.Artist).Where(sa => ids.Contains(sa.SongId)).Load();
         }
 
         var existingAlbums = context.ChangeTracker.Entries<AlbumArtist>()
@@ -58,7 +58,7 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         if (existingAlbums.Count > 0)
         {
             var ids = existingAlbums.Select(e => e.Entity.Id).ToArray();
-            context.Set<AlbumArtist>().Include(aa => aa.Artist).Where(aa => EF.Parameter(ids).Contains(aa.AlbumId)).Load();
+            context.Set<AlbumArtist>().Include(aa => aa.Artist).Where(aa => ids.Contains(aa.AlbumId)).Load();
         }
 
         foreach (var entry in songs.Values.Where(e => e.State == EntityState.Added)) entry.Entity.SyncDenormalizedFields();

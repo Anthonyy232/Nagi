@@ -473,7 +473,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                             .ConfigureAwait(false);
                         var ids = change.Select(song => song.Id).ToList();
                         // A favorite changed again while this was sent stays pending, so the newer value goes next.
-                        await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id) && s.IsLoved == change.Key)
+                        await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
                             .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false), cancellationToken)
                             .ConfigureAwait(false);
                     }

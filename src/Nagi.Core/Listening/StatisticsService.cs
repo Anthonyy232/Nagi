@@ -28,7 +28,7 @@ public class StatisticsService : IStatisticsService
         (context, pattern) => context.Songs
             .Where(song => LikePatternHelper.Matches(song.Title, pattern))
             .Select(song => song.Id),
-        (context, ids, ct) => context.Songs.AsNoTracking().Where(song => EF.Parameter(ids).Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct));
+        (context, ids, ct) => context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct));
 
     private static readonly EntityKind<Artist> Artists = new(
         (context, listens) => BySong(listens).Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
@@ -36,7 +36,7 @@ public class StatisticsService : IStatisticsService
         (context, pattern) => context.Artists
             .Where(artist => LikePatternHelper.Matches(artist.Name, pattern))
             .Select(artist => artist.Id),
-        (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => EF.Parameter(ids).Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct));
+        (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => ids.Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct));
 
     private static readonly EntityKind<Album> Albums = new(
         (context, listens) => BySong(listens).Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
@@ -44,7 +44,7 @@ public class StatisticsService : IStatisticsService
         (context, pattern) => context.Albums
             .Where(album => LikePatternHelper.Matches(album.Title, pattern))
             .Select(album => album.Id),
-        (context, ids, ct) => context.Albums.AsNoTracking().Where(album => EF.Parameter(ids).Contains(album.Id)).ToDictionaryAsync(album => album.Id, ct));
+        (context, ids, ct) => context.Albums.AsNoTracking().Where(album => ids.Contains(album.Id)).ToDictionaryAsync(album => album.Id, ct));
 
     private static readonly EntityKind<Genre> Genres = new(
         (context, listens) => listens.Join(context.Songs, listen => listen.SongId, song => song.Id, (listen, song) => new { listen, song })
@@ -52,7 +52,7 @@ public class StatisticsService : IStatisticsService
         (context, pattern) => context.Genres
             .Where(genre => LikePatternHelper.Matches(genre.Name, pattern))
             .Select(genre => genre.Id),
-        (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => EF.Parameter(ids).Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
+        (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
 
     // Totals per song first, so the join probes each played song once rather than every song or credit.
     private static IQueryable<ScoredListen> BySong(IQueryable<ScoredListen> listens) => listens.GroupBy(listen => listen.SongId)

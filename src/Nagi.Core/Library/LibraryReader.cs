@@ -89,7 +89,7 @@ public partial class LibraryReader : ILibraryReader
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        return await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).Select(s => s.Id)
+        return await context.Songs.Where(s => ids.Contains(s.Id)).Select(s => s.Id)
             .ToHashSetAsync().ConfigureAwait(false);
     }
 
@@ -98,7 +98,7 @@ public partial class LibraryReader : ILibraryReader
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await context.Songs.AsNoTracking().Where(s => EF.Parameter(ids).Contains(s.Id))
+        return await context.Songs.AsNoTracking().Where(s => ids.Contains(s.Id))
             .Select(s => new Song
             {
                 Id = s.Id,
@@ -119,7 +119,7 @@ public partial class LibraryReader : ILibraryReader
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return TimeSpan.FromTicks(await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id))
+        return TimeSpan.FromTicks(await context.Songs.Where(s => ids.Contains(s.Id))
             .SumAsync(s => s.DurationTicks, cancellationToken).ConfigureAwait(false));
     }
 

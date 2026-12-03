@@ -133,7 +133,7 @@ public class ReplayGainService : IReplayGainService
         await Parallel.ForEachAsync(songGroups, parallelOptions, async (batch, ct) =>
         {
             await using var workerContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            var songs = await workerContext.Songs.Where(song => EF.Parameter(batch).Contains(song.Id)).ToListAsync(ct).ConfigureAwait(false);
+            var songs = await workerContext.Songs.Where(song => batch.Contains(song.Id)).ToListAsync(ct).ConfigureAwait(false);
             foreach (var song in songs)
             {
                 var result = await CalculateAsync(song.FilePath, ct).ConfigureAwait(false);

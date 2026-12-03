@@ -198,7 +198,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         {
             var shuffledIds = await GetShuffledIdsAsync(context, smartPlaylist, searchTerm, shuffleSeed, token).ConfigureAwait(false);
             var pageIds = shuffledIds.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
-            var songsById = await SongQuery.ExcludeHeavyFields(context, context.Songs.AsNoTracking().Where(s => EF.Parameter(pageIds).Contains(s.Id)))
+            var songsById = await SongQuery.ExcludeHeavyFields(context, context.Songs.AsNoTracking().Where(s => pageIds.Contains(s.Id)))
                 .ToDictionaryAsync(s => s.Id, token).ConfigureAwait(false);
 
             return new PagedResult<Song>

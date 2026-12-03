@@ -96,7 +96,7 @@ public sealed class LibraryImporter
         var paths = filePaths.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var (deleted, files) = await DeleteSongRowsAsync(
-            context.Songs.Where(s => s.FolderId == folderId && EF.Parameter(paths).Contains(s.FilePath)), cancellationToken)
+            context.Songs.Where(s => s.FolderId == folderId && paths.Contains(s.FilePath)), cancellationToken)
             .ConfigureAwait(false);
         await DeleteSongFilesAsync(files, cancellationToken).ConfigureAwait(false);
         return deleted;
@@ -170,7 +170,7 @@ public sealed class LibraryImporter
             var ids = leaves.Where(f => !occupiedPaths.Contains(PathCanonicalizer.NormalizeDirectoryPath(f.Path)))
                 .Select(f => f.Id).ToArray();
             if (ids.Length == 0) break;
-            await context.Folders.Where(f => EF.Parameter(ids).Contains(f.Id))
+            await context.Folders.Where(f => ids.Contains(f.Id))
                 .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -193,7 +193,7 @@ public sealed class LibraryImporter
             .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (orphanedArtistIds.Count == 0) return;
 
-        await context.Artists.Where(a => EF.Parameter(orphanedArtistIds).Contains(a.Id))
+        await context.Artists.Where(a => orphanedArtistIds.Contains(a.Id))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         _artwork.DeleteArtistImages(orphanedArtistIds);
     }
@@ -208,17 +208,17 @@ public sealed class LibraryImporter
         var ids = artistIds.ToArray();
         // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
         // can leave theirs stale.
-        var tagSorted = context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
+        var tagSorted = context.Artists.Where(a => ids.Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
             .Select(a => a.Id);
         var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
-        await context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id))
+        await context.Artists.Where(a => ids.Contains(a.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.SortName,
                 a => a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)), cancellationToken)
             .ConfigureAwait(false);
         resortedIds.AddRange(await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false));
         if (resortedIds.Count == 0) return;
 
-        var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && EF.Parameter(resortedIds).Contains(sa.ArtistId));
+        var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && resortedIds.Contains(sa.ArtistId));
         var staleSongIds = primarySongArtists.Where(sa => sa.Artist.SortName != sa.Song.PrimaryArtistSortName)
             .Select(sa => sa.SongId);
         await context.Songs.Where(s => staleSongIds.Contains(s.Id))
@@ -226,7 +226,7 @@ public sealed class LibraryImporter
                 s => primarySongArtists.Where(sa => sa.SongId == s.Id).Select(sa => sa.Artist.SortName).First()), cancellationToken)
             .ConfigureAwait(false);
 
-        var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && EF.Parameter(resortedIds).Contains(aa.ArtistId));
+        var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && resortedIds.Contains(aa.ArtistId));
         var staleAlbumIds = primaryAlbumArtists.Where(aa => aa.Artist.SortName != aa.Album.PrimaryArtistSortName)
             .Select(aa => aa.AlbumId);
         await context.Albums.Where(a => staleAlbumIds.Contains(a.Id))
@@ -360,7 +360,7 @@ internal sealed class SongImport(
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
                 .Include(s => s.EmbeddedLyrics)
-                .Where(s => EF.Parameter(updatePaths).Contains(s.FilePath))
+                .Where(s => updatePaths.Contains(s.FilePath))
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
@@ -470,7 +470,7 @@ internal sealed class SongImport(
 
         var existingIds = taggedIds.Keys.Where(a => context.Entry(a).State != EntityState.Added).Select(a => a.Id).ToList();
         var unidentifiedIds = (await context.Artists
-            .Where(a => EF.Parameter(existingIds).Contains(a.Id) && a.MusicBrainzId == null)
+            .Where(a => existingIds.Contains(a.Id) && a.MusicBrainzId == null)
             .Select(a => a.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
 
@@ -554,7 +554,7 @@ internal sealed class SongImport(
             var cachedIds = cachedEntries.Select(e => e.Id).ToList();
             var loadedAlbums = await context.Albums
                 .Include(a => a.AlbumArtists).ThenInclude(aa => aa.Artist)
-                .Where(a => EF.Parameter(cachedIds).Contains(a.Id))
+                .Where(a => cachedIds.Contains(a.Id))
                 .ToDictionaryAsync(a => a.Id, cancellationToken).ConfigureAwait(false);
 
             foreach (var (albumId, albumKey) in cachedEntries)

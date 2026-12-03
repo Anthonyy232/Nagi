@@ -29,7 +29,7 @@ public sealed class ListeningService : IListeningService
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        var updated = await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id) && s.IsLoved != loved)
+        var updated = await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved != loved)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(s => s.IsLoved, loved)
                 // The server is told in the background; until then a sync keeps the local value.
@@ -149,7 +149,7 @@ public sealed class ListeningService : IListeningService
     {
         var ids = songIds.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        return await context.Songs.AsNoTracking().Where(s => EF.Parameter(ids).Contains(s.Id))
+        return await context.Songs.AsNoTracking().Where(s => ids.Contains(s.Id))
             .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks, s.PlayCount, s.LastPlayedDate))
             .ToListAsync(token).ConfigureAwait(false);
     }

@@ -56,7 +56,7 @@ public sealed class LibraryArtwork
         var artistIds = cachedImages.Where(a => !_fileSystem.FileExists(a.Path)).Select(a => a.Id).ToList();
         if (artistIds.Count == 0) return 0;
 
-        await context.Artists.Where(a => EF.Parameter(artistIds).Contains(a.Id))
+        await context.Artists.Where(a => artistIds.Contains(a.Id))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(a => a.LocalImageCachePath, (string?)null)
                 .SetProperty(a => a.MetadataLastCheckedUtc, (DateTime?)null), cancellationToken)
@@ -145,7 +145,7 @@ public sealed class LibraryArtwork
         var rows = await context.Songs
             .AsNoTracking()
             .OnDisk()
-            .SelectMany(s => s.SongArtists.Where(sa => EF.Parameter(artistIds).Contains(sa.ArtistId)),
+            .SelectMany(s => s.SongArtists.Where(sa => artistIds.Contains(sa.ArtistId)),
                 (s, sa) => new { sa.ArtistId, s.DirectoryPath })
             .Distinct()
             .ToListAsync(ct)
@@ -236,10 +236,10 @@ public sealed class LibraryArtwork
         var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var references = await context.Songs
-            .Where(s => s.AlbumArtUriFromTrack != null && EF.Parameter(candidates).Contains(s.AlbumArtUriFromTrack))
+            .Where(s => s.AlbumArtUriFromTrack != null && candidates.Contains(s.AlbumArtUriFromTrack))
             .Select(s => s.AlbumArtUriFromTrack!)
             .Union(context.Albums
-                .Where(a => a.CoverArtUri != null && EF.Parameter(candidates).Contains(a.CoverArtUri) && a.Songs.Any())
+                .Where(a => a.CoverArtUri != null && candidates.Contains(a.CoverArtUri) && a.Songs.Any())
                 .Select(a => a.CoverArtUri!))
             .ToListAsync(token).ConfigureAwait(false);
 

@@ -319,7 +319,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (uri is null) return 0;
 
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            return await context.Songs.Where(s => s.FolderId == folderId && EF.Parameter(filePaths).Contains(s.FilePath))
+            return await context.Songs.Where(s => s.FolderId == folderId && filePaths.Contains(s.FilePath))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(s => s.AlbumArtUriFromTrack, uri)
                     .SetProperty(s => s.LightSwatchId, lightSwatchId)
