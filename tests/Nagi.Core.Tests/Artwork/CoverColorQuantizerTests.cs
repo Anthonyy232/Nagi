@@ -22,6 +22,18 @@ public class CoverColorQuantizerTests
     }
 
     [Fact]
+    public void SeedColor_PicksTheOrangeOfAnOrangeCoverWithASmallMagentaArea()
+    {
+        const uint orange = 0xFFF07030, magenta = 0xFFFF40FF, plumBlack = 0xFF150C19;
+        var random = new Random(1);
+        var pixels = Enumerable.Range(0, PixelCount)
+            .Select(i => Jitter(i < PixelCount / 10 ? magenta : i < PixelCount * 6 / 10 ? plumBlack : orange, random))
+            .ToArray();
+
+        HueDistance(CoverColorQuantizer.SeedColor(pixels), orange).Should().BeLessThan(20);
+    }
+
+    [Fact]
     public void SeedColor_IgnoresTransparentPixels()
     {
         const uint red = 0xFFD32F2F;

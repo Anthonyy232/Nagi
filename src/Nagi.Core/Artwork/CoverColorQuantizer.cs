@@ -6,8 +6,8 @@ internal static class CoverColorQuantizer
 {
     private const int MaxColors = 128;
 
-    // Picks as well as 5 bits for a fraction of the work.
-    private const int Bits = 4;
+    // 4 bits blends vivid colours into their neighbours and moves the scorer's pick.
+    private const int Bits = 5;
     private const int Side = (1 << Bits) + 1;
 
     public static uint SeedColor(uint[] pixels) => Scorer.Score(Quantize(pixels))[0];
