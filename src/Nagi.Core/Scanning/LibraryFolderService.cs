@@ -63,9 +63,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>
-    ///     How a scan was started, which decides what it may do to the library.
-    /// </summary>
     private enum ScanKind
     {
         /// <summary>The user rescanned one folder; it cancels other scans, and a folder that is gone is removed.</summary>
@@ -87,9 +84,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
 
-        // Canonicalize so that Z:\X and \\server\share\X resolve to the same identity.
-        // Folder.Path is NOCASE-collated, but NOCASE only folds ASCII case — it doesn't
-        // collapse mapped-drive vs UNC or Unicode equivalence classes.
+        // Z:\X and \\server\share\X are one folder; NOCASE only folds ASCII case.
         var normalizedPath = _fileSystem.NormalizePath(path);
 
         var roots = await context.Folders.AsNoTracking().Where(f => f.ParentFolderId == null).ToListAsync().ConfigureAwait(false);
@@ -149,9 +144,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     public Task<bool> RefreshFolderInBackgroundAsync(Guid folderId, CancellationToken cancellationToken = default) =>
         ScanAsync(ScanKind.Background, folderId, null, cancellationToken);
 
-    /// <summary>
-    ///     Rescans every folder on disk. A folder that can't be reached is left as it is.
-    /// </summary>
     /// <returns>True if the library changed.</returns>
     internal Task<bool> RefreshAllFoldersAsync() =>
         ScanAsync(ScanKind.All, null, null, CancellationToken.None);
@@ -434,7 +426,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return await context.Folders.OnDisk().AnyAsync(f => f.Id == folderId, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <param name="Added">Files on disk that aren't in the library.</param>
     /// <param name="Updated">
     ///     Songs to read again: their file changed, or their cached cover or the lyrics file beside them is missing, or a
     ///     forced scan reads them all.
@@ -442,9 +433,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
     /// <param name="KeepMediaAssets">
     ///     The updates a forced scan reads although they didn't change on disk, so they keep their art and lyrics.
     /// </param>
-    /// <param name="Removed">Songs whose file is gone.</param>
     /// <param name="Untouched">The number of songs that are read neither now nor in the import.</param>
-    /// <param name="ExistingCount">The number of songs the folder had before the scan.</param>
     private sealed record FolderChanges(List<string> Added, List<string> Updated, HashSet<string> KeepMediaAssets,
         List<string> Removed, int Untouched, int ExistingCount);
 
@@ -522,8 +511,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return new FolderChanges(added, updated, keepMediaAssets, removed, untouched, dbFiles.Count);
     }
 
-    /// <param name="SongCount">The number of songs added or updated.</param>
-    /// <param name="Directories">The directories the songs are in.</param>
     /// <param name="ReplacedCovers">Covers the updated songs used before, to delete once unused.</param>
     /// <param name="ReplacedLyrics">Lyrics files the updated songs used before, to delete if Nagi cached them.</param>
     private sealed record FileImport(int SongCount, HashSet<string> Directories, IReadOnlyCollection<string> ReplacedCovers,
@@ -687,7 +674,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     Collapses library rows that represent the same physical folder or file under different path
     ///     representations (e.g., mapped drive vs UNC), keeping playlist entries and listening history.
     /// </summary>
-    /// <returns>The number of duplicate rows removed.</returns>
     internal async Task<int> DeduplicateLibraryAsync()
     {
         var cancellationToken = _writeLock.ShutdownToken;

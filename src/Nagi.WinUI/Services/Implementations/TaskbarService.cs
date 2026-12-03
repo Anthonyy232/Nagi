@@ -17,9 +17,6 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     The previous, play/pause and next buttons in the main window's taskbar thumbnail, drawn in the accent color.
-/// </summary>
 public sealed class TaskbarService : IDisposable
 {
     private const int PreviousButtonId = 1;
@@ -27,8 +24,6 @@ public sealed class TaskbarService : IDisposable
     private const int NextButtonId = 3;
     private const int IconRefreshDebounceMs = 100;
     private const int DefaultIconSize = 16;
-    // Windows 11+ uses Segoe Fluent Icons (filled/bolder variants).
-    // Windows 10 falls back to Segoe MDL2 Assets.
     private const string PreviousGlyphFluent = "\uF8AC";
     private const string PlayGlyphFluent = "\uF5B0";
     private const string PauseGlyphFluent = "\uF8AE";
@@ -84,9 +79,6 @@ public sealed class TaskbarService : IDisposable
     // The accent brush is a top-level app resource, so it is always there.
     private static SolidColorBrush AccentBrush => (SolidColorBrush)Application.Current.Resources[AppResourceKeys.AppPrimaryColorBrush];
 
-    /// <summary>
-    ///     Adds the buttons once the main window is first activated.
-    /// </summary>
     public void Start() => _window.Activated += OnWindowActivated;
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
@@ -137,7 +129,7 @@ public sealed class TaskbarService : IDisposable
     {
         if (_isDisposed) return;
 
-        // Handle the TaskbarButtonCreated message to re-add buttons after explorer restarts
+        // Explorer restarted.
         if ((uint)msg == _wmTaskbarButtonCreated)
         {
             _logger.LogDebug("TaskbarButtonCreated received, reinitializing buttons");
@@ -158,7 +150,6 @@ public sealed class TaskbarService : IDisposable
         if (command?.CanExecute(null) == true) command.Execute(null);
     }
 
-    /// <summary>Redraws the button icons in the current accent color; rapid calls are debounced.</summary>
     private Task RefreshIconsAsync()
     {
         if (!_isInitialized || _isDisposed) return Task.CompletedTask;
@@ -187,7 +178,7 @@ public sealed class TaskbarService : IDisposable
     private void OnPlaybackChanged()
     {
         if (_isDisposed) return;
-        // Marshal to UI thread for button updates (taskbar API requires STA)
+        // The taskbar API needs the STA UI thread.
         _dispatcherService.TryEnqueue(UpdateTaskbarButtons);
     }
 
@@ -231,7 +222,6 @@ public sealed class TaskbarService : IDisposable
                 newPrevIcon = newPlayIcon = newPauseIcon = newNextIcon = 0;
             }
 
-            // Initialize or update buttons (must be on UI thread for COM)
             _dispatcherService.TryEnqueue(() =>
             {
                 if (_isDisposed) return;
@@ -265,10 +255,6 @@ public sealed class TaskbarService : IDisposable
         return Math.Max(DefaultIconSize, (int)(DefaultIconSize * scale));
     }
 
-    /// <summary>
-    ///     This method uses GPU-accelerated rendering and does not require the UI thread.
-    /// </summary>
-    /// <returns>A handle to the created icon, or IntPtr.Zero on failure.</returns>
     private nint RenderGlyphToIcon(string glyph, int size, Color foreground, string fontFamily)
     {
         try
@@ -298,13 +284,9 @@ public sealed class TaskbarService : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Creates an HICON from raw BGRA8 pixel data using Win32 GDI.
-    /// </summary>
-    /// <returns>A handle to the created icon, or IntPtr.Zero on failure.</returns>
     private nint CreateIconFromPixels(byte[] pixels, int width, int height)
     {
-        // Create a DIB Section for alpha transparency
+        // A DIB section keeps the alpha.
         var bmi = new BITMAPINFO
         {
             bmiHeader = new BITMAPINFOHEADER
@@ -326,8 +308,7 @@ public sealed class TaskbarService : IDisposable
         }
         Marshal.Copy(pixels, 0, ppvBits, pixels.Length);
 
-        // Create mask bitmap with all bits set to 0 (fully opaque).
-        // For 32-bit icons with alpha, the mask is ignored but must be valid.
+        // Ignored for 32-bit icons with alpha, but must be valid.
         var maskSize = ((width + 31) / 32) * 4 * height; // Rows are DWORD-aligned
         var maskBits = new byte[maskSize];
         var hBmMask = CreateBitmap(width, height, 1, 1, maskBits);

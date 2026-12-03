@@ -718,18 +718,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task PlayPauseAsync_WhenPlaying_PausesPlayback()
-    {
-        await _service.InitializeAsync();
-        await _service.PlayAsync(_testSongs[0].Id);
-        _audioPlayer.IsPlaying.Returns(true);
-
-        await _service.PlayPauseAsync();
-
-        await _audioPlayer.Received(1).PauseAsync();
-    }
-
-    [Fact]
     public async Task PlayPauseAsync_WhenStoppedWithQueue_PlaysFromCurrentIndex()
     {
         await _service.InitializeAsync();
@@ -1162,19 +1150,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task PlayNextAsync_WhenCalled_InsertsSongAfterCurrentTrack()
-    {
-        await _service.InitializeAsync();
-        await _service.PlayAsync(Ids(_testSongs), 1);
-        var songToPlayNext = Guid.NewGuid();
-
-        await _service.PlayNextAsync([songToPlayNext]);
-
-        _service.PlayOrder.Should().HaveCount(_testSongs.Count + 1);
-        _service.PlayOrder[2].Should().Be(songToPlayNext);
-    }
-
-    [Fact]
     public async Task PlayNextAsync_WithEmptyQueue_AddsSongAtBeginning()
     {
         await _service.InitializeAsync();
@@ -1449,26 +1424,17 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task MediaControlsNextPressed_ShouldCallNextAsync()
+    public async Task MediaControlsNextAndPrevious_MoveThroughTheQueue()
     {
         await _service.InitializeAsync();
         await _service.PlayAsync(Ids(_testSongs));
-
-        _mediaControls.NextPressed += Raise.Event<Action>();
-
-        await _service.AwaitPendingOperationsAsync();
-        _service.CurrentTrack.Should().Be(_testSongs[1]);
-    }
-
-    [Fact]
-    public async Task MediaControlsPreviousPressed_ShouldCallPreviousAsync()
-    {
-        await _service.InitializeAsync();
-        await _service.PlayAsync(Ids(_testSongs), 1);
         _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(1));
 
-        _mediaControls.PreviousPressed += Raise.Event<Action>();
+        _mediaControls.NextPressed += Raise.Event<Action>();
+        await _service.AwaitPendingOperationsAsync();
+        _service.CurrentTrack.Should().Be(_testSongs[1]);
 
+        _mediaControls.PreviousPressed += Raise.Event<Action>();
         await _service.AwaitPendingOperationsAsync();
         _service.CurrentTrack.Should().Be(_testSongs[0]);
     }

@@ -15,17 +15,9 @@ namespace Nagi.Core.Artwork;
 
 public class ImageSharpProcessor : IImageProcessor
 {
-    /// <summary>
-    ///     Standardized maximum dimension for all cached images.
-    ///     600px provides crisp display at 3x DPI (160px * 3 = 480px with buffer)
-    ///     while significantly reducing storage for large source images.
-    /// </summary>
+    // A 160px tile at 3x DPI, with room.
     private const int CachedImageMaxDimension = 600;
 
-    /// <summary>
-    ///     Dimension used for color extraction. A small size is sufficient for palette analysis
-    ///     and makes the extraction much faster.
-    /// </summary>
     private const int ColorExtractionDimension = 112;
 
     private const int MaxImageSharpActiveAllocationMegabytes = 128;
@@ -38,11 +30,7 @@ public class ImageSharpProcessor : IImageProcessor
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<ImageSharpProcessor> _logger;
 
-    /// <summary>
-    ///     Tracks in-flight save operations to prevent race conditions when multiple threads
-    ///     try to save the same image content simultaneously. Each key is a content hash,
-    ///     and the value is a lazy task that ensures only one save operation runs per hash.
-    /// </summary>
+    // One save per content hash at a time.
     private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _inFlightSaves = new();
 
     static ImageSharpProcessor()
@@ -62,12 +50,7 @@ public class ImageSharpProcessor : IImageProcessor
         _albumArtStoragePath = pathConfig.AlbumArtCachePath;
     }
 
-    /// <remarks>
-    /// This method uses a filename-based color cache. The filename pattern is:
-    /// <c>{hash}.{lightHex}.{darkHex}.fetched.jpg</c>
-    /// This allows subsequent calls with the same image content to skip image decoding entirely
-    /// by parsing the colors from the existing filename.
-    /// </remarks>
+    // {hash}.{lightHex}.{darkHex}.fetched.jpg: a cached cover's colors come from its name, without decoding it.
     public async Task<(string? uri, string? lightSwatchId, string? darkSwatchId)> SaveCoverArtAndExtractColorsAsync(
         byte[] pictureData)
     {
@@ -136,13 +119,12 @@ public class ImageSharpProcessor : IImageProcessor
 
     private async Task<string> ProcessAndSaveNewImageCoreAsync(string contentHash, byte[] pictureData)
     {
-        // Double-check: another thread may have created the file while we were waiting
+        // A save that just finished removed its in-flight entry.
         var existingFile = FindCachedFileByHash(contentHash);
         if (existingFile != null)
             return existingFile;
 
-        // Decode directly toward the cached size. ImageSharp v4 can apply this during decode for
-        // supported formats, avoiding large transient buffers for oversized embedded art.
+        // Decoding toward the cached size avoids large buffers for oversized art.
         using var image = await LoadImageAsync(pictureData, CachedImageMaxDimension).ConfigureAwait(false);
 
         var (lightHex, darkHex) = ExtractColorsFromLoadedImage(image);

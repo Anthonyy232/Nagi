@@ -168,20 +168,6 @@ public class MultiArtistTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task RescanFolderForMusicAsync_SortsAnArtistByItsNameAgainOnceItsSortTagIsRemoved()
-    {
-        var folder = await AddFolderAsync();
-        await ScanAsync(folder, (Tags("zed", "Zed", "Aaa"), FirstScan), (Tags("abba", "ABBA"), FirstScan));
-        (await ArtistOrderAsync()).Should().Equal("Zed", "ABBA");
-
-        await ScanAsync(folder, (Tags("zed", "Zed"), FirstScan.AddMinutes(1)), (Tags("abba", "ABBA"), FirstScan));
-
-        (await ArtistOrderAsync()).Should().Equal("ABBA", "Zed");
-        (await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.ArtistAsc, 1, 10)).Items.Select(s => s.Title)
-            .Should().Equal("abba", "zed");
-    }
-
-    [Fact]
     public async Task RescanFolderForMusicAsync_SortsAnArtistByTheFirstOfItsSongsSortTagsWhicheverIsReadLast()
     {
         var folder = await AddFolderAsync();
@@ -213,7 +199,7 @@ public class MultiArtistTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task RescanFolderForMusicAsync_SortsSongsNotReadAgainByTheArtistsNameOnceItsLastSortTagIsRemoved()
+    public async Task RescanFolderForMusicAsync_SortsTheArtistAndSongsNotReadAgainByNameOnceItsLastSortTagIsRemoved()
     {
         var folder = await AddFolderAsync();
         await ScanAsync(folder, (Tags("tagged", "Zed", "Aaa"), FirstScan), (Tags("plain", "Zed"), FirstScan),
@@ -222,6 +208,7 @@ public class MultiArtistTests : LibraryTestBase
         await ScanAsync(folder, (Tags("tagged", "Zed"), FirstScan.AddMinutes(1)), (Tags("plain", "Zed"), FirstScan),
             (Tags("abba", "ABBA"), FirstScan));
 
+        (await ArtistOrderAsync()).Should().Equal("ABBA", "Zed");
         (await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.ArtistAsc, 1, 10)).Items.Select(s => s.Title)
             .Should().Equal("abba", "plain", "tagged");
     }

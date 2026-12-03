@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
@@ -68,10 +69,12 @@ public class GenreViewModelTests
             started.SetResult(token);
             return genres.Task.WaitAsync(token);
         });
-        using var viewModel = CreateViewModel(library);
+        var time = new FakeTimeProvider();
+        using var viewModel = CreateViewModel(library, time: time);
 
         library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(
             library.Notifier, new LibraryChange(LibraryChangeKind.LibraryRescanned));
+        time.Advance(TimeSpan.FromSeconds(1));
         try
         {
             var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -145,8 +148,8 @@ public class GenreViewModelTests
     }
 
     private static GenreViewModel CreateViewModel(LibraryFakes library, IMusicPlaybackService? playback = null,
-        IUIService? ui = null) =>
+        IUIService? ui = null, TimeProvider? time = null) =>
         new(library.Reader, library.Notifier, playback ?? Substitute.For<IMusicPlaybackService>(),
             Substitute.For<IMusicNavigationService>(), TestSettings.Create(),
-            new ImmediateDispatcher(), ui ?? Substitute.For<IUIService>(), NullLogger<GenreViewModel>.Instance);
+            new ImmediateDispatcher(), ui ?? Substitute.For<IUIService>(), NullLogger<GenreViewModel>.Instance, time);
 }

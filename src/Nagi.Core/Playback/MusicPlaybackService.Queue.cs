@@ -65,11 +65,8 @@ public partial class MusicPlaybackService
     private List<Song> KeepTransientSongs(List<(Song Song, bool IsInLibrary)> files) =>
         files.Select(file => file.IsInLibrary ? file.Song : _transientTracks.GetOrAdd(file.Song)).ToList();
 
-    /// <summary>
-    ///     A file in the library plays as its library song, so its listens are recorded; any other file gets a song
-    ///     built from its tags, kept only while it is queued.
-    /// </summary>
-    /// <returns>The songs, or null when cancelled along the way.</returns>
+    /// <summary>A library file plays as its library song, so its listens count; others only while queued.</summary>
+    /// <returns>Null when cancelled.</returns>
     private async Task<List<(Song Song, bool IsInLibrary)>?> ResolveFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
         var songs = new List<(Song, bool)>(paths.Count);

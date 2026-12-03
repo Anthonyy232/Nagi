@@ -44,15 +44,7 @@
     </ItemGroup>
 
     <PropertyGroup>
-        <!--
-            Exclude Language from auto resource package splitting.
-            By default, PRI splits language-qualified files (including .NET satellite assemblies
-            in locale subdirectories like en-US\Nagi.resources.dll) into separate language
-            resource packages. Since .NET satellite assemblies have no neutral root-level version,
-            PRI warns PRI263 and drops them entirely rather than packaging them. Removing Language
-            from this list keeps satellite assemblies in the main architecture package, which is
-            correct for sideloaded MSIX where language packs are not separately distributed.
-        -->
+        <!-- No Language: satellite assemblies have no neutral version, so PRI263 would drop them. -->
         <AppxBundleAutoResourcePackageQualifiers>Scale|DXFeatureLevel</AppxBundleAutoResourcePackageQualifiers>
         <AppxBundle>Always</AppxBundle>
         <AppxBundlePlatforms>x64|ARM64</AppxBundlePlatforms>
@@ -63,7 +55,7 @@
         <ProjectReference Include="..\Nagi.Presentation\Nagi.Presentation.csproj" />
         <ProjectReference Include="..\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" />
 
-        <!-- Reference only the runtime and WinUI components, excluding unused AI/ML components. -->
+        <!-- Without the unused AI/ML components. -->
         <PackageReference Include="Microsoft.WindowsAppSDK.Runtime">
             <TreatAsUsed>true</TreatAsUsed>
         </PackageReference>
@@ -80,7 +72,6 @@
         <PackageReference Include="H.NotifyIcon.WinUI" />
         <PackageReference Include="ImageEx.WinUI" />
 
-        <!-- LibVLC native libraries for Windows, used by the player in Nagi.Audio.LibVlc -->
         <PackageReference Include="VideoLAN.LibVLC.Windows" />
     </ItemGroup>
 

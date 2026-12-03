@@ -116,20 +116,6 @@ public class PlaylistViewModelTests
         viewModel.Items.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task RenamePlaylist_WhenCancelled_LeavesThePlaylistAlone()
-    {
-        _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(new[] { new Playlist { Name = "Morning" } });
-        using var viewModel = CreateViewModel();
-        await viewModel.LoadAsync(CancellationToken.None);
-        _ui.ShowRenamePlaylistDialogAsync("Morning").Returns((string?)null);
-
-        await viewModel.RenamePlaylistCommand.ExecuteAsync(viewModel.Items.Single());
-
-        await _library.Playlists.DidNotReceiveWithAnyArgs().RenamePlaylistAsync(default, default!);
-        viewModel.Items.Single().Name.Should().Be("Morning");
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

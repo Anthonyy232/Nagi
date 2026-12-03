@@ -1,9 +1,5 @@
 namespace Nagi.Core.Platform;
 
-/// <summary>
-///     Enumerates files without allowing an inaccessible directory, transient filesystem error,
-///     or directory reparse-point cycle to abort or hang the whole traversal.
-/// </summary>
 internal static class SafeFileEnumerator
 {
     private static readonly HashSet<string> ExcludedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
@@ -68,16 +64,14 @@ internal static class SafeFileEnumerator
         }
         catch (Exception ex) when (IsRecoverableFileSystemException(ex))
         {
-            // If a child cannot be classified safely, skip it for this scan. Treating an
-            // unreadable reparse point as ordinary could reintroduce a traversal cycle.
+            // An unreadable reparse point taken as ordinary could form a cycle.
             return true;
         }
     }
 
     internal static bool IsExcludedAttributes(FileAttributes attributes)
     {
-        // Following junctions/symbolic links makes ancestor cycles possible. The selected root may
-        // itself be a link, but nested links are deliberately skipped during traversal.
+        // Nested links could form cycles; only the chosen root may be one.
         if ((attributes & FileAttributes.ReparsePoint) != 0) return true;
 
         // Hidden alone is allowed for user-hidden music. Hidden + System is a strong OS-directory signal.
@@ -109,8 +103,7 @@ internal static class SafeFileEnumerator
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
-                    // An iterator that throws is not guaranteed to advance. Stop this directory
-                    // instead of retrying the same failing MoveNext forever.
+                    // A throwing iterator may not advance.
                     unlistedDirectories.Add(directory.FullName);
                     yield break;
                 }

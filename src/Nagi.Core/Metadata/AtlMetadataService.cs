@@ -152,7 +152,6 @@ public partial class AtlMetadataService : IMetadataService
 
         PopulateMusicBrainzIds(metadata, track);
 
-        // ATL doesn't have a direct Grouping property, check additional fields
         if (track.AdditionalFields.TryGetValue("GRP1", out var grouping) ||
             track.AdditionalFields.TryGetValue("CONTENTGROUP", out grouping) ||
             track.AdditionalFields.TryGetValue("GROUPING", out grouping) ||

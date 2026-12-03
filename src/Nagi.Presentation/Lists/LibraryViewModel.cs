@@ -23,8 +23,9 @@ public partial class LibraryViewModel : SongListViewModelBase
         IDispatcherService dispatcherService,
         SettingsService settingsService,
         IUIService uiService,
-        ILogger<LibraryViewModel> logger)
-        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, ListSettings.LibrarySortOrder)
+        ILogger<LibraryViewModel> logger,
+        TimeProvider? timeProvider = null)
+        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, CommonSortOrders, ListSettings.LibrarySortOrder, timeProvider)
     {
         PageTitle = Strings.LibraryPage_Title;
     }

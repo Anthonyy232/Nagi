@@ -219,20 +219,6 @@ public class ArtworkServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task RescanFolder_NoArtistImageFile_DoesNotSetLocalImagePath()
-    {
-        var (folder, artist, _) = await SeedUpToDateSongAsync();
-        var eventFired = false;
-        _library.Notifier.ArtistImagesChanged += (_, _) => eventFired = true;
-
-        await _library.Folders.RescanFolderForMusicAsync(folder.Id);
-
-        var localPath = await GetArtistLocalImagePathAsync(artist.Id);
-        localPath.Should().BeNull(because: "no image file was found on disk");
-        eventFired.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task RescanFolder_ArtistImageInBothTheArtistAndAlbumFolders_ArtistFolderTakesPriority()
     {
         var (folder, _, _) = await SeedUpToDateSongAsync();

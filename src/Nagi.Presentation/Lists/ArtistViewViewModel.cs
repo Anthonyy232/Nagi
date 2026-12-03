@@ -51,8 +51,9 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
         SettingsService settingsService,
         IDispatcherService dispatcherService,
         IUIService uiService,
-        ILogger<ArtistViewViewModel> logger)
-        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, SortOrders, ListSettings.ArtistViewSortOrder)
+        ILogger<ArtistViewViewModel> logger,
+        TimeProvider? timeProvider = null)
+        : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, SortOrders, ListSettings.ArtistViewSortOrder, timeProvider)
     {
         _artwork = artwork;
         PageTitle = Strings.Generic_DefaultArtistName;

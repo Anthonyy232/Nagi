@@ -95,10 +95,7 @@ public class PlaylistService : IPlaylistService
             PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    ///     Makes the server's playlists in the library match its list. Songs the library doesn't have from the server are
-    ///     left out, and a song listed twice is kept once, where it first appears.
-    /// </summary>
+    /// <summary>Leaves out songs the library lacks; a song listed twice stays where it first appears.</summary>
     /// <returns>True if a playlist was added, changed or removed.</returns>
     internal async Task<bool> SyncServerPlaylistsAsync(Guid folderId, IReadOnlyList<ServerPlaylist> playlists,
         CancellationToken cancellationToken)
@@ -374,9 +371,6 @@ public class PlaylistService : IPlaylistService
             : null;
     }
 
-    /// <summary>
-    ///     Saves a change to the playlist or its songs, stamping it as modified, and tells listeners.
-    /// </summary>
     private async Task SaveChangesAsync(MusicDbContext context, Playlist playlist)
     {
         playlist.DateModified = UtcNow;

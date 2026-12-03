@@ -6,10 +6,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Library;
 
-/// <summary>
-///     The lists pages show: songs by scope, artists, albums and sub-folders, each searched and sorted the same way
-///     whether or not a search term is given.
-/// </summary>
 public partial class LibraryReader
 {
     public Task<PagedResult<Song>> GetSongsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder,
@@ -160,7 +156,7 @@ public partial class LibraryReader
         if (!includeSubdirectories)
             return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath == path);
 
-        // Match subdirectories by "path + separator" so that "Music/Rock" doesn't match "Music/Rockabilly".
+        // So "Music/Rock" doesn't match "Music/Rockabilly".
         var childPrefix = path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         return songs.Where(s => s.FolderId == rootFolderId &&
                                 (s.DirectoryPath == path || s.DirectoryPath.StartsWith(childPrefix)));

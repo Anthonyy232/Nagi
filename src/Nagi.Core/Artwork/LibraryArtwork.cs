@@ -8,11 +8,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Artwork;
 
-/// <summary>
-///     Keeps the library's artwork in line with its songs as scans and syncs change them: artist images from the
-///     music folders, album covers taken from their tracks, and cached images nothing uses any more. Callers hold the
-///     <see cref="LibraryWriteLock" />.
-/// </summary>
+/// <summary>Callers hold the <see cref="LibraryWriteLock" />.</summary>
 public sealed class LibraryArtwork
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -38,10 +34,6 @@ public sealed class LibraryArtwork
         _logger = logger;
     }
 
-    /// <summary>
-    ///     Clears the image of artists linked to songs or albums in the given folder whose cached image file is missing,
-    ///     so the folder scan and the online lookup look for one again.
-    /// </summary>
     internal async Task<int> ClearMissingArtistImagesAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -66,7 +58,6 @@ public sealed class LibraryArtwork
         return artistIds.Count;
     }
 
-    /// <summary>Looks for an artist image (such as artist.jpg) beside the songs in the folder.</summary>
     internal async Task<int> UpdateMissingArtistImagesFromFoldersAsync(Guid folderId, MediaFileFinder finder,
         CancellationToken cancellationToken)
     {
@@ -108,10 +99,7 @@ public sealed class LibraryArtwork
         return changes.Count;
     }
 
-    /// <summary>
-    ///     Looks for the artist's image in its song directories and saves it as the artist's folder image. The caller
-    ///     saves the tracked artist.
-    /// </summary>
+    /// <summary>The caller saves the tracked artist.</summary>
     internal async Task<bool> UseFolderImageAsync(Artist artist, IReadOnlyList<string?> songDirectories,
         MediaFileFinder finder, CancellationToken cancellationToken)
     {
@@ -136,9 +124,6 @@ public sealed class LibraryArtwork
         }
     }
 
-    /// <summary>
-    ///     The directories of each artist's songs on disk, where an artist image may sit beside them.
-    /// </summary>
     internal static async Task<Dictionary<Guid, IReadOnlyList<string?>>> LoadSongDirectoriesByArtistAsync(
         MusicDbContext context, List<Guid> artistIds, CancellationToken ct)
     {
@@ -154,11 +139,7 @@ public sealed class LibraryArtwork
             .ToDictionary(g => g.Key, IReadOnlyList<string?> (g) => g.Select(r => r.DirectoryPath).ToList());
     }
 
-    /// <summary>
-    ///     Searches the song directories in two passes following Navidrome's priority: first their parent directories
-    ///     ("artist folder", e.g. F:/Music/Daft Punk/), then the song directories themselves ("album folder", e.g.
-    ///     F:/Music/Daft Punk/Discovery/). Drive roots are left out of the first pass.
-    /// </summary>
+    // Navidrome's order: artist folders (parents, never a drive root), then album folders.
     private async Task<byte[]?> FindArtistImageInDirectoriesAsync(IReadOnlyList<string?> songDirectories, string artistName,
         MediaFileFinder finder, CancellationToken ct)
     {
@@ -209,14 +190,7 @@ public sealed class LibraryArtwork
         }
     }
 
-    /// <summary>
-    ///     Brings album covers in line with their tracks after the folder's songs changed: an album whose cover none of
-    ///     its tracks use takes its first track's art, tracks without art take their album's cover, and covers that
-    ///     nothing uses any more are deleted. Runs after the folder art check, so a track's own art wins over its
-    ///     album's cover.
-    /// </summary>
-    /// <param name="replacedCovers">Covers songs used before they were read again, to delete once unused.</param>
-    /// <param name="keepAlbumCovers">Whether albums keep their covers, because songs were only added to them.</param>
+    /// <summary>After the folder art check, so a track's own art wins over its album's cover.</summary>
     internal async Task<(int Albums, int Tracks)> UpdateAlbumCoversAsync(Guid folderId, IEnumerable<string> replacedCovers,
         bool keepAlbumCovers, CancellationToken cancellationToken)
     {
@@ -227,10 +201,7 @@ public sealed class LibraryArtwork
         return (albums, tracks);
     }
 
-    /// <summary>
-    ///     Deletes cached covers that no song or album uses. Covers are named by their content, so songs and albums
-    ///     share them.
-    /// </summary>
+    // Covers are named by their content, so songs and albums share them.
     internal async Task DeleteUnreferencedCoverArtAsync(IEnumerable<string> paths, CancellationToken token)
     {
         var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -280,11 +251,6 @@ public sealed class LibraryArtwork
         }
     }
 
-    /// <summary>
-    ///     Gives each album whose cover none of its tracks use the art of its first track that has some. Without such
-    ///     art, a cover whose cached file is missing is cleared so the online pass looks for one again. Replaced covers
-    ///     are deleted when nothing else uses them.
-    /// </summary>
     private async Task<int> SyncAlbumCoversWithTracksAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -328,10 +294,6 @@ public sealed class LibraryArtwork
         return updatedCount;
     }
 
-    /// <summary>
-    ///     Gives tracks without embedded or folder art the cover of their album, which may come from another
-    ///     track or an online source.
-    /// </summary>
     private async Task<int> ApplyAlbumCoversToTracksWithoutArtAsync(Guid folderId, CancellationToken cancellationToken)
     {
         // "Unknown Album" groups unrelated tracks, so one of them must not lend its art to the rest.

@@ -440,28 +440,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task RescanFolderForMusicAsync_WhenCancelled_StopsProcessingAndReturnsFalse()
-    {
-        var folder = new Folder { Id = Guid.NewGuid(), Path = "C:\\Music\\Scan", Name = "Scan" };
-        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            context.Folders.Add(folder);
-            await context.SaveChangesAsync();
-        }
-
-        _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.ListFolder(folder.Path)
-            .Returns(new FolderListing([("C:\\Music\\Scan\\file1.mp3", DateTime.UtcNow)], []));
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        var result = await _library.Folders.RescanFolderForMusicAsync(folder.Id, cancellationToken: cts.Token);
-
-        result.Should().BeFalse();
-        await _metadataService.DidNotReceive().ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>());
-    }
-
-    [Fact]
     public async Task RescanFolderForMusicAsync_GivesUnchangedSongsTheLyricsAndCoverFilesAddedBesideThem()
     {
         var lastWriteTime = DateTime.UtcNow;

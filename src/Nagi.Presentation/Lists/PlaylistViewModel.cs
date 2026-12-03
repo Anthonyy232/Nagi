@@ -46,9 +46,7 @@ public partial class PlaylistViewModelItem : ObservableObject
 
     public bool IsSmart { get; }
 
-    /// <summary>
-    ///     The name of the music server the playlist comes from, or null for a playlist made in Nagi.
-    /// </summary>
+    /// <summary>Null for a playlist made in Nagi.</summary>
     public string? ServerName { get; }
 
     public bool IsFromServer { get; }
@@ -119,7 +117,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
 
     public SortOrderSelection<PlaylistSortOrder> Sort { get; }
 
-    /// <summary>Whether the list is loading or a playlist is being changed, so other changes must wait.</summary>
+    /// <summary>Other changes must wait.</summary>
     public bool IsAnyOperationInProgress => IsLoading || _busyCount > 0;
 
     protected override void OnLoadingChanged() => OnPropertyChanged(nameof(IsAnyOperationInProgress));
@@ -184,9 +182,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_ErrorPlayback);
     }
 
-    /// <summary>
-    ///     Picks a regular or smart playlist with odds in proportion to how many of each there are, and plays it.
-    /// </summary>
+    // Regular or smart, in proportion to how many of each there are.
     [RelayCommand]
     private async Task PlayRandomAsync()
     {
@@ -220,9 +216,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_ErrorRandom);
     }
 
-    /// <summary>
-    ///     Opens the smart playlist editor. Saving a playlist there announces it, which reloads the list.
-    /// </summary>
+    // Saving announces the playlist, which reloads the list.
     [RelayCommand]
     private async Task CreateSmartPlaylistAsync()
     {
@@ -388,8 +382,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         _dispatcherService.TryEnqueue(() =>
         {
             if (_isDisposed) return;
-            // Visible entries share these instances. Also update hidden entries so changing
-            // the search filter cannot bring back stale artwork or modification dates.
+            // Hidden entries too, so a new search can't bring back stale artwork.
             if (AllItems.FirstOrDefault(p => p.Id == e.PlaylistId) is not { } item) return;
             item.CoverImageUri = e.CoverUri;
             item.DateModified = e.DateModified;

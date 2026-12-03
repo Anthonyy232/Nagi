@@ -13,17 +13,18 @@ namespace Nagi.Presentation.Lists;
 public abstract partial class ClientFilteredListViewModelBase<TItem> : SearchableViewModelBase, IDisposable
 {
     private readonly ILibraryNotifier _libraryNotifier;
-    private readonly Debouncer _libraryChangeDebouncer = new(TimeSpan.FromSeconds(1));
+    private readonly Debouncer _libraryChangeDebouncer;
     private CancellationTokenSource? _loadCts;
     private int _loadVersion;
     protected bool _isDisposed;
     private bool _hasLoaded;
 
     protected ClientFilteredListViewModelBase(ILibraryNotifier libraryNotifier, IDispatcherService dispatcherService,
-        ILogger logger)
+        ILogger logger, TimeProvider? timeProvider = null)
         : base(dispatcherService, logger)
     {
         _libraryNotifier = libraryNotifier;
+        _libraryChangeDebouncer = new Debouncer(TimeSpan.FromSeconds(1), timeProvider);
         _libraryNotifier.Changed += OnLibraryChanged;
         Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyState));
     }

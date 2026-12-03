@@ -21,7 +21,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     protected readonly SettingsService _settingsService;
 
     private readonly Lock _loadLock = new();
-    private readonly Debouncer _libraryChangeDebouncer = new(TimeSpan.FromSeconds(1));
+    private readonly Debouncer _libraryChangeDebouncer;
 
     private bool _pendingReload;
     private bool _hasLoaded;
@@ -69,11 +69,13 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         ILibraryNotifier libraryNotifier,
         SettingsService settingsService,
         IDispatcherService dispatcherService,
-        ILogger logger)
+        ILogger logger,
+        TimeProvider? timeProvider = null)
         : base(dispatcherService, logger)
     {
         _libraryNotifier = libraryNotifier;
         _settingsService = settingsService;
+        _libraryChangeDebouncer = new Debouncer(TimeSpan.FromSeconds(1), timeProvider);
         PageSize = new PageSizeSelection(settingsService, dispatcherService);
         PageSize.Changed += ReloadFromFirstPage;
         _libraryNotifier.Changed += OnLibraryChanged;

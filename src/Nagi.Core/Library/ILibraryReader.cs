@@ -2,9 +2,7 @@ using Nagi.Core.Model;
 
 namespace Nagi.Core.Library;
 
-/// <summary>
-///     Reads the library. A search term matches the same song details in every list; a blank one matches everything.
-/// </summary>
+/// <summary>A search term matches the same song details in every list; a blank one matches all.</summary>
 public interface ILibraryReader
 {
     /// <returns>The folder with its <see cref="Folder.MusicServer" />, or null.</returns>
@@ -13,7 +11,7 @@ public interface ILibraryReader
     Task<IEnumerable<FolderSummary>> GetRootFoldersWithCountsAsync(CancellationToken token = default);
     Task<IReadOnlyList<Folder>> GetRootFoldersOnDiskAsync(CancellationToken token = default);
 
-    /// <summary>Includes lyrics, heavy fields, and artist relationships for playback and lyrics display.</summary>
+    /// <summary>With lyrics and artists, for playback.</summary>
     Task<Song?> GetSongByIdAsync(Guid songId);
     Task<Song?> GetSongByFilePathAsync(string filePath);
     Task<IReadOnlySet<Guid>> GetExistingSongIdsAsync(IEnumerable<Guid> songIds);
@@ -22,9 +20,7 @@ public interface ILibraryReader
     Task<TimeSpan> GetSongsDurationAsync(IEnumerable<Guid> songIds, CancellationToken cancellationToken = default);
     Task<Artist?> GetArtistByNameAsync(string name);
 
-    /// <summary>
-    ///     The albums the artist made or appears on, the most played first.
-    /// </summary>
+    /// <summary>Most played first.</summary>
     Task<IEnumerable<Album>> GetAlbumsForArtistAsync(Guid artistId);
 
     Task<Album?> GetAlbumByIdAsync(Guid albumId);
@@ -35,23 +31,15 @@ public interface ILibraryReader
     Task<Guid?> GetRandomFolderIdAsync();
     Task<Guid?> GetRandomGenreIdAsync();
 
-    /// <summary>
-    ///     One page of the songs in <paramref name="scope" /> that match <paramref name="searchTerm" />, as list rows
-    ///     without lyrics.
-    /// </summary>
+    /// <summary>Rows without lyrics.</summary>
     Task<PagedResult<Song>> GetSongsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder, int pageNumber,
         int pageSize, CancellationToken token = default);
 
-    /// <summary>
-    ///     One page of a directory's sub-folders whose names match <paramref name="searchTerm" />, sorted by name, followed
-    ///     by its songs that match it, sorted by <paramref name="sortOrder" />.
-    /// </summary>
+    /// <summary>Matching sub-folders by name, then matching songs by <paramref name="sortOrder" />.</summary>
     Task<DirectoryPage> GetDirectoryPageAsync(SongScope.Directory directory, string? searchTerm, SongSortOrder sortOrder,
         int pageNumber, int pageSize, CancellationToken token = default);
 
-    /// <summary>
-    ///     The IDs of every song <see cref="GetSongsAsync" /> lists, in the same order, such as to play them all.
-    /// </summary>
+    /// <summary>In <see cref="GetSongsAsync" />'s order.</summary>
     Task<List<Guid>> GetSongIdsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder,
         CancellationToken token = default);
 
@@ -63,9 +51,6 @@ public interface ILibraryReader
     Task<PagedResult<Album>> GetAlbumsAsync(string? searchTerm, AlbumSortOrder sortOrder, int pageNumber, int pageSize,
         CancellationToken token = default);
 
-    /// <summary>
-    ///    Gets the artists associated with a song, ordered by their sequence.
-    ///    Returns a lightweight projection containing only Id and Name.
-    /// </summary>
+    /// <summary>In credit order; only Id and Name.</summary>
     Task<IEnumerable<Artist>> GetArtistsForSongAsync(Guid songId);
 }

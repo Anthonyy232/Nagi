@@ -114,13 +114,11 @@ public class FileSystemService : IFileSystemService
 
         string working = path;
 
-        // Resolve to an absolute path first so relative segments don't survive.
         try { working = Path.GetFullPath(working); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         { /* Invalid path — fall back to canonical text-only normalization */ }
 
-        // If this is a mapped network drive (Z:\...), resolve to its UNC backing so that the
-        // same physical location produces a stable identity regardless of drive-letter remaps.
+        // A mapped drive and its UNC share are one location.
         if (OperatingSystem.IsWindows()) working = ResolveMappedDriveToUnc(working);
 
         return PathCanonicalizer.Normalize(working);
@@ -174,7 +172,6 @@ public class FileSystemService : IFileSystemService
         }
         catch (ArgumentException) { return path; }
 
-        // First call to learn the required buffer size.
         int bufferSize = 0;
         int result = WNetGetUniversalNameW(path, UNIVERSAL_NAME_INFO_LEVEL, IntPtr.Zero, ref bufferSize);
         if (result != ERROR_MORE_DATA || bufferSize <= 0) return path;

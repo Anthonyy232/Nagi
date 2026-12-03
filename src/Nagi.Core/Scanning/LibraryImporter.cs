@@ -11,10 +11,7 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Scanning;
 
-/// <summary>
-///     Writes a root folder's songs: turns metadata read from files or a music server into songs, albums, artists and
-///     genres, and removes songs with what only they used. Callers hold the <see cref="LibraryWriteLock" />.
-/// </summary>
+/// <summary>Callers hold the <see cref="LibraryWriteLock" />.</summary>
 public sealed class LibraryImporter
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -46,14 +43,8 @@ public sealed class LibraryImporter
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>
-    ///     Starts an import into the root folder. Its batches must be written one after another.
-    /// </summary>
-    /// <param name="existingPaths">The paths of songs already in the folder, which are updated rather than added.</param>
-    /// <param name="keepMediaAssets">
-    ///     Whether the song at a path keeps its cover and lyrics paths rather than taking the metadata's, because they
-    ///     weren't read.
-    /// </param>
+    /// <summary>Batches are written one after another.</summary>
+    /// <param name="keepMediaAssets">Paths whose cover and lyrics weren't read, so keep the ones they have.</param>
     internal async Task<SongImport> BeginAsync(Guid folderId, IReadOnlySet<string> existingPaths,
         Func<string, bool> keepMediaAssets, CancellationToken cancellationToken)
     {
@@ -73,18 +64,11 @@ public sealed class LibraryImporter
         }
     }
 
-    /// <summary>
-    ///     Deletes the folder's songs at these paths, with the cached lyrics and covers only they used. Deleting most of
-    ///     a folder's songs while adding hardly any means the scan or sync missed them, as when a NAS or server library
-    ///     is briefly offline, so then nothing is deleted: that would lose their playlist entries and listening
-    ///     history, and the next good pass reconciles instead.
-    /// </summary>
-    /// <param name="existingCount">The number of songs in the folder before the scan or sync.</param>
-    /// <param name="addedCount">The number of songs the scan or sync added.</param>
     internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, int existingCount,
         int addedCount, CancellationToken cancellationToken)
     {
         if (filePaths.Count == 0) return 0;
+        // A pass that misses most songs saw a NAS or server offline; deleting would lose playlists and history.
         if (existingCount > 0 && filePaths.Count > Math.Max(50, existingCount / 2) && addedCount < filePaths.Count / 10)
         {
             _logger.LogError(
@@ -102,9 +86,6 @@ public sealed class LibraryImporter
         return deleted;
     }
 
-    /// <summary>
-    ///     Removes a root folder with its songs, and everything only they used, and announces it.
-    /// </summary>
     /// <returns>False if the folder isn't in the library or couldn't be removed.</returns>
     internal async Task<bool> RemoveRootAsync(Guid folderId, CancellationToken cancellationToken)
     {
@@ -144,9 +125,6 @@ public sealed class LibraryImporter
         return true;
     }
 
-    /// <summary>
-    ///     Deletes subfolders, albums, genres and artists that no song uses any more, and the removed artists' images.
-    /// </summary>
     internal async Task CleanUpOrphansAsync(CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -198,10 +176,7 @@ public sealed class LibraryImporter
         _artwork.DeleteArtistImages(orphanedArtistIds);
     }
 
-    /// <summary>
-    ///     Gives the artists the alphabetically first sort tag their songs give them, or their name's key when none does,
-    ///     and copies the key to the songs and albums they are the primary artist of.
-    /// </summary>
+    /// <summary>An artist sorts by its songs' alphabetically first sort tag.</summary>
     internal static async Task ApplyArtistSortTagsAsync(MusicDbContext context, IEnumerable<Guid> artistIds,
         CancellationToken cancellationToken)
     {
@@ -313,18 +288,12 @@ public sealed class LibraryImporter
     }
 }
 
-/// <summary>
-///     Name-to-ID lookups for artists, albums and genres that live for one import, so batches written one after
-///     another reuse the rows earlier batches created instead of adding duplicates.
-/// </summary>
+/// <summary>For one import, so later batches reuse rows earlier ones created.</summary>
 internal sealed record ImportCaches(
     Dictionary<string, Guid> ArtistIds,
     Dictionary<(string Title, string Artist), Guid> AlbumIds,
     Dictionary<string, Guid> GenreIds);
 
-/// <summary>
-///     One import into a root folder, from <see cref="LibraryImporter.BeginAsync" />.
-/// </summary>
 internal sealed class SongImport(
     MusicDbContext context,
     ImportCaches caches,
@@ -338,12 +307,8 @@ internal sealed class SongImport(
     // Each batch costs a commit; past about this many its commands land on the large object heap.
     public const int BatchSize = 200;
 
-    /// <summary>
-    ///     The covers songs used before they were read again, which may be unused once the import is done.
-    /// </summary>
     public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The lyrics files songs used before they were read again.</summary>
     public HashSet<string> ReplacedLyrics { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public ValueTask DisposeAsync() => context.DisposeAsync();

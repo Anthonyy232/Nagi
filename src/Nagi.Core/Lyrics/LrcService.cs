@@ -139,12 +139,10 @@ public class LrcService : ILrcService, IDisposable
             return selectedLyrics;
         }
 
-        // A negative result is conclusive only when every enabled provider completed.
-        // Failed requests remain retryable on the next playback.
+        // Conclusive only when every provider completed; failures retry on the next playback.
         if (isFinal)
         {
-            // All providers completed successfully but returned no lyrics. Remove the invalid local
-            // reference now; successful lyric results already replace it in CacheLyricsAsync.
+            // Successful results replace it in CacheLyricsAsync.
             if (forceOnlineRefresh) song.LrcFilePath = null;
             song.LyricsLastCheckedUtc = DateTime.UtcNow;
             await UpdateSongAsync(song.Id, s =>

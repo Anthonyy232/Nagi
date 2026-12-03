@@ -16,7 +16,7 @@
             </Border.Background>
         </Border>
 
-        <!--  A faint theme-colored overlay for readability that still lets the acrylic backdrop show through  -->
+        <!--  Readability, while the acrylic still shows through.  -->
         <Border Background="{ThemeResource SolidBackgroundFillColorBaseAltBrush}" Opacity="0.15" />
 
         <Border x:Name="DragHandle" Background="Transparent" />

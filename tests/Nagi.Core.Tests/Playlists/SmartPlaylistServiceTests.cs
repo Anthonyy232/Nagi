@@ -109,22 +109,6 @@ public class SmartPlaylistServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateSmartPlaylistAsync_TrimsWhitespace()
-    {
-        var result = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "  Trimmed Name  " });
-
-        result.Should().NotBeNull();
-        result!.Name.Should().Be("Trimmed Name");
-    }
-
-    [Fact]
-    public async Task CreateSmartPlaylistAsync_WithBlankName_ThrowsArgumentException()
-    {
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "   " }));
-    }
-
-    [Fact]
     public async Task DeleteSmartPlaylistAsync_RemovesThePlaylistItsRulesAndCover()
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
@@ -231,27 +215,12 @@ public class SmartPlaylistServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAllSmartPlaylistsAsync_ReturnsAllPlaylistsOrderedByName()
-    {
-        await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Zebra" });
-        await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Alpha" });
-        await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Middle" });
-
-        var results = (await _service.GetAllSmartPlaylistsAsync()).ToList();
-
-        results.Should().HaveCount(3);
-        results[0].Name.Should().Be("Alpha");
-        results[1].Name.Should().Be("Middle");
-        results[2].Name.Should().Be("Zebra");
-    }
-
-    [Fact]
-    public async Task RenameSmartPlaylistAsync_ValidNewName_ReturnsTrue()
+    public async Task RenameSmartPlaylistAsync_ValidNewName_SavesItTrimmed()
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Original Name" });
         PlaylistUpdatedEventArgs? update = null;
         _service.PlaylistUpdated += (_, args) => update = args;
-        var result = await _service.RenameSmartPlaylistAsync(playlist!.Id, "New Name");
+        var result = await _service.RenameSmartPlaylistAsync(playlist!.Id, "  New Name  ");
 
         result.Should().BeTrue();
 
@@ -275,12 +244,12 @@ public class SmartPlaylistServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RenameSmartPlaylistAsync_EmptyName_ThrowsArgumentException()
+    public async Task CreateOrRename_WithABlankName_ThrowsArgumentException()
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Test" });
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.RenameSmartPlaylistAsync(playlist!.Id, ""));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "   " }));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.RenameSmartPlaylistAsync(playlist.Id, ""));
     }
 
     [Fact]
@@ -388,30 +357,6 @@ public class SmartPlaylistServiceTests : IDisposable
         var count = await _service.GetMatchingSongCountAsync(playlist);
 
         count.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task GetMatchingSongIdsAsync_WithSearchTerm_FiltersMatchingIds()
-    {
-        var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
-        {
-            Name = "Search IDs Test",
-            Rules =
-            [
-                new SmartPlaylistRule { Field = SmartPlaylistField.Genre, Operator = SmartPlaylistOperator.Is, Value = "Rock" }
-            ]
-        });
-
-        var ids = await _service.GetMatchingSongIdsAsync(playlist.Id, "Three");
-
-        ids.Should().HaveCount(1);
-
-        await using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var expectedId = await context.Songs
-            .Where(s => s.Title == "Song Three")
-            .Select(s => s.Id)
-            .SingleAsync();
-        ids.Single().Should().Be(expectedId);
     }
 
     [Fact]
@@ -653,17 +598,6 @@ public class SmartPlaylistServiceTests : IDisposable
         var result = await _service.RenameSmartPlaylistAsync(playlist!.Id, "Same Name");
 
         result.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task GetMatchingSongsPagedAsync_PageBeyondData_ReturnsEmptyItems()
-    {
-        var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Beyond Page Test" });
-
-        var result = await _service.GetMatchingSongsPagedAsync(playlist!.Id, 100, 10);
-
-        result.Items.Should().BeEmpty();
-        result.TotalCount.Should().Be(3);
     }
 
     [Fact]

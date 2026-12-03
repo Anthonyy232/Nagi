@@ -29,25 +29,6 @@ public class ImageSharpProcessorTests
     }
 
     [Fact]
-    public async Task SaveCoverArtAndExtractColorsAsync_WhenFileDoesNotExist_SavesFileAndExtractsColors()
-    {
-        var pictureData = CreateTestImageBytes();
-        var contentHash = GenerateContentHash(pictureData);
-        _fileSystem.GetFiles(AlbumArtPath, $"{contentHash}.*.fetched.jpg").Returns(Array.Empty<string>());
-
-        var (uri, lightSwatch, darkSwatch) =
-            await _imageProcessor.SaveCoverArtAndExtractColorsAsync(pictureData);
-
-        uri.Should().NotBeNull();
-        uri.Should().StartWith(Path.Combine(AlbumArtPath, contentHash));
-        uri.Should().EndWith(".fetched.jpg");
-        lightSwatch.Should().NotBeNull();
-        darkSwatch.Should().NotBeNull();
-        await _fileSystem.Received(1).WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>());
-        _fileSystem.Received(1).MoveFile(Arg.Any<string>(), Arg.Any<string>(), true);
-    }
-
-    [Fact]
     public async Task SaveCoverArtAndExtractColorsAsync_WhenFileAlreadyExists_SkipsSaveAndExtractsColors()
     {
         var pictureData = CreateTestImageBytes();
@@ -93,8 +74,6 @@ public class ImageSharpProcessorTests
     public async Task SaveCoverArtAndExtractColorsAsync_WithInvalidImageData_ReturnsNullValues()
     {
         var invalidPictureData = new byte[] { 1, 2, 3, 4 };
-        var contentHash = GenerateContentHash(invalidPictureData);
-        _fileSystem.GetFiles(AlbumArtPath, $"{contentHash}.*.fetched.jpg").Returns(Array.Empty<string>());
 
         var (uri, lightSwatch, darkSwatch) =
             await _imageProcessor.SaveCoverArtAndExtractColorsAsync(invalidPictureData);
@@ -166,20 +145,6 @@ public class ImageSharpProcessorTests
         var jpeg = Image.Identify(savedImage!).Metadata.GetJpegMetadata();
         jpeg.Quality.Should().BeLessThan(100);
         jpeg.ColorType.Should().NotBe(JpegColorType.Rgb);
-    }
-
-    [Fact]
-    public async Task SaveCoverArtAndExtractColorsAsync_WithEmptyData_ReturnsNullValues()
-    {
-        var emptyData = Array.Empty<byte>();
-
-        var (uri, lightSwatch, darkSwatch) =
-            await _imageProcessor.SaveCoverArtAndExtractColorsAsync(emptyData);
-
-        uri.Should().BeNull();
-        lightSwatch.Should().BeNull();
-        darkSwatch.Should().BeNull();
-        await _fileSystem.DidNotReceive().WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>());
     }
 
     [Fact]

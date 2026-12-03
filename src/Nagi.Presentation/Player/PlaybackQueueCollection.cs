@@ -194,10 +194,9 @@ public sealed class PlaybackQueueCollection(IMusicPlaybackService playbackServic
         catch (Exception ex) { logger.LogError(ex, "Failed to calculate queue duration."); }
     }
 
-    /// <summary>Whether a drag can start on the entry: the playing track stays where it is.</summary>
     public bool CanMove(QueueEntry entry) => entry.Id != playbackService.CurrentTrack?.Id;
 
-    /// <summary>Asks the playback service to move a dropped entry, or puts it back when the service refuses.</summary>
+    /// <summary>Puts the entry back when the service refuses.</summary>
     public void CompleteReorder(QueueEntry entry, int version)
     {
         var index = IndexOf(entry);
