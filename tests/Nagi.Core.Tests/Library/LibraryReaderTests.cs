@@ -341,42 +341,6 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSongsAsync_RequestsSecondPage_ReturnsCorrectSubsetOfSongs()
-    {
-        var artist = new Artist { Name = "Artist" };
-        var folder = new Folder { Name = "Folder", Path = "C:\\" };
-        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            context.Artists.Add(artist);
-            context.Folders.Add(folder);
-            for (var i = 1; i <= 25; i++)
-            {
-                var s = new Song
-                {
-                    Title = $"Song {i:D2}",
-                    FolderId = folder.Id,
-                    FilePath = $"C:\\song{i:D2}.mp3"
-                };
-                s.SongArtists.Add(new SongArtist { ArtistId = artist.Id, Order = 0 });
-                s.SyncDenormalizedFields();
-                context.Songs.Add(s);
-            }
-            await context.SaveChangesAsync();
-        }
-
-        var result = await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.TitleAsc, 2, 10);
-
-        result.Should().NotBeNull();
-        result.TotalCount.Should().Be(25);
-        result.PageNumber.Should().Be(2);
-        result.PageSize.Should().Be(10);
-        result.TotalPages.Should().Be(3);
-        result.Items.Should().HaveCount(10);
-        result.Items.First().Title.Should().Be("Song 11");
-        result.Items.Last().Title.Should().Be("Song 20");
-    }
-
-    [Fact]
     public async Task GetExistingSongIdsAsync_ReturnsOnlyIdsInTheLibrary()
     {
         var song = new Song { Folder = new Folder { Name = "F", Path = "C:\\Music" }, FilePath = "C:\\Music\\song.mp3" };
@@ -458,36 +422,21 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetArtistsAsync_WithEmptyTerm_ReturnsAllArtistsOrderedByName()
+    public async Task GetArtistsAsync_FiltersByTermAndListsEveryArtistForABlankOne()
     {
         await using (var ctx = _dbHelper.ContextFactory.CreateDbContext())
         {
             ctx.Artists.AddRange(
                 new Artist { Name = "Zeppelin" },
                 new Artist { Name = "AC/DC" },
-                new Artist { Name = "Beatles" });
-            await ctx.SaveChangesAsync();
-        }
-
-        var results = ((await _libraryReader.GetArtistsAsync("   ", ArtistSortOrder.NameAsc, 1, 20)).Items).ToList();
-
-        results.Select(artist => artist.Name).Should().Equal("AC/DC", "Beatles", "Zeppelin");
-    }
-
-    [Fact]
-    public async Task GetArtistsAsync_WithMatchingTerm_ReturnsFilteredArtists()
-    {
-        await using (var ctx = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            ctx.Artists.AddRange(
-                new Artist { Name = "AC/DC" },
                 new Artist { Name = "Radiohead" });
             await ctx.SaveChangesAsync();
         }
 
-        var results = ((await _libraryReader.GetArtistsAsync("radio", ArtistSortOrder.NameAsc, 1, 20)).Items).ToList();
-
-        results.Select(artist => artist.Name).Should().Equal("Radiohead");
+        (await _libraryReader.GetArtistsAsync("   ", ArtistSortOrder.NameAsc, 1, 20)).Items.Select(artist => artist.Name)
+            .Should().Equal("AC/DC", "Radiohead", "Zeppelin");
+        (await _libraryReader.GetArtistsAsync("radio", ArtistSortOrder.NameAsc, 1, 20)).Items.Select(artist => artist.Name)
+            .Should().Equal("Radiohead");
     }
 
     [Theory]

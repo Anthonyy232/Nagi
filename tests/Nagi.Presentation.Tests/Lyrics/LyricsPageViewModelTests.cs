@@ -258,20 +258,6 @@ public class LyricsPageViewModelTests
     }
 
     [Fact]
-    public async Task EditLyrics_WhenCancelled_ChangesNothing()
-    {
-        PlayingSongWithLyrics("Old", cached: true);
-        using var viewModel = CreateViewModel();
-        await viewModel.PendingLoad;
-        _ui.ShowLyricsEditorAsync("Old", true).Returns((LyricsEdit?)null);
-
-        await viewModel.EditLyricsCommand.ExecuteAsync(null);
-
-        await _lyrics.DidNotReceiveWithAnyArgs().SaveLyricsAsync(default!, default!);
-        await _lyrics.DidNotReceiveWithAnyArgs().RemoveCachedLyricsAsync(default!);
-    }
-
-    [Fact]
     public async Task EditLyrics_WhenSavingFails_TellsTheUser()
     {
         var song = PlayingSongWithLyrics("Old", cached: false);

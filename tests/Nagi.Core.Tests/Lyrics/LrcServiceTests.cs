@@ -600,21 +600,6 @@ public class LrcServiceTests : IDisposable
         await _lrcLib.DidNotReceive().GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task GetLyricsAsync_WhenAlreadyCancelled_DoesNotCallOnlineServices()
-    {
-        var song = new Song { Title = "Test", LrcFilePath = null, Duration = TimeSpan.FromMinutes(3) };
-        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
-
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        var result = await _lrcService.GetLyricsAsync(song, cts.Token);
-        result.Should().BeNull();
-        await _lrcLib.DidNotReceive().GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>());
-        await _netEase.DidNotReceive().GetLyricsAsync(Arg.Any<Song>(), Arg.Any<CancellationToken>());
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

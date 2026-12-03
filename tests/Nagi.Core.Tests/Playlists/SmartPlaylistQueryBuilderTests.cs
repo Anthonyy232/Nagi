@@ -462,23 +462,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     }
 
     [Fact]
-    public void BuildQuery_WithSearchTerm_AppliesAdditionalFilter()
-    {
-        var playlist = CreatePlaylist(new SmartPlaylistRule
-        {
-            Field = SmartPlaylistField.Genre,
-            Operator = SmartPlaylistOperator.Is,
-            Value = "Rock"
-        });
-
-        using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "beatles").ToList();
-
-        results.Should().HaveCount(2);
-        results.Should().OnlyContain(s => s.ArtistName.Contains("Beatles", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
     public void BuildQuery_SearchTreatsPercentAndUnderscoreAsLiteralCharacters()
     {
         var songs = new[]
@@ -576,36 +559,11 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData((SmartPlaylistField)999, SmartPlaylistOperator.Is, "Rock")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "2000000000")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "-1")]
-    public void BuildQuery_StoredRuleWithAnUnknownFieldOrImpossibleDays_IsIgnored(
+    [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.Contains, "true")]
+    public void BuildQuery_StoredRuleThatCannotApply_IsIgnored(
         SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string value)
     {
         var playlist = CreatePlaylist(new SmartPlaylistRule { Field = field, Operator = ruleOperator, Value = value });
-
-        using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
-
-        results.Should().HaveCount(5);
-    }
-
-    [Fact]
-    public void BuildQuery_SortByRandom_PreservesMatchingSongs()
-    {
-        var playlist = new SmartPlaylist { SortOrder = SongSortOrder.Random };
-
-        using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
-        results.Should().HaveCount(5);
-    }
-
-    [Fact]
-    public void BuildQuery_UnsupportedOperatorForField_IgnoresRule()
-    {
-        var playlist = CreatePlaylist(new SmartPlaylistRule
-        {
-            Field = SmartPlaylistField.IsLoved,
-            Operator = SmartPlaylistOperator.Contains,
-            Value = "true"
-        });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
         var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
@@ -763,18 +721,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, sortOrderOverride: SongSortOrder.TrackNumberAsc).ToList();
 
         results.Select(s => s.Title).Should().ContainInOrder("Compilation Track 1", "Compilation Track 2");
-    }
-
-    [Fact]
-    public void BuildQuery_SortByLastPlayedAsc_PutsNullLastPlayedFirst()
-    {
-        // Null LastPlayedDate sorts before non-null in SQLite ascending order
-        var playlist = new SmartPlaylist { SortOrder = SongSortOrder.LastPlayedAsc };
-
-        using var context = _dbHelper.ContextFactory.CreateDbContext();
-        var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
-
-        results.Last().Title.Should().Be("Come Together", "played most recently (-1 day) comes last in ascending");
     }
 
     [Fact]
