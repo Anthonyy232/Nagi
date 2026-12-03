@@ -110,7 +110,7 @@ internal static class SongQuery
     }
 
     // Long free-text tags that list rows leave out; playback and editing read the full song.
-    private static readonly string[] HeavyFields = [nameof(Song.Lyrics), nameof(Song.Comment), nameof(Song.Tags)];
+    private static readonly string[] HeavyFields = [nameof(Song.Comment), nameof(Song.Tags)];
 
     private static Expression<Func<Song, Song>>? _listRow;
 

@@ -137,7 +137,7 @@ public sealed class PlaybackQueueCollection(IMusicPlaybackService playbackServic
                 for (var index = 0; index < refreshedEntries.Count; index++)
                 {
                     var entry = refreshedEntries[index];
-                    var oldIndex = IndexOf(entry);
+                    var oldIndex = index < Count && this[index] == entry ? index : IndexOf(entry);
                     if (oldIndex < 0) Insert(index, entry);
                     else if (oldIndex != index) Move(oldIndex, index);
                 }

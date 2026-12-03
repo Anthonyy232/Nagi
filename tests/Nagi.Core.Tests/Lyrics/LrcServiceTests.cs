@@ -275,7 +275,7 @@ public class LrcServiceTests : IDisposable
     [InlineData("online")]
     public async Task GetLyricsAsync_PrefersTheLyricsFileThenTheTagsThenOnline(string source)
     {
-        var song = new Song { Title = "Song", Lyrics = source == "online" ? null : "Embedded lyrics" };
+        var song = new Song { Title = "Song", EmbeddedLyrics = source == "online" ? null : new() { Text = "Embedded lyrics" } };
         if (source == "file")
         {
             song.LrcFilePath = LrcPath;
@@ -352,7 +352,7 @@ public class LrcServiceTests : IDisposable
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), LrcFilePath = Path.Combine(cacheRoot, "song.lrc") });
         var sidecarPath = Path.ChangeExtension(song.FilePath, ".lrc");
         _pathConfig.LrcCachePath.Returns(cacheRoot);
-        _fileSystem.GetFiles(Path.GetDirectoryName(song.FilePath)!, "*.lrc").Returns([sidecarPath]);
+        _fileSystem.GetFiles(Path.GetDirectoryName(song.FilePath)!, "*.*").Returns([sidecarPath]);
 
         await _lrcService.RemoveCachedLyricsAsync(song);
 

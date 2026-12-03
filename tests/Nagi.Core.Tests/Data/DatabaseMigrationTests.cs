@@ -236,8 +236,42 @@ public class DatabaseMigrationTests
 
         await context.Database.MigrateAsync();
 
-        (await context.Songs.OrderBy(s => s.Title).Select(s => s.Lyrics).ToListAsync())
+        (await context.Songs.OrderBy(s => s.Title).Select(s => s.EmbeddedLyrics!.Text).ToListAsync())
             .Should().Equal("Words", "Words", "Words || more", "[00:01.00]eng||Words");
+    }
+
+    [Fact]
+    public async Task MoveEmbeddedLyrics_FinishesOnTheNextLaunchAfterACrashBetweenAnyTwoCommits()
+    {
+        string[] steps;
+        await using (var scriptContext = new MusicDbContext(
+                         new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options))
+            steps = scriptContext.GetService<IMigrator>()
+                .GenerateScript("20261128120000_BackfillSortKeys", "20261202085409_DropSongsLyricsColumn")
+                .Split("COMMIT;");
+
+        for (var committed = 1; committed < steps.Length; committed++)
+        {
+            await using var context = new MusicDbContext(
+                new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+            await context.Database.OpenConnectionAsync();
+            await context.GetService<IMigrator>().MigrateAsync("20261128120000_BackfillSortKeys");
+            var folderId = await AddFolderAsync(context);
+            var songId = await AddSongAsync(context, folderId, "Words", "Words");
+            await AddSongAsync(context, folderId, "Empty", "");
+            await AddSongAsync(context, folderId, "None");
+            var beforeCrash = string.Concat(steps.Take(committed).Select(step => step + "COMMIT;"));
+            await context.Database.ExecuteSqlRawAsync(beforeCrash);
+
+            await context.Database.MigrateAsync();
+
+            (await context.Set<EmbeddedLyrics>().ToDictionaryAsync(l => l.SongId, l => l.Text))
+                .Should().Equal(new Dictionary<Guid, string> { [songId] = "Words" });
+            (await context.Songs.CountAsync()).Should().Be(3);
+            (await context.Database.SqlQueryRaw<string>(
+                "SELECT name AS Value FROM sqlite_master WHERE tbl_name = 'Songs' AND name = 'IX_Songs_FilePath'").ToListAsync())
+                .Should().ContainSingle();
+        }
     }
 
     [Fact]

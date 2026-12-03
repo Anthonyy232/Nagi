@@ -79,10 +79,10 @@ public class LibraryChangeEventTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>())
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>(), Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\ScanChanges\\new.mp3", DateTime.UtcNow) });
 
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>())
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" });
 
         LibraryChange? eventArgs = null;
@@ -106,10 +106,10 @@ public class LibraryChangeEventTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>())
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>(), Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\Cancelled\\new.mp3", DateTime.UtcNow) });
         using var cts = new CancellationTokenSource();
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(_ =>
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>()).Returns(_ =>
         {
             cts.Cancel();
             return Task.FromResult(new SongFileMetadata { FilePath = "C:\\Music\\Cancelled\\new.mp3", Title = "New Song" });
@@ -135,9 +135,9 @@ public class LibraryChangeEventTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>())
+        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, Arg.Any<string>(), Arg.Any<SearchOption>(), Arg.Any<ICollection<string>>())
             .Returns(new[] { ("C:\\Music\\ScanChanges\\new.mp3", DateTime.UtcNow) });
-        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>())
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" });
 
         var changes = new List<LibraryChange>();
@@ -163,15 +163,15 @@ public class LibraryChangeEventTests : LibraryTestBase
         var firstFile = "C:\\Music\\A\\first.mp3";
         var finalFile = "C:\\Music\\B\\final.mp3";
         _fileSystem.DirectoryExists(Arg.Any<string>()).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(firstFolder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(firstFolder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (firstFile, DateTime.UtcNow) });
-        _fileSystem.EnumerateFilesWithLastWriteTime(finalFolder.Path, "*.*", SearchOption.AllDirectories)
+        _fileSystem.EnumerateFilesWithLastWriteTime(finalFolder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
             .Returns(new[] { (finalFile, DateTime.UtcNow) });
 
         using var cts = new CancellationTokenSource();
-        _metadataService.ExtractMetadataAsync(firstFile, firstFolder.Path)
+        _metadataService.ExtractMetadataAsync(firstFile, firstFolder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(new SongFileMetadata { FilePath = firstFile, Title = "First" });
-        _metadataService.ExtractMetadataAsync(finalFile, finalFolder.Path)
+        _metadataService.ExtractMetadataAsync(finalFile, finalFolder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(_ =>
             {
                 cts.Cancel();

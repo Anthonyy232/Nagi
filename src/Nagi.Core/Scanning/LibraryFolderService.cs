@@ -311,7 +311,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
 
         progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_PreparingScanCaches, IsIndeterminate = true });
-        var changes = await AnalyzeFolderChangesAsync(folderId, folder.Path, kind == ScanKind.Forced, token).ConfigureAwait(false);
+        var mediaFiles = new MediaFileFinder(_fileSystem, _logger);
+        var changes = await AnalyzeFolderChangesAsync(folderId, folder.Path, kind == ScanKind.Forced, mediaFiles, token)
+            .ConfigureAwait(false);
         if (changes.Added.Count > 0 || changes.Updated.Count > 0 || changes.Removed.Count > 0)
             _logger.LogInformation("Changes detected: +{New} ~{Updated} -{Removed}",
                 changes.Added.Count, changes.Updated.Count, changes.Removed.Count);
@@ -327,7 +329,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var filesToRead = changes.Added.Concat(changes.Updated).ToList();
         var import = filesToRead.Count > 0
-            ? await ImportFilesAsync(folderId, folder.Path, filesToRead, changes, progress, token).ConfigureAwait(false)
+            ? await ImportFilesAsync(folderId, folder.Path, filesToRead, changes, mediaFiles, progress, token).ConfigureAwait(false)
             : new FileImport(0, [], [], []);
         token.ThrowIfCancellationRequested();
         _importer.DeleteCachedLyrics(import.ReplacedLyrics);
@@ -335,9 +337,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
         // Reading a file looks for its lyrics and folder art, so only songs that weren't read need a look for files
         // the user put beside them since.
         var lookForMediaFiles = changes.Untouched > 0 || changes.KeepMediaAssets.Count > 0;
-        var lrcTask = lookForMediaFiles ? UpdateSidecarLrcPathsAsync(folderId, token) : Task.FromResult(0);
-        var coverArtTask = lookForMediaFiles ? UpdateMissingCoverArtAsync(folderId, folder.Path, token) : Task.FromResult(0);
-        var artistImageTask = _libraryArtwork.UpdateMissingArtistImagesFromFoldersAsync(folderId, token);
+        var lrcTask = lookForMediaFiles ? UpdateSidecarLrcPathsAsync(folderId, mediaFiles, token) : Task.FromResult(0);
+        var coverArtTask = lookForMediaFiles ? UpdateMissingCoverArtAsync(folderId, folder.Path, mediaFiles, token) : Task.FromResult(0);
+        var artistImageTask = _libraryArtwork.UpdateMissingArtistImagesFromFoldersAsync(folderId, mediaFiles, token);
         await Task.WhenAll(lrcTask, coverArtTask, artistImageTask,
             EnsureSubFoldersExistAsync(folderId, folder.Path, import.Directories, token)).ConfigureAwait(false);
         // Adding songs to an album leaves it the cover it has.
@@ -447,7 +449,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         List<string> Removed, int Untouched, int ExistingCount);
 
     private async Task<FolderChanges> AnalyzeFolderChangesAsync(Guid folderId, string folderPath, bool readAllFiles,
-        CancellationToken cancellationToken)
+        MediaFileFinder mediaFiles, CancellationToken cancellationToken)
     {
         await using var analysisContext = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
@@ -464,7 +466,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         if (missingCovers.Count > 0)
             _logger.LogInformation("Re-reading songs for {Count} missing cached covers.", missingCovers.Count);
 
-        var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories).ToList();
+        var unlistedDirectories = new List<string>();
+        var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories,
+            unlistedDirectories).ToList();
+        mediaFiles.AddListings(folderPath, filesOnDisk.Select(x => x.Path), unlistedDirectories);
         var diskFileMap = filesOnDisk
             .Where(x => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(x.Path)))
             .ToDictionary(x => x.Path, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
@@ -511,7 +516,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        var removed = dbFileMap.Keys.Where(path => !diskFileMap.ContainsKey(path)).ToList();
+        // A listing that failed, as a share hiccups, doesn't mean the songs under it are gone.
+        var removed = dbFileMap.Keys
+            .Where(path => !diskFileMap.ContainsKey(path) &&
+                           !unlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))
+            .ToList();
         return new FolderChanges(added, updated, keepMediaAssets, removed, untouched, dbFiles.Count);
     }
 
@@ -527,10 +536,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     only a few batches are held in memory.
     /// </summary>
     private async Task<FileImport> ImportFilesAsync(Guid folderId, string baseFolderPath, List<string> filesToProcess,
-        FolderChanges changes, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        FolderChanges changes, MediaFileFinder mediaFiles, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
-        const int channelCapacity = 100; // ~2 batches of buffer for backpressure
-        var channel = Channel.CreateBounded<SongFileMetadata>(new BoundedChannelOptions(channelCapacity)
+        var channel = Channel.CreateBounded<SongFileMetadata>(new BoundedChannelOptions(2 * SongImport.BatchSize)
         {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
@@ -575,7 +583,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                         try
                         {
                             var includeMediaAssets = !changes.KeepMediaAssets.Contains(filePath);
-                            var metadata = await _metadataService.ExtractMetadataAsync(filePath, baseFolderPath, includeMediaAssets)
+                            var metadata = await _metadataService.ExtractMetadataAsync(filePath, baseFolderPath, includeMediaAssets, mediaFiles)
                                 .WaitAsync(ct).ConfigureAwait(false);
 
                             // Timeouts and file-access errors are often a network share stalling for a moment, so they get
@@ -583,7 +591,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                             if (metadata.Failure is ExtractionFailure.Timeout or ExtractionFailure.FileAccess)
                             {
                                 await Task.Delay(500, ct).ConfigureAwait(false);
-                                metadata = await _metadataService.ExtractMetadataAsync(filePath, baseFolderPath, includeMediaAssets)
+                                metadata = await _metadataService.ExtractMetadataAsync(filePath, baseFolderPath, includeMediaAssets, mediaFiles)
                                     .WaitAsync(ct).ConfigureAwait(false);
                             }
 
@@ -625,7 +633,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         {
             try
             {
-                await foreach (var batch in channel.Reader.ReadAllAsync(pipelineToken).Chunk(50).ConfigureAwait(false))
+                await foreach (var batch in channel.Reader.ReadAllAsync(pipelineToken).Chunk(SongImport.BatchSize).ConfigureAwait(false))
                 {
                     foreach (var metadata in batch)
                     {
@@ -892,7 +900,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     Gives songs the .lrc, .ttml or .txt file the user put beside them since the song was read, in place of lyrics
     ///     Nagi cached from the tags or online. The user's own edit is kept.
     /// </summary>
-    private async Task<int> UpdateSidecarLrcPathsAsync(Guid folderId, CancellationToken cancellationToken)
+    private async Task<int> UpdateSidecarLrcPathsAsync(Guid folderId, MediaFileFinder mediaFiles, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var songs = await context.Songs
@@ -900,14 +908,13 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .Select(s => new { s.Id, s.FilePath, s.LrcFilePath })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var finder = new MediaFileFinder(_fileSystem, _logger);
         var lrcPaths = new Dictionary<Guid, string>();
         foreach (var song in songs.Where(s => s.LrcFilePath == null ||
                                               (LrcCache.Contains(_pathConfig.LrcCachePath, s.LrcFilePath) &&
                                                !LrcCache.IsOverride(s.LrcFilePath))))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (finder.FindSidecarLyrics(song.FilePath) is { } lrcPath) lrcPaths[song.Id] = lrcPath;
+            if (mediaFiles.FindSidecarLyrics(song.FilePath) is { } lrcPath) lrcPaths[song.Id] = lrcPath;
         }
 
         var replacedLyrics = new List<string>();
@@ -927,7 +934,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
     ///     Gives songs without art the cover art file (cover.jpg, folder.png and the like) the user put in their
     ///     directory or above it since the song was read.
     /// </summary>
-    private async Task<int> UpdateMissingCoverArtAsync(Guid folderId, string baseFolderPath, CancellationToken cancellationToken)
+    private async Task<int> UpdateMissingCoverArtAsync(Guid folderId, string baseFolderPath, MediaFileFinder mediaFiles,
+        CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var songsWithoutCoverArt = await context.Songs
@@ -935,21 +943,13 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .Select(s => new { s.Id, s.FilePath })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var finder = new MediaFileFinder(_fileSystem, _logger);
-        // Songs in one directory share their art, which is read and stored once.
-        var savedArt = new Dictionary<string, (string? Uri, string? LightSwatchId, string? DarkSwatchId)>(StringComparer.OrdinalIgnoreCase);
         var covers = new Dictionary<Guid, (string? Uri, string? LightSwatchId, string? DarkSwatchId)>();
         foreach (var song in songsWithoutCoverArt)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (finder.FindCoverArt(song.FilePath, baseFolderPath) is not { } coverArtPath) continue;
+            if (mediaFiles.FindCoverArt(song.FilePath, baseFolderPath) is not { } coverArtPath) continue;
 
-            if (!savedArt.TryGetValue(coverArtPath, out var cover))
-            {
-                cover = await finder.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
-                savedArt.Add(coverArtPath, cover);
-            }
-
+            var cover = await mediaFiles.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(cover.Uri)) covers[song.Id] = cover;
         }
 
@@ -966,15 +966,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private static async Task<int> UpdateSongsAsync<T>(MusicDbContext context, Dictionary<Guid, T> values,
         Action<Song, T> update, CancellationToken cancellationToken)
     {
-        var updated = 0;
-        foreach (var ids in values.Keys.Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            var songs = await context.Songs.Where(s => ids.Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var song in songs) update(song, values[song.Id]);
-            updated += songs.Count;
-        }
-
-        if (updated > 0) await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return updated;
+        var ids = values.Keys.ToArray();
+        var songs = await context.Songs.Where(s => EF.Parameter(ids).Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var song in songs) update(song, values[song.Id]);
+        if (songs.Count > 0) await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return songs.Count;
     }
 }

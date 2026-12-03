@@ -93,16 +93,12 @@ public sealed class LibraryImporter
             return 0;
         }
 
+        var paths = filePaths.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var deleted = 0;
-        foreach (var paths in filePaths.Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            var (count, files) = await DeleteSongRowsAsync(
-                context.Songs.Where(s => s.FolderId == folderId && paths.Contains(s.FilePath)), cancellationToken).ConfigureAwait(false);
-            await DeleteSongFilesAsync(files, cancellationToken).ConfigureAwait(false);
-            deleted += count;
-        }
-
+        var (deleted, files) = await DeleteSongRowsAsync(
+            context.Songs.Where(s => s.FolderId == folderId && EF.Parameter(paths).Contains(s.FilePath)), cancellationToken)
+            .ConfigureAwait(false);
+        await DeleteSongFilesAsync(files, cancellationToken).ConfigureAwait(false);
         return deleted;
     }
 
@@ -174,28 +170,31 @@ public sealed class LibraryImporter
             var ids = leaves.Where(f => !occupiedPaths.Contains(PathCanonicalizer.NormalizeDirectoryPath(f.Path)))
                 .Select(f => f.Id).ToArray();
             if (ids.Length == 0) break;
-            foreach (var chunk in ids.Chunk(MusicDbContext.MaxParametersPerQuery))
-                await context.Folders.Where(f => chunk.Contains(f.Id))
-                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await context.Folders.Where(f => EF.Parameter(ids).Contains(f.Id))
+                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await context.Albums.Where(a => !a.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.Genres.Where(g => !g.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
-        // Removal can drop the sort tag an artist sorted by.
-        var resortedArtistIds = await context.Artists
-            .Where(a => a.SortName != (a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)))
-            .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        await ApplyArtistSortTagsAsync(context, resortedArtistIds, cancellationToken).ConfigureAwait(false);
+        // Removal can drop the sort tag an artist sorted by. One transaction: once the artist's key is saved, a later run
+        // no longer finds the songs still on the old key.
+        await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var resortedArtistIds = await context.Artists
+                .Where(a => a.SortName != (a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)))
+                .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            await ApplyArtistSortTagsAsync(context, resortedArtistIds, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         var orphanedArtistIds = await context.Artists
             .Where(a => !a.SongArtists.Any() && !a.AlbumArtists.Any())
             .Select(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (orphanedArtistIds.Count == 0) return;
 
-        foreach (var chunk in orphanedArtistIds.Chunk(MusicDbContext.MaxParametersPerQuery))
-            await context.Artists.Where(a => chunk.Contains(a.Id))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await context.Artists.Where(a => EF.Parameter(orphanedArtistIds).Contains(a.Id))
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         _artwork.DeleteArtistImages(orphanedArtistIds);
     }
 
@@ -206,29 +205,34 @@ public sealed class LibraryImporter
     internal static async Task ApplyArtistSortTagsAsync(MusicDbContext context, IEnumerable<Guid> artistIds,
         CancellationToken cancellationToken)
     {
-        foreach (var ids in artistIds.Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
-            await context.Artists.Where(a => ids.Contains(a.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.SortName,
-                    a => a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)), cancellationToken)
-                .ConfigureAwait(false);
+        var ids = artistIds.ToArray();
+        // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
+        // can leave theirs stale.
+        var tagSorted = context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
+            .Select(a => a.Id);
+        var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
+        await context.Artists.Where(a => EF.Parameter(ids).Contains(a.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.SortName,
+                a => a.SongArtists.Min(sa => sa.SortName) ?? SortKeyHelper.Normalize(a.Name)), cancellationToken)
+            .ConfigureAwait(false);
+        resortedIds.AddRange(await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false));
+        if (resortedIds.Count == 0) return;
 
-            var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && ids.Contains(sa.ArtistId));
-            var staleSongIds = primarySongArtists.Where(sa => sa.Artist.SortName != sa.Song.PrimaryArtistSortName)
-                .Select(sa => sa.SongId);
-            await context.Songs.Where(s => staleSongIds.Contains(s.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.PrimaryArtistSortName,
-                    s => primarySongArtists.Where(sa => sa.SongId == s.Id).Select(sa => sa.Artist.SortName).First()), cancellationToken)
-                .ConfigureAwait(false);
+        var primarySongArtists = context.SongArtists.Where(sa => sa.Order == 0 && EF.Parameter(resortedIds).Contains(sa.ArtistId));
+        var staleSongIds = primarySongArtists.Where(sa => sa.Artist.SortName != sa.Song.PrimaryArtistSortName)
+            .Select(sa => sa.SongId);
+        await context.Songs.Where(s => staleSongIds.Contains(s.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.PrimaryArtistSortName,
+                s => primarySongArtists.Where(sa => sa.SongId == s.Id).Select(sa => sa.Artist.SortName).First()), cancellationToken)
+            .ConfigureAwait(false);
 
-            var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && ids.Contains(aa.ArtistId));
-            var staleAlbumIds = primaryAlbumArtists.Where(aa => aa.Artist.SortName != aa.Album.PrimaryArtistSortName)
-                .Select(aa => aa.AlbumId);
-            await context.Albums.Where(a => staleAlbumIds.Contains(a.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.PrimaryArtistSortName,
-                    a => primaryAlbumArtists.Where(aa => aa.AlbumId == a.Id).Select(aa => aa.Artist.SortName).First()), cancellationToken)
-                .ConfigureAwait(false);
-        }
+        var primaryAlbumArtists = context.AlbumArtists.Where(aa => aa.Order == 0 && EF.Parameter(resortedIds).Contains(aa.ArtistId));
+        var staleAlbumIds = primaryAlbumArtists.Where(aa => aa.Artist.SortName != aa.Album.PrimaryArtistSortName)
+            .Select(aa => aa.AlbumId);
+        await context.Albums.Where(a => staleAlbumIds.Contains(a.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.PrimaryArtistSortName,
+                a => primaryAlbumArtists.Where(aa => aa.AlbumId == a.Id).Select(aa => aa.Artist.SortName).First()), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private sealed record SongFiles(List<string> LrcPaths, List<string> CoverPaths);
@@ -332,6 +336,12 @@ internal sealed class SongImport(
     TimeProvider timeProvider) : IAsyncDisposable
 {
     /// <summary>
+    ///     Songs per batch: each batch has a fixed cost to save and commit, and past about this many its commands land
+    ///     on the large object heap.
+    /// </summary>
+    public const int BatchSize = 200;
+
+    /// <summary>
     ///     The covers songs used before they were read again, which may be unused once the import is done.
     /// </summary>
     public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -352,6 +362,7 @@ internal sealed class SongImport(
             : await context.Songs
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
+                .Include(s => s.EmbeddedLyrics)
                 .Where(s => updatePaths.Contains(s.FilePath))
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
@@ -383,9 +394,9 @@ internal sealed class SongImport(
                 ReplacedLyrics.Add(previousLyrics);
         }
 
-        // With AutoDetectChangesEnabled=false, collection operations (Clear/Add on navigation properties)
-        // may not be reflected in entity states until DetectChanges is called explicitly.
-        context.ChangeTracker.DetectChanges();
+        // Automatic change detection is off, so edited navigation collections need it; added entities are saved as they are.
+        foreach (var entry in context.ChangeTracker.Entries().Where(entry => entry.State != EntityState.Added).ToList())
+            entry.DetectChanges();
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -629,7 +640,9 @@ internal sealed class SongImport(
         song.FolderId = folderId;
         song.Composer = metadata.Composer;
         song.Bpm = metadata.Bpm;
-        song.Lyrics = metadata.Lyrics;
+        if (metadata.Lyrics is null) song.EmbeddedLyrics = null;
+        else if (song.EmbeddedLyrics is { } embedded) embedded.Text = metadata.Lyrics;
+        else song.EmbeddedLyrics = new EmbeddedLyrics { Text = metadata.Lyrics };
 
         song.Album = album;
         song.AlbumId = album.Id;

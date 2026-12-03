@@ -120,7 +120,7 @@ public class LibraryQueryBenchmarks
                     TrackNumber = index % 10 + 1,
                     PlayCount = index % 20,
                     IsLoved = index % 10 == 0,
-                    Lyrics = index % 5 == 0 ? lyrics : null,
+                    EmbeddedLyrics = index % 5 == 0 ? new() { Text = lyrics } : null,
                     Genres = [batchGenres[index % 2]],
                     SongArtists = [new() { Artist = batchArtists[(index - start) / 50], Order = 0 }]
                 };

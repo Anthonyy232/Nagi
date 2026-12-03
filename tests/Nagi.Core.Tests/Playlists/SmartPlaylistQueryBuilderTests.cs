@@ -135,7 +135,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             Year = 1970,
             IsLoved = false,
             Duration = TimeSpan.FromMinutes(4),
-            DateAddedToLibrary = Now.AddDays(-5)
+            DateAddedToLibrary = Now.AddDays(-5),
+            EmbeddedLyrics = new() { Text = "When I find myself in times of trouble" }
         };
         _song4.SongArtists.Add(new SongArtist { Artist = _artist1, Order = 0 });
         _song4.Genres.Add(_genrePop);
@@ -212,7 +213,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.Bpm, SmartPlaylistOperator.IsInRange, "65", "90", "Come Together", "Something")]
     [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.IsTrue, null, null, "Come Together", "Something")]
     [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.IsFalse, null, null, "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon")]
-    [InlineData(SmartPlaylistField.HasLyrics, SmartPlaylistOperator.IsTrue, null, null, "Another Brick in the Wall")]
+    [InlineData(SmartPlaylistField.HasLyrics, SmartPlaylistOperator.IsTrue, null, null, "Another Brick in the Wall", "Let It Be")]
     [InlineData(SmartPlaylistField.FileCreatedDate, SmartPlaylistOperator.IsInTheLast, "250", null, "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "365", null, "Come Together", "Something", "Another Brick in the Wall")]
     [InlineData(SmartPlaylistField.Grouping, SmartPlaylistOperator.Is, "Favorites", null, "Come Together")]

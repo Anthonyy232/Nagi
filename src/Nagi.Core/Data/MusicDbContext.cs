@@ -2,6 +2,7 @@ using Nagi.Core.Model;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nagi.Core.Library;
 
@@ -9,11 +10,6 @@ namespace Nagi.Core.Data;
 
 public class MusicDbContext : DbContext
 {
-    /// <summary>
-    ///     How many values a query passes in one IN list; SQLite caps the parameters one statement can have.
-    /// </summary>
-    internal const int MaxParametersPerQuery = 500;
-
     private static readonly Data.Interceptors.DenormalizationInterceptor _interceptor = new();
 
     public MusicDbContext(DbContextOptions<MusicDbContext> options) : base(options)
@@ -103,6 +99,11 @@ public class MusicDbContext : DbContext
 
             entity.HasMany(s => s.Genres)
                 .WithMany(g => g.Songs);
+
+            entity.HasOne(s => s.EmbeddedLyrics)
+                .WithOne()
+                .HasForeignKey<EmbeddedLyrics>(l => l.SongId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Album>(entity =>
@@ -209,13 +210,22 @@ public class MusicDbContext : DbContext
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
 
-        // lower() is the Unicode-aware one SqliteConnectionInterceptor registers; LIKE alone folds ASCII only.
+        // LIKE folds only ASCII. The Unicode-aware lower() SqliteConnectionInterceptor registers calls into .NET per row,
+        // so only text with more bytes than characters takes it.
         modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
-            .HasTranslation(arguments => new LikeExpression(
-                new SqlFunctionExpression("lower", [arguments[0]], true, [true], typeof(string), arguments[0].TypeMapping),
-                arguments[1],
-                new SqlConstantExpression(LikePatternHelper.EscapeCharacter, arguments[1].TypeMapping),
-                null));
+            .HasTranslation(arguments =>
+            {
+                var (text, pattern) = (arguments[0], arguments[1]);
+                var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
+                var intMapping = new IntTypeMapping("INTEGER");
+                var notAscii = new SqlBinaryExpression(ExpressionType.NotEqual,
+                    new SqlFunctionExpression("length", [text], true, [true], typeof(int), intMapping),
+                    new SqlFunctionExpression("octet_length", [text], true, [true], typeof(int), intMapping),
+                    typeof(bool), new BoolTypeMapping("INTEGER"));
+                var lowered = new SqlFunctionExpression("lower", [text], true, [true], typeof(string), text.TypeMapping);
+                return new CaseExpression([new CaseWhenClause(notAscii, new LikeExpression(lowered, pattern, escape, null))],
+                    new LikeExpression(text, pattern, escape, null));
+            });
 
         modelBuilder.Entity<SmartPlaylist>(entity =>
         {

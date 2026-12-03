@@ -55,7 +55,7 @@ public class LrcService : ILrcService, IDisposable
         {
             var isStaleCachePath = LrcCache.IsStale(_pathConfig.LrcCachePath, song.LrcFilePath, LrcCache.Identity(song));
             if (!isStaleCachePath && _fileSystemService.FileExists(song.LrcFilePath))
-                return await ReadLyricsFileAsync(song.LrcFilePath).ConfigureAwait(false) ?? LyricsParser.Parse(song.Lyrics);
+                return await ReadLyricsFileAsync(song.LrcFilePath).ConfigureAwait(false) ?? LyricsParser.Parse(song.EmbeddedLyrics?.Text);
 
             forceOnlineRefresh = true;
             _logger.LogInformation("Ignoring {Reason} lyrics path while refreshing song {SongId}.",
@@ -63,7 +63,7 @@ public class LrcService : ILrcService, IDisposable
                 song.Id);
         }
 
-        if (LyricsParser.Parse(song.Lyrics) is { } embeddedLyrics) return embeddedLyrics;
+        if (LyricsParser.Parse(song.EmbeddedLyrics?.Text) is { } embeddedLyrics) return embeddedLyrics;
 
         // Like lyrics embedded in a file, a server song's own lyrics come first and don't need online lyrics turned on.
         if (song.IsFromServer && (forceOnlineRefresh || song.LyricsLastCheckedUtc == null) &&

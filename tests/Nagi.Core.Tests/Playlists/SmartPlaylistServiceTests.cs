@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
+using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Core.Tests.Utils;
@@ -352,7 +353,7 @@ public class SmartPlaylistServiceTests : IDisposable
 
     [Theory]
     [InlineData(0, -5, 1, 1)]
-    [InlineData(1, 10000, 1, 500)]
+    [InlineData(1, 100_000, 1, Paging.MaxPageSize)]
     public async Task GetMatchingSongsPagedAsync_InvalidPaging_SanitizesToValidValues(int page, int pageSize,
         int expectedPage, int expectedPageSize)
     {

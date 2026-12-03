@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
 using Nagi.Core.Platform;
@@ -5,14 +6,37 @@ using Nagi.Core.Platform;
 namespace Nagi.Core.Metadata;
 
 /// <summary>
-///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. It lists each directory once, so a
-///     pass over many songs is cheap; it is not thread-safe, so each pass makes its own.
+///     Finds the files beside a song on disk: folder cover art, sidecar lyrics and artist images. Lists each directory and
+///     stores each cover file once; one per pass, as files change between passes.
 /// </summary>
-internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
+public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
-    private readonly Dictionary<string, string?> _coverArtByDirectory = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string?> _artistImageByDirectory = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<(string Directory, string Pattern), Dictionary<string, string>> _filesByName = new();
+    private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
+    private readonly ConcurrentDictionary<string, Lazy<DirectoryFiles?>> _directories = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Takes the files a walk of <paramref name="rootPath" /> found as the listings of their directories. The
+    ///     <paramref name="unlistedDirectories" /> it couldn't list in full are listed when asked.
+    /// </summary>
+    public void AddListings(string rootPath, IEnumerable<string> files, IEnumerable<string> unlistedDirectories)
+    {
+        var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
+        foreach (var directory in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+        {
+            var listing = new DirectoryFiles(directory.ToArray(), fileSystem);
+            _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
+
+            // The walk went through every directory between a file and the root, so one not seen has no files.
+            var parent = Path.GetDirectoryName(directory.Key);
+            while (parent is not null && PathCanonicalizer.IsSameOrInside(parent, normalizedRoot) &&
+                   _directories.TryAdd(parent, new Lazy<DirectoryFiles?>(() => new DirectoryFiles([], fileSystem))))
+                parent = Path.GetDirectoryName(parent);
+        }
+
+        foreach (var directory in unlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
+    }
 
     /// <summary>
     ///     The cover art (cover.jpg, folder.png and the like) nearest the song: in its directory, else in the
@@ -24,12 +48,7 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
         var directory = Path.GetDirectoryName(songFilePath);
         while (!string.IsNullOrEmpty(directory))
         {
-            if (!_coverArtByDirectory.TryGetValue(directory, out var coverArt))
-            {
-                coverArt = FindCoverArtInDirectory(directory);
-                _coverArtByDirectory.Add(directory, coverArt);
-            }
-
+            var coverArt = Listing(directory)?.CoverArt.Value;
             if (coverArt is not null) return coverArt;
             if (normalizedRoot is not null &&
                 PathCanonicalizer.NormalizeDirectoryPath(directory).Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase))
@@ -42,93 +61,81 @@ internal sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger log
     }
 
     /// <summary>
-    ///     Stores the image file as a cached cover with its theme colours, or returns nothing when it can't be read.
+    ///     Stores the image file as a cached cover with its theme colours, or returns nothing when it can't be read. Each
+    ///     file is tried once per pass.
     /// </summary>
-    public async Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
-        IImageProcessor imageProcessor)
-    {
-        try
+    public Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)> SaveCoverArtAsync(string coverArtPath,
+        IImageProcessor imageProcessor) =>
+        _savedCoverArt.GetOrAdd(coverArtPath, path => new Lazy<Task<(string?, string?, string?)>>(async () =>
         {
-            var imageBytes = await fileSystem.ReadAllBytesAsync(coverArtPath).ConfigureAwait(false);
-            if (imageBytes.Length > 0) return await imageProcessor.SaveCoverArtAndExtractColorsAsync(imageBytes).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to process cover art file {CoverArtPath}.", coverArtPath);
-        }
+            try
+            {
+                var imageBytes = await fileSystem.ReadAllBytesAsync(path).ConfigureAwait(false);
+                if (imageBytes.Length > 0) return await imageProcessor.SaveCoverArtAndExtractColorsAsync(imageBytes).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to process cover art file {CoverArtPath}.", path);
+            }
 
-        return default;
-    }
+            return default;
+        })).Value;
 
     /// <summary>
     ///     The .lrc file, else the .ttml file, else the .txt file, beside the song with the song's file name.
     /// </summary>
-    public string? FindSidecarLyrics(string songFilePath)
-    {
-        var directory = Path.GetDirectoryName(songFilePath);
-        if (string.IsNullOrEmpty(directory)) return null;
-
-        var name = Path.GetFileNameWithoutExtension(songFilePath);
-        return FilesByName(directory, "*.lrc").GetValueOrDefault(name)
-               ?? FilesByName(directory, "*.ttml").GetValueOrDefault(name)
-               ?? FilesByName(directory, "*.txt").GetValueOrDefault(name);
-    }
+    public string? FindSidecarLyrics(string songFilePath) =>
+        Path.GetDirectoryName(songFilePath) is { Length: > 0 } directory
+            ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))
+            : null;
 
     /// <summary>The image named "artist" in the directory, if it has one.</summary>
-    public string? FindArtistImage(string directory)
+    public string? FindArtistImage(string directory) => Listing(directory)?.ArtistImage;
+
+    private DirectoryFiles? Listing(string directory)
     {
-        if (_artistImageByDirectory.TryGetValue(directory, out var image)) return image;
-
-        try
+        var listing = _directories.GetOrAdd(directory, path => new Lazy<DirectoryFiles?>(() =>
         {
-            image = fileSystem.GetFiles(directory, "*.*").FirstOrDefault(path =>
-                FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)) &&
-                Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Failed to enumerate artist images in directory '{Directory}'.", directory);
-        }
-
-        _artistImageByDirectory.Add(directory, image);
-        return image;
+            try
+            {
+                return new DirectoryFiles(fileSystem.GetFiles(path, "*.*"), fileSystem);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogDebug(ex, "Failed to list the files in '{Directory}'.", path);
+                return null;
+            }
+        }));
+        // Not kept, so a share that stalls for a moment is listed again for the next song.
+        if (listing.Value is null) _directories.TryRemove(KeyValuePair.Create(directory, listing));
+        return listing.Value;
     }
 
-    private Dictionary<string, string> FilesByName(string directory, string pattern)
+    private sealed class DirectoryFiles(string[] files, IFileSystemService fileSystem)
     {
-        if (_filesByName.TryGetValue((directory, pattern), out var files)) return files;
+        public Lazy<string?> CoverArt { get; } = CoverArtOf(files, fileSystem);
 
-        files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            foreach (var path in fileSystem.GetFiles(directory, pattern))
-                files.TryAdd(Path.GetFileNameWithoutExtension(path), path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Failed to list {Pattern} files in '{Directory}'.", pattern, directory);
-        }
+        public string? ArtistImage { get; } = files.FirstOrDefault(path => IsImage(path) &&
+            Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
 
-        _filesByName.Add((directory, pattern), files);
-        return files;
-    }
+        public Dictionary<string, string> LyricsByName { get; } = LyricsExtensions
+            .SelectMany(extension => files.Where(path => Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase)))
+            .DistinctBy(Path.GetFileNameWithoutExtension, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    private string? FindCoverArtInDirectory(string directory)
-    {
-        try
+        private static Lazy<string?> CoverArtOf(string[] files, IFileSystemService fileSystem)
         {
-            return fileSystem.GetFiles(directory, "*.*")
-                .Where(path => !fileSystem.IsHiddenOrSystemFile(path) &&
-                               FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path)))
+            var candidates = files
+                .Where(IsImage)
                 .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
                 .Where(candidate => candidate.Priority < int.MaxValue)
                 .OrderBy(candidate => candidate.Priority)
-                .FirstOrDefault().Path;
+                .Select(candidate => candidate.Path)
+                .ToArray();
+            // A file-system round trip each, so only once a song asks for this directory's cover.
+            return new Lazy<string?>(() => candidates.FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogDebug(ex, "Failed to enumerate cover art in directory '{Directory}'.", directory);
-            return null;
-        }
+
+        private static bool IsImage(string path) => FileExtensions.ImageFileExtensions.Contains(Path.GetExtension(path));
     }
 }

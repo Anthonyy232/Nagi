@@ -32,17 +32,17 @@ public partial class MusicPlaybackService
         _logger.LogDebug("Attempting to restore previous playback state.");
         var savedIds = (state.PlaybackQueueTrackIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
         // Songs can leave the library while the app is closed, for example when it is rescanned.
-        var librarySongs = await _libraryReader.GetSongsByIdsAsync(savedIds);
+        var libraryIds = await Task.Run(() => _libraryReader.GetExistingSongIdsAsync(savedIds));
         if (_isDisposed) return false;
-        if (librarySongs.Count < savedIds.Count)
+        if (libraryIds.Count < savedIds.Count)
             _logger.LogWarning("Dropped {Count} songs no longer in the library from the restored queue.",
-                savedIds.Count - librarySongs.Count);
+                savedIds.Count - libraryIds.Count);
 
-        var restoredIds = savedIds.Where(librarySongs.ContainsKey).ToList();
+        var restoredIds = savedIds.Where(libraryIds.Contains).ToList();
         if (restoredIds.Count == 0) return false;
         SetShuffleMode(Enum.IsDefined(state.ShuffleMode) ? state.ShuffleMode : ShuffleMode.Random, IsShuffleEnabled);
 
-        var restoredShuffle = (state.ShuffledQueueTrackIds ?? []).Where(librarySongs.ContainsKey).ToList();
+        var restoredShuffle = (state.ShuffledQueueTrackIds ?? []).Where(libraryIds.Contains).ToList();
         // Equal lengths alone do not rule out duplicate or unrelated tracks.
         var shuffledOrder = restoredShuffle.Count == restoredIds.Count && restoredShuffle.ToHashSet().SetEquals(restoredIds)
             ? restoredShuffle

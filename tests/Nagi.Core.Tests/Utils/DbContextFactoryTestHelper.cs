@@ -67,7 +67,6 @@ public class DbContextFactoryTestHelper : IDisposable
             DirectoryPath = folder.Path,
             Folder = folder,
             TrackNumber = orders.Length - i,
-            Lyrics = "Heavy lyrics",
             Grouping = "Group"
         }).ToArray();
         var playlist = new Playlist { Name = "Test", DateModified = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc) };

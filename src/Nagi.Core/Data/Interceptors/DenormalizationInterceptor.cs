@@ -65,39 +65,33 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         // Added entities already have their relationships in memory.
         var nonAddedSongIds = songsToSync
             .Where(s => trackedSongsById[s.Id].State != EntityState.Added)
-            .Select(s => s.Id);
-
-        foreach (var chunk in nonAddedSongIds.Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
+            .Select(s => s.Id).ToArray();
+        if (nonAddedSongIds.Length > 0)
             context.Set<SongArtist>()
                 .Include(sa => sa.Artist)
-                .Where(sa => chunk.Contains(sa.SongId))
+                .Where(sa => EF.Parameter(nonAddedSongIds).Contains(sa.SongId))
                 .Load();
-        }
 
+        // Bulk scans disable automatic change detection; added entities are saved as they are.
         foreach (var song in songsToSync)
         {
             song.SyncDenormalizedFields();
-            // Bulk scans disable automatic change detection.
-            trackedSongsById[song.Id].DetectChanges();
+            if (trackedSongsById[song.Id].State != EntityState.Added) trackedSongsById[song.Id].DetectChanges();
         }
 
         var nonAddedAlbumIds = albumsToSync
             .Where(a => trackedAlbumsById[a.Id].State != EntityState.Added)
-            .Select(a => a.Id);
-
-        foreach (var chunk in nonAddedAlbumIds.Chunk(MusicDbContext.MaxParametersPerQuery))
-        {
+            .Select(a => a.Id).ToArray();
+        if (nonAddedAlbumIds.Length > 0)
             context.Set<AlbumArtist>()
                 .Include(aa => aa.Artist)
-                .Where(aa => chunk.Contains(aa.AlbumId))
+                .Where(aa => EF.Parameter(nonAddedAlbumIds).Contains(aa.AlbumId))
                 .Load();
-        }
 
         foreach (var album in albumsToSync)
         {
             album.SyncDenormalizedFields();
-            trackedAlbumsById[album.Id].DetectChanges();
+            if (trackedAlbumsById[album.Id].State != EntityState.Added) trackedAlbumsById[album.Id].DetectChanges();
         }
 
         foreach (var entry in context.ChangeTracker.Entries<Artist>()

@@ -204,7 +204,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             await using var import = await _importer.BeginAsync(folderId, existingPaths, _ => true, cancellationToken)
                 .ConfigureAwait(false);
             var saved = 0;
-            foreach (var batch in toImport.Chunk(50))
+            foreach (var batch in toImport.Chunk(SongImport.BatchSize))
             {
                 await import.WriteBatchAsync(batch, cancellationToken, ApplyServerDetails).ConfigureAwait(false);
                 saved += batch.Length;
