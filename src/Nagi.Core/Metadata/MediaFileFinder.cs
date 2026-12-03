@@ -5,8 +5,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
 
-// Lists each directory and stores each cover once, so one per pass: files change between passes. Public only to
-// appear in IMetadataService.
+// One per pass: files change between passes. Public only for IMetadataService.
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];

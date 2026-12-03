@@ -8,7 +8,6 @@ namespace Nagi.Core.Playlists;
 /// </summary>
 public interface IPlaylistService
 {
-    /// <summary>Every playlist with its server folder, sorted by name.</summary>
     Task<IEnumerable<Playlist>> GetAllPlaylistsAsync(CancellationToken token = default);
 
     /// <summary>Leaves out empty playlists.</summary>

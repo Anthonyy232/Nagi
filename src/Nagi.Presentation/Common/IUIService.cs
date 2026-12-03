@@ -29,9 +29,6 @@ public interface IUIService
 
     Task ShowMessageDialogAsync(string title, string message);
 
-    /// <summary>
-    ///     Tells the user the app crashed, shows <paramref name="report" /> for an issue report, and offers a data reset.
-    /// </summary>
     /// <returns>Whether the user asked for the reset.</returns>
     Task<bool> ShowCrashReportDialogAsync(string report);
 
