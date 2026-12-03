@@ -4,7 +4,7 @@ namespace Nagi.Core.Model;
 
 public class Album
 {
-    public static string UnknownAlbumName => string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Album);
+    public static string UnknownAlbumName { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Album);
     [Key] public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required][MaxLength(500)] public string Title { get; set; } = UnknownAlbumName;
