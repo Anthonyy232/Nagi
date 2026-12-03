@@ -118,15 +118,21 @@ public partial class UIService : IUIService
     /// <returns>Whether the user asked for the reset.</returns>
     public async Task<bool> ShowCrashReportDialogAsync(string report)
     {
-        // Startup can fail before the content first loads, when it has no XamlRoot yet.
-        var content = (FrameworkElement)_window.Content;
-        if (!content.IsLoaded)
+        // Startup can fail before the content first loads, when it has no XamlRoot yet, and can replace that content
+        // before it ever loads.
+        while (_window.Content is FrameworkElement { IsLoaded: false } pending)
         {
-            var loaded = new TaskCompletionSource();
-            content.Loaded += (_, _) => loaded.TrySetResult();
-            await loaded.Task;
+            var ready = new TaskCompletionSource();
+            void OnLoaded(object sender, RoutedEventArgs e) => ready.TrySetResult();
+            void OnContentChanged() => ready.TrySetResult();
+            pending.Loaded += OnLoaded;
+            _window.ContentChanged += OnContentChanged;
+            await ready.Task;
+            pending.Loaded -= OnLoaded;
+            _window.ContentChanged -= OnContentChanged;
         }
 
+        var content = (FrameworkElement)_window.Content;
         var dialog = new ContentDialog
         {
             Title = Strings.CrashReport_Title,
