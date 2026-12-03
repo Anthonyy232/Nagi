@@ -24,11 +24,18 @@ internal static class SafeFileEnumerator
         ".Spotlight-V100"
     };
 
-    public static IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(
-        string rootPath,
-        string searchPattern,
-        SearchOption searchOption,
-        ICollection<string>? unlistedDirectories = null)
+    public static IEnumerable<string> EnumerateFiles(string rootPath, string searchPattern, SearchOption searchOption) =>
+        Enumerate(rootPath, searchPattern, searchOption, []).Select(file => file.Path);
+
+    public static FolderListing ListFolder(string rootPath)
+    {
+        var unlistedDirectories = new List<string>();
+        var files = Enumerate(rootPath, "*", SearchOption.AllDirectories, unlistedDirectories).ToList();
+        return new FolderListing(files, unlistedDirectories);
+    }
+
+    private static IEnumerable<(string Path, DateTime LastWriteTimeUtc)> Enumerate(string rootPath, string searchPattern,
+        SearchOption searchOption, ICollection<string> unlistedDirectories)
     {
         if (string.IsNullOrWhiteSpace(rootPath)) yield break;
 
@@ -95,7 +102,7 @@ internal static class SafeFileEnumerator
                == (FileAttributes.Hidden | FileAttributes.System);
     }
 
-    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string>? unlistedDirectories)
+    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string> unlistedDirectories)
     {
         IEnumerator<FileSystemInfo> enumerator;
         try
@@ -104,7 +111,7 @@ internal static class SafeFileEnumerator
         }
         catch (Exception ex) when (IsRecoverableFileSystemException(ex))
         {
-            unlistedDirectories?.Add(directory.FullName);
+            unlistedDirectories.Add(directory.FullName);
             yield break;
         }
 
@@ -121,7 +128,7 @@ internal static class SafeFileEnumerator
                 {
                     // An iterator that throws is not guaranteed to advance. Stop this directory
                     // instead of retrying the same failing MoveNext forever.
-                    unlistedDirectories?.Add(directory.FullName);
+                    unlistedDirectories.Add(directory.FullName);
                     yield break;
                 }
 

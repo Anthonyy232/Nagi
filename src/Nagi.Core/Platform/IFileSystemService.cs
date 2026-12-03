@@ -12,9 +12,7 @@ public interface IFileSystemService
     IEnumerable<string> EnumerateDirectories(string path);
     void MoveDirectory(string sourceDirName, string destDirName);
     IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption);
-    /// <param name="unlistedDirectories">Gets the directories that couldn't be listed, or only in part.</param>
-    IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(string path, string searchPattern,
-        SearchOption searchOption, ICollection<string> unlistedDirectories);
+    FolderListing ListFolder(string path);
     string[] GetFiles(string path, string searchPattern);
     Task WriteAllBytesAsync(string path, byte[] bytes);
     Task WriteAllTextAsync(string path, string contents);

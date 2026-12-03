@@ -32,7 +32,7 @@ public class MediaFileFinderTests
         fileSystem.GetFiles(@"C:\", "*.*").Returns([@"C:\artist.jpg"]);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
-        finder.AddListings(@"C:\Music\", [@"C:\Music\cover.jpg", @"C:\Music\Artist\Album\song.mp3", @"C:\Music\Artist\Album\song.lrc"], []);
+        finder.AddListings(@"C:\Music\", Listing([@"C:\Music\cover.jpg", @"C:\Music\Artist\Album\song.mp3", @"C:\Music\Artist\Album\song.lrc"], []));
 
         finder.FindCoverArt(@"C:\Music\Artist\Album\song.mp3", @"C:\Music\").Should().Be(@"C:\Music\cover.jpg");
         finder.FindSidecarLyrics(@"C:\Music\Artist\Album\song.mp3").Should().Be(@"C:\Music\Artist\Album\song.lrc");
@@ -48,7 +48,7 @@ public class MediaFileFinderTests
         fileSystem.GetFiles(@"C:\Music\Album", "*.*").Returns([@"C:\Music\Album\song.mp3", @"C:\Music\Album\song.lrc"]);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
-        finder.AddListings(@"C:\Music\", [@"C:\Music\Album\song.mp3"], [@"C:\Music\Album"]);
+        finder.AddListings(@"C:\Music\", Listing([@"C:\Music\Album\song.mp3"], [@"C:\Music\Album"]));
 
         finder.FindSidecarLyrics(@"C:\Music\Album\song.mp3").Should().Be(@"C:\Music\Album\song.lrc");
     }
@@ -90,4 +90,7 @@ public class MediaFileFinderTests
         (await finder.SaveCoverArtAsync(@"C:\Music\cover.jpg", imageProcessor)).Uri.Should().BeNull();
         await fileSystem.Received(1).ReadAllBytesAsync(@"C:\Music\cover.jpg");
     }
+
+    private static FolderListing Listing(string[] files, string[] unlisted) =>
+        new(files.Select(file => (file, DateTime.MinValue)).ToList(), unlisted);
 }

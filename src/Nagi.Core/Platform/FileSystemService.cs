@@ -32,15 +32,12 @@ public class FileSystemService : IFileSystemService
 
     public IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption)
     {
-        return SafeFileEnumerator
-            .EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption)
-            .Select(entry => entry.Path);
+        return SafeFileEnumerator.EnumerateFiles(path, searchPattern, searchOption);
     }
 
-    public IEnumerable<(string Path, DateTime LastWriteTimeUtc)> EnumerateFilesWithLastWriteTime(
-        string path, string searchPattern, SearchOption searchOption, ICollection<string> unlistedDirectories)
+    public FolderListing ListFolder(string path)
     {
-        return SafeFileEnumerator.EnumerateFilesWithLastWriteTime(path, searchPattern, searchOption, unlistedDirectories);
+        return SafeFileEnumerator.ListFolder(path);
     }
 
     public string[] GetFiles(string path, string searchPattern)

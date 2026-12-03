@@ -466,17 +466,15 @@ public sealed class LibraryFolderService : ILibraryFolderService
         if (missingCovers.Count > 0)
             _logger.LogInformation("Re-reading songs for {Count} missing cached covers.", missingCovers.Count);
 
-        var unlistedDirectories = new List<string>();
-        var filesOnDisk = _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories,
-            unlistedDirectories).ToList();
-        mediaFiles.AddListings(folderPath, filesOnDisk.Select(x => x.Path), unlistedDirectories);
-        var diskFileMap = filesOnDisk
+        var listing = _fileSystem.ListFolder(folderPath);
+        mediaFiles.AddListings(folderPath, listing);
+        var diskFileMap = listing.Files
             .Where(x => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(x.Path)))
             .ToDictionary(x => x.Path, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
 
         // A lyrics file beside a song hides the lyrics in its tags, so they're read again once it's gone. Looked up in
         // the listing: a check per file costs a round trip each on a network share.
-        var pathsOnDisk = filesOnDisk.Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var pathsOnDisk = listing.Files.Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missingLyricsFiles = dbFiles
             .Where(s => s.LrcFilePath is { } lrcPath && !LrcCache.Contains(_pathConfig.LrcCachePath, lrcPath) &&
                         !pathsOnDisk.Contains(lrcPath))
@@ -519,7 +517,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         // A failed listing, as when a share hiccups, doesn't mean its songs are gone.
         var removed = dbFileMap.Keys
             .Where(path => !diskFileMap.ContainsKey(path) &&
-                           !unlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))
+                           !listing.UnlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))
             .ToList();
         return new FolderChanges(added, updated, keepMediaAssets, removed, untouched, dbFiles.Count);
     }

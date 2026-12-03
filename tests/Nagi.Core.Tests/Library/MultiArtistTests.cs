@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -27,7 +28,7 @@ public class MultiArtistTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folderPath).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folderPath, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>()).Returns(new[] { (filePath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folderPath).Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
 
         var metadata = new SongFileMetadata
         {
@@ -79,8 +80,8 @@ public class MultiArtistTests : LibraryTestBase
         var pairedPath = @"C:\Music\paired.mp3";
         var unpairedPath = @"C:\Music\unpaired.mp3";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(new[] { (pairedPath, DateTime.UtcNow), (unpairedPath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([(pairedPath, DateTime.UtcNow), (unpairedPath, DateTime.UtcNow)], []));
         _metadataService.ExtractMetadataAsync(pairedPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
         {
             FilePath = pairedPath,
@@ -122,8 +123,8 @@ public class MultiArtistTests : LibraryTestBase
     private async Task ScanAsync(Folder folder, params (SongFileMetadata Tags, DateTime Modified)[] files)
     {
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(files.Select(file => (file.Tags.FilePath, file.Modified)).ToList());
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing(files.Select(file => (file.Tags.FilePath, file.Modified)).ToList(), []));
         foreach (var (tags, modified) in files)
         {
             tags.FileModifiedDate = modified;
@@ -253,8 +254,8 @@ public class MultiArtistTests : LibraryTestBase
         }
         var filePath = @"C:\Music\new.mp3";
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(new[] { (filePath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
         {
             FilePath = filePath,
@@ -289,8 +290,8 @@ public class MultiArtistTests : LibraryTestBase
         var first = new SongFileMetadata { FilePath = @"C:\Music\one.mp3", Title = "One", Album = "A|B", Artists = ["C"] };
         var second = new SongFileMetadata { FilePath = @"C:\Music\two.mp3", Title = "Two", Album = "A", Artists = ["B|C"] };
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.EnumerateFilesWithLastWriteTime(folder.Path, "*.*", SearchOption.AllDirectories, Arg.Any<ICollection<string>>())
-            .Returns(new[] { (first.FilePath, DateTime.UtcNow), (second.FilePath, DateTime.UtcNow) });
+        _fileSystem.ListFolder(folder.Path)
+            .Returns(new FolderListing([(first.FilePath, DateTime.UtcNow), (second.FilePath, DateTime.UtcNow)], []));
         _metadataService.ExtractMetadataAsync(first.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(first);
         _metadataService.ExtractMetadataAsync(second.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(second);
 

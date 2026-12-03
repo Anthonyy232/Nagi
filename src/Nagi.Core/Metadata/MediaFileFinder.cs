@@ -13,14 +13,11 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    ///     Takes a walk's files as their directories' listings; <paramref name="unlistedDirectories" /> are listed when
-    ///     asked instead.
-    /// </summary>
-    public void AddListings(string rootPath, IEnumerable<string> files, IEnumerable<string> unlistedDirectories)
+    public void AddListings(string rootPath, FolderListing walk)
     {
         var normalizedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
-        foreach (var directory in files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+        foreach (var directory in walk.Files.Select(file => file.Path)
+                     .GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
         {
             var listing = new DirectoryFiles(directory.ToArray(), fileSystem);
             _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
@@ -32,7 +29,8 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
                 parent = Path.GetDirectoryName(parent);
         }
 
-        foreach (var directory in unlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
+        // Listed when asked instead.
+        foreach (var directory in walk.UnlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
     }
 
     /// <summary>
