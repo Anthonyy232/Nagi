@@ -36,12 +36,25 @@ public static class Program
 
         Application.Start(callbackParams =>
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+            var context = new ExitingSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App(singleInstanceManager, filePath, command);
         });
 
-        return 0;
+        return Environment.ExitCode;
+    }
+
+    // Drops what is posted once XAML has shut down its queue, such as an await that completes while the process ends;
+    // the base class throws then, on a pool thread, which terminates the process with an unhandled exception.
+    private sealed class ExitingSynchronizationContext : DispatcherQueueSynchronizationContext
+    {
+        private readonly DispatcherQueue _queue;
+
+        public ExitingSynchronizationContext(DispatcherQueue queue) : base(queue) => _queue = queue;
+
+        public override void Post(SendOrPostCallback d, object? state) => _queue.TryEnqueue(() => d(state));
+
+        public override SynchronizationContext CreateCopy() => new ExitingSynchronizationContext(_queue);
     }
 
     private static string? TryGetFilePathFromArgs(string[] args)

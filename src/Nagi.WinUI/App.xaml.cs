@@ -139,7 +139,10 @@ public partial class App : Application
         {
             // A restart that succeeds ends this process.
             if (restart) AppInstance.Restart("");
-            Environment.Exit(exitCode);
+            // Not Environment.Exit: it unloads WinUI under this frame with the compositor still up, and a fault in
+            // that teardown crashes the runtime's exception handling. Main returns once XAML has shut down.
+            Environment.ExitCode = exitCode;
+            Current.Exit();
         }
     }
 
@@ -177,7 +180,12 @@ public partial class App : Application
         finally
         {
             // A restart exits once the main window has closed and the services have stopped.
-            if (!restarting) await ExitAsync(1);
+            if (!restarting)
+            {
+                // Exit raises Closed, which would save the failed session and exit with 0.
+                _window?.Closed -= OnWindowClosed;
+                await ExitAsync(1);
+            }
         }
     }
 }
