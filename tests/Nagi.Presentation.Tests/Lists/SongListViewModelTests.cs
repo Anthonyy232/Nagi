@@ -5,6 +5,7 @@ using Nagi.Core.Listening;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Playlists;
+using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Navigation;
@@ -55,10 +56,35 @@ public class SongListViewModelTests
         viewModel.CurrentPage.Should().Be(1);
     }
 
-    private sealed class TestSongList(Func<int, int, CancellationToken, Task<PagedResult<Song>>> load)
+    [Fact]
+    public async Task LoadAll_RowsOfOneAlbumShareItAcrossPages()
+    {
+        var settings = TestSettings.Create();
+        settings.Set(ListSettings.SongsPerPage, 0);
+        var albumId = Guid.NewGuid();
+        using var viewModel = new TestSongList((page, size, _) => Task.FromResult(new PagedResult<Song>
+        {
+            PageNumber = page,
+            PageSize = size,
+            TotalCount = size + 1,
+            Items = [new Song { Album = new Album { Id = albumId } }]
+        }), settings);
+        var bothPagesLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.Songs.CollectionChanged += (_, _) =>
+        {
+            if (viewModel.Songs.Count == 2) bothPagesLoaded.TrySetResult();
+        };
+
+        await viewModel.LoadPageAsync(1);
+        await bothPagesLoaded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        viewModel.Songs[1].Album.Should().BeSameAs(viewModel.Songs[0].Album);
+    }
+
+    private sealed class TestSongList(Func<int, int, CancellationToken, Task<PagedResult<Song>>> load, SettingsService? settings = null)
         : SongListViewModelBase(Substitute.For<ILibraryReader>(), Substitute.For<IListeningService>(), Substitute.For<ILibraryNotifier>(), Substitute.For<IPlaylistService>(),
             Substitute.For<IMusicPlaybackService>(),
-            Substitute.For<IMusicNavigationService>(), new ImmediateDispatcher(), TestSettings.Create(),
+            Substitute.For<IMusicNavigationService>(), new ImmediateDispatcher(), settings ?? TestSettings.Create(),
             Substitute.For<IUIService>(), NullLogger.Instance, [SongSortOrder.TitleAsc], null)
     {
         protected override Task<PagedResult<Song>> LoadSongsPagedAsync(int pageNumber, int pageSize,

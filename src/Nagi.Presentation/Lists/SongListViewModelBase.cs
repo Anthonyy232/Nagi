@@ -34,6 +34,9 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     protected virtual bool PrefetchSongIds => false;
 
+    // No-tracking rows each get their own copy of their album, within a page as well as across pages.
+    private readonly Dictionary<Guid, Album> _loadedAlbums = [];
+
     protected SongListViewModelBase(
         ILibraryReader libraryReader,
         IListeningService listening,
@@ -298,6 +301,14 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     protected override void ApplyItemsToCollection(PagedResult<Song> result, bool append)
     {
+        if (!append) _loadedAlbums.Clear();
+        foreach (var song in result.Items)
+        {
+            if (song.Album is not { } album) continue;
+            if (_loadedAlbums.TryGetValue(album.Id, out var loaded)) song.Album = loaded;
+            else _loadedAlbums.Add(album.Id, album);
+        }
+
         Songs.AppendOrReplace(result.Items, append);
         UpdateSelectionStatus();
         NotifyPlayCommandsChanged();
