@@ -2,7 +2,7 @@ name: Benchmarks
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - src/Nagi.Core/**
       - benchmarks/**
@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # cancelled and failed runs may have no results
-          foreach ($run in gh run list --workflow benchmark.yml --branch master --status completed --limit 10 --json databaseId --jq '.[].databaseId') {
+          foreach ($run in gh run list --workflow benchmark.yml --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId') {
             gh run download $run --name Benchmark-Results --dir previous 2>$null
             if ($LASTEXITCODE -eq 0) { break }
           }

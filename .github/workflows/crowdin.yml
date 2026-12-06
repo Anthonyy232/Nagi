@@ -2,7 +2,7 @@ name: Crowdin Sync
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main ]
     paths:
       - src/Nagi.Core/Resources/Strings.resx
       - src/Nagi.Presentation/Resources/Strings.resx
@@ -50,7 +50,7 @@ jobs:
           create_pull_request: true
           pull_request_title: 'chore: update translations'
           commit_message: 'chore: update translations'
-          pull_request_base_branch_name: 'master'
+          pull_request_base_branch_name: 'main'
           localization_branch_name: ${{ env.BRANCH }}
         env:
           CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
