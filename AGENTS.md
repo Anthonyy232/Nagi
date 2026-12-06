@@ -31,7 +31,7 @@ A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Pub
 - Core and view-model code is platform-neutral: no Windows types there, and logic another UI head would need stays out of the WinUI project.
 - Every UI string is localised, as a whole string with ICU plurals, never built from fragments. Add English only; Crowdin opens its own pull request with translations. A locale file fixed by hand must also be uploaded to Crowdin or the next sync reverts it. Otherwise leave its branch and the locale files alone, except to remove a deleted string from every locale.
 - The Crowdin sync must never delete a translation from the repo.
-- Theme resources and shared styles, never hard-coded colours, sizes or radii; every icon-only button has an accessible name. See UI changes on each backdrop as well as in light and dark.
+- Theme resources and shared styles, never hard-coded colours, sizes or radii. See UI changes on each backdrop as well as in light and dark.
 - A dev build shares the package identity, and so the data, of the owner's Store install. Never deploy over that install or touch its data or the owner's music library: run it in Windows Sandbox with the scripts on the `media` branch.
 - Anything new sent online goes in `PRIVACY.md`.
 - Commits from before the conventional format are not rewritten.
@@ -39,14 +39,14 @@ A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Pub
 ## Done means
 
 - Diff reviewed against this file.
-- `dotnet build Nagi.sln -c Debug -p:Platform=x64` then `dotnet test --solution Nagi.sln -p:Platform=x64 --no-build` pass with zero warnings.
-- The Lint job in `checks.yml` passes.
+- The build, tests and lint that `checks.yml` runs pass with zero warnings.
 - UI changes seen in the running app, light and dark. Docs and metadata changes need no end-to-end run.
 - README updated for anything users will notice; behaviour changes called out.
 
 ## Docs
 
 - README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
+- The website in `site/` says what the README says; keep them in step.
 - This file is for agents: only what can't be found quickly in the code.
 - No meta docs in the repo (notes, audits, plans, reports).
 - Generated images are built from the orphan `media` branch; its README has the steps.
