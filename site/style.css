@@ -55,7 +55,6 @@ h1, h2 { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight
 h1 em, h2 em { color: var(--accent); }
 h1 { font-size: clamp(3.5rem, 11vw, 8.75rem); line-height: 0.95; }
 h2 { font-size: clamp(2.5rem, 5.4vw, 4.25rem); line-height: 1; }
-h3 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; padding-bottom: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 600; text-decoration: none; }
@@ -74,8 +73,8 @@ nav a:hover { color: var(--ink); }
 code { font: 0.92em ui-monospace, 'Cascadia Code', Consolas, monospace; }
 
 /* The corners outside each shot's own rounding carry the README panel colour. */
-.stage { width: 100%; border-radius: 3.86% / 5.45%; }
-.stage.wide { margin-top: clamp(40px, 6vw, 72px); border-radius: 2.55% / 4.65%; }
+.stage { width: 100%; border-radius: 3.27% / 3.97%; }
+.stage.wide { margin-top: clamp(40px, 6vw, 72px); border-radius: 1.63% / 2.54%; }
 
 .feature { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: clamp(28px, 5vw, 72px); margin-top: clamp(72px, 11vw, 144px); }
 .feature p { margin: 20px 0 0; max-width: 30em; color: var(--muted); }
@@ -83,12 +82,7 @@ code { font: 0.92em ui-monospace, 'Cascadia Code', Consolas, monospace; }
 .feature:nth-child(even) { grid-template-columns: 7fr 5fr; }
 .feature:nth-child(even) > div { order: 2; }
 
-.more, .install { margin-top: clamp(88px, 12vw, 160px); }
-.columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--line); }
-.columns ul { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.98rem; }
-.columns li + li { margin-top: 10px; }
-
-.install { text-align: center; }
+.install { margin-top: clamp(88px, 12vw, 160px); text-align: center; }
 
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: clamp(88px, 12vw, 160px); padding-top: 28px; padding-bottom: 40px; border-top: 1px solid var(--line); font-size: 0.95rem; color: var(--muted); }
 footer .brand { font-size: 1.05rem; color: var(--ink); }
@@ -97,12 +91,10 @@ footer p { margin: 0 0 0 auto; }
 @media (max-width: 900px) {
   .feature, .feature:nth-child(even) { grid-template-columns: 1fr; }
   .feature:nth-child(even) > div { order: 0; }
-  .columns { grid-template-columns: repeat(2, 1fr); }
   footer p { margin-left: 0; }
 }
 @media (max-width: 560px) {
   body { font-size: 17px; }
   .top nav a[href^="#"] { display: none; }
-  .columns { grid-template-columns: 1fr; }
   .button { width: 100%; text-align: center; }
 }
