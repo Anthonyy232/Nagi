@@ -6,7 +6,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    tags: ['*.*.*']
+    tags: ['v*.*.*']
     # Docs and the site need no build, Azure deploy or signing request.
     paths-ignore:
       - site/**

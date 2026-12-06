@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The released tag to submit (e.g., 1.0.0)'
+        description: 'The released tag to submit (e.g., v1.0.0)'
         required: true
         type: string
 
@@ -38,7 +38,7 @@ jobs:
         id: gate
         shell: pwsh
         run: |
-          if ($env:TAG -match '^\d+\.\d+\.\d+$') {
+          if ($env:TAG -match '^v\d+\.\d+\.\d+$') {
             echo "submit=true" >> $env:GITHUB_OUTPUT
           } else {
             echo "::notice::$env:TAG is not an app release; nothing to submit."

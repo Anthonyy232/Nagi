@@ -78,7 +78,7 @@ Some tests need `ffmpeg` on `PATH`.
 
 ## Releases
 
-- Bump commit `chore: release vX.Y.Z`; tag `X.Y.Z`, no `v`.
+- Bump commit `chore: release vX.Y.Z`; tag `vX.Y.Z`.
 - Title `Nagi X.Y.Z`.
 - Notes: banner image first, then `### New`, `### Improved`, `### Fixed` (only those that apply). One line per change, written for users; no internals, dependency lists or test counts. End with the install link(s) and the full changelog link.
 - Banner: built and hosted on the `media` branch; reference its raw URL.

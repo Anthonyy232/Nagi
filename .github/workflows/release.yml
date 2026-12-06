@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The tag version to release (e.g., 1.0.0)'
+        description: 'The tag version to release (e.g., v1.0.0)'
         required: true
         type: string
 
@@ -132,7 +132,7 @@ jobs:
           elif echo "$draft" | grep -q "release not found"; then
             gh release create "$RELEASE_TAG" \
               --repo "$RELEASE_REPO" \
-              --title "Nagi $RELEASE_TAG" \
+              --title "Nagi ${RELEASE_TAG#v}" \
               --draft \
               signed/Nagi.msixbundle \
               signed/Nagi.appinstaller
