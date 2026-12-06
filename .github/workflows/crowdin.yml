@@ -66,5 +66,5 @@ jobs:
         run: |
           after=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
           if [ -n "$after" ] && [ "$after" != "$BEFORE" ]; then
-            gh workflow run build.yml --ref "$BRANCH"
+            gh workflow run checks.yml --ref "$BRANCH"
           fi

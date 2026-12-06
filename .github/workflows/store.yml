@@ -55,11 +55,11 @@ jobs:
         shell: pwsh
         run: echo "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
 
-      - name: Download Store package from build workflow
+      - name: Download Store package from the checks workflow
         if: steps.gate.outputs.submit
         uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
         with:
-          workflow: build.yml
+          workflow: checks.yml
           workflow_conclusion: success
           commit: ${{ steps.tag.outputs.commit }}
           event: push
