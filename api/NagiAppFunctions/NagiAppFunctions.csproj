@@ -12,10 +12,9 @@
 
         <PackageReference Include="Microsoft.Azure.Functions.Worker" />
         <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />
-        <PackageReference Include="Microsoft.ApplicationInsights.WorkerService" />
         <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" />
-        <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.OpenApi" />
         <PackageReference Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" />
+        <PackageReference Include="OpenTelemetry.Api" />
     </ItemGroup>
 
     <ItemGroup>
