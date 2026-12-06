@@ -15,20 +15,21 @@ function Pause { Press 'Pause' }
 function Open-Album([string] $Album) { Go 'Albums'; Invoke-El (Find-Prefix $w $Album); Start-Sleep 2 }
 function Play-Song([string] $Album, [string] $Song) { Open-Album $Album; Click-El (Find-El $w -Name $Song -Id SongTitle) -Double; Start-Sleep 2 }
 
-# Frame sizes are physical pixels at 125%, as the inputs table in the README gives them.
-function Size([int] $Width, [int] $Height) { Set-WindowFrame $w 20 20 $Width $Height; Start-Sleep 1 }
-function Shot([string] $Name, [int] $X, [int] $Y, [int] $Width, [int] $Height) {
+# 1440x880 in physical pixels at 125%: the tallest wide window that fits the sandbox screen (1102 px with the
+# sandbox maximized on a 1440 px display). In a narrower window the player bar folds its buttons away.
+function Size {
+    Set-WindowFrame $w 0 0 1800 1100
+    $f = Get-Frame $w
+    if ($f.R - $f.L -ne 1800 -or $f.B - $f.T -ne 1100) { throw "Window is $($f.R - $f.L)x$($f.B - $f.T), not 1800x1100; is the display at 125% and the sandbox maximized?" }
+    Start-Sleep 1
+}
+# The whole window; readme/build.cjs crops the panels from it.
+function Shot([string] $Name) {
     Park-Pointer
     # artwork decodes after a resize or page change
     Start-Sleep 4
     $f = Get-Frame $w
-    Save-Shot "$shots\$Name.png" ($f.L + $X) ($f.T + $Y) $Width $Height
-}
-# Right of the navigation pane and short of the window border, below the title bar, down to the top of the player bar's seek line.
-function Shot-Page([string] $Name) { Shot $Name 321 41 1023 751 }
-function Shot-Player([string] $Name) {
-    $top = [int](Find-El $w -Name 'Go to Album' -Type Button).Current.BoundingRectangle.Top - (Get-Frame $w).T
-    Shot $Name 321 ($top - 21) 1023 157
+    Save-Shot "$shots\$Name.png" $f.L $f.T ($f.R - $f.L) ($f.B - $f.T)
 }
 
 # First run: add the library and give it a month of listening. Seeded while Nagi runs: stopping it this early
@@ -36,6 +37,7 @@ function Shot-Player([string] $Name) {
 . C:\Harness\onboard.ps1
 $w = Get-AppWindow
 . C:\Harness\seed.ps1
+Size
 Go 'Settings'
 Toggle 'Insights' $true
 Toggle 'Collapsible Player' $false
@@ -47,7 +49,6 @@ foreach ($theme in 'Light', 'Dark') {
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Find-El $w -Name $theme -Type ListItem).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep 2
-    Size 1345 827
 
     Open-Album 'Still Water Sessions'
     Press 'Play all'
@@ -56,15 +57,12 @@ foreach ($theme in 'Light', 'Dark') {
     Pause
     Go 'Library'
     Press 'Up Next'
-    Size 1440 906
-    Shot "library-$t" 0 0 1440 876
+    Shot "library-$t"
     Press 'Up Next'
-    Size 1345 827
-    Shot-Player "player-1-$t"
     Go 'Albums'
-    Shot-Page "albums-$t"
+    Shot "albums-$t"
     Go 'Insights'
-    Shot-Page "insights-$t"
+    Shot "insights-$t"
 
     # the current line only lights up while playing
     Play-Song 'Marigold Static' 'Marigold Static'
@@ -72,13 +70,12 @@ foreach ($theme in 'Light', 'Dark') {
     Seek 23
     Start-Sleep 5
     Pause
-    Shot-Page "lyrics-$t"
-    Shot-Player "player-3-$t"
+    Shot "lyrics-$t"
 
     Play-Song 'Token Machine' 'Token Machine'
     Seek 95
     Pause
-    Shot-Player "player-2-$t"
+    Shot "player-$t"
 }
 
 # Not README inputs: the mini-player, for a look after dependency updates.

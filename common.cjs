@@ -33,7 +33,7 @@ exports.base = `<!doctype html><meta charset="utf-8">
 // The Nagi checkout passed as the first argument: logos are read from it and images written into it.
 exports.checkout = () => {
   const dir = process.argv[2];
-  if (!dir || !fs.existsSync(path.join(dir, 'media', 'AppLogo.svg'))) throw new Error('Pass the path of a Nagi checkout first.');
+  if (!dir || !fs.existsSync(path.join(dir, 'assets', 'logo.svg'))) throw new Error('Pass the path of a Nagi checkout first.');
   return path.resolve(dir);
 };
 

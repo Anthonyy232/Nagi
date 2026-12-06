@@ -4,7 +4,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { checkout, themes, dataUrl } = require('../common.cjs');
 
-const logo = fs.readFileSync(path.join(checkout(), 'media', 'AppLogo.svg'), 'utf8').replace(/<title>.*?<\/title>/, '');
+const logo = fs.readFileSync(path.join(checkout(), 'assets', 'logo.svg'), 'utf8').replace(/<title>.*?<\/title>/, '');
 const t = themes.dark;
 // Partner Center's names and sizes; the logo's share of the shorter side.
 const logos = { 'poster-1440x2160': [1440, 2160, 0.5], 'box-2160x2160': [2160, 2160, 0.46], 'tile-300x300': [300, 300, 0.6], 'tile-150x150': [150, 150, 0.6], 'tile-71x71': [71, 71, 0.66] };

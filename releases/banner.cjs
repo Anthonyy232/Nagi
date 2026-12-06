@@ -6,22 +6,22 @@ const { base, themes, input, dataUrl, checkout, browser, open } = require('../co
 
 const file = path.join(__dirname, 'banners.json');
 const banners = JSON.parse(fs.readFileSync(file, 'utf8'));
-const logo = dataUrl(path.join(checkout(), 'media', 'AppLogo.svg'), 'image/svg+xml');
+const logo = dataUrl(path.join(checkout(), 'assets', 'logo.svg'), 'image/svg+xml');
 const [tag, headline, scene] = process.argv.slice(3);
 if (tag) {
   banners[tag] = { headline, scene: scene || 'mark' };
   fs.writeFileSync(file, JSON.stringify(banners, null, 2) + '\n');
 }
 
-// Cards cut from the screenshots in readme/inputs: [input, x, y, width, height] in image pixels, inside the window so no frame comes along.
-const page = name => [[name, 2, 2, 1017, 614]];
+// Cards cut from the 1440x880 window screenshots in readme/inputs: [input, x, y, width, height] in image pixels.
+const player = [337, 919, 880, 165];
 const scenes = {
-  library: [['library-light', 3, 1, 1433, 710]],
-  queue: [['library-light', 1022, 59, 399, 643]],
-  albums: page('albums-light'),
-  lyrics: page('lyrics-light'),
-  insights: page('insights-light'),
-  player: [[1, 1], [2, 1], [3, 2]].map(([n, y]) => [`player-${n}-light`, 2, y, 1018, 153]),
+  library: [['library-light', 1, 1, 1798, 1098]],
+  queue: [['library-light', 1385, 58, 398, 821]],
+  albums: [['albums-light', 350, 52, 800, 700]],
+  lyrics: [['lyrics-light', 620, 52, 880, 700]],
+  insights: [['insights-light', 346, 52, 714, 700]],
+  player: ['albums-light', 'player-light', 'lyrics-light'].map(name => [name, ...player]),
 };
 const stage = name => {
   if (name === 'mark') return `<div class="stage"><img class="mark" src="${logo}" alt=""></div>`;

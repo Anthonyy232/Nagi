@@ -46,12 +46,18 @@ public static class SandboxWindow {
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int ht, uint f);
   // The sandbox stops drawing while its window is minimized, which stalls the app; bring it back unfocused and behind the rest.
   public static void Unminimize(IntPtr h) { if (IsIconic(h)) { ShowWindow(h, 4); SetWindowPos(h, (IntPtr)1, 0, 0, 0, 0, 0x13); } }
+  // The sandbox desktop takes the size of its window; the 1440x880 hero window needs it maximized.
+  public static void Maximize(IntPtr h) { ShowWindow(h, 3); SetWindowPos(h, (IntPtr)1, 0, 0, 0, 0, 0x13); }
 }
 '@
 $end = (Get-Date).AddMinutes($TimeoutMinutes)
+$maximized = $false
 while (-not (Test-Path "$out\done")) {
     if ((Get-Date) -gt $end) { throw "No result after $TimeoutMinutes minutes; see $out\logon.log" }
-    Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [SandboxWindow]::Unminimize($_.MainWindowHandle) }
+    Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object {
+        if (-not $maximized) { [SandboxWindow]::Maximize($_.MainWindowHandle); $maximized = $true }
+        [SandboxWindow]::Unminimize($_.MainWindowHandle)
+    }
     Start-Sleep 2
 }
 # the sandbox shuts itself down, but its client window can linger

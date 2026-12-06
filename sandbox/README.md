@@ -18,13 +18,13 @@ Nothing is installed on the host. The only files written outside the sandbox are
 
 | File | Where | What |
 | --- | --- | --- |
-| `run.ps1` | host | Makes the certificate and library if missing, builds the x64 package signed with the certificate, writes `.work\nagi.wsb`, starts the sandbox and waits for it. |
+| `run.ps1` | host | Makes the certificate and library if missing, builds the x64 package signed with the certificate, writes `.work\nagi.wsb`, starts the sandbox maximized and waits for it. |
 | `cert.ps1` | host | A self-signed code-signing certificate whose subject is the manifest's `Publisher`, written as files only (no certificate store). |
 | `library.cjs` | host | The invented library: 80 songs on 12 albums of short quiet tones, tagged with made-up artists and titles, each album with generated flat cover art, and a synced `.lrc` for *Marigold Static*. |
 | `logon.ps1` | sandbox | The sandbox's logon command: `setup.ps1`, then `capture.ps1`, then shuts the sandbox down. |
 | `setup.ps1` | sandbox | Turns on sideloading, trusts the certificate, installs the package and copies the library to `C:\Music`. |
-| `capture.ps1` | sandbox | Onboards with `C:\Music`, closes Nagi once the artwork has settled, writes a month of listening with `seed.ps1`, then for light and dark plays and pauses the same songs and saves each screenshot at the sizes in the media README. Ends with the mini-player. |
+| `capture.ps1` | sandbox | Onboards with `C:\Music`, closes Nagi once the artwork has settled, writes a month of listening with `seed.ps1`, then for light and dark plays and pauses the same songs and saves the whole 1800x1100 window for each screenshot. Ends with the mini-player. |
 | `seed.ps1` | sandbox | Fills the listening history Insights reads, through the SQLite built into Windows, the same plays every run. |
 | `onboard.ps1`, `ui.ps1` | sandbox | First-run setup through the folder picker, and the UI Automation, input and capture helpers. |
 
-The package is the Release x64 build without `appsettings.json`, so no online keys go in, and the sandbox has no network. The app is self-contained, so the sandbox needs no Windows App SDK runtime or VC libraries. The sandbox shows Mica, light and dark and the app's colours as on a real PC; it runs at the host's display scale, which should be 125% for the screenshot sizes to match.
+The package is the Release x64 build without `appsettings.json`, so no online keys go in, and the sandbox has no network. The app is self-contained, so the sandbox needs no Windows App SDK runtime or VC libraries. The sandbox shows Mica, light and dark and the app's colours as on a real PC; it runs at the host's display scale, which should be 125%, on a display at least 1440 px high: the window only fits a maximized sandbox.

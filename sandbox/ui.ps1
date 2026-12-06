@@ -79,7 +79,7 @@ function Park-Pointer {
     $p = Get-Process Nagi -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
     if (-not $p) { return }
     $b = [Win]::Bounds($p.MainWindowHandle)
-    [Win]::SetCursorPos($b.L + 700, $b.T + 15) | Out-Null
+    [Win]::SetCursorPos([int]($b.L + ($b.R - $b.L) / 2), $b.T + 15) | Out-Null
     [Win]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero)
     [Win]::mouse_event(1, -1, 0, 0, [IntPtr]::Zero)
 }
@@ -91,13 +91,14 @@ function Click-El($El, [switch] $Double) {
 
 function Send-Keys([string] $Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys) }
 
+# Topmost, so the sandbox taskbar never covers the bottom of a window as tall as the screen.
 # Moves and sizes the window so its visible frame (without the invisible resize border) is exactly WxH at X,Y.
 function Set-WindowFrame($Window, [int] $X, [int] $Y, [int] $W, [int] $H) {
     $hwnd = [IntPtr]$Window.Current.NativeWindowHandle
-    [Win]::SetWindowPos($hwnd, [IntPtr]::Zero, $X, $Y, $W, $H, 0x14) | Out-Null
+    [Win]::SetWindowPos($hwnd, [IntPtr]-1, $X, $Y, $W, $H, 0x10) | Out-Null
     Start-Sleep -Milliseconds 500
     $b = [Win]::Bounds($hwnd)
-    [Win]::SetWindowPos($hwnd, [IntPtr]::Zero, 2 * $X - $b.L, 2 * $Y - $b.T, 2 * $W - ($b.R - $b.L), 2 * $H - ($b.B - $b.T), 0x14) | Out-Null
+    [Win]::SetWindowPos($hwnd, [IntPtr]-1, 2 * $X - $b.L, 2 * $Y - $b.T, 2 * $W - ($b.R - $b.L), 2 * $H - ($b.B - $b.T), 0x10) | Out-Null
     Start-Sleep -Milliseconds 500
     [Win]::SetForegroundWindow($hwnd) | Out-Null
 }

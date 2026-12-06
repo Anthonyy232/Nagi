@@ -6,11 +6,11 @@ The images Nagi's README, website, app package and releases use, and the scripts
 | --- | --- |
 | `readme/build.cjs` | Draws the README panels, the site images and the app icon set into a Nagi checkout. |
 | `readme/inputs/` | The app screenshots the panels and banners are made from. |
-| `releases/banner.cjs`, `releases/banners.json` | Draws the release banners, 1280x640 at 2x, `releases/<tag>.png`. |
+| `releases/banner.cjs`, `releases/banners.json` | Draws the release banners, 1280x640 at 2x, `releases/<tag>.png`. `releases/GetItOnGitHub.png` is the download button the release notes show. |
 | `store/build.cjs` | Draws the Microsoft Store logos and the five listing screenshots into `store/`: `node store/build.cjs <nagi>`. They are uploaded to Partner Center by hand. |
 | `common.cjs` | Fonts, colours and page helpers both scripts share. |
 | `fonts/` | Instrument Serif, the headline font, under the SIL Open Font License (`fonts/OFL.txt`). |
-| `issues/` | Evidence images linked from bug reports. |
+| `issues/` | Evidence images linked from a bug report upstream (microsoft/microsoft-ui-xaml#12668). |
 | `sandbox/` | Runs a development build in Windows Sandbox and captures `readme/inputs/`. |
 
 ## Setup
@@ -24,7 +24,7 @@ npm ci
 npx playwright install chromium
 ```
 
-Both scripts take the path of a Nagi checkout on `master` as their first argument. They read the logo from its `media/AppLogo.svg` and `media/AppLogo-small.svg`, so the logo has one source.
+Both scripts take the path of a Nagi checkout on `master` as their first argument. They read the logo from its `assets/logo.svg` and `assets/logo-small.svg`, so the logo has one source.
 
 ## README, site and app icons
 
@@ -34,9 +34,9 @@ node readme/build.cjs <nagi>
 
 It writes, into `<nagi>`:
 
-- `.github/readme/hero-{light,dark}.png` and `feature-{library,lyrics,color,insights}-{light,dark}.png`, at 1.6x with transparent rounded corners.
-- `site/img/*.webp`, the stage part of each panel, and `site/img/social.png`, the 1280x640 link preview.
-- `src/Nagi.WinUI/Assets/`: `AppLogo.png`, the 50 tile, splash, store and taskbar PNGs, and `AppLogo.ico` (the five unplated target sizes). The logo is drawn from `AppLogo-small.svg` where it is under 40px.
+- `.github/readme/hero-{light,dark}.png` and `feature-{library,lyrics,color,insights}-{light,dark}.png`, 1280 CSS px wide at 1.6x with transparent rounded corners: the stage 28 px in from the card on every side, the product whole on it with at least 40 px around, screenshots 1:1 or shrunk, never enlarged.
+- `site/img/*.webp`, the stage part of each panel, and `site/img/social.png`, the 1280x640 link preview and the repository's social preview (uploaded by hand in the repository settings).
+- `src/Nagi.WinUI/Assets/`: `AppLogo.png`, the 50 tile, splash, store and taskbar PNGs, and `AppLogo.ico` (the five unplated target sizes). The logo is drawn from `logo-small.svg` where it is under 40px.
 
 Then commit the changed files on `master`. A run with nothing changed leaves the checkout clean.
 
@@ -54,15 +54,15 @@ The words between asterisks take the accent colour. Scenes: `mark` (the logo, th
 
 ## Screenshots
 
-`readme/inputs/` holds the app's own pixels; the scripts place them 1:1 on a flat stage.
+`readme/inputs/` holds the app's own pixels: the whole 1440x880 window (1800x1100 at 125%), light and dark. `readme/build.cjs` shows the library whole in the hero and crops the panels from the rest (its `crops`).
 
-| File | Size | Shows |
-| --- | --- | --- |
-| `library-{theme}.png` | 1440x876 | The whole window from its top edge: Library page, Up Next pane open, *Harbour at Six* paused at 1:00. Cut off below the player bar. |
-| `albums-{theme}.png` | 1023x751 | The page area right of the navigation pane, Albums page, with the top of the player bar. |
-| `lyrics-{theme}.png` | 1023x751 | The same area on the lyrics page of *Marigold Static*, *Sunlight folded in the wire* current. |
-| `insights-{theme}.png` | 1023x751 | The same area on Insights, Last 30 Days. |
-| `player-{1,2,3}-{theme}.png` | 1023x157 | The player bar alone, paused on *Harbour at Six*, *Token Machine* and *Marigold Static*. |
+| File | Shows |
+| --- | --- |
+| `library-{theme}.png` | Library page with Up Next open, *Harbour at Six* paused at 1:00. |
+| `albums-{theme}.png` | Albums page, the same song paused. |
+| `insights-{theme}.png` | Insights, Last 30 Days. |
+| `lyrics-{theme}.png` | The lyrics page of *Marigold Static*, *Sunlight folded in the wire* current. |
+| `player-{theme}.png` | *Token Machine* paused at 1:35, for its player bar. |
 
 They are captured from a Release build running in Windows Sandbox on an invented library, by the script in `sandbox/`; its README has the details.
 
@@ -71,4 +71,4 @@ powershell -ExecutionPolicy Bypass -File sandbox\run.ps1 <nagi> -Inputs
 node readme/build.cjs <nagi>
 ```
 
-Look at every input and every rebuilt image, then commit the inputs here and the images on `master`. The sizes above assume the host display is at 125%.
+Look at every input and every rebuilt image, then commit the inputs here and the images on `master`, and run `node releases/banner.cjs <nagi>` and `node store/build.cjs <nagi>` so the banners and store images follow. The capture needs the host's main display at 125% and at least 1440 px high: the sandbox screen then fits the window at 1800x1100.
