@@ -1,6 +1,6 @@
 # Nagi media
 
-The images Nagi's README, website, app package and releases use, and the scripts that draw them. Kept off `master` so it stays light.
+The images Nagi's README, website, app package and releases use, and the scripts that draw them. Kept off `main` so it stays light.
 
 | Path | What it is |
 | --- | --- |
@@ -8,7 +8,8 @@ The images Nagi's README, website, app package and releases use, and the scripts
 | `readme/inputs/` | The app screenshots the panels and banners are made from. |
 | `releases/banner.cjs`, `releases/banners.json` | Draws the release banners, 1280x640 at 2x, `releases/<tag>.png`. `releases/GetItOnGitHub.png` is the download button the release notes show. |
 | `store/build.cjs` | Draws the Microsoft Store logos and the five listing screenshots into `store/`: `node store/build.cjs <nagi>`. They are uploaded to Partner Center by hand. |
-| `common.cjs` | Fonts, colours and page helpers both scripts share. |
+| `lib.cjs` | Fonts, colours and page helpers both scripts share. |
+| `social-preview.png` | The repository social preview, 1280x640, drawn by `readme/build.cjs` with `site/img/social.png`. |
 | `fonts/` | Instrument Serif, the headline font, under the SIL Open Font License (`fonts/OFL.txt`). |
 | `issues/` | Evidence images linked from a bug report upstream (microsoft/microsoft-ui-xaml#12668). |
 | `sandbox/` | Runs a development build in Windows Sandbox and captures `readme/inputs/`. |
@@ -24,7 +25,7 @@ npm ci
 npx playwright install chromium
 ```
 
-Both scripts take the path of a Nagi checkout on `master` as their first argument. They read the logo from its `assets/logo.svg` and `assets/logo-small.svg`, so the logo has one source.
+Both scripts take the path of a Nagi checkout on `main` as their first argument. They read the logo from its `assets/logo.svg` and `assets/logo-small.svg`, so the logo has one source.
 
 ## README, site and app icons
 
@@ -35,10 +36,10 @@ node readme/build.cjs <nagi>
 It writes, into `<nagi>`:
 
 - `.github/readme/hero-{light,dark}.png` and `feature-{library,lyrics,color,insights}-{light,dark}.png`, 1280 CSS px wide at 1.6x with transparent rounded corners: the stage 28 px in from the card on every side, the product whole on it with at least 40 px around, screenshots 1:1 or shrunk, never enlarged.
-- `site/img/*.webp`, the stage part of each panel, and `site/img/social.png`, the 1280x640 link preview and the repository's social preview (uploaded by hand in the repository settings).
+- `site/img/*.webp`, the stage part of each panel, and `site/img/social.png`, the 1280x640 link preview; the same render goes to `social-preview.png` here, the repository's social preview (uploaded by hand in the repository settings).
 - `src/Nagi.WinUI/Assets/`: `AppLogo.png`, the 50 tile, splash, store and taskbar PNGs, and `AppLogo.ico` (the five unplated target sizes). The logo is drawn from `logo-small.svg` where it is under 40px.
 
-Then commit the changed files on `master`. A run with nothing changed leaves the checkout clean.
+Then commit the changed files on `main`. A run with nothing changed leaves the checkout clean.
 
 ## Release banners
 
@@ -71,4 +72,4 @@ powershell -ExecutionPolicy Bypass -File sandbox\run.ps1 <nagi> -Inputs
 node readme/build.cjs <nagi>
 ```
 
-Look at every input and every rebuilt image, then commit the inputs here and the images on `master`, and run `node releases/banner.cjs <nagi>` and `node store/build.cjs <nagi>` so the banners and store images follow. The capture needs the host's main display at 125% and at least 1440 px high: the sandbox screen then fits the window at 1800x1100.
+Look at every input and every rebuilt image, then commit the inputs here and the images on `main`, and run `node releases/banner.cjs <nagi>` and `node store/build.cjs <nagi>` so the banners and store images follow. The capture needs the host's main display at 125% and at least 1440 px high: the sandbox screen then fits the window at 1800x1100.

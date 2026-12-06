@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { checkout, themes, dataUrl } = require('../common.cjs');
+const { checkout, themes, dataUrl } = require('../lib.cjs');
 
 const logo = fs.readFileSync(path.join(checkout(), 'assets', 'logo.svg'), 'utf8').replace(/<title>.*?<\/title>/, '');
 const t = themes.dark;

@@ -2,7 +2,7 @@
 // With a tag it records the banner in banners.json and draws it; without, it redraws them all.
 const fs = require('fs');
 const path = require('path');
-const { base, themes, input, dataUrl, checkout, browser, open } = require('../common.cjs');
+const { base, themes, input, dataUrl, checkout, browser, open } = require('../lib.cjs');
 
 const file = path.join(__dirname, 'banners.json');
 const banners = JSON.parse(fs.readFileSync(file, 'utf8'));

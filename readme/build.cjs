@@ -1,7 +1,7 @@
 // node readme/build.cjs <nagi-checkout> : writes the README panels, the site images and the app icons into that checkout.
 const fs = require('fs');
 const path = require('path');
-const { base, themes, input, dataUrl, checkout, browser, open } = require('../common.cjs');
+const { base, themes, input, dataUrl, checkout, browser, open } = require('../lib.cjs');
 
 const nagi = checkout();
 const out = (...p) => path.join(nagi, ...p);
@@ -177,7 +177,9 @@ const ico = pngs => {
     }
   }
   const p = await open(b, social(themes.light), 1280, 640);
-  await p.screenshot({ path: out('site', 'img', 'social.png') });
+  const preview = await p.screenshot();
+  fs.writeFileSync(out('site', 'img', 'social.png'), preview);
+  fs.writeFileSync(path.join(__dirname, '..', 'social-preview.png'), preview);
   await p.close();
 
   const unplated = [];
