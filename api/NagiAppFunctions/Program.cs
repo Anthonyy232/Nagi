@@ -8,11 +8,7 @@ var host = new HostBuilder()
     {
         builder.UseMiddleware<ApiKeyMiddleware>();
     })
-    .ConfigureServices(services =>
-    {
-        services.AddApplicationInsightsTelemetryWorkerService();
-        services.AddOpenTelemetry().UseFunctionsWorkerDefaults();
-    })
+    .ConfigureServices(services => services.AddOpenTelemetry().UseFunctionsWorkerDefaults())
     .Build();
 
 host.Run();

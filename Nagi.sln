@@ -33,6 +33,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nagi.RomanizationPackTool", "tools\Nagi.RomanizationPackTool\Nagi.RomanizationPackTool.csproj", "{466A221C-059A-4323-B0FC-B9B49AAB529F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NagiAppFunctions.Tests", "tests\NagiAppFunctions.Tests\NagiAppFunctions.Tests.csproj", "{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -169,6 +171,18 @@ Global
 		{466A221C-059A-4323-B0FC-B9B49AAB529F}.Release|ARM64.Build.0 = Release|Any CPU
 		{466A221C-059A-4323-B0FC-B9B49AAB529F}.Release|x64.ActiveCfg = Release|Any CPU
 		{466A221C-059A-4323-B0FC-B9B49AAB529F}.Release|x64.Build.0 = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Debug|x64.Build.0 = Debug|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|ARM64.Build.0 = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|x64.ActiveCfg = Release|Any CPU
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -184,6 +198,7 @@ Global
 		{69C5231F-3109-4BF2-A561-15DFD962A7ED} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{04F7A8D7-25DF-4F13-B14E-A19EF675922A} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
 		{466A221C-059A-4323-B0FC-B9B49AAB529F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{AF645AD6-BFB6-4792-8EA3-540EAC7FC020} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {695A1E5B-D010-4D3A-B2F9-97DEFE17B72E}

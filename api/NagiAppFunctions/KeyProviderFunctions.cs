@@ -2,11 +2,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
-using Microsoft.Azure.WebJobs.Extensions.OpenApi.Core.Attributes;
-using Microsoft.Azure.WebJobs.Extensions.OpenApi.Core.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Microsoft.OpenApi.Models;
 
 namespace NagiAppFunctions;
 
@@ -27,12 +24,6 @@ public class KeyProviderFunctions
     }
 
     [Function("GetLastFmKey")]
-    [OpenApiOperation("GetLastFmKey", "Keys", Summary = "Gets the Last.fm API Key")]
-    [OpenApiSecurity("ApiKey", SecuritySchemeType.ApiKey, Name = "X-API-KEY", In = OpenApiSecurityLocationType.Header)]
-    [OpenApiResponseWithBody(HttpStatusCode.OK, "application/json", typeof(KeyResponse),
-        Description = "A JSON object containing the Last.fm API Key.")]
-    [OpenApiResponseWithBody(HttpStatusCode.ServiceUnavailable, "text/plain", typeof(string),
-        Description = "The requested key is not configured on the server.")]
     public IActionResult GetLastFmKey(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "lastfm-key")]
         HttpRequest req)
@@ -41,12 +32,6 @@ public class KeyProviderFunctions
     }
 
     [Function("GetLastFmSecretKey")]
-    [OpenApiOperation("GetLastFmSecretKey", "Keys", Summary = "Gets the Last.fm Shared Secret")]
-    [OpenApiSecurity("ApiKey", SecuritySchemeType.ApiKey, Name = "X-API-KEY", In = OpenApiSecurityLocationType.Header)]
-    [OpenApiResponseWithBody(HttpStatusCode.OK, "application/json", typeof(KeyResponse),
-        Description = "A JSON object containing the Last.fm Shared Secret.")]
-    [OpenApiResponseWithBody(HttpStatusCode.ServiceUnavailable, "text/plain", typeof(string),
-        Description = "The requested key is not configured on the server.")]
     public IActionResult GetLastFmSecretKey(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "lastfm-secret-key")]
         HttpRequest req)
@@ -55,12 +40,6 @@ public class KeyProviderFunctions
     }
 
     [Function("GetFanartTvKey")]
-    [OpenApiOperation("GetFanartTvKey", "Keys", Summary = "Gets the Fanart.tv API Key")]
-    [OpenApiSecurity("ApiKey", SecuritySchemeType.ApiKey, Name = "X-API-KEY", In = OpenApiSecurityLocationType.Header)]
-    [OpenApiResponseWithBody(HttpStatusCode.OK, "application/json", typeof(KeyResponse),
-        Description = "A JSON object containing the Fanart.tv API Key.")]
-    [OpenApiResponseWithBody(HttpStatusCode.ServiceUnavailable, "text/plain", typeof(string),
-        Description = "The requested key is not configured on the server.")]
     public IActionResult GetFanartTvKey(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "fanarttv-key")]
         HttpRequest req)
@@ -69,12 +48,6 @@ public class KeyProviderFunctions
     }
 
     [Function("GetTheAudioDbKey")]
-    [OpenApiOperation("GetTheAudioDbKey", "Keys", Summary = "Gets TheAudioDB API Key")]
-    [OpenApiSecurity("ApiKey", SecuritySchemeType.ApiKey, Name = "X-API-KEY", In = OpenApiSecurityLocationType.Header)]
-    [OpenApiResponseWithBody(HttpStatusCode.OK, "application/json", typeof(KeyResponse),
-        Description = "A JSON object containing TheAudioDB API Key.")]
-    [OpenApiResponseWithBody(HttpStatusCode.ServiceUnavailable, "text/plain", typeof(string),
-        Description = "The requested key is not configured on the server.")]
     public IActionResult GetTheAudioDbKey(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "theaudiodb-key")]
         HttpRequest req)

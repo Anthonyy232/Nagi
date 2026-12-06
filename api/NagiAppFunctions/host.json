@@ -5,10 +5,5 @@
     "http": {
       "routePrefix": "api"
     }
-  },
-  "cors": {
-    "allowedOrigins": [
-      "*"
-    ]
   }
 }

@@ -32,12 +32,6 @@ public class ApiKeyMiddleware : IFunctionsWorkerMiddleware
         var request = httpContext.Request;
         var requestPath = request.Path.Value ?? string.Empty;
 
-        if (requestPath.StartsWith("/api/swagger", StringComparison.Ordinal) || requestPath.StartsWith("/api/openapi", StringComparison.Ordinal))
-        {
-            await next(context);
-            return;
-        }
-
         if (string.IsNullOrEmpty(_serverApiKey))
         {
             _logger.LogCritical("Server is misconfigured. The API key at '{ApiKeyConfigPath}' is missing.",

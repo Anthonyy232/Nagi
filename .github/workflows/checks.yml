@@ -29,6 +29,18 @@ env:
   SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
 jobs:
+  validate-infra:
+    name: Validate Azure infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Build Bicep template
+        run: az bicep build --file api/infra/main.bicep --outfile "$RUNNER_TEMP/nagi-infra.json"
+
   lint:
     name: Lint
     runs-on: windows-latest
@@ -76,6 +88,9 @@ jobs:
       - name: Run view-model tests
         run: dotnet test --project tests/Nagi.Presentation.Tests/Nagi.Presentation.Tests.csproj -c Release --report-xunit-trx --report-xunit-trx-filename presentation-test-results.trx
 
+      - name: Run Functions API tests
+        run: dotnet test --project tests/NagiAppFunctions.Tests/NagiAppFunctions.Tests.csproj -c Release --report-xunit-trx --report-xunit-trx-filename api-test-results.trx
+
       - name: Run WinUI tests
         run: dotnet test --project tests/Nagi.WinUI.Tests/Nagi.WinUI.Tests.csproj -c Release -p:Platform=x64 --report-xunit-trx --report-xunit-trx-filename winui-test-results.trx
 
@@ -86,11 +101,37 @@ jobs:
           name: test-results
           path: '**/*test-results.trx'
 
+  detect-api-changes:
+    name: Detect API changes
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      changed: ${{ steps.api.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check API paths
+        id: api
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$BEFORE" =~ ^0+$ ]]; then
+            changed=true
+          elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- api/NagiAppFunctions/ Directory.Packages.props Directory.Build.props NuGet.config; then
+            changed=false
+          else
+            changed=true
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
   deploy-functions:
     name: Deploy Azure Functions
     runs-on: ubuntu-latest
-    needs: test
-    if: github.ref == 'refs/heads/main'
+    needs: [test, detect-api-changes]
+    if: github.ref == 'refs/heads/main' && needs.detect-api-changes.outputs.changed == 'true'
     permissions:
       contents: read
       id-token: write
@@ -135,14 +176,60 @@ jobs:
           app-name: nagiflexapiserver
           package: ./functions-output
 
+      - name: Keep the newest deployment packages
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+
+          account = "nagiappresourcesac69"
+          container = "app-package-nagiflexapiserver-43828d3"
+          result = subprocess.run(
+              [
+                  "az", "storage", "blob", "list",
+                  "--account-name", account,
+                  "--container-name", container,
+                  "--auth-mode", "login",
+                  "--query", "[?ends_with(name, '.zip')].{name:name,lastModified:properties.lastModified}",
+                  "-o", "json",
+              ],
+              check=True,
+              capture_output=True,
+              text=True,
+          )
+          packages = json.loads(result.stdout)
+          packages.sort(key=lambda package: package["lastModified"], reverse=True)
+          for package in packages[3:]:
+              subprocess.run(
+                  [
+                      "az", "storage", "blob", "delete",
+                      "--account-name", account,
+                      "--container-name", container,
+                      "--name", package["name"],
+                      "--auth-mode", "login",
+                      "--only-show-errors",
+                  ],
+                  check=True,
+              )
+              print(f"Removed old deployment package {package['name']}")
+          PY
+
   verify-api-connectivity:
     name: Verify API Connectivity
     runs-on: ubuntu-latest
-    needs: [test, deploy-functions]
+    needs: [test, detect-api-changes, deploy-functions]
     if: >-
       always() &&
       needs.test.result == 'success' &&
-      (startsWith(github.ref, 'refs/tags/') || needs.deploy-functions.result == 'success')
+      (
+        startsWith(github.ref, 'refs/tags/') ||
+        needs.deploy-functions.result == 'success' ||
+        (
+          github.ref == 'refs/heads/main' &&
+          needs.detect-api-changes.result == 'success' &&
+          needs.detect-api-changes.outputs.changed == 'false'
+        )
+      )
     steps:
       - name: Smoke test API
         timeout-minutes: 5
