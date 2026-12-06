@@ -2,6 +2,17 @@
 
 A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Published on the Microsoft Store and GitHub; it has real users.
 
+## Building
+
+You need Visual Studio 2026 or later with the **.NET Desktop Development** and **Universal Windows Platform development** workloads, and the .NET 11 SDK. Open `Nagi.sln`, set the platform to `x64` or `ARM64`, and run **Nagi (Package)**. To build and test from a terminal:
+
+```bash
+dotnet build Nagi.sln -c Debug -p:Platform=x64
+dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
+```
+
+Some tests need `ffmpeg` on `PATH`.
+
 ## Code
 
 - Simple and direct. No speculative abstractions, options or extension points.
@@ -45,9 +56,10 @@ A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Pub
 
 ## Docs
 
-- README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
+- README is for users: what it does, how to get it, how to use it. No building, contributing, internals or agent instructions; those live here.
 - The website in `site/` says what the README says; keep them in step.
-- This file is for agents: only what can't be found quickly in the code.
+- This file is for developers and agents: how to build, and what can't be found quickly in the code.
+- Each project stands alone: never mention, link or depend on the owner's other projects except as an ordinary published package.
 - No meta docs in the repo (notes, audits, plans, reports).
 - Generated images are built from the orphan `media` branch; its README has the steps.
 

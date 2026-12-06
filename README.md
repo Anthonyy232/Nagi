@@ -56,20 +56,9 @@ Windows 10 (version 1809 or later) or Windows 11, on x64 or ARM64.
 
 Nagi is translated on [Crowdin](https://crowdin.com/project/nagi). Join the project to add or improve a language; no code changes are needed.
 
-## Building from source
+## Feedback
 
-You need Visual Studio 2026 or later with the **.NET Desktop Development** and **Universal Windows Platform development** workloads, and the .NET 11 SDK. Open `Nagi.sln`, set the platform to `x64` or `ARM64`, and run **Nagi (Package)**. To build and test from a terminal:
-
-```bash
-dotnet build Nagi.sln -c Debug -p:Platform=x64
-dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
-```
-
-Some tests need `ffmpeg` on `PATH`.
-
-## Contributing
-
-Report bugs in [issues](https://github.com/Anthonyy232/Nagi/issues) and suggest features in [Discussions](https://github.com/Anthonyy232/Nagi/discussions). Pull requests are welcome: run the build and tests above before opening one.
+Report bugs in [issues](https://github.com/Anthonyy232/Nagi/issues) and suggest features in [Discussions](https://github.com/Anthonyy232/Nagi/discussions).
 
 ## License
 
