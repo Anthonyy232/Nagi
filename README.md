@@ -29,13 +29,6 @@ On first launch Nagi asks where your music is: add one or more folders and it sc
 
 Browse by songs, folders, playlists, artists, albums or genres, and open Up Next from the player to see and reorder the queue. Right-click a song for more actions.
 
-Settings is grouped into:
-
-- **Appearance**: theme, language, window backdrop, colors from album art, song list columns, and which pages the navigation shows.
-- **Player Management**: volume normalization, WASAPI exclusive output and the output device, fades, and how Nagi starts, minimizes and hides to the tray.
-- **Data Management**: how artist and genre tags are split, online metadata and lyrics sources, romanization packs, playlist import and export, and backup and restore.
-- **Integrations**: Last.fm, ListenBrainz and Discord Rich Presence.
-
 ## Features
 
 <picture>
@@ -46,15 +39,14 @@ Settings is grouped into:
 **Library**
 
 - Folder-based library that rescans automatically when files change.
-- Streaming from your own Navidrome or other OpenSubsonic server, or Jellyfin 10.11 and later, alongside your local music. Favorites and play counts sync both ways, the server's playlists show up read-only next to yours, and lyrics stored on the server are used first.
+- Streaming from your own Navidrome or other OpenSubsonic server, or Jellyfin 10.11 and later, alongside your local music. Favorites and play counts sync both ways, and the server's playlists show up next to yours.
 - MP3, FLAC, AAC, OGG, WAV, AIFF, APE, DSD, M4A, WMA, WavPack and more.
-- Artists and genres in separate tags stay separate; the split settings also divide several names packed into one tag.
-- Sort by title, artist, album, year, or when the files were created or last modified. Artists sort by their ARTISTSORT tags while Ignore Articles When Sorting is on.
-- Playlists, rule-based smart playlists, and M3U import and export.
-- Smart playlists as custom views: filter and sort by any other tag in your files with the Custom Tag field, and show the playlist in the navigation menu. Run Rescan Metadata once so songs already in the library get their other tags read.
-- Favorites (Ctrl+D), stored in Nagi's database without touching your files.
+- Artists and genres in separate tags stay separate, and names packed into one tag can be split.
+- Sort by title, artist, album, year, or file date.
+- Playlists, rule-based smart playlists that can filter by any tag and sit in the navigation menu, and M3U import and export.
+- Favorites (Ctrl+D), kept in Nagi without touching your files.
 - Searchable listening history and an Insights page.
-- Choose which columns song lists show, such as BPM, plays or date added, and open Song Info for a track's tags and file details.
+- Choose which columns song lists show, and open Song Info for a track's tags and file details.
 
 **Playback**
 
@@ -76,11 +68,11 @@ Settings is grouped into:
 
 **Lyrics and appearance**
 
-- Lyrics from `.lrc` and `.ttml` files beside the song, which take precedence, then embedded tags or optional online providers, highlighted word by word when the lyrics time each word. Click a synced line to seek to it.
+- Synced lyrics from `.lrc` and `.ttml` files beside the song, embedded tags or optional online providers, highlighted word by word where the lyrics allow. Click a line to seek to it.
 - Local romanization for Japanese, Korean and Hindi lyrics via downloadable packs.
 - Mica, Mica Alt and Acrylic backdrops, with colors taken from the current album art.
 - Resizable always-on-top mini-player.
-- Full screen (F11, or the button at the right of the player): the album art on its colors beside the lyrics, with the player below. Esc or F11 leaves it.
+- Full screen (F11): the album art beside the lyrics, with the player below.
 
 **Windows integration**
 
