@@ -29,19 +29,18 @@ A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Pub
 ## Nagi
 
 - Core and view-model code is platform-neutral: no Windows types there, and logic another UI head would need stays out of the WinUI project.
-- Every UI string is localised. Add it in English only; translations come through Crowdin, which opens its own pull request. A locale file fixed by hand must also be sent to Crowdin with the sync workflow's upload option, or the next sync removes the fix. Leave its branch and the locale files to it otherwise, except to remove a deleted string from every locale.
-- The Crowdin sync must never delete a translation from the repo: changed English keeps its translations as unapproved, unapproved translations are exported, and untranslated strings are left out so English shows instead.
-- Whole strings with ICU plurals, never sentences built from fragments.
+- Every UI string is localised, as a whole string with ICU plurals, never built from fragments. Add English only; Crowdin opens its own pull request with translations. A locale file fixed by hand must also be uploaded to Crowdin or the next sync reverts it. Otherwise leave its branch and the locale files alone, except to remove a deleted string from every locale.
+- The Crowdin sync must never delete a translation from the repo.
 - Theme resources and shared styles, never hard-coded colours, sizes or radii; every icon-only button has an accessible name. See UI changes on each backdrop as well as in light and dark.
-- A dev build has the same package identity as the owner's Store install and would share its data. Never deploy over that install or touch its data or the owner's music library: run it in Windows Sandbox with `sandbox/run.ps1` from the `media` branch, which installs the build on an invented library and saves screenshots.
+- A dev build shares the package identity, and so the data, of the owner's Store install. Never deploy over that install or touch its data or the owner's music library: run it in Windows Sandbox with the scripts on the `media` branch.
 - Anything new sent online goes in `PRIVACY.md`.
-- Old history is not rewritten: commits from before the conventional format stay as they are.
+- Commits from before the conventional format are not rewritten.
 
 ## Done means
 
 - Diff reviewed against this file.
 - `dotnet build Nagi.sln -c Debug -p:Platform=x64` then `dotnet test --solution Nagi.sln -p:Platform=x64 --no-build` pass with zero warnings.
-- The Lint job's checks in `build.yml` pass (`dotnet tool restore` first).
+- The Lint job in `build.yml` passes.
 - UI changes seen in the running app, light and dark. Docs and metadata changes need no end-to-end run.
 - README updated for anything users will notice; behaviour changes called out.
 
