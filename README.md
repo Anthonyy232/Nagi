@@ -44,13 +44,13 @@ Then commit the changed files on `main`. A run with nothing changed leaves the c
 ## Release banners
 
 ```sh
-node releases/banner.cjs <nagi> X.Y.Z "Short *highlight*" [scene]
+node releases/banner.cjs <nagi> vX.Y.Z "Short *highlight*" [scene]
 ```
 
-The words between asterisks take the accent colour. Scenes: `mark` (the logo, the default), `library`, `queue`, `albums`, `lyrics`, `insights`, `player`. The banner is recorded in `releases/banners.json`; `node releases/banner.cjs <nagi>` with no tag redraws them all. Look at `releases/X.Y.Z.png`, commit and push `media`, and open the release notes with:
+The words between asterisks take the accent colour. Scenes: `mark` (the logo, the default), `library`, `queue`, `albums`, `lyrics`, `insights`, `player`. The banner is recorded in `releases/banners.json`; `node releases/banner.cjs <nagi>` with no tag redraws them all. Look at `releases/vX.Y.Z.png`, commit and push `media`, and open the release notes with:
 
 ```
-![Nagi X.Y.Z](https://raw.githubusercontent.com/Anthonyy232/Nagi/media/releases/X.Y.Z.png)
+![Nagi X.Y.Z](https://raw.githubusercontent.com/Anthonyy232/Nagi/media/releases/vX.Y.Z.png)
 ```
 
 ## Screenshots

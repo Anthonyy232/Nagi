@@ -56,7 +56,7 @@ ${stage(scene)}`;
 (async () => {
   const b = await browser();
   for (const [t, banner] of tag ? [[tag, banners[tag]]] : Object.entries(banners)) {
-    const p = await open(b, html(banner.label || `Release ${t}`, banner.headline, banner.scene), 1280, 640, 2);
+    const p = await open(b, html(banner.label || `Release ${t.replace(/^v/, '')}`, banner.headline, banner.scene), 1280, 640, 2);
     // a long highlight shrinks until it fits three lines' worth of space
     await p.evaluate(() => {
       const h1 = document.querySelector('h1');
