@@ -4,11 +4,17 @@
 </picture>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9P1V1PPML3QT"><b>Get Nagi from the Microsoft Store</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Anthonyy232/Nagi/releases/latest"><b>Download from GitHub</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://anthonyy232.github.io/Nagi/"><b>Website</b></a>
+  <a href="https://github.com/Anthonyy232/Nagi/releases/latest"><img src="https://img.shields.io/github/v/release/Anthonyy232/Nagi?style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/Anthonyy232/Nagi/releases"><img src="https://img.shields.io/github/downloads/Anthonyy232/Nagi/total?style=flat-square" alt="Total downloads"></a>
+  <a href="https://github.com/Anthonyy232/Nagi/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Anthonyy232/Nagi/checks.yml?style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://crowdin.com/project/nagi"><img src="https://badges.crowdin.net/nagi/localized.svg" alt="Translated on Crowdin"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Anthonyy232/Nagi?style=flat-square" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://apps.microsoft.com/detail/9P1V1PPML3QT"><img src="https://img.shields.io/badge/Microsoft%20Store-111111?style=for-the-badge" alt="Microsoft Store"></a>
+  <a href="https://github.com/Anthonyy232/Nagi/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Releases-111111?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases"></a>
+  <a href="https://anthonyy232.github.io/Nagi/"><img src="https://img.shields.io/badge/Website-111111?style=for-the-badge" alt="Website"></a>
 </p>
 
 <picture>
