@@ -127,6 +127,48 @@ public class DiscordPresenceServiceTests
         (await discord.ReadActivityAsync()).Should().Be(paused);
     }
 
+    [Fact]
+    public async Task CustomStatusText_FillsTheSongFieldsAndKeepsTheProgressWhilePaused()
+    {
+        await using var discord = new FakeDiscord();
+        using var service = await StartPlayingAsync(discord);
+        _playback.CurrentTrack!.Album = new Album { Title = "Bloom" };
+
+        _settings.Set(PresenceSettings.DiscordDetailsFormat, "{artist} - {title}");
+        var details = JsonElement.Parse(await discord.ReadActivityAsync());
+        _settings.Set(PresenceSettings.DiscordStateFormat, "from {album}");
+        var playing = JsonElement.Parse(await discord.ReadActivityAsync());
+        _playback.IsPlaying.Returns(false);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        var paused = JsonElement.Parse(await discord.ReadActivityAsync());
+
+        details.GetProperty("details").GetString().Should().Be("Kalimba - Song");
+        playing.GetProperty("details").GetString().Should().Be("Kalimba - Song");
+        playing.GetProperty("state").GetString().Should().Be("from Bloom");
+        paused.GetProperty("details").GetString().Should().Be("Kalimba - Song");
+        paused.GetProperty("state").GetString().Should().Contain("3:00").And.Contain("Kalimba").And.NotContain("Bloom");
+    }
+
+    [Theory]
+    [InlineData("   ")]
+    [InlineData("{album}")]
+    [InlineData("{album}!")]
+    public async Task CustomStatusText_WhenBlankOrTooShortForDiscord_ShowsTheDefaultText(string format)
+    {
+        await using var discord = new FakeDiscord();
+        using var service = await StartPlayingAsync(discord);
+        _settings.Set(PresenceSettings.DiscordDetailsFormat, "{title}!");
+        await discord.ReadActivityAsync();
+
+        _settings.Set(PresenceSettings.DiscordDetailsFormat, format);
+        _settings.Set(PresenceSettings.DiscordStateFormat, format);
+        var activity = JsonElement.Parse(await discord.ReadActivityAsync());
+
+        activity.GetProperty("details").GetString().Should().Be("Song");
+        activity.GetProperty("state").GetString().Should()
+            .Be(string.Format(Nagi.Core.Resources.Strings.Presence_ByArtist, "Kalimba"));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]

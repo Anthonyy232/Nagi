@@ -957,6 +957,32 @@
                                       IsOn="{x:Bind ViewModel.IsDiscordHideWhenPausedEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
+                    <controls:SettingsExpander Description="{x:Bind settings:SettingsViewModel.DiscordStatusTextDescription, Mode=OneTime}"
+                                               Header="{x:Bind resources:Strings.SettingsPage_DiscordStatusText_Header, Mode=OneTime}"
+                                               IsExpanded="False">
+                        <controls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE8D2;" />
+                        </controls:SettingsExpander.HeaderIcon>
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard Header="{x:Bind resources:Strings.SettingsPage_DiscordDetailsFormat_Header, Mode=OneTime}">
+                                <TextBox Width="300"
+                                         HorizontalAlignment="Right"
+                                         AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_DiscordDetailsFormat_Header, Mode=OneTime}"
+                                         IsEnabled="{x:Bind ViewModel.IsDiscordRichPresenceEnabled, Mode=OneWay}"
+                                         PlaceholderText="{x:Bind settings:SettingsViewModel.DiscordDetailsFormatPlaceholder, Mode=OneTime}"
+                                         Text="{x:Bind ViewModel.DiscordDetailsFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </controls:SettingsCard>
+                            <controls:SettingsCard Header="{x:Bind resources:Strings.SettingsPage_DiscordStateFormat_Header, Mode=OneTime}">
+                                <TextBox Width="300"
+                                         HorizontalAlignment="Right"
+                                         AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_DiscordStateFormat_Header, Mode=OneTime}"
+                                         IsEnabled="{x:Bind ViewModel.IsDiscordRichPresenceEnabled, Mode=OneWay}"
+                                         PlaceholderText="{x:Bind settings:SettingsViewModel.DiscordStateFormatPlaceholder, Mode=OneTime}"
+                                         Text="{x:Bind ViewModel.DiscordStateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
+
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="{x:Bind resources:Strings.SettingsPage_Section_About, Mode=OneTime}" />
 
                     <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_AboutExpander_Description, Mode=OneTime}"

@@ -98,7 +98,9 @@ public class DiscordPresenceService : IDisposable
 
     private void OnSettingChanged(Setting setting)
     {
-        if (setting == PresenceSettings.DiscordHideWhenPaused) RequestUpdate();
+        if (setting == PresenceSettings.DiscordHideWhenPaused || setting == PresenceSettings.DiscordDetailsFormat ||
+            setting == PresenceSettings.DiscordStateFormat)
+            RequestUpdate();
         if (setting != PresenceSettings.DiscordRichPresence) return;
         if (_settingsService.Get(PresenceSettings.DiscordRichPresence)) Connect();
         else Disconnect();
@@ -251,9 +253,13 @@ public class DiscordPresenceService : IDisposable
                 (false, true) => string.Format(Resources.Strings.Presence_PausedProgress, progress, duration)
             };
 
+            var details = Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), _currentSong) ?? _currentSong.Title;
+            // Discord's clock stops while paused, so the paused text keeps the progress.
+            if (_isPlaying) stateText = Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), _currentSong) ?? stateText;
+
             var activity = new DiscordActivity
             {
-                Details = _currentSong.Title.Truncate(128),
+                Details = details.Truncate(128),
                 State = stateText.Truncate(128),
                 StatusDisplayType = DiscordStatusDisplay.Details,
                 Timestamps = _timestamps,
@@ -272,6 +278,17 @@ public class DiscordPresenceService : IDisposable
         {
             _logger.LogError(ex, "Error building presence update.");
         }
+    }
+
+    // Null for a blank format, or a result too short for Discord, which rejects text under 2 characters.
+    private static string? Fill(string format, Song song)
+    {
+        var text = format
+            .Replace(PresenceSettings.TitleField, song.Title, StringComparison.Ordinal)
+            .Replace(PresenceSettings.ArtistField, song.ArtistName, StringComparison.Ordinal)
+            .Replace(PresenceSettings.AlbumField, song.Album?.Title, StringComparison.Ordinal)
+            .Trim();
+        return text.Length < 2 ? null : text;
     }
 
     private void OnPositionChanged()

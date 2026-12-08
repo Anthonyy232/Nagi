@@ -5,8 +5,11 @@ using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Presence;
 using Nagi.Core.Settings;
+using Nagi.Presentation.Common;
 using Nagi.Presentation.Player;
+using Nagi.Presentation.Resources;
 using Nagi.Presentation.Shell;
+using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Settings;
 
@@ -106,6 +109,25 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         get => Get(PresenceSettings.DiscordHideWhenPaused);
         set => Set(PresenceSettings.DiscordHideWhenPaused, value);
     }
+
+    public string DiscordDetailsFormat
+    {
+        get => Get(PresenceSettings.DiscordDetailsFormat);
+        set => Set(PresenceSettings.DiscordDetailsFormat, value);
+    }
+
+    public string DiscordStateFormat
+    {
+        get => Get(PresenceSettings.DiscordStateFormat);
+        set => Set(PresenceSettings.DiscordStateFormat, value);
+    }
+
+    public static string DiscordDetailsFormatPlaceholder => PresenceSettings.TitleField;
+    public static string DiscordStateFormatPlaceholder =>
+        ResourceFormatter.Format(CoreStrings.Presence_ByArtist, PresenceSettings.ArtistField);
+
+    public static string DiscordStatusTextDescription => ResourceFormatter.Format(Strings.SettingsPage_DiscordStatusText_Description,
+        PresenceSettings.TitleField, PresenceSettings.ArtistField, PresenceSettings.AlbumField);
 
     // Launching at sign-in is the operating system's state, read when the page loads.
     [ObservableProperty] public partial bool IsAutoLaunchEnabled { get; set; }
