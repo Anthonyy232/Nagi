@@ -200,6 +200,8 @@ public class DiscordPresenceService : IDisposable
     private void OnPlaybackStateChanged()
     {
         _isPlaying = _playbackService.IsPlaying;
+        // The sampled progress can be a whole check interval old.
+        _currentProgress = _playbackService.CurrentPosition;
         _timestamps = _isPlaying ? BuildTimestamps(_currentProgress) : null;
         RequestUpdate();
     }

@@ -72,6 +72,28 @@ public class DiscordPresenceServiceTests
     }
 
     [Fact]
+    public async Task PausingAndResuming_UsesThePlayerPositionNotTheLastSample()
+    {
+        await using var discord = new FakeDiscord();
+        using var service = await StartPlayingAsync(discord);
+        var position = TimeSpan.FromSeconds(49);
+        _playback.CurrentPosition.Returns(position);
+
+        _playback.IsPlaying.Returns(false);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        var paused = JsonElement.Parse(await discord.ReadActivityAsync()).GetProperty("state").GetString();
+        _playback.IsPlaying.Returns(true);
+        var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        var after = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var start = JsonElement.Parse(await discord.ReadActivityAsync())
+            .GetProperty("timestamps").GetProperty("start").GetInt64();
+
+        paused.Should().Contain("0:49");
+        start.Should().BeInRange(before - (long)position.TotalMilliseconds, after - (long)position.TotalMilliseconds);
+    }
+
+    [Fact]
     public async Task Pausing_WhenHiddenWhilePaused_ClearsTheStatusUntilPlaybackResumes()
     {
         await using var discord = new FakeDiscord();
