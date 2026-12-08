@@ -1,4 +1,5 @@
 exclude: ^tools/romanization-packs/dist/
+default_install_hook_types: [pre-commit, commit-msg]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -27,3 +28,9 @@ repos:
         entry: dotnet tool run xstyler -- -c Settings.XamlStyler -f
         files: \.xaml$
         pass_filenames: true
+
+      - id: commit-message
+        name: commit message
+        language: system
+        entry: sh .github/lint-commit-message.sh
+        stages: [commit-msg]
