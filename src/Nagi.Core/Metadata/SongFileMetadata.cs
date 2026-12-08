@@ -57,11 +57,17 @@ public class SongFileMetadata
     /// </summary>
     public List<string?> ArtistSortNames { get; set; } = new();
 
+    /// <summary>As <see cref="ArtistSortNames"/>, for <see cref="AlbumArtists"/>.</summary>
+    public List<string?> AlbumArtistSortNames { get; set; } = new();
+
+    public string? SortTitle { get; set; }
+    public string? AlbumSortTitle { get; set; }
+
     /// <summary>
     ///     Cleans up the tags the way the library stores them, whether they came from a file or a music server: NFC
     ///     and trimmed, names split on the user's split characters without repeats, Unknown for a missing title,
-    ///     artist or album, the artists for missing album artists, and sort tags paired with artists. Running it again
-    ///     changes nothing.
+    ///     artist or album, the artists for missing album artists, and sort tags paired with artists and album
+    ///     artists. Running it again changes nothing.
     /// </summary>
     internal void NormalizeTags(string artistSplitCharacters, string genreSplitCharacters)
     {
@@ -70,6 +76,7 @@ public class SongFileMetadata
         ArtistSortNames = Artists.Count == 0 ? [] : PairSortNames(ArtistSortNames, Artists.Count);
         if (Artists.Count == 0) Artists = [Artist.UnknownArtistName];
         AlbumArtists = SplitNames(AlbumArtists, artistSplitCharacters);
+        AlbumArtistSortNames = AlbumArtists.Count == 0 ? [] : PairSortNames(AlbumArtistSortNames, AlbumArtists.Count);
         if (AlbumArtists.Count == 0) AlbumArtists = [.. Artists];
         Album = TextNormalizer.Normalize(Album) ?? Model.Album.UnknownAlbumName;
         Genres = SplitNames(Genres, genreSplitCharacters);

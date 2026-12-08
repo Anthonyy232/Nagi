@@ -13,6 +13,10 @@ public class Album
     [MaxLength(500)]
     public string SortTitle { get; set; } = string.Empty;
 
+    /// <summary>The album's sort tag as a sort key, or null when it has none; <see cref="SortTitle"/> follows it.</summary>
+    [MaxLength(500)]
+    public string? TaggedSortTitle { get; set; }
+
     public int? Year { get; set; }
 
     [MaxLength(2000)] public string? CoverArtUri { get; set; }
@@ -36,7 +40,7 @@ public class Album
 
     public void SyncDenormalizedFields()
     {
-        SortTitle = SortKeyHelper.Normalize(Title);
+        SortTitle = TaggedSortTitle ?? SortKeyHelper.Normalize(Title);
 
         // Common case during scans.
         if (AlbumArtists.Count == 1 && AlbumArtists.First().Artist?.Name is { Length: > 0 } name)

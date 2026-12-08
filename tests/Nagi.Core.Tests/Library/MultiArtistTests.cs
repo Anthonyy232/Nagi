@@ -214,6 +214,62 @@ public class MultiArtistTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task RescanFolderForMusicAsync_SortsSongsAndAlbumsByTheirTitleSortTagsUntilTheyAreRemoved()
+    {
+        var folder = await AddFolderAsync();
+        SongFileMetadata Zed(string title, string? sortTag) => new()
+        {
+            FilePath = @"C:\Music\zed.mp3",
+            Title = title,
+            Album = "Zed Album",
+            Artists = ["Zed"],
+            SortTitle = sortTag,
+            AlbumSortTitle = sortTag
+        };
+        async Task ShouldSortAsync(params string[] titles)
+        {
+            (await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.TitleAsc, 1, 10)).Items.Select(s => s.Title)
+                .Should().Equal(titles);
+            (await _libraryReader.GetAlbumsAsync(null, AlbumSortOrder.AlbumTitleAsc, 1, 10)).Items.Select(a => a.Title)
+                .Should().Equal(titles.Select(title => title == "mid" ? "Mid Album" : "Zed Album"));
+        }
+
+        await ScanAsync(folder, (Zed("Zed", "Aaa"), FirstScan), (Tags("mid", "Mid"), FirstScan));
+        await ShouldSortAsync("Zed", "mid");
+
+        await ScanAsync(folder, (Zed("Zed 2", "Aaa"), FirstScan.AddMinutes(1)), (Tags("mid", "Mid"), FirstScan));
+        await ShouldSortAsync("Zed 2", "mid");
+
+        await ScanAsync(folder, (Zed("Zed 2", null), FirstScan.AddMinutes(2)), (Tags("mid", "Mid"), FirstScan));
+        await ShouldSortAsync("mid", "Zed 2");
+    }
+
+    [Fact]
+    public async Task RescanFolderForMusicAsync_SortsAlbumArtistsByTheirSortTagsUntilTheyAreRemoved()
+    {
+        var folder = await AddFolderAsync();
+        SongFileMetadata Compilation(string? sortTag) => new()
+        {
+            FilePath = @"C:\Music\hits.mp3",
+            Title = "hits",
+            Album = "Hits",
+            Artists = ["Guest"],
+            AlbumArtists = ["Zed"],
+            AlbumArtistSortNames = sortTag is null ? [] : [sortTag]
+        };
+        async Task<List<string>> AlbumArtistOrderAsync() =>
+            (await _libraryReader.GetAlbumsAsync(null, AlbumSortOrder.ArtistAsc, 1, 10)).Items.Select(a => a.PrimaryArtistName).ToList();
+
+        await ScanAsync(folder, (Compilation("Aaa"), FirstScan), (Tags("mid", "Mid"), FirstScan));
+        (await AlbumArtistOrderAsync()).Should().Equal("Zed", "Mid");
+        (await ArtistOrderAsync()).Should().Equal("Zed", "Guest", "Mid");
+
+        await ScanAsync(folder, (Compilation(null), FirstScan.AddMinutes(1)), (Tags("mid", "Mid"), FirstScan));
+        (await AlbumArtistOrderAsync()).Should().Equal("Mid", "Zed");
+        (await ArtistOrderAsync()).Should().Equal("Guest", "Mid", "Zed");
+    }
+
+    [Fact]
     public void Song_SyncDenormalizedFields_CorrectlyJoinsArtists()
     {
         var song = new Song { Title = "Test" };

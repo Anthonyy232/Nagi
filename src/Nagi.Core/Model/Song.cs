@@ -15,6 +15,10 @@ public class Song
     [MaxLength(500)]
     public string SortTitle { get; set; } = string.Empty;
 
+    /// <summary>The song's title sort tag as a sort key, or null when it has none; <see cref="SortTitle"/> follows it.</summary>
+    [MaxLength(500)]
+    public string? TaggedSortTitle { get; set; }
+
     public Guid? AlbumId { get; set; }
 
     [ForeignKey("AlbumId")] public virtual Album? Album { get; set; }
@@ -145,7 +149,7 @@ public class Song
 
     public void SyncDenormalizedFields()
     {
-        SortTitle = SortKeyHelper.Normalize(Title);
+        SortTitle = TaggedSortTitle ?? SortKeyHelper.Normalize(Title);
 
         // Common case during scans.
         if (SongArtists.Count == 1 && SongArtists.First().Artist?.Name is { Length: > 0 } name)

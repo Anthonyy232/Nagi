@@ -26,15 +26,17 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         var songs = context.ChangeTracker.Entries<Song>().ToDictionary(e => e.Entity.Id);
         foreach (var entry in songs.Values)
         {
-            if (entry.State == EntityState.Modified && entry.Property(s => s.Title).IsModified)
-                entry.Property(s => s.SortTitle).CurrentValue = SortKeyHelper.Normalize(entry.Entity.Title);
+            if (entry.State == EntityState.Modified &&
+                (entry.Property(s => s.Title).IsModified || entry.Property(s => s.TaggedSortTitle).IsModified))
+                entry.Property(s => s.SortTitle).CurrentValue = entry.Entity.TaggedSortTitle ?? SortKeyHelper.Normalize(entry.Entity.Title);
         }
 
         var albums = context.ChangeTracker.Entries<Album>().ToDictionary(e => e.Entity.Id);
         foreach (var entry in albums.Values)
         {
-            if (entry.State == EntityState.Modified && entry.Property(a => a.Title).IsModified)
-                entry.Property(a => a.SortTitle).CurrentValue = SortKeyHelper.Normalize(entry.Entity.Title);
+            if (entry.State == EntityState.Modified &&
+                (entry.Property(a => a.Title).IsModified || entry.Property(a => a.TaggedSortTitle).IsModified))
+                entry.Property(a => a.SortTitle).CurrentValue = entry.Entity.TaggedSortTitle ?? SortKeyHelper.Normalize(entry.Entity.Title);
         }
 
         // Added entities already have their relationships in memory.

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Nagi.Core.Model;
@@ -18,4 +19,10 @@ public class AlbumArtist
     ///     The sequence order of this artist for the album (0-indexed).
     /// </summary>
     public int Order { get; set; }
+
+    /// <summary>
+    ///     The album's sort tag for this artist as a sort key, or null when it has none.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SortName { get; set; }
 }

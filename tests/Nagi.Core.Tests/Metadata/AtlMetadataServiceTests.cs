@@ -248,6 +248,24 @@ public class AtlMetadataServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExtractMetadataAsync_ReadsTitleAlbumAndAlbumArtistSortTags()
+    {
+        var filePath = CreateTestAudioFile("sort.mp3", track =>
+        {
+            track.AlbumArtist = $"Simon{Separate}Garfunkel";
+            track.SortAlbumArtist = $"Simon, Paul{Separate}Garfunkel, Art";
+            track.SortTitle = "Boxer";
+            track.SortAlbum = "Bridge";
+        });
+
+        var result = await _metadataService.ExtractMetadataAsync(filePath, includeMediaAssets: false);
+
+        result.AlbumArtistSortNames.Should().Equal("Simon, Paul", "Garfunkel, Art");
+        result.SortTitle.Should().Be("Boxer");
+        result.AlbumSortTitle.Should().Be("Bridge");
+    }
+
+    [Fact]
     public async Task ExtractMetadataAsync_SplitsId3v23ValuesOnNullsButNotSlashes()
     {
         static byte[] Frame(string id, string first, string second)

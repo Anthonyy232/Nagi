@@ -15,7 +15,7 @@ public class Artist
     [MaxLength(500)]
     public string Name { get; set; } = UnknownArtistName;
 
-    /// <summary>The first of its songs' sort tags, else the name's key; an import applies the tags.</summary>
+    /// <summary>The first of its songs' and albums' sort tags, else the name's key; an import applies the tags.</summary>
     [Required]
     [MaxLength(500)]
     public string SortName { get; set; } = string.Empty;

@@ -15,7 +15,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203054817_DropListenHistoryEndReasonIndex";
+    public override string LastMigrationId => "20261208051554_AddAlbumAndTitleSortTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -72,6 +72,10 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
 
+                b.Property<string>("TaggedSortTitle")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -108,6 +112,10 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("Order")
                     .HasColumnType("INTEGER");
+
+                b.Property<string>("SortName")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
                 b.HasKey("AlbumId", "ArtistId");
 
@@ -402,6 +410,10 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
+
+                b.Property<string>("TaggedSortTitle")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Tags")
                     .HasColumnType("TEXT");

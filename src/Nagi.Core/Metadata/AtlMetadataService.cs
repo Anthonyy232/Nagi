@@ -127,6 +127,9 @@ public partial class AtlMetadataService : IMetadataService
         metadata.Album = Text(track.Album);
         metadata.Genres = MultiValues(track.Genre);
         metadata.ArtistSortNames = [.. MultiValues(track.SortArtist)];
+        metadata.AlbumArtistSortNames = [.. MultiValues(track.SortAlbumArtist)];
+        metadata.SortTitle = Text(track.SortTitle);
+        metadata.AlbumSortTitle = Text(track.SortAlbum);
         metadata.NormalizeTags(splitCharacters, genreSplitCharacters);
 
         metadata.Duration = TimeSpan.FromSeconds(track.Duration);
