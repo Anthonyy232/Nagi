@@ -1067,7 +1067,7 @@ Dëshironi të vazhdoni?</value>
     <value>Shpërndani atë që po dëgjoni</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Regjistroni dëgjimet tuaja në Last.fm dhe tregojuni miqve se çfarë po dëgjoni në Discord. ListenBrainz është i disponueshëm te Cilësimet.</value>
+    <value>Tregojuni miqve se çfarë po dëgjoni në Discord dhe regjistroni dëgjimet tuaja në ListenBrainz nga Cilësimet.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Çdo gjë është gati</value>

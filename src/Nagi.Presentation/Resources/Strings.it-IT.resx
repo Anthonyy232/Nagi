@@ -1067,7 +1067,7 @@ Vuoi continuare?</value>
     <value>Condividi ciò che ascolti</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Invia lo scrobbling dei tuoi brani a Last.fm e mostra agli amici cosa stai ascoltando su Discord. ListenBrainz è disponibile nelle Impostazioni.</value>
+    <value>Mostra agli amici cosa stai ascoltando su Discord e invia lo scrobbling dei tuoi brani a ListenBrainz dalle Impostazioni.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>È tutto pronto</value>

@@ -1067,7 +1067,7 @@ Vrei să continui?</value>
     <value>Partajează ce asculți</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Trimite prin scrobble ce asculți pe Last.fm și arată-le prietenilor ce asculți pe Discord. ListenBrainz este disponibil în Setări.</value>
+    <value>Arată-le prietenilor ce asculți pe Discord și trimite prin scrobble ce asculți pe ListenBrainz din Setări.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Totul este pregătit</value>

@@ -1067,7 +1067,7 @@
     <value>分享您正在播放的音樂</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>將您的播放紀錄 Scrobble 至 Last.fm，並在 Discord 上向朋友展示您正在聆聽的音樂。ListenBrainz 可在「設定」中啟用。</value>
+    <value>在 Discord 上向朋友展示您正在聆聽的音樂，並在「設定」中將您的播放紀錄 Scrobble 至 ListenBrainz。</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>一切準備就緒</value>

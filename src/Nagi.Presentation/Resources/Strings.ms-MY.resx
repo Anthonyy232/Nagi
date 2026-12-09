@@ -1067,7 +1067,7 @@ Adakah anda ingin meneruskan?</value>
     <value>Kongsi apa yang anda mainkan</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Lakukan scrobble terhadap mainan anda ke Last.fm dan tunjukkan kepada rakan perkara yang anda dengar di Discord. ListenBrainz tersedia dalam Tetapan.</value>
+    <value>Tunjukkan kepada rakan perkara yang anda dengar di Discord, dan lakukan scrobble terhadap mainan anda ke ListenBrainz daripada Tetapan.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Anda telah sedia</value>

@@ -1067,7 +1067,7 @@ Kas soovite jätkata?</value>
     <value>Jaga, mida kuulad</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Salvesta oma kuulamised teenusesse Last.fm ja näita sõpradele Discordis, mida kuulad. ListenBrainz on saadaval seadetes.</value>
+    <value>Näita sõpradele Discordis, mida kuulad, ja salvesta oma kuulamised seadete kaudu teenusesse ListenBrainz.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Kõik on valmis</value>

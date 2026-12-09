@@ -1067,7 +1067,7 @@ Gusto mo bang magpatuloy?</value>
     <value>Ibahagi ang iyong pinatutugtog</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>I-scrobble ang iyong mga pinatugtog sa Last.fm at ipakita sa mga kaibigan kung ano ang pinakikinggan mo sa Discord. Magagamit ang ListenBrainz sa Mga Setting.</value>
+    <value>Ipakita sa mga kaibigan kung ano ang pinakikinggan mo sa Discord, at i-scrobble ang iyong mga pinatugtog sa ListenBrainz mula sa Mga Setting.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Handa ka na</value>

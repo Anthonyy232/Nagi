@@ -1067,7 +1067,7 @@
     <value>شارك ما تستمع إليه</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>سجِّل استماعاتك على Last.fm واعرض لأصدقائك ما تستمع إليه على Discord. يتوفر ListenBrainz في الإعدادات.</value>
+    <value>اعرض لأصدقائك ما تستمع إليه على Discord، وسجِّل استماعاتك على ListenBrainz من الإعدادات.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>أنت جاهز تمامًا</value>

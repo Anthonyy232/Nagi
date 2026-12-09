@@ -1067,7 +1067,7 @@ Haluatko jatkaa?</value>
     <value>Jaa mitä kuuntelet</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobblaa kuuntelusi Last.fm-palveluun ja näytä ystävillesi Discordissa, mitä kuuntelet. ListenBrainz on saatavilla asetuksissa.</value>
+    <value>Näytä ystävillesi Discordissa, mitä kuuntelet, ja scrobblaa kuuntelusi ListenBrainz-palveluun asetuksista.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Kaikki on valmista</value>

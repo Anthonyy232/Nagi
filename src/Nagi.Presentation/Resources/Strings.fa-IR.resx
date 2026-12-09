@@ -1067,7 +1067,7 @@
     <value>آنچه را گوش می‌دهید به اشتراک بگذارید</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>پخش‌های خود را در Last.fm اسکرابل کنید و آنچه را گوش می‌دهید به دوستانتان در Discord نشان دهید. ListenBrainz در تنظیمات در دسترس است.</value>
+    <value>آنچه را گوش می‌دهید به دوستانتان در Discord نشان دهید و از تنظیمات، پخش‌های خود را در ListenBrainz اسکرابل کنید.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>همه چیز آماده است</value>

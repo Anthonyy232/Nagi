@@ -1067,7 +1067,7 @@
     <value>ਸਾਂਝਾ ਕਰੋ ਕਿ ਤੁਸੀਂ ਕੀ ਸੁਣ ਰਹੇ ਹੋ</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>ਆਪਣੇ ਸੁਣੇ ਗਏ ਗੀਤਾਂ ਨੂੰ Last.fm 'ਤੇ ਸਕ੍ਰੋਬਲ ਕਰੋ ਅਤੇ Discord 'ਤੇ ਦੋਸਤਾਂ ਨੂੰ ਦਿਖਾਓ ਕਿ ਤੁਸੀਂ ਕੀ ਸੁਣ ਰਹੇ ਹੋ। ListenBrainz ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਉਪਲਬਧ ਹੈ।</value>
+    <value>Discord 'ਤੇ ਦੋਸਤਾਂ ਨੂੰ ਦਿਖਾਓ ਕਿ ਤੁਸੀਂ ਕੀ ਸੁਣ ਰਹੇ ਹੋ, ਅਤੇ ਸੈਟਿੰਗਾਂ ਤੋਂ ਆਪਣੇ ਸੁਣੇ ਗਏ ਗੀਤਾਂ ਨੂੰ ListenBrainz 'ਤੇ ਸਕ੍ਰੋਬਲ ਕਰੋ।</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>ਤੁਸੀਂ ਪੂਰੀ ਤਰ੍ਹਾਂ ਤਿਆਰ ਹੋ</value>

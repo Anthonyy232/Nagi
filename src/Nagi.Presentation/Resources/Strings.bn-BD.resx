@@ -1067,7 +1067,7 @@
     <value>আপনি যা শুনছেন তা শেয়ার করুন</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>আপনার শোনা গানগুলো Last.fm-এ স্ক্রোবল করুন এবং Discord-এ বন্ধুদের দেখান আপনি কী শুনছেন। সেটিংস থেকে ListenBrainz-ও ব্যবহার করা যাবে।</value>
+    <value>Discord-এ বন্ধুদের দেখান আপনি কী শুনছেন, আর সেটিংস থেকে আপনার শোনা গানগুলো ListenBrainz-এ স্ক্রোবল করুন।</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>আপনি সম্পূর্ণ প্রস্তুত</value>

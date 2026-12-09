@@ -1067,7 +1067,7 @@
     <value>Діліться тим, що слухаєте</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Скробліть свої прослуховування на Last.fm і показуйте друзям у Discord, що ви слухаєте. ListenBrainz можна увімкнути в Налаштуваннях.</value>
+    <value>Показуйте друзям у Discord, що ви слухаєте, і скробліть свої прослуховування на ListenBrainz із Налаштувань.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Усе готово</value>

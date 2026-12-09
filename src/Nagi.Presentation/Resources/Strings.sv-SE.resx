@@ -1067,7 +1067,7 @@ Vill du fortsätta?</value>
     <value>Dela vad du lyssnar på</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobbla det du spelar till Last.fm och visa vänner vad du lyssnar på på Discord. ListenBrainz finns i Inställningar.</value>
+    <value>Visa vänner vad du lyssnar på på Discord och scrobbla det du spelar till ListenBrainz från Inställningar.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Du är klar</value>

@@ -1067,7 +1067,7 @@ Ar mhaith leat leanúint ar aghaidh?</value>
     <value>Roinn a bhfuil á sheinm agat</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobbláil do chuid seinnte ar Last.fm agus taispeáin do do chairde ar Discord cad atá á chloisteáil agat. Tá ListenBrainz ar fáil sna Socruithe.</value>
+    <value>Taispeáin do do chairde ar Discord cad atá á chloisteáil agat, agus scrobbláil do chuid seinnte ar ListenBrainz ó na Socruithe.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Tá gach rud réidh</value>

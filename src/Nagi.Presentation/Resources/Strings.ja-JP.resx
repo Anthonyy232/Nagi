@@ -1067,7 +1067,7 @@
     <value>再生中の曲を共有</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>再生記録を Last.fm にスクロブルし、Discord で友だちに聴いている曲を表示します。ListenBrainz は設定で利用できます。</value>
+    <value>Discord で友だちに聴いている曲を表示し、設定から再生記録を ListenBrainz にスクロブルできます。</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>準備が完了しました</value>

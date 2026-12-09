@@ -1067,7 +1067,7 @@ Bạn có muốn tiếp tục không?</value>
     <value>Chia sẻ bản nhạc đang nghe</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobble nhật ký nghe nhạc lên Last.fm và cho bạn bè thấy những gì bạn đang nghe trên Discord. ListenBrainz có sẵn trong Cài đặt.</value>
+    <value>Cho bạn bè thấy những gì bạn đang nghe trên Discord và scrobble nhật ký nghe nhạc lên ListenBrainz từ Cài đặt.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Mọi thứ đã sẵn sàng</value>

@@ -1067,7 +1067,7 @@ Ar norite tęsti?</value>
     <value>Dalykitės tuo, ko klausotės</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Siųskite perklausas į Last.fm ir rodykite draugams Discord, ko klausotės. ListenBrainz galima rasti Nustatymuose.</value>
+    <value>Rodykite draugams Discord, ko klausotės, ir siųskite perklausas į ListenBrainz iš Nustatymų.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Viskas paruošta</value>

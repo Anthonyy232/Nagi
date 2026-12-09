@@ -1067,7 +1067,7 @@ Apakah Anda ingin melanjutkan?</value>
     <value>Bagikan apa yang sedang Anda dengarkan</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobble pemutaran Anda ke Last.fm dan tampilkan musik yang sedang Anda dengarkan kepada teman di Discord. ListenBrainz tersedia di Pengaturan.</value>
+    <value>Tampilkan musik yang sedang Anda dengarkan kepada teman di Discord, dan scrobble pemutaran Anda ke ListenBrainz dari Pengaturan.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Semua sudah siap</value>
