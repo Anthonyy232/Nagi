@@ -15,7 +15,6 @@ updates:
       interval: monthly
     cooldown:
       default-days: 5
-    # Not auto-merged: these need the app run in Windows Sandbox (media branch, sandbox/).
     groups:
       app-runtime:
         patterns: [Microsoft.WindowsAppSDK*, LibVLCSharp, VideoLAN.LibVLC.Windows]

@@ -33,7 +33,6 @@ jobs:
       STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
       STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
     steps:
-      # Other releases, such as romanization-packs, have no Store package.
       - name: Check tag
         id: gate
         shell: pwsh
@@ -75,8 +74,6 @@ jobs:
         if: steps.gate.outputs.submit
         run: msstore reconfigure --tenantId $env:STORE_TENANT_ID --sellerId $env:STORE_SELLER_ID --clientId $env:STORE_CLIENT_ID --clientSecret $env:STORE_CLIENT_SECRET
 
-      # Replaces the previous .msixupload in a new submission cloned from the live one, then commits it.
-      # Any pending draft submission is deleted.
       - name: Submit package
         if: steps.gate.outputs.submit
         run: msstore publish "$env:GITHUB_WORKSPACE/Nagi.msixupload" -id 9P1V1PPML3QT --uploadTimeout 3600

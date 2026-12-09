@@ -1,13 +1,11 @@
 name: Checks
 
 on:
-  # Every pull request runs the tests: they are the ruleset's required check.
   pull_request:
     branches: [main]
   push:
     branches: [main]
     tags: ['v*.*.*']
-    # Docs and the site need no build, Azure deploy or signing request.
     paths-ignore:
       - site/**
       - '**.md'
@@ -15,8 +13,6 @@ on:
       - .github/ISSUE_TEMPLATE/**
   workflow_dispatch:
 
-# A newer push supersedes older runs: branch runs are cancelled, while main and tag runs finish
-# so a deploy or signing request is never cut off, and only the newest waiting run is kept.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -49,7 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # check-commits reads the commits since the base.
           fetch-depth: 0
 
       - uses: ./.github/actions/setup-dotnet
@@ -62,15 +57,12 @@ jobs:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
-      # analyzers and code style are build warnings above; this checks layout, without loading projects
       - name: C# format
         run: dotnet format whitespace --folder --verify-no-changes
 
-      # tracked files only: the build writes unformatted copies under obj
       - name: XAML format
         run: dotnet tool run xstyler -- -c Settings.XamlStyler -p -l Minimal -f (git ls-files '*.xaml')
 
-      # dotnet format ran above
       - name: Pre-commit hooks
         env:
           SKIP: dotnet-format,xaml-styler
@@ -84,7 +76,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Here rather than in lint: the package builds wait for this job.
       - name: Check the tag matches the manifest version
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
@@ -255,7 +246,7 @@ jobs:
           STATUS=$(curl --fail --silent --show-error --output /dev/null --write-out "%{http_code}" \
             --retry 11 --retry-delay 10 --retry-all-errors --connect-timeout 5 --max-time 10 \
             -H "X-API-KEY: ${API_KEY}" \
-            "https://nagiflexapiserver.azurewebsites.net/api/lastfm-key")
+            "https://nagiflexapiserver.azurewebsites.net/api/fanarttv-key")
           test "$STATUS" -eq 200
 
   build-msix:
