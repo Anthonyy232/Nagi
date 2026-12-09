@@ -6,9 +6,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A song list's play all button and its shuffle button, whose menu offers the mixes.
-/// </summary>
 public sealed partial class SongListPlayButtons : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(

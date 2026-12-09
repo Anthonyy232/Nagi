@@ -5,7 +5,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Presentation.Common;
 
-public abstract partial class SearchableViewModelBase : ObservableObject
+public abstract partial class SearchableViewModelBase : ObservableObject, IDisposable
 {
     protected readonly IDispatcherService _dispatcherService;
     protected readonly ILogger _logger;
@@ -33,9 +33,6 @@ public abstract partial class SearchableViewModelBase : ObservableObject
     {
     }
 
-    /// <summary>
-    ///     Executes an immediate search, cancelling any pending debounced search.
-    /// </summary>
     [RelayCommand]
     public Task SearchAsync() => _searchDebouncer.RunAsync(ExecuteSearchWithErrorHandlingAsync, immediate: true);
 
@@ -55,12 +52,10 @@ public abstract partial class SearchableViewModelBase : ObservableObject
 
     protected abstract Task ExecuteSearchAsync(CancellationToken token);
 
-    /// <summary>
-    ///     Cancels pending operations and resets transient state.
-    ///     For Singletons, this should be called when navigating away, but it must NOT dispose the object.
-    /// </summary>
     public virtual void ResetState()
     {
         CancelPendingSearch();
     }
+
+    public virtual void Dispose() => _searchDebouncer.Dispose();
 }

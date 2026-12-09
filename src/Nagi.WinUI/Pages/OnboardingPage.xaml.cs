@@ -39,7 +39,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
             [OnboardingStep.Sharing] = SharingStep,
             [OnboardingStep.Finish] = FinishStep
         };
-        // The welcome step has no footer, so the pips cover the steps after it.
         StepPips.NumberOfPages = _steps.Count - 1;
         StepPips.MaxVisiblePips = _steps.Count - 1;
 
@@ -70,8 +69,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
     {
         if (e.PropertyName != nameof(OnboardingViewModel.CurrentStep)) return;
 
-        // The outgoing step fades out while the next one lays out and starts to enter. Swapping them at once
-        // leaves the screen empty for the few frames the new step takes to lay out, which reads as a blink.
         var direction = _steps.IndexOf(ViewModel.CurrentStep) > _steps.IndexOf(_shownStep) ? 1f : -1f;
         var outgoing = _steps[_shownStep];
         outgoing.IsHitTestVisible = false;
@@ -80,12 +77,9 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
         CompositionAnimationHelper.AnimateSlideOut(outgoing, new Vector3(-direction * StepSlideOffset / 2, 0f, 0f),
             StepExitMs, () =>
             {
-                // The user may have returned to this step while it was leaving.
                 if (outgoing != _steps[_shownStep]) outgoing.Visibility = Visibility.Collapsed;
             });
 
-        // The footer leaves with the last step before the welcome step and collapses once it has faded, so
-        // the step area does not resize under the step still fading out.
         if (_shownStep == OnboardingStep.Welcome)
         {
             Footer.IsHitTestVisible = false;
@@ -99,8 +93,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
 
     private void ShowStep(OnboardingStep step, Vector3 enterOffset, int entranceDelayMs = 0)
     {
-        // Focus inside the outgoing step, or in the footer when it is about to leave, would be lost when they
-        // collapse, so it moves into the new step.
         var outgoing = _steps[_shownStep];
         var lostFocus = FocusManager.GetFocusedElement(XamlRoot) is UIElement focused &&
                         focused.FindAscendantOrSelf<DependencyObject>(ancestor =>
@@ -108,7 +100,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
             ? focused.FocusState
             : FocusState.Unfocused;
 
-        // The footer appears when leaving the welcome step, so it enters with the step after it.
         if (_shownStep == OnboardingStep.Welcome && step != OnboardingStep.Welcome)
         {
             Footer.IsHitTestVisible = true;
@@ -118,7 +109,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
         }
 
         var element = _steps[step];
-        // A step that left earlier is still faded out from its exit; its parts enter individually instead.
         CompositionAnimationHelper.ResetSlide(element);
         element.IsHitTestVisible = true;
         element.Visibility = Visibility.Visible;
@@ -134,8 +124,6 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
         }
 
         if (lostFocus == FocusState.Unfocused) return;
-        // Deferred until the step has been laid out, since a collapsed step has nothing focusable, and the
-        // commands have caught up with the new step, since its buttons are still disabled for the old one.
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             var shown = _steps[_shownStep];
@@ -144,13 +132,11 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
         });
     }
 
-    // Each part of a step enters a beat after the one above it, so the step reads top to bottom.
     private IEnumerable<UIElement> GetEntranceElements(FrameworkElement step) =>
         step is OnboardingStepView stepView ? stepView.EntranceElements : WelcomeStep.Children;
 
     private void StepPips_SelectedIndexChanged(PipsPager sender, PipsPagerSelectedIndexChangedEventArgs args)
     {
-        // ShowStep moves the pips too, and parks them on the first pip while the welcome step is shown.
         var step = _steps.GetAt(sender.SelectedPageIndex + 1).Key;
         if (step == ViewModel.CurrentStep || ViewModel.CurrentStep == OnboardingStep.Welcome) return;
 

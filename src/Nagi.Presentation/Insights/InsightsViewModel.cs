@@ -68,7 +68,6 @@ public sealed class TopGenreItem : InsightsRankedItem
     public override string ToString() => Name;
 }
 
-/// <param name="Start">The start of the range for a given end, or null for all time.</param>
 public sealed record InsightsTimeRange(string Label, Func<DateTime, DateTime>? Start);
 
 public partial class InsightsViewModel : ObservableObject, IDisposable

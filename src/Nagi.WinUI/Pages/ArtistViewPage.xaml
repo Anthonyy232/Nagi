@@ -101,7 +101,6 @@
                                                      PlaceholderGlyphSize="64"
                                                      Size="{StaticResource HeaderImageSize}"
                                                      Source="{x:Bind ViewModel.ArtistImageUri, Mode=OneWay}" />
-                            <!--  A button, so the image menu is reachable by keyboard and screen readers, not only by pointer.  -->
                             <Button x:Name="EditOverlay"
                                     Padding="0"
                                     HorizontalAlignment="Stretch"

@@ -1,8 +1,5 @@
 ﻿namespace Nagi.Core.Platform;
 
-/// <summary>
-///     Lays out the app's files under <see cref="AppDataRoot" />, which each platform chooses, and creates the folders.
-/// </summary>
 public class PathConfiguration : IPathConfiguration
 {
     public PathConfiguration(string appDataRoot)

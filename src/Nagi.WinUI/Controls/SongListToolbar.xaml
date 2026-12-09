@@ -44,7 +44,6 @@
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="TitleStates">
                 <VisualState x:Name="SectionTitle" />
-                <!--  A page title is taller, so the counts sit on its baseline rather than its middle.  -->
                 <VisualState x:Name="PageTitle">
                     <VisualState.Setters>
                         <Setter Target="TitleText.Style" Value="{StaticResource TitleTextBlockStyle}" />

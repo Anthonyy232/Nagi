@@ -4,9 +4,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     What a list shows in place of its items: why it is empty once a load found nothing, or that the load failed.
-/// </summary>
 public sealed partial class EmptyState : UserControl
 {
     private const string ErrorGlyph = "\uE783";
@@ -44,7 +41,6 @@ public sealed partial class EmptyState : UserControl
         set => SetValue(SubtitleProperty, value);
     }
 
-    /// <summary>Whether the list finished loading and has nothing to show.</summary>
     public bool IsShown
     {
         get => (bool)GetValue(IsShownProperty);
@@ -57,7 +53,6 @@ public sealed partial class EmptyState : UserControl
         set => SetValue(HasLoadErrorProperty, value);
     }
 
-    /// <summary>A button that helps fill the empty list, hidden while the error shows.</summary>
     public UIElement? Action
     {
         get => (UIElement?)GetValue(ActionProperty);

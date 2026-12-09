@@ -61,7 +61,6 @@ public class PlaybackQueueCollectionTests
         queue.Move(queue[2], -1);
         playback.Received(1).MoveQueueItem(ids[4], ids[3]);
 
-        // The service refuses to put a song before the current one, so the dropped row goes back.
         queue.Move(1, 0);
         queue.CompleteReorder(next, queue.Version);
         playback.Received(1).MoveQueueItem(next.Id, current.Id);

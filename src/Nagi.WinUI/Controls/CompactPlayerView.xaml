@@ -221,7 +221,6 @@
                 </VisualState>
             </VisualStateGroup>
 
-            <!--  The tray popup's look is the default; the mini player shows the controls over the album art.  -->
             <VisualStateGroup x:Name="SurfaceStates">
                 <VisualState x:Name="OnTheme" />
                 <VisualState x:Name="OnImage">

@@ -7,7 +7,6 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<MusicDbCon
 {
     public MusicDbContext CreateDbContext(string[] args)
     {
-        // model only; the app migrates its own database
         var optionsBuilder = new DbContextOptionsBuilder<MusicDbContext>();
         optionsBuilder.UseSqlite("Data Source=:memory:");
         return new MusicDbContext(optionsBuilder.Options);

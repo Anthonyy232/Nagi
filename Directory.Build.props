@@ -6,23 +6,11 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
 
-        <!-- Lint: .editorconfig tunes the rules; CI builds with warnings as errors. -->
         <AnalysisLevel>latest-recommended</AnalysisLevel>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     </PropertyGroup>
 
-    <!-- The app trims only trimmable assemblies and the shipped Nagi ones aren't, so the types their reflection reaches are kept.
-         Module scope leaves the warnings of trimmed dependencies showing. -->
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.LibVlc'">
-        <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
-            <_Parameter1>Trimming</_Parameter1>
-            <_Parameter2>IL2026</_Parameter2>
-            <Scope>module</Scope>
-        </AssemblyAttribute>
-        <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
-            <_Parameter1>Trimming</_Parameter1>
-            <_Parameter2>IL2070</_Parameter2>
-            <Scope>module</Scope>
-        </AssemblyAttribute>
-    </ItemGroup>
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.LibVlc'">
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    </PropertyGroup>
 </Project>

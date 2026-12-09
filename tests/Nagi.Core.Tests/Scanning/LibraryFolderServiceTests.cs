@@ -414,7 +414,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
         (await assertContext.Folders.CountAsync()).Should().Be(0);
     }
 
-    // A drive that isn't connected must not cost the library its songs.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -556,7 +555,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var lrcCacheReads = 0;
         _pathConfig.LrcCachePath.Returns(_ =>
         {
-            // The second read is the lyrics step picking songs, after it loaded them.
             if (++lrcCacheReads == 2 && editSavedDuringScan)
             {
                 using var context = _dbHelper.ContextFactory.CreateDbContext();
@@ -570,7 +568,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
-        // Another read would move the edit off the step it races with.
         if (editSavedDuringScan) lrcCacheReads.Should().Be(2);
         var keepsEdit = isOverride || editSavedDuringScan;
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
@@ -872,7 +869,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         var retagged = new[] { Track("Retagged", 1), Track("Retagged", 2) };
         var bonus = new[] { Track("Bonus", 1), Track("Bonus", 2) };
-        // Tracks without art of their own show the album's online cover.
         var online = new[] { Track("Online", 1), Track("Online", 2) };
         var uncovered = Track("Uncovered", 1, albumCover: null, art: newCover);
         var changed = retagged.Append(bonus[1]).Concat(online).ToArray();
@@ -948,7 +944,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
             CoverArtUri = cover
         };
         var split = Track("Split", splitCover);
-        // The split album's cover is embedded in a track of a folder this scan doesn't cover.
         var otherFolderTrack = new Song
         {
             Folder = otherFolder,
@@ -968,7 +963,6 @@ public class LibraryFolderServiceTests : LibraryTestBase
             (@"C:\Music\Embedded.mp3", timestamp), (@"C:\Music\Online.mp3", timestamp), (@"C:\Music\Split.mp3", timestamp)
         ], []));
         _metadataService.ExtractMetadataAsync(@"C:\Music\Split.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Metadata("Split", null));
-        // Both covers are missing. Re-reading the embedded art recreates its cover; the online one only comes back online.
         var embeddedCoverRecreated = false;
         _fileSystem.FileExists(embeddedCover).Returns(_ => embeddedCoverRecreated);
         _metadataService.ExtractMetadataAsync(@"C:\Music\Embedded.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(_ =>

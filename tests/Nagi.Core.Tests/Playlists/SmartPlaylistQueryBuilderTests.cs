@@ -267,7 +267,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             .Should().Equal("Something", "Come Together", "Another Brick in the Wall", "Fly Me to the Moon", "Let It Be");
     }
 
-    // Negative operators exclude a song when any of its values matches, and keep songs with no value.
     [Theory]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Is, "jazz", "Fly Me to the Moon", "Duet")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.IsNot, "Rock", "Let It Be", "Fly Me to the Moon", "Untagged")]
@@ -554,7 +553,6 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
         results.Should().HaveCount(3);
     }
 
-    // Stored rules can come from another version of Nagi or a backup edited by hand.
     [Theory]
     [InlineData((SmartPlaylistField)999, SmartPlaylistOperator.Is, "Rock")]
     [InlineData(SmartPlaylistField.LastPlayed, SmartPlaylistOperator.IsInTheLast, "2000000000")]

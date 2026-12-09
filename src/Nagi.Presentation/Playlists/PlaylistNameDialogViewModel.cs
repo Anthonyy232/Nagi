@@ -6,17 +6,12 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Playlists;
 
-/// <summary>
-///     The new playlist and rename playlist dialogs.
-/// </summary>
-/// <param name="currentName">The name of the playlist being renamed; <c>null</c> for a new playlist.</param>
 public sealed partial class PlaylistNameDialogViewModel(IUIService uiService, string? currentName = null) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAccept))]
     public partial string Name { get; set; } = currentName ?? string.Empty;
 
-    /// <summary>The cover image chosen for a new playlist, if any.</summary>
     [ObservableProperty] public partial string? CoverImagePath { get; set; }
 
     public bool IsNewPlaylist => currentName is null;

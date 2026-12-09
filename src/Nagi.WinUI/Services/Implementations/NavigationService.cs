@@ -7,9 +7,6 @@ using Nagi.WinUI.Pages;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     Opens pages in the frame that <see cref="MainPage" /> hands over through <see cref="Initialize" />.
-/// </summary>
 public class NavigationService : INavigationService
 {
     private readonly ILogger<NavigationService> _logger;
@@ -21,14 +18,8 @@ public class NavigationService : INavigationService
         _logger = logger;
     }
 
-    /// <summary>
-    ///     Raised after each navigation, once this service's state describes the new page.
-    /// </summary>
     public event Action<Type>? Navigated;
 
-    /// <summary>
-    ///     The menu item the current page belongs to, or null when no menu item leads there.
-    /// </summary>
     public string? CurrentMenuTag => AppDestinations.GetMenuTag(_frame?.CurrentSourcePageType, _currentParameter);
 
     public object? CurrentParameter => _currentParameter;

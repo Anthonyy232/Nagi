@@ -9,10 +9,6 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The artists of a song or an album as links that open each artist. The links take the control's font size and
-///     foreground, and the last one trims when the control runs out of room.
-/// </summary>
 public sealed partial class ArtistLinks : UserControl
 {
     public static readonly DependencyProperty SongProperty = DependencyProperty.Register(
@@ -36,7 +32,6 @@ public sealed partial class ArtistLinks : UserControl
         UpdateLinks();
     }
 
-    /// <summary>The song whose credited artists are linked. Leave it null to link <see cref="AlbumArtists" />.</summary>
     public Song? Song
     {
         get => (Song?)GetValue(SongProperty);
@@ -49,14 +44,12 @@ public sealed partial class ArtistLinks : UserControl
         set => SetValue(AlbumArtistsProperty, value);
     }
 
-    /// <summary>The stored artist name, shown as one link when the artists themselves aren't loaded.</summary>
     public string? ArtistName
     {
         get => (string?)GetValue(ArtistNameProperty);
         set => SetValue(ArtistNameProperty, value);
     }
 
-    /// <summary>Opens an artist; its parameter is an <see cref="ArtistNavigationRequest" />.</summary>
     public ICommand? Command
     {
         get => (ICommand?)GetValue(CommandProperty);
@@ -88,7 +81,6 @@ public sealed partial class ArtistLinks : UserControl
                 Command = Command,
                 CommandParameter = new ArtistNavigationRequest { Song = Song, ArtistName = showsStoredSongName ? null : names[i] }
             };
-            // The link style sets a size and color of its own, which these replace.
             link.SetBinding(FontSizeProperty, new Binding { Source = this, Path = new PropertyPath(nameof(FontSize)) });
             link.SetBinding(ForegroundProperty, new Binding { Source = this, Path = new PropertyPath(nameof(Foreground)) });
             AddCell(link, isLast);
@@ -111,7 +103,6 @@ public sealed partial class ArtistLinks : UserControl
         VerticalAlignment = VerticalAlignment.Center
     };
 
-    // The last cell takes what room is left, so it is the one that trims.
     private void AddCell(FrameworkElement element, bool isLast)
     {
         _links.ColumnDefinitions.Add(new ColumnDefinition

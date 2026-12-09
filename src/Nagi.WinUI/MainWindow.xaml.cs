@@ -12,10 +12,6 @@ using Nagi.WinUI.Helpers;
 
 namespace Nagi.WinUI;
 
-/// <summary>
-///     The main window: hosts the splash, onboarding or main shell content with its custom title bar, applies the
-///     backdrop setting and remembers its size and position.
-/// </summary>
 public sealed partial class MainWindow : Window
 {
     private const int MinMainWindowWidth = 400;
@@ -61,10 +57,8 @@ public sealed partial class MainWindow : Window
         ContentChanged?.Invoke();
     }
 
-    // Set before the presenter changes: full screen bounds arrive while the window is still overlapped.
     public bool IsFullScreen { get; private set; }
 
-    // The same presenter back keeps the window maximized; a snapped window gets its bounds back but not the snap.
     public void SetFullScreen(bool isFullScreen)
     {
         if (isFullScreen == IsFullScreen) return;
@@ -76,7 +70,6 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            // Read first: leaving full screen updates them.
             var bounds = new RectInt32(_lastWindowPosition.X, _lastWindowPosition.Y, _lastWindowSize.Width,
                 _lastWindowSize.Height);
             AppWindow.SetPresenter(_windowedPresenter);
@@ -165,7 +158,6 @@ public sealed partial class MainWindow : Window
             _rootElement.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
     }
 
-    // Runs before the window is first shown, so it opens at the remembered place without a visible jump.
     private void RestoreWindowState()
     {
         try

@@ -1,4 +1,3 @@
-# Publish settings may contain credentials.
 *.[Pp]ublish.xml
 *.azurePubxml
 *.publishsettings

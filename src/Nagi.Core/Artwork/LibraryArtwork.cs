@@ -5,10 +5,10 @@ using Nagi.Core.Library;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Artwork;
 
-/// <summary>Callers hold the <see cref="LibraryWriteLock" />.</summary>
 public sealed class LibraryArtwork
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -34,6 +34,7 @@ public sealed class LibraryArtwork
         _logger = logger;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     internal async Task<int> ClearMissingArtistImagesAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -63,7 +64,6 @@ public sealed class LibraryArtwork
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
-        // A folder image replaces a fetched one, but never a custom image or an earlier folder image.
         var folderArtistIds = FolderArtistIds(context, folderId);
         var artistsNeedingImages = await context.Artists
             .Where(a => folderArtistIds.Contains(a.Id))
@@ -99,7 +99,6 @@ public sealed class LibraryArtwork
         return changes.Count;
     }
 
-    /// <summary>The caller saves the tracked artist.</summary>
     internal async Task<bool> UseFolderImageAsync(Artist artist, IReadOnlyList<string?> songDirectories,
         MediaFileFinder finder, CancellationToken cancellationToken)
     {
@@ -124,6 +123,7 @@ public sealed class LibraryArtwork
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     internal static async Task<Dictionary<Guid, IReadOnlyList<string?>>> LoadSongDirectoriesByArtistAsync(
         MusicDbContext context, List<Guid> artistIds, CancellationToken ct)
     {
@@ -139,7 +139,6 @@ public sealed class LibraryArtwork
             .ToDictionary(g => g.Key, IReadOnlyList<string?> (g) => g.Select(r => r.DirectoryPath).ToList());
     }
 
-    // Navidrome's order: artist folders (parents, never a drive root), then album folders.
     private async Task<byte[]?> FindArtistImageInDirectoriesAsync(IReadOnlyList<string?> songDirectories, string artistName,
         MediaFileFinder finder, CancellationToken ct)
     {
@@ -179,7 +178,6 @@ public sealed class LibraryArtwork
         {
             try
             {
-                // Every kind, plus the {id}.jpg images versions before the kinds saved.
                 foreach (var path in _fileSystem.GetFiles(_pathConfig.ArtistImageCachePath, $"{artistId}.*"))
                     _fileSystem.DeleteFile(path);
             }
@@ -190,18 +188,15 @@ public sealed class LibraryArtwork
         }
     }
 
-    /// <summary>After the folder art check, so a track's own art wins over its album's cover.</summary>
     internal async Task<(int Albums, int Tracks)> UpdateAlbumCoversAsync(Guid folderId, IEnumerable<string> replacedCovers,
         bool keepAlbumCovers, CancellationToken cancellationToken)
     {
         var albums = keepAlbumCovers ? 0 : await SyncAlbumCoversWithTracksAsync(folderId, cancellationToken).ConfigureAwait(false);
         var tracks = await ApplyAlbumCoversToTracksWithoutArtAsync(folderId, cancellationToken).ConfigureAwait(false);
-        // Only after every song is saved, since songs read later may reuse a replaced cover.
         await DeleteUnreferencedCoverArtAsync(replacedCovers, cancellationToken).ConfigureAwait(false);
         return (albums, tracks);
     }
 
-    // Covers are named by their content, so songs and albums share them.
     internal async Task DeleteUnreferencedCoverArtAsync(IEnumerable<string> paths, CancellationToken token)
     {
         var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -228,7 +223,6 @@ public sealed class LibraryArtwork
         }
     }
 
-    // Uncorrelated, so SQLite lists the folder's songs once instead of once per artist or album.
     private static IQueryable<Guid> FolderArtistIds(MusicDbContext context, Guid folderId) =>
         context.SongArtists.Where(sa => sa.Song.FolderId == folderId).Select(sa => sa.ArtistId);
 
@@ -251,11 +245,11 @@ public sealed class LibraryArtwork
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> SyncAlbumCoversWithTracksAsync(Guid folderId, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var folderAlbumIds = FolderAlbumIds(context, folderId);
-        // A cover a track uses is current; if its file is missing, scanning the folder of that track recreates it.
         var albums = await context.Albums
             .Where(a => folderAlbumIds.Contains(a.Id) &&
                         (a.CoverArtUri == null || !a.Songs.Any(s => s.AlbumArtUriFromTrack == a.CoverArtUri)))
@@ -275,8 +269,6 @@ public sealed class LibraryArtwork
         var replacedCovers = new List<string>();
         foreach (var album in albums)
         {
-            // A track re-read without art of its own drops the album cover it showed, which doesn't make that cover
-            // out of date.
             if (album.TrackArt is null && (album.CoverArtUri is null || _fileSystem.FileExists(album.CoverArtUri)))
                 continue;
 
@@ -294,9 +286,9 @@ public sealed class LibraryArtwork
         return updatedCount;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> ApplyAlbumCoversToTracksWithoutArtAsync(Guid folderId, CancellationToken cancellationToken)
     {
-        // "Unknown Album" groups unrelated tracks, so one of them must not lend its art to the rest.
         var unknownAlbum = Album.UnknownAlbumName;
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var tracksWithoutArt = context.Songs.Where(s => s.FolderId == folderId && s.AlbumArtUriFromTrack == null &&
@@ -308,7 +300,6 @@ public sealed class LibraryArtwork
         var updatedCount = 0;
         foreach (var cover in covers)
         {
-            // The album's cover came from one of its tracks or the online pass, which stored its theme colors.
             var swatches = await context.Songs.Where(s => s.AlbumArtUriFromTrack == cover)
                 .Select(s => new { s.LightSwatchId, s.DarkSwatchId })
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);

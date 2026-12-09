@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.Lyrics.Romanization;
 
@@ -7,6 +8,8 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
     public override string RulesFileName => "japanese-rules.json";
 
     public override string EngineId => "japanese-v1";
+
+    protected override JsonTypeInfo<JapaneseRuleSet> RulesJson => RomanizationJsonContext.Default.JapaneseRuleSet;
 
     public override bool Supports(string text)
     {

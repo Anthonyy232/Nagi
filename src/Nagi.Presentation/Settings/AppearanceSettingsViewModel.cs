@@ -24,7 +24,6 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     private readonly Debouncer _playerTintSaveDebouncer;
     private readonly Debouncer _accentColorSaveDebouncer;
 
-    // Dragging a slider or color picker re-themes the app on every save, so these values wait to be saved.
     private ArgbColor? _pendingAccentColor;
     private double? _pendingPlayerTintIntensity;
 
@@ -155,18 +154,12 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         _playerTintSaveDebouncer.PendingInvocation,
         _accentColorSaveDebouncer.PendingInvocation);
 
-    /// <summary>
-    ///     Loads the navigation menu and the language choice without writing anything back, then fills in the full
-    ///     language list in the background.
-    /// </summary>
     public void Load()
     {
         NavigationItems.Load(_settingsService.Get(NavigationSettings.NavigationItems));
         var currentLangCode = _settingsService.Get(ShellSettings.Language);
         ApplyWithoutSaving(() =>
         {
-            // Initialize with a minimal list immediately so the binding is valid on first render.
-            // The full language list is populated asynchronously to avoid blocking startup.
             AvailableLanguages.Clear();
             AvailableLanguages.Add(new LanguageModel(string.Empty, Strings.Language_Auto));
             AvailableLanguages.Add(new LanguageModel("en-US", "English"));
@@ -215,7 +208,6 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         }
     }
 
-    // An exact match, else the same language in another region, else the system language.
     private LanguageModel ResolveSelectedLanguage(string langCode) =>
         AvailableLanguages.FirstOrDefault(l => string.Equals(l.Code, langCode, StringComparison.OrdinalIgnoreCase))
         ?? AvailableLanguages.FirstOrDefault(l => !string.IsNullOrEmpty(l.Code) && !string.IsNullOrEmpty(langCode) &&

@@ -5,14 +5,10 @@ using System.Xml.Linq;
 
 namespace Nagi.Core.Lyrics;
 
-/// <summary>
-///     Reads TTML lyrics: a paragraph is a line, and the timed spans inside it are its words.
-/// </summary>
 internal static class TtmlLyricsParser
 {
     private static readonly XName Role = XName.Get("role", "http://www.w3.org/ns/ttml#metadata");
 
-    /// <returns>Null when the text isn't a TTML document.</returns>
     public static SongLyrics? Parse(string rawLyrics)
     {
         if (!rawLyrics.AsSpan().TrimStart().StartsWith("<")) return null;
@@ -86,7 +82,6 @@ internal static class TtmlLyricsParser
                     case "x-translation":
                         translation = string.Join(' ', child.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
                         continue;
-                    // Romanization is generated from the text when the user turns it on.
                     case "x-roman":
                         continue;
                 }
@@ -103,7 +98,6 @@ internal static class TtmlLyricsParser
         var words = wordStarts
             .Select((word, index) =>
             {
-                // The first word takes any text before it, so the words join back into the whole line.
                 var start = index == 0 ? 0 : word.Offset;
                 var end = index + 1 < wordStarts.Count ? wordStarts[index + 1].Offset : lineText.Length;
                 return new LyricWord(word.Time, lineText[start..end]);
@@ -115,10 +109,6 @@ internal static class TtmlLyricsParser
         return (line, startTime is not null);
     }
 
-    /// <summary>
-    ///     Reads the times lyrics are written with: a clock time (<c>1:02:03.5</c>, <c>02:03.5</c>) or seconds
-    ///     (<c>3.5</c>, <c>3.5s</c>). TTML's other units give null.
-    /// </summary>
     private static TimeSpan? ParseTime(string? value)
     {
         if (value is null) return null;

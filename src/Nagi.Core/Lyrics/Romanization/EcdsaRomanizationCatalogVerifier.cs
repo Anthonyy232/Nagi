@@ -19,7 +19,7 @@ public sealed class EcdsaRomanizationCatalogVerifier : IRomanizationCatalogVerif
         try
         {
             var signature = Convert.FromBase64String(envelope.Signature);
-            var payload = JsonSerializer.SerializeToUtf8Bytes(envelope.Catalog, RomanizationJson.Options);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(envelope.Catalog, RomanizationJsonContext.Default.RomanizationPackCatalog);
 
             using var ecdsa = ECDsa.Create();
             ecdsa.ImportFromPem(CatalogPublicKeyPem);

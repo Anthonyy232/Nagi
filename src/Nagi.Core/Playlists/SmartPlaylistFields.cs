@@ -7,7 +7,6 @@ public enum SmartPlaylistFieldKind
     Text,
     Integer,
 
-    // Duration is in seconds.
     Decimal,
 
     Date,
@@ -15,9 +14,6 @@ public enum SmartPlaylistFieldKind
     Boolean
 }
 
-/// <summary>
-///     What kind of value each <see cref="SmartPlaylistField" /> holds, and so which operators a rule on it can use.
-/// </summary>
 public static class SmartPlaylistFields
 {
     private static readonly IReadOnlyList<SmartPlaylistOperator> TextOperators =
@@ -75,7 +71,6 @@ public static class SmartPlaylistFields
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null)
     };
 
-    /// <returns>The operators in the order the editor offers them; the first is the default.</returns>
     public static IReadOnlyList<SmartPlaylistOperator> OperatorsFor(SmartPlaylistFieldKind kind) => kind switch
     {
         SmartPlaylistFieldKind.Text => TextOperators,
@@ -85,7 +80,6 @@ public static class SmartPlaylistFields
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
-    // A stored rule can name a field this version doesn't know.
     public static bool Allows(SmartPlaylistField field, SmartPlaylistOperator ruleOperator) =>
         Enum.IsDefined(field) && OperatorsFor(KindOf(field)).Contains(ruleOperator);
 }

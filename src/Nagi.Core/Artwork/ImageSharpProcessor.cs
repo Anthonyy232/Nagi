@@ -15,7 +15,6 @@ namespace Nagi.Core.Artwork;
 
 public class ImageSharpProcessor : IImageProcessor
 {
-    // A 160px tile at 3x DPI, with room.
     private const int CachedImageMaxDimension = 600;
 
     private const int ColorExtractionDimension = 112;
@@ -30,7 +29,6 @@ public class ImageSharpProcessor : IImageProcessor
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<ImageSharpProcessor> _logger;
 
-    // One save per content hash at a time.
     private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _inFlightSaves = new();
 
     static ImageSharpProcessor()
@@ -50,7 +48,6 @@ public class ImageSharpProcessor : IImageProcessor
         _albumArtStoragePath = pathConfig.AlbumArtCachePath;
     }
 
-    // {hash}.{lightHex}.{darkHex}.fetched.jpg: a cached cover's colors come from its name, without decoding it.
     public async Task<(string? uri, string? lightSwatchId, string? darkSwatchId)> SaveCoverArtAndExtractColorsAsync(
         byte[] pictureData)
     {
@@ -119,12 +116,10 @@ public class ImageSharpProcessor : IImageProcessor
 
     private async Task<string> ProcessAndSaveNewImageCoreAsync(string contentHash, byte[] pictureData)
     {
-        // A save that just finished removed its in-flight entry.
         var existingFile = FindCachedFileByHash(contentHash);
         if (existingFile != null)
             return existingFile;
 
-        // Decoding toward the cached size avoids large buffers for oversized art.
         using var image = await LoadImageAsync(pictureData, CachedImageMaxDimension).ConfigureAwait(false);
 
         var (lightHex, darkHex) = ExtractColorsFromLoadedImage(image);
@@ -137,7 +132,6 @@ public class ImageSharpProcessor : IImageProcessor
             baseFileName, CachedImageKind.Fetched, await EncodeCachedJpegAsync(image).ConfigureAwait(false)).ConfigureAwait(false))!;
     }
 
-    // Works on a small copy of the image already decoded for the cache, so the file is decoded once.
     private (string? lightHex, string? darkHex) ExtractColorsFromLoadedImage(Image<Bgra32> originalImage)
     {
         try

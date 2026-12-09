@@ -6,7 +6,6 @@ namespace Nagi.Core.Lyrics;
 
 public static partial class LyricsParser
 {
-    /// <returns>Timed lines when the text is LRC or TTML, otherwise its plain lines; null for blank text.</returns>
     public static SongLyrics? Parse(string? rawLyrics)
     {
         if (string.IsNullOrWhiteSpace(rawLyrics)) return null;
@@ -21,7 +20,6 @@ public static partial class LyricsParser
             .ToList();
         if (timedLines.Count > 0) return new SongLyrics(rawLyrics, timedLines, IsSynced: true);
 
-        // Blank lines separate verses, but a run of them only adds space.
         var plainLines = MultipleNewlines().Replace(rawLyrics.ReplaceLineEndings("\n"), "\n\n")
             .Split('\n', StringSplitOptions.TrimEntries)
             .Select(text => new LyricLine(TimeSpan.Zero, text))
@@ -29,11 +27,6 @@ public static partial class LyricsParser
         return new SongLyrics(rawLyrics, plainLines, IsSynced: false);
     }
 
-    /// <summary>Finds the line playing at <paramref name="currentTime" /> in timed lines sorted by start time.</summary>
-    /// <param name="searchStartIndex">
-    ///     The index of the line found last time, which makes sequential playback a constant-time check. Updated to the
-    ///     line found.
-    /// </param>
     public static LyricLine? GetCurrentLine(IReadOnlyList<LyricLine> lines, TimeSpan currentTime, ref int searchStartIndex)
     {
         if (lines.Count == 0) return null;
@@ -48,7 +41,6 @@ public static partial class LyricsParser
             if (currentLine.StartTime <= currentTime && currentTime < nextLineStartTime) return currentLine;
         }
 
-        // The hint was wrong, for example after a seek.
         var bestMatchIndex = FindLastStartedIndex(lines, currentTime);
         searchStartIndex = bestMatchIndex != -1 ? bestMatchIndex : 0;
 

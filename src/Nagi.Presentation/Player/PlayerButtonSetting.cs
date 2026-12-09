@@ -16,13 +16,9 @@ public partial class PlayerButtonSetting : ObservableObject, IToggleItem
     [JsonIgnore]
     public bool IsSeparator => Id == PlayerButtonIds.Separator;
 
-    /// <summary>
-    ///     XAML binding counterpart to <see cref="IsSeparator"/>.
-    /// </summary>
     [JsonIgnore]
     public bool IsNotSeparator => !IsSeparator;
 
-    // Dynamic properties for binding - ignored by JSON serializer as they are runtime state
     [JsonIgnore] public ICommand? Command { get; set; }
 
     [ObservableProperty]

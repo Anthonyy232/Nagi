@@ -29,7 +29,6 @@ public enum SongSortOrder
     FileModifiedDateAsc,
     FileModifiedDateDesc,
 
-    // By a tag the list names, as smart playlists do; other lists sort these by title.
     TagAsc,
     TagDesc
 }

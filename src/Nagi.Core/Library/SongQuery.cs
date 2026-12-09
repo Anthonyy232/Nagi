@@ -8,7 +8,6 @@ namespace Nagi.Core.Library;
 
 internal static class SongQuery
 {
-    /// <summary>Every song list searches this way; a blank term matches all.</summary>
     public static IQueryable<Song> Matching(MusicDbContext context, IQueryable<Song> songs, string? searchTerm)
     {
         if (LikePatternHelper.SearchPattern(searchTerm) is not { } term) return songs;
@@ -36,13 +35,10 @@ internal static class SongQuery
             );
     }
 
-    /// <param name="playlistId">Without one, <see cref="SongSortOrder.PlaylistOrder" /> sorts by title.</param>
-    /// <param name="sortTag">A <see cref="SongTags.NormalizeName">normalized</see> tag name; without one, tag orders sort by title.</param>
     public static IOrderedQueryable<Song> Sort(IQueryable<Song> query, SongSortOrder sortOrder, bool ignoreArticles,
         Guid? playlistId = null, string? sortTag = null)
     {
         var tagPath = sortTag is null ? null : SongTags.PathOf(sortTag);
-        // Numbers in number order, then text; songs without the tag come first.
         Expression<Func<Song, double?>> tagNumber = s => MusicDbContext.ToNumber(MusicDbContext.JsonExtract(s.Tags, tagPath!));
         Expression<Func<Song, string?>> tagText = s => EF.Functions.Collate(MusicDbContext.JsonExtract(s.Tags, tagPath!), "NOCASE");
 
@@ -100,7 +96,6 @@ internal static class SongQuery
             query.OrderByDescending(key).ThenByDescending(artist).ThenByDescending(title).ThenByDescending(s => s.Id);
     }
 
-    // Long free-text tags that list rows leave out; playback and editing read the full song.
     private static readonly string[] HeavyFields = [nameof(Song.Comment), nameof(Song.Tags)];
 
     private static Expression<Func<Song, Song>>? _listRow;
@@ -108,7 +103,6 @@ internal static class SongQuery
     public static IQueryable<Song> ExcludeHeavyFields(MusicDbContext context, IQueryable<Song> query) =>
         query.Select(_listRow ??= BuildListRow(context));
 
-    // Built from the model, so a new column reaches list rows without being listed here.
     private static Expression<Func<Song, Song>> BuildListRow(MusicDbContext context)
     {
         var song = Expression.Parameter(typeof(Song), "s");

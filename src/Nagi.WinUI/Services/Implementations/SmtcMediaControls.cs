@@ -9,10 +9,6 @@ using WinMediaPlayback = Windows.Media.Playback;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     Windows System Media Transport Controls: media keys, the media overlay and the now-playing display.
-///     LibVLC plays the audio, so an idle WinRT media player is kept only to own the controls.
-/// </summary>
 public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
 {
     private const int RO_E_CLOSED = unchecked((int)0x80000013);
@@ -39,7 +35,6 @@ public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
     public event Action? PreviousPressed;
     public event Action<TimeSpan>? SeekRequested;
 
-    // Created on first use rather than at construction, so it doesn't slow down start-up.
     private SystemMediaTransportControls? GetControls()
     {
         lock (_lifetimeLock)

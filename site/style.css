@@ -72,7 +72,6 @@ nav a:hover { color: var(--ink); }
 .note { margin: 20px auto 0; max-width: 40em; font-size: 0.95rem; color: var(--muted); text-wrap: balance; }
 code { font: 0.92em ui-monospace, 'Cascadia Code', Consolas, monospace; }
 
-/* The corners outside each shot's own rounding carry the README panel colour. */
 .stage { width: 100%; border-radius: 3.27% / 3.97%; }
 .stage.wide { margin-top: clamp(40px, 6vw, 72px); border-radius: 1.63% / 2.54%; }
 

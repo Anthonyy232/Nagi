@@ -5,9 +5,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The bar above a song list: its title with the song or selection count, search, sort, and the play buttons.
-/// </summary>
 public sealed partial class SongListToolbar : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
@@ -43,7 +40,6 @@ public sealed partial class SongListToolbar : UserControl
         set => SetValue(TitleProperty, value);
     }
 
-    /// <summary>Shows the title as the page's own title, for a page that is only the song list.</summary>
     public bool IsPageTitle { get; set; }
 
     public string SearchPlaceholder
@@ -58,7 +54,6 @@ public sealed partial class SongListToolbar : UserControl
         set => SetValue(SearchToolTipProperty, value);
     }
 
-    /// <summary>Shown before the play buttons, such as a smart playlist's edit button.</summary>
     public object? ExtraContent
     {
         get => GetValue(ExtraContentProperty);

@@ -6,7 +6,7 @@ using Nagi.Core.Model;
 namespace Nagi.Benchmarks.Benchmarks;
 
 [MemoryDiagnoser]
-public class LibraryQueryBenchmarks
+public class LibraryQueryBenchmarks : IDisposable
 {
     private const int PageSize = 100;
     private const string GuestArtistName = "Guest Artist Needle";
@@ -29,7 +29,7 @@ public class LibraryQueryBenchmarks
     }
 
     [GlobalCleanup]
-    public void Cleanup() => _fixture.Dispose();
+    public void Dispose() => _fixture.Dispose();
 
     [Benchmark]
     public Task<PagedResult<Song>> BrowseFirstPage() =>
@@ -84,14 +84,11 @@ public class LibraryQueryBenchmarks
             await context.SaveChangesAsync();
         }
 
-        // Seed through the real model/interceptor, outside the timed queries. Batch tracking
-        // keeps fixture construction bounded; lyrics exercise the list-row projection.
         var lyrics = new string('l', 4096);
         const int batchSize = 1000;
         for (var start = 0; start < SongCount; start += batchSize)
         {
             await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
-            // Fresh entities prevent relationship fixup from retaining earlier batches.
             var batchArtists = artists.Skip(start / 50).Take(batchSize / 50)
                 .Select(artist => new Artist { Id = artist.Id, Name = artist.Name }).ToArray();
             var batchGuest = new Artist { Id = guest.Id, Name = guest.Name };

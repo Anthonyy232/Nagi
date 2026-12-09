@@ -7,10 +7,7 @@ using Nagi.WinUI.Popups;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     Animates the tray popup's bounds and opacity, cancelling any previous transition.
-/// </summary>
-internal sealed class TrayPopupAnimation(ILogger logger)
+internal sealed class TrayPopupAnimation(ILogger logger) : IDisposable
 {
     private const float StartScale = 0.85f;
     private CancellationTokenSource? _animationCts;
@@ -21,6 +18,8 @@ internal sealed class TrayPopupAnimation(ILogger logger)
         _animationCts?.Dispose();
         _animationCts = null;
     }
+
+    public void Dispose() => Cancel();
 
     public Task AnimateInAsync(TrayPopup window, RectInt32 finalRect) => AnimateAsync(window, finalRect);
 
@@ -103,7 +102,6 @@ internal sealed class TrayPopupAnimation(ILogger logger)
         CompositionTarget.Rendering += OnRendering;
         try
         {
-            // Keep cleanup on the UI thread even if cancellation comes from another thread.
             await tcs.Task.WaitAsync(token);
         }
         finally

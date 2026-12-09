@@ -47,7 +47,6 @@ public class DbContextFactoryTestHelper : IDisposable
 
     public IDbContextFactory<MusicDbContext> ContextFactory { get; }
 
-    /// <summary>One playlist whose songs carry these orders, in turn.</summary>
     public async Task<(Playlist Playlist, Song[] Songs)> SeedPlaylistAsync(params double[] orders)
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };

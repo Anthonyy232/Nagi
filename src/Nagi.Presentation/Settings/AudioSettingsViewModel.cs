@@ -60,7 +60,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         get => Get(PlaybackSettings.VolumeNormalization);
         set
         {
-            // Turning it off also cancels an enable still waiting on FFmpeg or the user, which hasn't saved yet.
             if (!value) DisableVolumeNormalization();
             else if (!IsVolumeNormalizationEnabled) _ = EnableVolumeNormalizationAsync();
         }
@@ -102,9 +101,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
     internal Task PendingSettingsSaves => _preampDebouncer.PendingInvocation;
 
-    /// <summary>
-    ///     Rebuilds the equalizer bands from the equalizer service without writing anything back.
-    /// </summary>
     public async Task LoadAsync()
     {
         await _equalizer.InitializeAsync();
@@ -133,8 +129,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         {
             var devices = await _audioPlayer.GetAudioOutputDevicesAsync();
             var savedId = _settingsService.Get(PlaybackSettings.AudioOutputDeviceId);
-            // A user selection can start while enumeration is awaiting VLC. Let
-            // that operation own the displayed selection until it finishes.
             if (_isDisposed || IsAudioOutputBusy) return;
             _isSynchronizingAudioOutputSelection = true;
             var defaultDevice = new AudioOutputDeviceInfo(string.Empty, Strings.SettingsPage_AudioOutput_Default);
@@ -178,7 +172,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
             if (!accepted)
             {
                 AudioOutputDeviceMessage = Strings.SettingsPage_AudioOutput_Error;
-                // Restore the displayed selection when VLC rejects a request.
                 OnPropertyChanged(nameof(SelectedAudioOutputDevice));
                 return;
             }
@@ -269,7 +262,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         if (SelectedEqualizerPreset != matchingPreset)
         {
-            _isApplyingPreset = true; // Prevent re-trigger loop
+            _isApplyingPreset = true;
             SelectedEqualizerPreset = matchingPreset;
             _isApplyingPreset = false;
         }
@@ -323,8 +316,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         Set(PlaybackSettings.VolumeNormalization, false, nameof(IsVolumeNormalizationEnabled));
     }
 
-    // Normalization needs FFmpeg and a library scan, so it stays off until the user confirms. When they back out,
-    // the toggle goes back to the saved value.
     private async Task EnableVolumeNormalizationAsync()
     {
         if (_isDisposed) return;
@@ -375,8 +366,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         var operation = _globalOperation.TryBegin(Strings.Settings_Status_VolumeNorm_Preparing, scanCts.Cancel);
         if (operation is null)
         {
-            // The scan can't run beside another library operation, and turning normalization on without it would
-            // leave the songs already in the library without gain.
             OnPropertyChanged(nameof(IsVolumeNormalizationEnabled));
             await _uiService.ShowMessageDialogAsync(Strings.Settings_Dialog_VolumeNorm_Title, Strings.Settings_Dialog_VolumeNorm_Busy);
             return;

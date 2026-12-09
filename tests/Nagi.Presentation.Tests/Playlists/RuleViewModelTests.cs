@@ -124,7 +124,6 @@ public class RuleViewModelTests
         }
     }
 
-    // What the smart playlist service saves for a rule from the editor.
     private static SmartPlaylistRule Stored(SmartPlaylistRule rule) => new()
     {
         Field = rule.Field,

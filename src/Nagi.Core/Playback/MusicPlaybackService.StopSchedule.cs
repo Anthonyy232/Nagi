@@ -35,7 +35,6 @@ public partial class MusicPlaybackService
         StopScheduleChanged?.Invoke();
     }
 
-    // Scheduled from the UI context, like every call into the service, so it carries on there when the delay ends.
     private async Task StopWhenTimerRunsOutAsync(TimeSpan delay, CancellationToken cancellation)
     {
         try

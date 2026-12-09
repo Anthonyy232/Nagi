@@ -26,7 +26,6 @@ public sealed partial class PlayForDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanAccept))]
     public partial double AvoidRecentDays { get; set; } = PlaybackLimits.DefaultAvoidRecentDays;
 
-    /// <summary>Only <see cref="ShuffleMode.MoreVariety" /> lets the user choose how many recent days to avoid.</summary>
     public bool ShowsAvoidRecentDays => SelectedMode.Value == ShuffleMode.MoreVariety;
 
     public string ModeDescription => ShuffleModeText.GetDescription(SelectedMode.Value);

@@ -6,7 +6,6 @@ internal static class CoverColorQuantizer
 {
     private const int MaxColors = 128;
 
-    // 4 bits blends vivid colours into their neighbours and moves the scorer's pick.
     private const int Bits = 5;
     private const int Side = (1 << Bits) + 1;
 
@@ -14,7 +13,6 @@ internal static class CoverColorQuantizer
 
     private static Dictionary<uint, uint> Quantize(uint[] pixels)
     {
-        // Cumulative from the origin over an empty low plane, so a box's total is eight lookups.
         var totals = new Moment[Side * Side * Side];
         foreach (var pixel in pixels)
         {
@@ -100,7 +98,6 @@ internal static class CoverColorQuantizer
 
     private static int Index(int r, int g, int b) => (r * Side + g) * Side + b;
 
-    // Exclusive low bounds, inclusive high ones.
     private readonly record struct Box(int R0, int R1, int G0, int G1, int B0, int B1);
 
     private readonly record struct Moment(int Count, int R, int G, int B, double SquaredMagnitudes)

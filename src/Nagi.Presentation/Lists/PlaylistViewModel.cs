@@ -46,7 +46,6 @@ public partial class PlaylistViewModelItem : ObservableObject
 
     public bool IsSmart { get; }
 
-    /// <summary>Null for a playlist made in Nagi.</summary>
     public string? ServerName { get; }
 
     public bool IsFromServer { get; }
@@ -117,12 +116,10 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
 
     public SortOrderSelection<PlaylistSortOrder> Sort { get; }
 
-    /// <summary>Other changes must wait.</summary>
     public bool IsAnyOperationInProgress => IsLoading || _busyCount > 0;
 
     protected override void OnLoadingChanged() => OnPropertyChanged(nameof(IsAnyOperationInProgress));
 
-    // Playlists follow their own change events, not the library's.
     protected override bool ShouldReloadOnLibraryChange(LibraryChange change) => false;
 
     protected override async Task<IEnumerable<PlaylistViewModelItem>> LoadItemsAsync(CancellationToken token)
@@ -182,7 +179,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_ErrorPlayback);
     }
 
-    // Regular or smart, in proportion to how many of each there are.
     [RelayCommand]
     private async Task PlayRandomAsync()
     {
@@ -216,7 +212,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         }, Strings.Playlist_Status_ErrorRandom);
     }
 
-    // Saving announces the playlist, which reloads the list.
     [RelayCommand]
     private async Task CreateSmartPlaylistAsync()
     {
@@ -271,7 +266,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
     {
         if (IsAnyOperationInProgress || playlistId == Guid.Empty) return;
 
-        // PlaylistUpdated supplies the persisted cache path, not the selected source image.
         await MutateAsync(async () =>
         {
             var success = isSmart
@@ -349,7 +343,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
     private Task RunAsync(Func<Task> action, string failureMessage) =>
         UserAction.RunAsync(action, _logger, _uiService, () => _isDisposed, failureMessage);
 
-    // The playlist services report this view model's own changes too; they are already applied, so no reload follows.
     private async Task MutateAsync(Func<Task> action, string failureMessage)
     {
         _busyCount++;
@@ -382,7 +375,6 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         _dispatcherService.TryEnqueue(() =>
         {
             if (_isDisposed) return;
-            // Hidden entries too, so a new search can't bring back stale artwork.
             if (AllItems.FirstOrDefault(p => p.Id == e.PlaylistId) is not { } item) return;
             item.CoverImageUri = e.CoverUri;
             item.DateModified = e.DateModified;

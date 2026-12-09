@@ -13,11 +13,6 @@ using Nagi.WinUI.Helpers;
 
 namespace Nagi.WinUI.Pages;
 
-/// <summary>
-///     A page of songs. The selection is whatever the list has selected, including the
-///     list's own Ctrl+A. Also handles double-click to play, the now-playing indicator and the column
-///     header; each row's context menu is part of <see cref="SongRow" />.
-/// </summary>
 public abstract class SongListPage : ViewModelPage
 {
     private readonly List<NowPlayingIndicatorBinder> _nowPlayingBinders = new();
@@ -25,11 +20,6 @@ public abstract class SongListPage : ViewModelPage
     private PlayerViewModel? _player;
     private ListView[] _songLists = [];
 
-    /// <summary>
-    ///     Call after InitializeComponent, with lists styled <c>SongListViewStyle</c>; this wires their selection,
-    ///     double-tap and rows. The column header goes in <paramref name="columnHeaderHost" /> above the lists, not in
-    ///     them, so it stays in view and re-sorting doesn't make a list follow its old first row.
-    /// </summary>
     protected void InitializeSongList(SongListViewModelBase viewModel, Border columnHeaderHost, params ListView[] songLists)
     {
         _viewModel = viewModel;
@@ -48,15 +38,11 @@ public abstract class SongListPage : ViewModelPage
 
     protected virtual ListView ActiveSongList => _songLists[0];
 
-    /// <summary>
-    ///     The song a list row shows, or null for rows that are not songs.
-    /// </summary>
     protected virtual Song? GetSong(object? item) => item as Song;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        // For the "Add to playlist" menu. A cached page's shared view model keeps them up to date once loaded.
         if (!_viewModel!.HasLoadedPlaylists) _ = _viewModel.LoadAvailablePlaylistsAsync();
         if (_viewModel is IDetailListViewModel detail && e.Parameter is INavigationParameter parameter)
             await detail.OpenAsync(parameter);
@@ -64,7 +50,6 @@ public abstract class SongListPage : ViewModelPage
 
     internal SongListViewModelBase SongList => _viewModel!;
 
-    /// <returns>Whether anything was selected.</returns>
     internal bool ClearSelection()
     {
         if (ActiveSongList.SelectedItems.Count == 0) return false;
@@ -100,7 +85,6 @@ public abstract class SongListPage : ViewModelPage
         return header;
     }
 
-    // Recreated on each load so a cached page coming back gets fresh binders.
     private void AttachNowPlayingBinders(object sender, RoutedEventArgs e)
     {
         if (_nowPlayingBinders.Count > 0) return;

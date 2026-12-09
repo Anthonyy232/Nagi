@@ -30,7 +30,6 @@ public partial class PlayerViewModelTests : IDisposable
     public PlayerViewModelTests()
     {
         _playback.PlayOrder.Returns(Array.Empty<Guid>());
-        // Volume first, so it is one of the main transport buttons.
         _settings.Set(PlayerSettings.PlayerButtons, new[] { "Volume", "Shuffle", "Previous", "PlayPause", "Next", "Repeat", "Separator", "Lyrics", "Queue" }
             .Select(id => new PlayerButtonSetting { Id = id, DisplayName = id, IsEnabled = true }).ToList());
         _viewModel = new PlayerViewModel(_playback, Substitute.For<IMusicNavigationService>(),
@@ -38,7 +37,7 @@ public partial class PlayerViewModelTests : IDisposable
             _library.Reader, _library.Listening, _library.Notifier, NullLogger<PlayerViewModel>.Instance, Substitute.For<IUIService>(), _time);
     }
 
-    public void Dispose() => _viewModel.Cleanup();
+    public void Dispose() => _viewModel.Dispose();
 
     [Fact]
     public async Task OpeningIndicator_ShowsOnlyForASongSlowToOpen()
@@ -95,7 +94,6 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.DidNotReceive().SetVolumeAsync(Arg.Any<double>());
     }
 
-    // The side panel, the mini player and the tray popup each show and hide the queue on their own.
     [Fact]
     public async Task Queue_LoadsOnlyWhileSomeViewShowsIt()
     {
@@ -180,7 +178,6 @@ public partial class PlayerViewModelTests : IDisposable
 
         _playback.Received(1).SeekAsync(TimeSpan.FromSeconds(90));
         _playback.ClearReceivedCalls();
-        // The slider's binding writes back the position playback just reported, a little behind it.
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(90.4));
         _viewModel.CurrentPosition = 90;
         _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());

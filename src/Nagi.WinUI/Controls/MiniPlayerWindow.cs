@@ -11,10 +11,6 @@ using WinRT.Interop;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A secondary window that serves as an always-on-top, resizable mini-player.
-///     It maintains a square aspect ratio and positions itself in the corner of the screen.
-/// </summary>
 public sealed class MiniPlayerWindow : Window
 {
     private const int InitialWindowSizeDips = 350;
@@ -45,10 +41,6 @@ public sealed class MiniPlayerWindow : Window
         SubscribeToEvents();
     }
 
-    /// <summary>
-    ///     Raised when the restore button asks for the main window back. The mini player is hidden but stays open
-    ///     until it is closed.
-    /// </summary>
     public event Action? RestoreRequested;
 
     private void ApplyTheme() =>
@@ -62,7 +54,6 @@ public sealed class MiniPlayerWindow : Window
         _appWindow.Title = Strings.MiniPlayer_Title;
         _appWindow.SetIcon(MainWindow.AppIconPath);
 
-        // Convert logical pixels to physical pixels for AppWindow.Resize()
         var initialSize = (int)(InitialWindowSizeDips * GetDpiScale());
         _appWindow.Resize(new SizeInt32(initialSize, initialSize));
         PositionWindowInBottomRight(_appWindow, initialSize);
@@ -73,7 +64,7 @@ public sealed class MiniPlayerWindow : Window
             presenter.IsResizable = true;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
-            presenter.SetBorderAndTitleBar(true, false); // Keep a border but hide the system title text.
+            presenter.SetBorderAndTitleBar(true, false);
         }
         else
         {
@@ -90,7 +81,6 @@ public sealed class MiniPlayerWindow : Window
             return;
         }
 
-        // Use WorkArea to respect the user's taskbar position and avoid overlapping it.
         var workArea = displayArea.WorkArea;
         var positionX = workArea.X + workArea.Width - windowSize - HorizontalScreenMargin;
         var positionY = workArea.Y + workArea.Height - windowSize - VerticalScreenMargin;
@@ -123,16 +113,18 @@ public sealed class MiniPlayerWindow : Window
         var newSize = Math.Clamp(desiredSize, minSize, maxSize);
         if (currentSize.Width == newSize && currentSize.Height == newSize) return;
 
-        // To prevent the window from "jumping" during resize, calculate the new top-left
-        // position required to keep the window's center point stationary.
         var centerX = currentPosition.X + currentSize.Width / 2;
         var centerY = currentPosition.Y + currentSize.Height / 2;
         var newX = centerX - newSize / 2;
         var newY = centerY - newSize / 2;
 
-        // IMPORTANT: Temporarily unsubscribe to prevent recursive loop during resize
+        MoveAndResizeWithoutReentering(window, new RectInt32(newX, newY, newSize, newSize));
+    }
+
+    private void MoveAndResizeWithoutReentering(AppWindow window, RectInt32 bounds)
+    {
         window.Changed -= OnAppWindowChanged;
-        window.MoveAndResize(new RectInt32(newX, newY, newSize, newSize));
+        window.MoveAndResize(bounds);
         window.Changed += OnAppWindowChanged;
     }
 

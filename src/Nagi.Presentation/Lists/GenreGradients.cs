@@ -4,10 +4,6 @@ using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     The gradient a genre is shown with. It is picked from a curated palette by a hash of the name, so a genre keeps
-///     its colors across runs.
-/// </summary>
 public static class GenreGradients
 {
     private static readonly (ArgbColor Start, ArgbColor End)[] Palettes =

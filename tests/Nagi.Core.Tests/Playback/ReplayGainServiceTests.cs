@@ -42,7 +42,6 @@ public class ReplayGainServiceTests
         await using (var saved = database.ContextFactory.CreateDbContext())
             (await saved.Songs.CountAsync(song => song.ReplayGainTrackGain != null)).Should().Be(0);
 
-        // A cancelled pass that still counted as running would turn every later scan away.
         analyzer.AnalyzeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((-18.0, 0.5));
         await service.ScanLibraryAsync();
 
@@ -79,7 +78,6 @@ public class ReplayGainServiceTests
         await service.ScanLibraryAsync().WaitAsync(TimeSpan.FromSeconds(5));
         analyses.Should().Be(1);
 
-        // The song still has no gain because analysis returns nothing, so the extra round analyzes it again.
         releaseFirstAnalysis.SetResult(null);
         await firstPass.WaitAsync(TimeSpan.FromSeconds(5));
         analyses.Should().Be(2);

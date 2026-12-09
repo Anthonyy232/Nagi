@@ -36,7 +36,6 @@ public class RuleViewModel : ObservableObject
         new(SmartPlaylistField.FileModifiedDate, Strings.Label_DateModified)
     };
 
-    // One list per kind, so switching between fields of the same kind keeps the same items.
     private static readonly IReadOnlyDictionary<SmartPlaylistFieldKind, IReadOnlyList<OperatorOption>> OperatorsByKind =
         Enum.GetValues<SmartPlaylistFieldKind>().ToDictionary(kind => kind, kind => (IReadOnlyList<OperatorOption>)
             SmartPlaylistFields.OperatorsFor(kind).Select(op => new OperatorOption(op, GetLabel(op, kind))).ToList());
@@ -123,9 +122,6 @@ public class RuleViewModel : ObservableObject
                            ?? AvailableOperators[0];
     }
 
-    /// <summary>
-    ///     The rule as typed; the smart playlist service converts its values to their stored form.
-    /// </summary>
     public SmartPlaylistRule ToSmartPlaylistRule() => new()
     {
         Field = _selectedField.Field,

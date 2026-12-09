@@ -31,11 +31,9 @@ public partial class ServiceProviderSettingViewModel : ObservableObject, IToggle
         ServiceProviderIds.TheAudioDb => Strings.Settings_Provider_TheAudioDB_Desc,
         ServiceProviderIds.Deezer => Strings.Settings_Provider_Deezer_Desc,
         ServiceProviderIds.AppleMusic => Strings.Settings_Provider_AppleMusic_Desc,
-        ServiceProviderIds.LastFm => Strings.Settings_Provider_LastFm_Desc,
         _ => null
     };
 
-    /// <summary>Other metadata providers look artists and albums up by the IDs this one finds, so it stays first.</summary>
     public bool IsPinnedFirst => _provider.Can(ProviderCapabilities.IdResolver);
 
     public ServiceProviderSetting ToSetting() => new(Id, IsEnabled);

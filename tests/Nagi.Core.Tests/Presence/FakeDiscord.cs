@@ -6,9 +6,6 @@ using AwesomeAssertions;
 
 namespace Nagi.Core.Tests.Presence;
 
-/// <summary>
-///     The Discord app's side of its IPC pipe, one connection at a time on a pipe name of its own.
-/// </summary>
 public sealed class FakeDiscord : IAsyncDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
@@ -17,12 +14,8 @@ public sealed class FakeDiscord : IAsyncDisposable
 
     public string PipeName { get; } = $"nagi-test-discord-{Guid.NewGuid():N}";
 
-    /// <summary>
-    ///     Listens at once, then waits for the client, answers its handshake with READY, and returns the handshake.
-    /// </summary>
     public async Task<JsonElement> AcceptAsync()
     {
-        // With no buffer, a client's write can wait until the test reads it.
         var server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 2, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous, 65536, 65536);
         _servers.Add(server);
@@ -68,9 +61,6 @@ public sealed class FakeDiscord : IAsyncDisposable
         read.Should().Be(0);
     }
 
-    /// <summary>
-    ///     Drops the current connection, as Discord does when it quits.
-    /// </summary>
     public ValueTask DisconnectAsync() => _current!.DisposeAsync();
 
     public async ValueTask DisposeAsync()

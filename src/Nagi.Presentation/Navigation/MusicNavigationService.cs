@@ -45,7 +45,6 @@ public class MusicNavigationService(
             CoverImageUri = coverImageUri
         });
 
-    // Only the library lookup is caught: a page that fails to build should reach the crash handler like any navigation.
     private async Task<Guid?> TryResolveAsync(Func<Task<Guid?>> resolve, object request, string kind)
     {
         try
@@ -68,7 +67,6 @@ public class MusicNavigationService(
             if (artists.Count == 0)
                 artists = (await libraryReader.GetArtistsForSongAsync(song.Id)).ToList();
 
-            // A named request must never fall back to a different primary artist.
             var target = string.IsNullOrEmpty(request.ArtistName)
                 ? artists.FirstOrDefault()
                 : artists.FirstOrDefault(value => value.Name.Equals(request.ArtistName, StringComparison.OrdinalIgnoreCase));

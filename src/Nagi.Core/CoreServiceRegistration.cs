@@ -25,18 +25,13 @@ namespace Nagi.Core;
 
 public static class CoreServiceRegistration
 {
-    public static readonly Type[] SettingTypes =
+    public static readonly IReadOnlyList<Setting> Settings =
     [
-        typeof(PlaybackSettings), typeof(LibrarySettings), typeof(LyricsSettings), typeof(OnlineProviderSettings),
-        typeof(PresenceSettings), typeof(ScrobblingSettings)
+        .. Setting.DeclaredIn(typeof(PlaybackSettings)), .. Setting.DeclaredIn(typeof(LibrarySettings)),
+        .. Setting.DeclaredIn(typeof(LyricsSettings)), .. Setting.DeclaredIn(typeof(OnlineProviderSettings)),
+        .. Setting.DeclaredIn(typeof(PresenceSettings)), .. Setting.DeclaredIn(typeof(ScrobblingSettings))
     ];
 
-    /// <summary>
-    ///     Adds the library, playback, metadata, scrobbling, lyrics, and maintenance services.
-    ///     The host must also register logging, <c>IConfiguration</c>, and its platform services:
-    ///     <see cref="IPathConfiguration" />, <see cref="ISettingsStore" />, <see cref="IAppInfoService" />, <see cref="ICredentialLockerService" />,
-    ///     <see cref="IAutoLaunchService" />, <see cref="IAudioPlayer" /> and <see cref="ISystemMediaControls" />.
-    /// </summary>
     public static IServiceCollection AddNagiCore(this IServiceCollection services)
     {
         services.AddDbContextFactory<MusicDbContext>((serviceProvider, options) =>
@@ -46,7 +41,7 @@ public static class CoreServiceRegistration
         });
 
         services.AddSingleton<SettingsService>();
-        services.AddSettings(SettingTypes);
+        services.AddSettings(Settings);
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ILibraryReader, LibraryReader>();
         services.AddSingleton<PlaylistService>();
@@ -76,8 +71,6 @@ public static class CoreServiceRegistration
         services.AddSingleton(sp => new ProviderPipelineProvider(ProviderCatalog.Policies,
             sp.GetRequiredService<ILogger<ProviderPipelineProvider>>()));
 
-        services.AddSingleton<ILastFmMetadataService, LastFmMetadataService>();
-        services.AddSingleton<ILastFmAuthService, LastFmAuthService>();
         services.AddSingleton<IMusicBrainzService, MusicBrainzService>();
         services.AddSingleton<IFanartTvService, FanartTvService>();
         services.AddSingleton<ITheAudioDbService, TheAudioDbService>();
@@ -87,11 +80,9 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppleMusicService, AppleMusicService>();
         services.AddSingleton<IArtistMetadataService, ArtistMetadataService>();
         services.AddSingleton<IAlbumCoverService, AlbumCoverService>();
-        services.AddSingleton<LastFmScrobblerService>();
-        services.AddSingleton<IListenSubmitter>(sp => sp.GetRequiredService<LastFmScrobblerService>());
         services.AddSingleton<ListenBrainzScrobblerService>();
         services.AddSingleton<IListenBrainzScrobblerService>(sp => sp.GetRequiredService<ListenBrainzScrobblerService>());
-        services.AddSingleton<IScrobblingAccounts, ScrobblingAccounts>();
+        services.AddSingleton<IListenBrainzAccount, ListenBrainzAccount>();
         services.AddSingleton<IListenSubmitter>(sp => sp.GetRequiredService<ListenBrainzScrobblerService>());
         services.AddSingleton<DiscordPresenceService>();
         services.AddSingleton<MusicServerService>();
@@ -118,12 +109,9 @@ public static class CoreServiceRegistration
         return services;
     }
 
-    /// <summary>
-    ///     Adds the settings declared in <paramref name="declaringTypes" /> to the ones the settings service resets and backs up.
-    /// </summary>
-    public static IServiceCollection AddSettings(this IServiceCollection services, IEnumerable<Type> declaringTypes)
+    public static IServiceCollection AddSettings(this IServiceCollection services, IEnumerable<Setting> settings)
     {
-        foreach (var setting in declaringTypes.SelectMany(Setting.DeclaredIn)) services.AddSingleton(setting);
+        foreach (var setting in settings) services.AddSingleton(setting);
         return services;
     }
 
@@ -143,13 +131,11 @@ public static class CoreServiceRegistration
                 return handler;
             });
 
-        // A sync makes thousands of requests, which would crowd everything else out of the log kept for crash reports.
         services.AddHttpClient(MusicServerService.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(CreateHandler)
             .RemoveAllLoggers();
 
-        // Image downloads are larger payloads and tolerate slower CDNs; use a longer timeout.
         services.AddHttpClient(ArtworkService.ImageHttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(CreateHandler);

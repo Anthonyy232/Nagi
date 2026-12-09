@@ -49,7 +49,6 @@ public sealed class LibraryReset : ILibraryReset
     {
         _writeLock.CancelActiveScan(reason);
         _musicServers.CancelSyncs();
-        // The online fetch takes the write lock during its turn, so the write lock is taken inside that turn here too.
         return _artwork.RunWithoutMetadataFetchAsync(async () =>
         {
             await _writeLock.WaitAsync(_writeLock.ShutdownToken).ConfigureAwait(false);
@@ -74,8 +73,6 @@ public sealed class LibraryReset : ILibraryReset
             try
             {
                 serverFolderIds = await context.MusicServers.Select(s => s.FolderId).ToListAsync().ConfigureAwait(false);
-                // Every table of the model, so a new one can't be left behind. With the foreign keys checked at commit,
-                // when every table is empty, the order doesn't matter.
                 var tables = context.Model.GetEntityTypes().Select(entity => entity.GetTableName()).OfType<string>().Distinct();
                 var sql = string.Concat(["PRAGMA defer_foreign_keys = ON;", .. tables.Select(table => $"DELETE FROM \"{table}\";")]);
                 await context.Database.ExecuteSqlRawAsync(sql).ConfigureAwait(false);
@@ -89,7 +86,6 @@ public sealed class LibraryReset : ILibraryReset
             }
         }
 
-        // A server's sign-in lives outside the database.
         _musicServers.ForgetSignIns(serverFolderIds);
 
         try

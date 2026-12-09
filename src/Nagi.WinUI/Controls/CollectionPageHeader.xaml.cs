@@ -4,9 +4,6 @@ using Nagi.Presentation.Lists;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The header of a collection page: its title and count, search, sort, and the play-a-random-item button.
-/// </summary>
 public sealed partial class CollectionPageHeader : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
@@ -44,14 +41,12 @@ public sealed partial class CollectionPageHeader : UserControl
         set => SetValue(TitleProperty, value);
     }
 
-    /// <summary>How many items there are, shown next to the title; empty to show none.</summary>
     public string CountText
     {
         get => (string)GetValue(CountTextProperty);
         set => SetValue(CountTextProperty, value);
     }
 
-    /// <summary>Search and sort show only for a collection with a <see cref="ICollectionViewModel.Sort" />.</summary>
     public string SearchPlaceholder
     {
         get => (string)GetValue(SearchPlaceholderProperty);
@@ -64,7 +59,6 @@ public sealed partial class CollectionPageHeader : UserControl
         set => SetValue(SearchToolTipProperty, value);
     }
 
-    /// <summary>Shown after the random button, such as a page's add button.</summary>
     public object? ExtraContent
     {
         get => GetValue(ExtraContentProperty);

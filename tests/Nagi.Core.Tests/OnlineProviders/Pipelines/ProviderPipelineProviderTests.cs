@@ -20,7 +20,6 @@ public class ProviderPipelineProviderTests
         PermitsPerWindow = rps,
         MaxConcurrent = concurrency,
         MaxRetries = retries,
-        // No backoff, so retries without a retry header don't wait on the clock.
         BaseRetryDelay = TimeSpan.Zero,
     };
 
@@ -53,7 +52,6 @@ public class ProviderPipelineProviderTests
     [Fact]
     public async Task RateLimiter_QueuesCallsBeyondPermitsPerWindow()
     {
-        // The limiter runs on real time; a long window keeps it from refilling during the test.
         var sut = Build(Policy("p", channel: ApiPolicy(rps: 2) with { Window = TimeSpan.FromHours(1) }));
 
         var calls = Enumerable.Range(0, 3)
@@ -177,7 +175,6 @@ public class ProviderPipelineProviderTests
             r => r.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1)),
             TimeSpan.FromSeconds(20));
 
-    // The first attempt runs and starts the retry delay before ExecuteAsync returns.
     private async Task AssertRetryWaitsAsync(
         ChannelPolicy channel, Action<HttpResponseMessage> addRetryHeader, TimeSpan expectedDelay)
     {
@@ -198,7 +195,6 @@ public class ProviderPipelineProviderTests
         attempt.Should().Be(1);
 
         _time.Advance(TimeSpan.FromTicks(1));
-        // Hang guard, shorter than the delay, so a retry on the real clock fails instead of waiting it out.
         using var response = await call.WaitAsync(TimeSpan.FromSeconds(10));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         attempt.Should().Be(2);
@@ -254,7 +250,6 @@ public class ProviderPipelineProviderTests
             trial.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
-        // Half-open would reopen on any failure; closed needs MinimumThroughput failures.
         using var failure = await sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.InternalServerError)));
         sut.IsCircuitOpen("p").Should().BeFalse();
     }

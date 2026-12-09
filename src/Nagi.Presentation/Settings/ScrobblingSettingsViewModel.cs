@@ -14,45 +14,23 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 {
     private readonly IUIService _uiService;
     private readonly IListenBrainzScrobblerService _listenBrainzScrobblerService;
-    private readonly IScrobblingAccounts _accounts;
+    private readonly IListenBrainzAccount _listenBrainzAccount;
     private int _listenBrainzConnectionVersion;
 
     public ScrobblingSettingsViewModel(
         SettingsService settingsService,
         IUIService uiService,
         IListenBrainzScrobblerService listenBrainzScrobblerService,
-        IScrobblingAccounts accounts,
+        IListenBrainzAccount listenBrainzAccount,
         IDispatcherService dispatcherService,
         ILogger<ScrobblingSettingsViewModel> logger)
         : base(settingsService, dispatcherService, logger)
     {
         _uiService = uiService;
         _listenBrainzScrobblerService = listenBrainzScrobblerService;
-        _accounts = accounts;
-        _accounts.CredentialsChanged += OnCredentialsChanged;
+        _listenBrainzAccount = listenBrainzAccount;
+        _listenBrainzAccount.Changed += OnListenBrainzAccountChanged;
     }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLastFmNotConnected))]
-    public partial bool IsLastFmConnected { get; set; }
-
-    /// <summary>Whether a Last.fm sign-in waits for the user to approve it in the browser.</summary>
-    public bool IsConnectingToLastFm => !string.IsNullOrEmpty(Get(ScrobblingSettings.LastFmAuthToken));
-
-    public bool IsLastFmScrobblingEnabled
-    {
-        get => Get(ScrobblingSettings.LastFmScrobbling);
-        set => Set(ScrobblingSettings.LastFmScrobbling, value);
-    }
-
-    public bool IsLastFmNowPlayingEnabled
-    {
-        get => Get(ScrobblingSettings.LastFmNowPlaying);
-        set => Set(ScrobblingSettings.LastFmNowPlaying, value);
-    }
-
-    public bool IsLastFmNotConnected => !IsLastFmConnected;
-    public bool IsLastFmInitialAuthEnabled => !IsConnectingToLastFm;
 
     [ObservableProperty] public partial string ListenBrainzUserToken { get; set; } = string.Empty;
 
@@ -68,7 +46,6 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         set => Set(ScrobblingSettings.ListenBrainzNowPlaying, value);
     }
 
-    /// <summary>Empty for the default server.</summary>
     public string ListenBrainzServerUrl
     {
         get => Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
@@ -83,110 +60,26 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     [ObservableProperty] public partial string? ListenBrainzConnectionStatus { get; set; }
     [ObservableProperty] public partial bool ListenBrainzIsConnected { get; set; }
 
-    /// <summary>
-    ///     Reads the saved account state without writing anything back.
-    /// </summary>
-    public async Task LoadAsync()
+    public void Load()
     {
-        await Task.WhenAll(ReadAccountAsync(ScrobblingAccount.LastFm), ReadAccountAsync(ScrobblingAccount.ListenBrainz));
+        ReadListenBrainzAccount();
         if (!_isDisposed) ListenBrainzConnectionStatus = null;
     }
 
-    protected override void OnDisposing() => _accounts.CredentialsChanged -= OnCredentialsChanged;
+    protected override void OnDisposing() => _listenBrainzAccount.Changed -= OnListenBrainzAccountChanged;
 
-    protected override void OnSettingChanged(Setting setting)
+    private void OnListenBrainzAccountChanged()
     {
-        if (setting == ScrobblingSettings.LastFmAuthToken) OnPropertyChanged(nameof(IsLastFmInitialAuthEnabled));
+        if (_dispatcherService.HasThreadAccess) ReadListenBrainzAccount();
+        else _dispatcherService.TryEnqueue(ReadListenBrainzAccount);
     }
 
-    // A sign-in made here, or a reset elsewhere, changes what the page shows.
-    private void OnCredentialsChanged(ScrobblingAccount account)
-    {
-        if (_dispatcherService.HasThreadAccess) _ = ReadAccountAsync(account);
-        else _dispatcherService.TryEnqueue(() => _ = ReadAccountAsync(account));
-    }
-
-    private async Task ReadAccountAsync(ScrobblingAccount account)
-    {
-        if (account == ScrobblingAccount.LastFm)
-        {
-            var credentials = await _accounts.GetLastFmCredentialsAsync();
-            if (_isDisposed) return;
-            IsLastFmConnected = !string.IsNullOrEmpty(credentials?.SessionKey);
-        }
-        else
-        {
-            var token = await _accounts.GetListenBrainzUserTokenAsync();
-            if (_isDisposed) return;
-            ListenBrainzUserToken = token ?? string.Empty;
-            ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
-        }
-    }
-
-    [RelayCommand]
-    private async Task LastFmInitialAuthAsync()
+    private void ReadListenBrainzAccount()
     {
         if (_isDisposed) return;
-        try
-        {
-            var start = await _accounts.BeginLastFmSignInAsync();
-            if (start.WasCancelled || _isDisposed) return;
-            if (start.ApprovalPage is { } page && await _uiService.OpenUriAsync(page)) return;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to start Last.fm authentication.");
-        }
-
-        if (_isDisposed) return;
-        _accounts.CancelLastFmSignIn();
-        await _uiService.ShowMessageDialogAsync(Strings.Settings_LastFm_AuthError_Title, Strings.Settings_LastFm_AuthError_Message);
-    }
-
-    [RelayCommand]
-    private async Task LastFmFinalizeAuthAsync()
-    {
-        if (_isDisposed) return;
-        LastFmSignInResult result;
-        try
-        {
-            result = await _accounts.FinishLastFmSignInAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to finish Last.fm authentication.");
-            result = LastFmSignInResult.Failed;
-        }
-
-        if (_isDisposed) return;
-        if (result is LastFmSignInResult.Failed or LastFmSignInResult.NotSaved)
-            await _uiService.ShowMessageDialogAsync(Strings.Settings_LastFm_FinalizeError_Title,
-                result == LastFmSignInResult.NotSaved
-                    ? Strings.Generic_SignInNotSaved
-                    : Strings.Settings_LastFm_FinalizeError_Message);
-    }
-
-    [RelayCommand]
-    private void CancelLastFmAuth() => _accounts.CancelLastFmSignIn();
-
-    [RelayCommand]
-    private async Task LastFmDisconnectAsync()
-    {
-        var confirmed = await _uiService.ShowConfirmationDialogAsync(
-            Strings.Settings_LastFm_Disconnect_Title,
-            Strings.Settings_LastFm_Disconnect_Message,
-            Strings.Generic_Disconnect);
-
-        if (!confirmed) return;
-
-        try
-        {
-            await _accounts.DisconnectLastFmAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to disconnect Last.fm.");
-        }
+        var token = _listenBrainzAccount.Token;
+        ListenBrainzUserToken = token ?? string.Empty;
+        ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
     }
 
     [RelayCommand]
@@ -199,7 +92,7 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
             var token = ListenBrainzUserToken;
             var result = await _listenBrainzScrobblerService.ValidateTokenAsync(token, ListenBrainzServerUrl);
             if (_isDisposed || version != _listenBrainzConnectionVersion) return;
-            if (result.IsValid && !await _accounts.ConnectListenBrainzAsync(token))
+            if (result.IsValid && !_listenBrainzAccount.Connect(token))
             {
                 ListenBrainzConnectionStatus = ResourceFormatter.Format(
                     Strings.SettingsPage_ListenBrainz_ConnectionFailed,
@@ -241,7 +134,7 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
         try
         {
-            await _accounts.DisconnectListenBrainzAsync();
+            _listenBrainzAccount.Disconnect();
             ListenBrainzConnectionStatus = null;
         }
         catch (Exception ex)

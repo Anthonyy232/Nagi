@@ -12,7 +12,6 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
     private readonly IMusicBrainzService _musicBrainz;
     private readonly IAppleMusicService _appleMusic;
     private readonly IDeezerService _deezer;
-    private readonly ILastFmMetadataService _lastFm;
     private readonly ILogger<AlbumCoverService> _logger;
 
     public AlbumCoverService(
@@ -20,7 +19,6 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
         IMusicBrainzService musicBrainz,
         IAppleMusicService appleMusic,
         IDeezerService deezer,
-        ILastFmMetadataService lastFm,
         SettingsService settingsService,
         ILogger<AlbumCoverService> logger)
     {
@@ -28,7 +26,6 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
         _musicBrainz = musicBrainz;
         _appleMusic = appleMusic;
         _deezer = deezer;
-        _lastFm = lastFm;
         _logger = logger;
         _gate = new OnlineLookupGate(settingsService, OnlineProviderSettings.FetchOnlineMetadata, OnlineProviderSettings.MetadataProviders,
             ProviderCapabilities.AlbumCover);
@@ -43,12 +40,10 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
     private async Task<ServiceResult<string>> AskSourcesAsync(AlbumCoverQuery album,
         IReadOnlyList<ServiceProviderSetting> enabledProviders, CancellationToken cancellationToken)
     {
-        // A name search for an unknown title or artist would return some unrelated album.
         var canSearchByName = album.Title != Album.UnknownAlbumName && album.ArtistName != Artist.UnknownArtistName;
         var canSearchMusicBrainz = canSearchByName && enabledProviders.Any(p => p.Id == ServiceProviderIds.MusicBrainz);
 
         string? coverUrl = null;
-        // Enumerated lazily, so the sources are asked one at a time and the search stops at the first cover.
         var isFinal = await ProviderPriority.TakeInOrderAsync(
             enabledProviders
                 .Where(p => ProviderCatalog.Can(p.Id, ProviderCapabilities.AlbumCover) &&
@@ -73,7 +68,6 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
             ServiceProviderIds.CoverArtArchive => FindInCoverArtArchiveAsync(album, canSearchMusicBrainz, cancellationToken),
             ServiceProviderIds.AppleMusic => _appleMusic.GetAlbumCoverUrlAsync(album.Title, album.ArtistName, cancellationToken),
             ServiceProviderIds.Deezer => _deezer.GetAlbumCoverUrlAsync(album.Title, album.ArtistName, cancellationToken),
-            ServiceProviderIds.LastFm => _lastFm.GetAlbumCoverUrlAsync(album.Title, album.ArtistName, cancellationToken),
             _ => throw new NotSupportedException($"No album cover lookup for provider '{providerId}'.")
         }).ConfigureAwait(false);
 
@@ -93,7 +87,6 @@ public class AlbumCoverService : IAlbumCoverService, IDisposable
             conclusive = release.IsConclusive;
         }
 
-        // A release without art often shares a cover with another edition of the same release group.
         var releaseGroupId = album.ReleaseGroupId;
         if (releaseGroupId is null && canSearchMusicBrainz)
         {

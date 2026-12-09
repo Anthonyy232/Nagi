@@ -8,11 +8,11 @@ public class Folder
     [Key]
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    [MaxLength(500)]
+    [StringLength(500)]
     public string Name { get; set; } = string.Empty;
 
     [Required]
-    [MaxLength(1000)]
+    [StringLength(1000)]
     public string Path { get; set; } = string.Empty;
 
     public DateTime? LastModifiedDate { get; set; }
@@ -24,14 +24,8 @@ public class Folder
 
     public virtual ICollection<Folder> SubFolders { get; set; } = new List<Folder>();
 
-    /// <summary>
-    ///     Songs assigned to this monitored root, including songs in its subdirectories.
-    /// </summary>
     public virtual ICollection<Song> Songs { get; set; } = new List<Song>();
 
-    /// <summary>
-    ///     The server this root mirrors, or null for a folder on disk. A server root's <see cref="Path" /> is not a file path.
-    /// </summary>
     public virtual MusicServer? MusicServer { get; set; }
 
     public override string ToString()

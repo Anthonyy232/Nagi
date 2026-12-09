@@ -7,13 +7,10 @@ using Nagi.Core.Library;
 using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.MusicServers;
 
-/// <summary>
-///     Keeps the library in step with the user's music servers: their sign-ins, syncs and removal. The library side of a
-///     sync lives in <see cref="ServerLibrarySync" />.
-/// </summary>
 public sealed class MusicServerService : IMusicServerService, IListenSubmitter, IDisposable
 {
     internal const string HttpClientName = "MusicServer";
@@ -29,13 +26,9 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MusicServerService> _logger;
     private readonly ConcurrentDictionary<Guid, IMusicServerClient> _clients = new();
-    // One sync per server at a time; a second one, such as Sync pressed during a background sync, waits its turn.
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _syncLocks = new();
-    // Removing a server, or clearing the library, cancels its sync instead of waiting for the import to finish.
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _runningSyncs = new();
-    // One push at a time, so an older favorite can't reach the server after a newer one.
     private readonly SemaphoreSlim _favoritesLock = new(1, 1);
-    // Plays are reported as they happen, by the retry loop and before each sync; one at a time keeps a play from being counted twice.
     private readonly SemaphoreSlim _playsLock = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
 
@@ -83,27 +76,23 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                      ?? throw new MusicServerException(MusicServerError.NotFound, $"Server folder {folderId} is no longer in the library.");
 
         var signIn = await ConnectAsync(server, server.UsesApiKey ? password.Trim() : password).ConfigureAwait(false);
-        // An API key names its own user; the library's favorites and plays must stay with the account it was added as.
         if (!string.Equals(signIn.UserName, server.UserName, StringComparison.OrdinalIgnoreCase))
             throw new MusicServerException(MusicServerError.DifferentAccount, $"The API key is for {signIn.UserName}, not {server.UserName}.");
         if (!_credentials.SaveCredential(CredentialResource(folderId), server.UserName, signIn.Secret))
             throw new MusicServerException(MusicServerError.SignInNotSaved, $"The sign-in for {server.BaseUrl} couldn't be saved.");
         server.UserId = signIn.UserId;
         await context.SaveChangesAsync().ConfigureAwait(false);
-        // The cached client still holds the sign-in the server stopped accepting.
         _clients.TryRemove(folderId, out _);
         _logger.LogInformation("Signed in to server folder {FolderId} again.", folderId);
     }
 
     public async Task<bool> RemoveAsync(Guid folderId)
     {
-        // Read first: removing the server also removes the address and sign-in needed to sign out.
         IMusicServerClient? client = null;
         try
         {
             client = await GetClientAsync(folderId, CancellationToken.None).ConfigureAwait(false);
         }
-        // A server whose sign-in is gone has no session to end, and can still be removed.
         catch (MusicServerException ex)
         {
             _logger.LogDebug(ex, "Server folder {FolderId} has no sign-in to end.", folderId);
@@ -112,7 +101,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         CancelSync(folderId);
         if (!await _library.RemoveAsync(folderId).ConfigureAwait(false)) return false;
         ForgetServer(folderId);
-        // In the background, so a server that can't be reached doesn't hold up its removal.
         if (client is not null) _ = SignOutAsync(folderId, client);
         return true;
     }
@@ -133,11 +121,9 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         _runningSyncs[folderId] = syncCts;
         try
         {
-            // Removed while this sync waited for the one before it.
             var client = await GetClientAsync(folderId, syncCts.Token).ConfigureAwait(false)
                          ?? throw new OperationCanceledException($"Server folder {folderId} was removed.");
 
-            // The server must hear about Nagi's favorites and plays before the sync reads its own back.
             await PushPendingFavoritesAsync(folderId, syncCts.Token).ConfigureAwait(false);
             await ReportPlaysAsync(folderId, syncCts.Token).ConfigureAwait(false);
             await _library.SyncAsync(folderId, client, progress, syncCts.Token).ConfigureAwait(false);
@@ -163,7 +149,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
         catch (ObjectDisposedException)
         {
-            // The sync finished while it was being cancelled.
         }
     }
 
@@ -188,7 +173,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                 _logger.LogWarning(ex, "Server folder {FolderId} rejected the saved sign-in.", folderId);
                 SignInRejected?.Invoke(folderId);
             }
-            // One server failing mustn't keep the others from syncing.
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Couldn't sync server folder {FolderId}.", folderId);
@@ -196,22 +180,17 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
     }
 
-    // In the background, so a slow or unreachable server can't hold up startup.
     public void StartPeriodicSync() => _ = Task.Run(() => SyncPeriodicallyAsync(_shutdownCts.Token));
 
     public string Name => "music servers";
 
     public IReadOnlyCollection<Setting> Settings => [];
 
-    public ScrobblingAccount? Account => null;
-
-    // A server sees what is playing from what it streams.
     public Task UpdateNowPlayingAsync(Song song) => Task.CompletedTask;
 
-    // Servers always hear about plays of their songs, so their play counts match the user's other apps.
     public Task SubmitPendingAsync(CancellationToken cancellationToken) => ReportPlaysAsync(null, cancellationToken);
 
-    /// <param name="folderId">The one server to report to, or null for all of them.</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task ReportPlaysAsync(Guid? folderId, CancellationToken cancellationToken)
     {
         await _playsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -243,7 +222,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                             _logger.LogWarning("Dropping a play of song {SongId}: it is no longer on its server.", play.SongId);
                         }
 
-                        // Marked at once, so a play already counted isn't sent again if a later one fails or shutdown cancels.
                         await context.ListenHistory.Where(lh => lh.Id == play.Id)
                             .ExecuteUpdateAsync(setters => setters.SetProperty(lh => lh.IsSubmittedToServer, true),
                                 CancellationToken.None)
@@ -252,7 +230,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                 }
                 catch (MusicServerException ex)
                 {
-                    // The rest stay queued in order; the next attempt starts from the play that failed.
                     _logger.LogWarning(ex, "Couldn't report plays to server folder {FolderId}; will retry.", server.Key);
                 }
             }
@@ -294,7 +271,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
             var client = await GetClientAsync(song.FolderId, cancellationToken).ConfigureAwait(false);
             return client is null ? null : await client.GetLyricsAsync(song.RemoteId!, cancellationToken).ConfigureAwait(false);
         }
-        // A server without the lyrics extension rejects the request every time, so it has no lyrics to give.
         catch (MusicServerException ex) when (ex.Error is MusicServerError.UnsupportedServer or MusicServerError.ServerError
                                                   or MusicServerError.NotFound)
         {
@@ -330,7 +306,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
         catch (OperationCanceledException)
         {
-            // The app closed.
         }
     }
 
@@ -345,8 +320,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
             UserName = userName,
             UsesApiKey = usesApiKey
         };
-        // Checked before signing in where possible, so adding a Jellyfin server twice doesn't leave a sign-in behind.
-        // An API key names its user only once the server is asked.
         if (!usesApiKey) await EnsureNotAddedAsync(server).ConfigureAwait(false);
         var signIn = await ConnectAsync(server, secret).ConfigureAwait(false);
         server.UserName = signIn.UserName;
@@ -373,7 +346,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
         catch
         {
-            // The sign-in isn't kept, so it mustn't stay on the server's list of devices.
             var client = _connectors[kind].CreateClient(_httpClientFactory.CreateClient(HttpClientName), server, signIn.Secret);
             _ = SignOutAsync(server.FolderId, client);
             throw;
@@ -383,7 +355,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
     private Task<ServerSignIn> ConnectAsync(MusicServer server, string secret) =>
         _connectors[server.Kind].SignInAsync(_httpClientFactory.CreateClient(HttpClientName), server, secret);
 
-    // Servers of the same kind would otherwise share a name, such as two called "Navidrome".
     private async Task<string> GetUniqueNameAsync(string name, MusicServer server)
     {
         var host = new Uri(server.BaseUrl).Authority;
@@ -408,7 +379,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         foreach (var folderId in folderIds) ForgetServer(folderId);
     }
 
-    // A favorite changed in Nagi is flagged pending until its server has been told.
     private async void OnLibraryChanged(object? sender, LibraryChange change)
     {
         if (!change.AffectsFavorites) return;
@@ -418,7 +388,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
         catch (OperationCanceledException) when (_shutdownCts.IsCancellationRequested)
         {
-            // The app closed; the favorites stay pending for the next run.
         }
         catch (Exception ex)
         {
@@ -432,7 +401,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         {
             await client.SignOutAsync(_shutdownCts.Token).ConfigureAwait(false);
         }
-        // The server keeps the session until it expires or is ended on the server.
         catch (Exception ex) when (ex is MusicServerException or OperationCanceledException)
         {
             _logger.LogWarning(ex, "Couldn't sign out of server folder {FolderId}.", folderId);
@@ -445,11 +413,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         _credentials.RemoveCredential(CredentialResource(folderId));
     }
 
-    /// <summary>
-    ///     Tells servers about favorites changed in Nagi. A server that can't be reached keeps its changes pending
-    ///     for the next sync or favorite change.
-    /// </summary>
-    /// <param name="folderId">The one server to update, or null for all of them.</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task PushPendingFavoritesAsync(Guid? folderId, CancellationToken cancellationToken)
     {
         await _favoritesLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -472,7 +436,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                         await client.SetFavoriteAsync(change.Select(song => song.RemoteId).ToList(), change.Key, cancellationToken)
                             .ConfigureAwait(false);
                         var ids = change.Select(song => song.Id).ToList();
-                        // A favorite changed again while this was sent stays pending, so the newer value goes next.
                         await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
                             .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false), cancellationToken)
                             .ConfigureAwait(false);
@@ -490,7 +453,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         }
     }
 
-    /// <returns>The server's client, or null if the folder isn't a server.</returns>
     private async Task<IMusicServerClient?> GetClientAsync(Guid folderId, CancellationToken cancellationToken)
     {
         if (_clients.TryGetValue(folderId, out var cached)) return cached;
@@ -501,7 +463,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                 .ConfigureAwait(false);
         if (server is null) return null;
 
-        // A missing sign-in is fixed the same way as one the server rejects: by signing in again.
         var secret = _credentials.RetrieveCredential(CredentialResource(folderId))?.Password
                      ?? throw new MusicServerException(MusicServerError.SignInFailed, $"No saved sign-in for {server.BaseUrl}.");
         var client = _connectors[server.Kind].CreateClient(_httpClientFactory.CreateClient(HttpClientName), server, secret);

@@ -6,7 +6,7 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.OnlineProviders;
 
-public class TheAudioDbService : ITheAudioDbService
+public partial class TheAudioDbService : ITheAudioDbService
 {
     private const string BaseUrl = "https://www.theaudiodb.com/api/v1/json";
 
@@ -42,7 +42,8 @@ public class TheAudioDbService : ITheAudioDbService
             return Task.FromResult(ServiceResult<TheAudioDbArtistInfo>.FromSuccessNotFound());
 
         return _client.GetJsonAsync<TheAudioDbResponse, TheAudioDbArtistInfo>(
-            apiKey => $"{BaseUrl}/{apiKey}/artist-mb.php?i={musicBrainzId}", response =>
+            apiKey => $"{BaseUrl}/{apiKey}/artist-mb.php?i={musicBrainzId}", TheAudioDbJson.Default.TheAudioDbResponse,
+            response =>
             {
                 if (response.Artists?.FirstOrDefault() is not { } artist)
                     return ServiceResult<TheAudioDbArtistInfo>.FromSuccessNotFound();
@@ -97,4 +98,8 @@ public class TheAudioDbService : ITheAudioDbService
         [JsonPropertyName("strArtistFanart3")]
         public string? ArtistFanart3 { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(TheAudioDbResponse))]
+    private sealed partial class TheAudioDbJson : JsonSerializerContext;
 }

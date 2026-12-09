@@ -23,7 +23,6 @@ public sealed partial class LyricsPage : ViewModelPage
     private const float ActiveScale = 1.03f;
     private const float InactiveScale = 1.0f;
 
-    // Lines this far from the old or new current line are restyled when the current line moves.
     private const int InfluenceRadius = 6;
 
     private const string BaseLayerName = "BaseLayer";
@@ -35,7 +34,6 @@ public sealed partial class LyricsPage : ViewModelPage
     private readonly DispatcherQueueTimer _nextWordTimer;
     private bool _isUnloaded;
 
-    // The first current line of newly loaded lyrics is jumped to rather than animated to.
     private bool _isInitialScroll = true;
 
     private int _lastActiveOverlayIndex = -1;
@@ -73,7 +71,6 @@ public sealed partial class LyricsPage : ViewModelPage
         }
         UpdateCurrentLineProgress();
 
-        // If lyrics are already loaded (navigated mid-song), snap to current line
         if (ViewModel.CurrentLine != null)
         {
             _isInitialScroll = true;
@@ -152,7 +149,6 @@ public sealed partial class LyricsPage : ViewModelPage
         if (e.PropertyName == nameof(Player.IsFullScreen)) UpdateFullScreenState();
     }
 
-    // Decoded at the size shown, so it is sharp on any screen.
     private void FullScreenArtworkArea_SizeChanged(object sender, SizeChangedEventArgs e) =>
         FullScreenArtwork.Size = Math.Min(e.NewSize.Width, e.NewSize.Height);
 
@@ -197,8 +193,6 @@ public sealed partial class LyricsPage : ViewModelPage
         var element = LyricsRepeater.TryGetElement(lineIndex);
         if (element == null) return;
 
-        // TopSpacer is a sibling, so the repeater-relative Y offset already places the line
-        // at ScrollIntoViewRatio without subtracting the spacer again.
         var transform = element.TransformToVisual(LyricsRepeater);
         var position = transform.TransformPoint(new Windows.Foundation.Point(0, 0));
         var targetOffset = position.Y;
@@ -222,8 +216,6 @@ public sealed partial class LyricsPage : ViewModelPage
         var previousIndex = _lastActiveOverlayIndex;
         if (previousIndex < 0 && currentIndex < 0) return;
 
-        // One pass over the union of both influence windows: animating a line twice would stop and restart its
-        // animation mid-frame, which flickers when lines change in quick succession.
         var first = previousIndex < 0 ? currentIndex
             : currentIndex < 0 ? previousIndex
             : Math.Min(previousIndex, currentIndex);
@@ -320,7 +312,6 @@ public sealed partial class LyricsPage : ViewModelPage
         if (!ViewModel.IsPlaying) _progressBarStoryboard.Pause();
     }
 
-    // Colours the words sung so far in a current line that times its words, and comes back when the next one starts.
     private void UpdateSungWords()
     {
         _nextWordTimer.Stop();
@@ -329,7 +320,6 @@ public sealed partial class LyricsPage : ViewModelPage
 
         var (sungLength, nextWordIn) = ViewModel.GetCurrentLineSungText();
 
-        // The words still to come are see-through, so they show the base layer's colour.
         var text = (TextBlock)Layer(grid, ActiveLayerName).Children[0];
         if (text.Inlines is not [Run sung, Run] || sung.Text.Length != sungLength)
         {

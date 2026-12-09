@@ -6,8 +6,6 @@ namespace Nagi.WinUI.Helpers;
 
 internal static class DialogThemeHelper
 {
-    // The accent overrides are the theme resources in Styles/Colors.xaml. Dialogs get their own references to the
-    // same brushes, so they look like pages and follow accent changes.
     private static readonly Lazy<IReadOnlyList<object>> AccentOverrideKeys = new(() =>
         Application.Current.Resources.MergedDictionaries
             .Single(dictionary => dictionary.Source?.AbsolutePath.EndsWith(AppResourceKeys.ColorsDictionaryPath, StringComparison.Ordinal) == true)

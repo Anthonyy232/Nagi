@@ -22,10 +22,6 @@ public enum OnboardingStep
     Finish
 }
 
-/// <summary>
-///     Walks a new user through choosing a music folder or server and the settings they are most likely to want.
-///     Building the library starts as soon as one is chosen and runs while the remaining steps are shown.
-/// </summary>
 public partial class OnboardingViewModel : ObservableObject
 {
     private enum OnboardingLibraryState
@@ -69,9 +65,6 @@ public partial class OnboardingViewModel : ObservableObject
         nameof(SkipSetupCommand), nameof(ChooseFolderCommand), nameof(ConnectServerCommand), nameof(FinishCommand))]
     private partial OnboardingLibraryState LibraryState { get; set; }
 
-    /// <summary>
-    ///     The folder path, or the music server's name, that the library is built from.
-    /// </summary>
     [ObservableProperty] public partial string? LibrarySource { get; private set; }
 
     [ObservableProperty] public partial string ScanStatus { get; private set; } = string.Empty;
@@ -88,9 +81,7 @@ public partial class OnboardingViewModel : ObservableObject
     private bool CanGoTo(OnboardingStep step)
     {
         if (step == CurrentStep || !Enum.IsDefined(step)) return false;
-        // Changing the language on the welcome step restarts the app, which would abandon a running scan.
         if (step == OnboardingStep.Welcome) return !HasLibrarySource;
-        // After a failed scan the remaining steps stay open; the finish step offers choosing another folder or server.
         return step <= OnboardingStep.Library || LibrarySource is not null;
     }
 
@@ -147,7 +138,6 @@ public partial class OnboardingViewModel : ObservableObject
             }
             catch
             {
-                // Setup can't finish with an empty server, and connecting to it again would be refused as already added.
                 try
                 {
                     await _musicServers.RemoveAsync(server.Id);
@@ -164,20 +154,17 @@ public partial class OnboardingViewModel : ObservableObject
         });
     }
 
-    // Completes when the scan does, which runs while the user moves on through the remaining steps.
     private async Task BuildLibraryAsync(string source, Func<IProgress<ScanProgress>, Task<bool>> buildAsync)
     {
         LibrarySource = source;
         ScanStatus = Strings.Onboarding_BuildingLibrary;
         ScanPercentage = 0;
         IsScanProgressIndeterminate = true;
-        // Moving on before the library prompt hides lets focus on it follow to the next step instead of being lost.
         if (CurrentStep == OnboardingStep.Library) CurrentStep++;
         LibraryState = OnboardingLibraryState.Scanning;
 
         var progress = new Progress<ScanProgress>(report =>
         {
-            // Progress callbacks are posted, so one can arrive after the scan has already finished.
             if (!IsScanning) return;
             ScanStatus = report.StatusText;
             ScanPercentage = report.Percentage;

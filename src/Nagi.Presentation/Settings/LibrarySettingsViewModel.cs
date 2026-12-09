@@ -89,9 +89,6 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
         LyricsProviders.PendingSave,
         MetadataProviders.PendingSave);
 
-    /// <summary>
-    ///     Loads the provider lists without writing anything back.
-    /// </summary>
     public void Load()
     {
         LyricsProviders.Load(_settingsService.Get(OnlineProviderSettings.LyricsProviders)
@@ -139,7 +136,6 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
                 var progress = _globalOperation.CreateProgress(token);
                 await _libraryFolders.ForceRescanMetadataAsync(progress, token);
                 token.ThrowIfCancellationRequested();
-                // A sync applies the split settings to server songs.
                 await _musicServers.SyncAllAsync(progress, token);
                 token.ThrowIfCancellationRequested();
 

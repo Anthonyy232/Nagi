@@ -16,9 +16,6 @@ public partial class MusicPlaybackService
             await finishing;
             if (IsRequestPending || request.IsCancellationRequested)
             {
-                // A request usually plays another track, which makes this the end of the one it replaces. A request
-                // that plays nothing, such as an empty mix, leaves the ended track current with nothing to move the
-                // queue on.
                 while (IsRequestPending) await Task.WhenAny(_request);
                 if (ended is null || !ReferenceEquals(CurrentTrack, ended) || IsPlaying || IsOpening) return;
                 await EndListenSession(PlaybackEndReason.Finished, Duration);
@@ -35,8 +32,6 @@ public partial class MusicPlaybackService
         UpdateMediaControlsTimeline(CurrentPosition);
     }
 
-    // The one place volume and mute are saved, so changes made outside Nagi, such as in the Windows volume mixer, are
-    // kept too.
     private void OnAudioPlayerVolumeChanged()
     {
         VolumeStateChanged?.Invoke();
@@ -59,7 +54,6 @@ public partial class MusicPlaybackService
     private void OnAudioPlayerErrorOccurred()
     {
         _logger.LogWarning("Audio playback failed. Stopping playback.");
-        // Read before stopping, which clears the current track.
         var song = CurrentTrack;
         RunInBackground(StopAsync, "Error recovery");
         if (song is { IsFromServer: true }) ServerSongFailed?.Invoke(song);
@@ -107,7 +101,6 @@ public partial class MusicPlaybackService
 
     private async Task ApplyReplayGainIfEnabledAsync()
     {
-        // A later application, or a later playback request, supersedes this one.
         _replayGainCts.Cancel();
         _replayGainCts = new CancellationTokenSource();
         var superseded = _replayGainCts.Token;
@@ -119,7 +112,6 @@ public partial class MusicPlaybackService
         if (isEnabled && !ReferenceEquals(_trackGain?.Song, song))
         {
             var trackGain = new TrackGain(song, song.ReplayGainTrackGain, song.ReplayGainTrackPeak);
-            // A ReplayGain scan can store the gain after the song was loaded.
             if (!trackGain.GainDb.HasValue && !_transientTracks.ContainsKey(song.Id))
             {
                 var refreshed = await _libraryReader.GetSongByIdAsync(song.Id);
@@ -136,7 +128,6 @@ public partial class MusicPlaybackService
         await _audioPlayer.SetReplayGainAsync(gain);
     }
 
-    // Kept per loaded song instance, so the library is asked at most once each time a song is played.
     private sealed record TrackGain(Song Song, double? GainDb, double? Peak);
 
     private void OnSettingChanged(Setting setting)

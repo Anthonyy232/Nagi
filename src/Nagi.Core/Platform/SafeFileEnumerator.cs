@@ -30,7 +30,6 @@ internal static class SafeFileEnumerator
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            // Files and subdirectories in one listing: each costs a round trip on a network share.
             foreach (var entry in EnumerateSafely(directory, unlistedDirectories))
             {
                 if (entry is DirectoryInfo child)
@@ -45,7 +44,6 @@ internal static class SafeFileEnumerator
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
-                    // Gone since the listing.
                 }
             }
         }
@@ -64,17 +62,14 @@ internal static class SafeFileEnumerator
         }
         catch (Exception ex) when (IsRecoverableFileSystemException(ex))
         {
-            // An unreadable reparse point taken as ordinary could form a cycle.
             return true;
         }
     }
 
     internal static bool IsExcludedAttributes(FileAttributes attributes)
     {
-        // Nested links could form cycles; only the chosen root may be one.
         if ((attributes & FileAttributes.ReparsePoint) != 0) return true;
 
-        // Hidden alone is allowed for user-hidden music. Hidden + System is a strong OS-directory signal.
         return (attributes & (FileAttributes.Hidden | FileAttributes.System))
                == (FileAttributes.Hidden | FileAttributes.System);
     }
@@ -103,7 +98,6 @@ internal static class SafeFileEnumerator
                 }
                 catch (Exception ex) when (IsRecoverableFileSystemException(ex))
                 {
-                    // A throwing iterator may not advance.
                     unlistedDirectories.Add(directory.FullName);
                     yield break;
                 }

@@ -5,14 +5,8 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Lyrics;
 
-/// <summary>
-///     Names the lyrics files in Nagi's cache. A file belongs to its song through a hash of the audio file's identity,
-///     so cached lyrics survive tag edits; the descriptive part of a name only helps people browsing the folder. An
-///     override, the user's own edit, takes precedence over lyrics Nagi cached.
-/// </summary>
 internal static class LrcCache
 {
-    /// <summary>The audio file's path, or the song's id for a song without one.</summary>
     public static string Identity(Song song) =>
         string.IsNullOrWhiteSpace(song.FilePath) ? song.Id.ToString("N") : song.FilePath;
 
@@ -45,10 +39,6 @@ internal static class LrcCache
         return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    ///     Whether a path in the cache doesn't carry the song's identity hash: it was written before names had one, or
-    ///     for a file path the song has since left. Such a file may belong to another song, so it isn't safe to reuse.
-    /// </summary>
     public static bool IsStale(string cacheRoot, string path, string audioIdentity)
     {
         if (!Contains(cacheRoot, path)) return false;

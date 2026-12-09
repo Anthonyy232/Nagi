@@ -130,7 +130,6 @@
                                                    Text="{x:Bind TranslatedText}"
                                                    Visibility="{x:Bind HasTranslatedText, Mode=OneTime}" />
                                     </StackPanel>
-                                    <!--  Opacity is set through Composition.  -->
                                     <StackPanel x:Name="ActiveLayer" Spacing="8">
                                         <TextBlock Foreground="{StaticResource AccentTextBrush}"
                                                    Style="{StaticResource LyricLineTextBlockStyle}"
@@ -144,7 +143,6 @@
                                                    Text="{x:Bind TranslatedText}"
                                                    Visibility="{x:Bind HasTranslatedText, Mode=OneTime}" />
                                     </StackPanel>
-                                    <!--  Drawn beneath the text, out over the padding.  -->
                                     <Border x:Name="HoverBackground"
                                             Margin="-32,-28"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"

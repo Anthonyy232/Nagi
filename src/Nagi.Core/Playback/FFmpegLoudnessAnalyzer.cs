@@ -42,7 +42,6 @@ public sealed class FFmpegLoudnessAnalyzer(ILogger<FFmpegLoudnessAnalyzer> logge
         finally
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
-            // the token may already be cancelled; the killed process still has to be reaped
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         }
     }
@@ -54,7 +53,6 @@ public sealed class FFmpegLoudnessAnalyzer(ILogger<FFmpegLoudnessAnalyzer> logge
         {
             process = StartFFmpeg("-version");
         }
-        // missing from PATH or blocked by policy
         catch (Win32Exception)
         {
             return false;

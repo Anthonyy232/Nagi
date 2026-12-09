@@ -13,11 +13,6 @@ using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Shell;
 
-/// <summary>
-///     Runs the app's launch: starts the services in the order they depend on each other, shows the main shell or
-///     onboarding and then the windows the settings ask for, and stops the services when the main window closes. Files
-///     and commands that this launch or a later one asks for wait until the services are up.
-/// </summary>
 public sealed class LaunchCoordinator
 {
     private readonly ConcurrentQueue<string> _queuedFiles = new();
@@ -37,6 +32,7 @@ public sealed class LaunchCoordinator
     private readonly ThemeCoordinator _themeCoordinator;
     private readonly MusicServerPrompts _musicServerPrompts;
     private readonly IDispatcherService _dispatcherService;
+    private readonly ICredentialLockerService _credentials;
     private readonly ILogger<LaunchCoordinator> _logger;
     private volatile bool _isActivatedExternally;
     private LaunchCommand _pendingCommand;
@@ -50,7 +46,7 @@ public sealed class LaunchCoordinator
         ScrobbleCoordinator scrobbleCoordinator, DiscordPresenceService discordPresenceService,
         TrayIconViewModel trayIconViewModel, PlayerViewModel playerViewModel, SettingsViewModel settingsViewModel,
         ThemeCoordinator themeCoordinator, MusicServerPrompts musicServerPrompts, IDispatcherService dispatcherService,
-        ILogger<LaunchCoordinator> logger)
+        ICredentialLockerService credentials, ILogger<LaunchCoordinator> logger)
     {
         _windowService = windowService;
         _windowBehavior = windowBehavior;
@@ -68,14 +64,10 @@ public sealed class LaunchCoordinator
         _themeCoordinator = themeCoordinator;
         _musicServerPrompts = musicServerPrompts;
         _dispatcherService = dispatcherService;
+        _credentials = credentials;
         _logger = logger;
     }
 
-    /// <summary>
-    ///     Plays <paramref name="filePath" /> and runs <paramref name="command" /> once the services are up, and shows
-    ///     the main window unless the request keeps the mini player. Call it from any thread, for this launch's own
-    ///     request before <see cref="StartAsync" /> and for every request another instance forwards.
-    /// </summary>
     public void Activate(string? filePath, LaunchCommand command)
     {
         _isActivatedExternally = true;
@@ -89,8 +81,6 @@ public sealed class LaunchCoordinator
             _ = PlayQueuedFilesAsync();
             try
             {
-                // The mini player command replaces the main window, and a file opened while the mini player is up
-                // plays there without disrupting it.
                 var staysInMiniPlayer = command == LaunchCommand.MiniPlayer ||
                                         (!string.IsNullOrEmpty(filePath) && _windowService.IsMiniPlayerActive);
                 if (!staysInMiniPlayer) _windowService.ShowAndActivate();
@@ -104,14 +94,10 @@ public sealed class LaunchCoordinator
         });
     }
 
-    /// <summary>
-    ///     Call once on the UI thread, after this launch's own request went to <see cref="Activate" />.
-    /// </summary>
     public async Task StartAsync(Task databaseReady)
     {
         _windowBehavior.ShowWhileLoading();
 
-        // A launch that opens a file plays it instead of the last session.
         await StartServicesAsync(databaseReady, restoreSession: _queuedFiles.IsEmpty);
         if (_windowService.IsExiting) return;
         _isReady = true;
@@ -126,14 +112,11 @@ public sealed class LaunchCoordinator
         await RunPendingCommandAsync();
     }
 
-    /// <summary>
-    ///     Saves the playback session and finalizes listen history. The caller disposes the provider afterwards.
-    /// </summary>
     public async Task StopAsync()
     {
         _logger.LogInformation("Shutting down services.");
 
-        _playerViewModel.Cleanup();
+        _playerViewModel.Dispose();
         _trayIconViewModel.Cleanup();
         _discordPresenceService.Stop();
 
@@ -146,7 +129,6 @@ public sealed class LaunchCoordinator
             _logger.LogError(ex, "Unexpected error saving application state.");
         }
 
-        // Finalize listen history before disposing the database service provider.
         await _playbackService.DisposeAsync();
     }
 
@@ -154,16 +136,13 @@ public sealed class LaunchCoordinator
     {
         _logger.LogDebug("Starting core services initialization.");
 
-        // Start non-EF services while database migration is still running.
         _discordPresenceService.Start();
         _trayIconViewModel.Initialize();
         var equalizerTask = _equalizerService.InitializeAsync();
 
-        // Playback and settings both need EF ready. Scrobbling queries ListenHistory, including columns
-        // added by recent migrations, so start it only after database migration has completed.
         await databaseReady;
+        _credentials.RemoveLastFmSessionFromEarlierVersions();
         _scrobbleCoordinator.Start();
-        // Off this thread: each one's first query builds its plan before it first yields.
         _ = Task.Run(_libraryFolderWatcher.Start);
         _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
         var playbackTask = _playbackService.InitializeAsync(restoreSession);

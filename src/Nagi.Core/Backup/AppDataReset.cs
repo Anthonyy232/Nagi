@@ -11,7 +11,7 @@ public sealed class AppDataReset : IAppDataReset
 {
     private readonly IMusicPlaybackService _playback;
     private readonly SettingsService _settings;
-    private readonly IScrobblingAccounts _accounts;
+    private readonly IListenBrainzAccount _listenBrainzAccount;
     private readonly IAutoLaunchService _autoLaunch;
     private readonly ILibraryReset _libraryReset;
     private readonly ISettingsStore _settingsStore;
@@ -19,13 +19,13 @@ public sealed class AppDataReset : IAppDataReset
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<AppDataReset> _logger;
 
-    public AppDataReset(IMusicPlaybackService playback, SettingsService settings, IScrobblingAccounts accounts,
+    public AppDataReset(IMusicPlaybackService playback, SettingsService settings, IListenBrainzAccount listenBrainzAccount,
         IAutoLaunchService autoLaunch, ILibraryReset libraryReset, ISettingsStore settingsStore, IPathConfiguration paths,
         IFileSystemService fileSystem, ILogger<AppDataReset> logger)
     {
         _playback = playback;
         _settings = settings;
-        _accounts = accounts;
+        _listenBrainzAccount = listenBrainzAccount;
         _autoLaunch = autoLaunch;
         _libraryReset = libraryReset;
         _settingsStore = settingsStore;
@@ -36,17 +36,12 @@ public sealed class AppDataReset : IAppDataReset
 
     public async Task ResetAsync()
     {
-        // The settings and playback services raise their events on the calling thread, so every step stays on it.
         _logger.LogInformation("Resetting all application data.");
         try
         {
-            // The session is saved again at shutdown, so it has to be empty by then.
             await _playback.ClearQueueAsync();
-            await _accounts.DisconnectLastFmAsync();
-            await _accounts.DisconnectListenBrainzAsync();
+            _listenBrainzAccount.Disconnect();
             _settings.ResetToDefaults();
-            // Before the OS call that policy can refuse: only this reset forgets the server sign-ins, and the
-            // fallback below can't.
             await _libraryReset.ClearAllLibraryDataAsync();
             await _autoLaunch.SetEnabledAsync(false);
         }
@@ -56,7 +51,6 @@ public sealed class AppDataReset : IAppDataReset
             DeleteFilesDirectly();
         }
 
-        // The shutdown save leaves the file alone when playback never started, as in a reset after a crash at startup.
         TryDelete(_paths.PlaybackStateFilePath);
         TryDelete(_paths.RomanizationPacksPath);
     }
@@ -73,7 +67,6 @@ public sealed class AppDataReset : IAppDataReset
         }
 
         SqliteConnection.ClearAllPools();
-        // Keep the journals with their database if a connection still holds it open.
         if (TryDelete(_paths.DatabasePath))
             foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
                 TryDelete(_paths.DatabasePath + suffix);

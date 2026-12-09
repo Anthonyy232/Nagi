@@ -30,7 +30,6 @@ public partial class SmartPlaylistSongListViewModel : DetailSongListViewModelBas
     private readonly ISmartPlaylistService _smartPlaylistService;
     private Guid? _currentSmartPlaylistId;
 
-    // Keeps a random order still across pages and play all, until the list is opened or sorted again.
     private int _shuffleSeed = Random.Shared.Next();
 
     public SmartPlaylistSongListViewModel(
@@ -87,7 +86,6 @@ public partial class SmartPlaylistSongListViewModel : DetailSongListViewModelBas
 
     protected override string LoadErrorText => Strings.SmartPlaylist_ErrorLoading;
 
-    // A smart playlist that no longer exists shows as an empty list under the name it was opened with.
     protected override async Task<bool> OpenDetailsAsync(SmartPlaylistSongViewNavigationParameter parameter,
         CancellationToken token)
     {

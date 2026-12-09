@@ -26,7 +26,6 @@ public sealed partial class CrashReportDialogContent : UserControl
         }
         catch (Exception ex)
         {
-            // The app is crashing, so its services may be gone; the static logger still writes.
             Log.Error(ex, "Failed to copy crash log.");
         }
     }

@@ -206,7 +206,6 @@ public class InsightsSeeAllViewModelTests
 
     private sealed record SongRequest(DateTime? Start, SortMetric Metric, int Offset, int Limit, string? SearchTerm);
 
-    /// <summary>Ranks <see cref="RankedSongs"/> songs titled by rank; a search keeps each match's rank.</summary>
     private sealed class FakeStatistics
     {
         private readonly ConcurrentQueue<SongRequest> _requests = new();

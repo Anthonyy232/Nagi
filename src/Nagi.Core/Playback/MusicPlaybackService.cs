@@ -10,7 +10,6 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Playback;
 
-// Awaits keep the caller's context: state has no locks and events are raised on the UI context.
 public partial class MusicPlaybackService : IMusicPlaybackService
 {
     private readonly IAudioPlayer _audioPlayer;
@@ -27,7 +26,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private readonly TimeProvider _timeProvider;
     private readonly Lock _pendingOperationsLock = new();
 
-    // Each playback request cancels the one before it; replacing the queue cancels adds still resolving files.
     private CancellationTokenSource _requestCts = new();
     private Task _request = Task.CompletedTask;
     private CancellationTokenSource _queueCts = new();
@@ -89,7 +87,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     public long? CurrentListenHistoryId { get; private set; }
     public bool IsPlaying => _audioPlayer.IsPlaying;
     public bool IsOpening => _audioPlayer.IsOpening;
-    // A stop clears the track before the player unloads it, so the player's values only count while there is a track.
     public TimeSpan CurrentPosition => CurrentTrack is null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
     public TimeSpan Duration => CurrentTrack is null ? TimeSpan.Zero
         : _audioPlayer.Duration > TimeSpan.Zero ? _audioPlayer.Duration : CurrentTrack.Duration;
@@ -128,10 +125,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         var savedState = await _playbackStateStore.LoadAsync();
         if (_isDisposed) return;
 
-        if (_settingsService.Get(PlaybackSettings.LegacyVolume) is { } legacyVolume)
+        if (_settingsService.Get(PlaybackSettings.VolumeOnLibVlcScale) is { } libVlcVolume)
         {
-            _settingsService.Set(PlaybackSettings.Volume, Math.Pow(legacyVolume, 3));
-            _settingsService.Set(PlaybackSettings.LegacyVolume, null);
+            _settingsService.Set(PlaybackSettings.Volume, PlaybackSettings.MixerVolumeFromLibVlcScale(libVlcVolume));
+            _settingsService.Set(PlaybackSettings.VolumeOnLibVlcScale, null);
         }
 
         try
@@ -200,14 +197,12 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             "Playing a new queue of {SongCount} songs. Start index: {StartIndex}, Shuffled: {IsShuffled}",
             idList.Count, startIndex, startShuffled);
 
-        // A shuffled start lets the shuffle choose the first song; any other start plays the chosen song first.
         var queue = new PlaybackQueue();
         queue.Replace(idList, startShuffled ?? IsShuffleEnabled, startShuffled == true ? null : idList[startIndex], shuffleOrder);
         var replacement = new QueueReplacement(queue, context ?? new PlaybackContext(PlaybackContextType.Library, null), mode);
         await PlayQueueItemInternalAsync(queue.CurrentId!.Value, request, replacement);
     }
 
-    /// <summary>A queue that replaces the current one once its first song is ready to play.</summary>
     private sealed record QueueReplacement(PlaybackQueue Queue, PlaybackContext Context, ShuffleMode Mode);
 
     private void ReplaceQueue(QueueReplacement replacement)
@@ -257,8 +252,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         ScheduleStop(PlaybackStopMode.Off);
         _ = EndListenSession(PlaybackEndReason.PausedAndAbandoned);
 
-        // The queue keeps its position, so Play, Next and Previous carry on from the stopped song. Cleared before the
-        // player unloads it, so a request that supersedes this one never finds a current track with nothing loaded.
         CurrentTrack = null;
         TrackChanged?.Invoke();
         PositionChanged?.Invoke();
@@ -287,8 +280,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         await PlayAdjacentAsync(forward: false, request);
     }
 
-    // True while stopped, and while a song removed from the queue is still playing until the next one is ready. The
-    // queue's position is then the song to play, rather than the one beside it.
     private bool IsOffQueuePosition => CurrentTrack?.Id != _queue.CurrentId;
 
     private Guid? AdjacentId(bool forward) => IsOffQueuePosition ? _queue.CurrentId : _queue.GetAdjacent(forward, Wraps);
@@ -307,7 +298,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             return;
         }
 
-        // Stopping at the end of the queue plays it through once, whatever the repeat mode.
         var repeat = StopMode == PlaybackStopMode.EndOfQueue ? RepeatMode.Off : CurrentRepeatMode;
         var nextId = IsOffQueuePosition || repeat == RepeatMode.RepeatOne
             ? _queue.CurrentId
@@ -321,7 +311,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (CurrentTrack == null) return;
         var request = _requestCts.Token;
         await _audioPlayer.SeekAsync(position);
-        // The player applies a seek asynchronously, so its own position can still be the old one here.
         if (!request.IsCancellationRequested) UpdateMediaControlsTimeline(position);
     }
 
@@ -395,16 +384,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     public Task PlayQueueItemAsync(Guid songId) =>
         RunPlaybackRequest(request => PlayQueueItemInternalAsync(songId, request));
 
-    /// <summary>
-    ///     Plays a song of the queue, or of <paramref name="replacement" />, which then replaces the queue. Nothing
-    ///     changes until the song is ready to load, so a request superseded before then leaves playback as it was.
-    ///     <paramref name="context" /> becomes the context of a queue that isn't replaced.
-    /// </summary>
     private async Task PlayQueueItemInternalAsync(Guid songId, CancellationToken request,
         QueueReplacement? replacement = null, PlaybackContext? context = null)
     {
         var queue = replacement?.Queue ?? _queue;
-        // Songs deleted from disk can still be queued; give up after a run of them rather than walk the whole queue.
         const int maxSkipAttempts = 20;
         Guid? candidate = songId;
         var tried = songId;
@@ -431,7 +414,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             return;
         }
 
-        // Before the listen session starts, so a server song that can't stream isn't credited with any listening time.
         var streamUri = await _musicServers.GetStreamUriAsync(song);
         if (request.IsCancellationRequested) return;
         if (song.IsFromServer && streamUri is null)
@@ -443,14 +425,12 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         var listenId = await StartListenAsync(song, replacement?.Context ?? context ?? _currentContext, request);
         if (request.IsCancellationRequested) return;
-        // Removing a song that isn't playing is no request, so the song can have left the queue meanwhile.
         if (!queue.Contains(song.Id))
         {
             await AbandonListenAsync(listenId);
             return;
         }
 
-        // One step, so listeners never see the new track with the old listen or queue position.
         queue.SetCurrent(song.Id);
         if (replacement is not null) ReplaceQueue(replacement);
         else if (context is not null) _currentContext = context;
@@ -467,8 +447,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (!request.IsCancellationRequested) await _audioPlayer.PlayAsync();
     }
 
-    // Stops at a song that can't play, so Play and Next carry on from it. One that has left the queue meanwhile
-    // leaves playback as it was, like a song that can play.
     private async Task StopAtAsync(Guid songId, QueueReplacement? replacement, CancellationToken request)
     {
         if (!(replacement?.Queue ?? _queue).Contains(songId)) return;
@@ -481,7 +459,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         Dispose();
 
-        // Loads still pending can start listens, which have to be ended before the database goes away.
         try
         {
             await AwaitPendingOperationsAsync();
@@ -520,10 +497,8 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     public bool CanGoNext => NextTrackId is not null;
 
-    // A playing track can always go back, to its start or to the track before it.
     public bool CanGoPrevious => CurrentTrack is not null || AdjacentId(forward: false) is not null;
 
-    // Either repeat mode makes skipping go round the queue.
     private bool Wraps => CurrentRepeatMode != RepeatMode.Off;
 
     private void UpdateMediaControlsNavigation() => _mediaControls.SetNavigationEnabled(CanGoNext, CanGoPrevious);
@@ -536,7 +511,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             : SystemMediaPlaybackStatus.Paused);
     }
 
-    // Stopping clears the media controls, so they only follow a loaded track.
     private void UpdateMediaControlsTimeline(TimeSpan position)
     {
         if (CurrentTrack != null) _mediaControls.SetTimeline(position, Duration);
@@ -552,8 +526,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         TrackPendingOperation(_request);
         return _request;
 
-        // A superseded request ends quietly, however its work noticed: a check of the token or a cancelled await.
-        // It completes with its work, not a turn of the UI context later, so IsRequestPending ends when the work does.
         async Task RunAsync()
         {
             try
@@ -566,7 +538,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         }
     }
 
-    // Until the latest request finishes, the player's events can still be about the track it replaces.
     private bool IsRequestPending => !_request.IsCompleted;
 
     private void CancelQueueEdits()
@@ -575,7 +546,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _queueCts = new CancellationTokenSource();
     }
 
-    /// <summary>Runs work nobody waits for, logging its failure. Disposal waits for it.</summary>
     private Task RunInBackground(Func<Task> asyncAction, string operationName)
     {
         var task = ExecuteAsync();

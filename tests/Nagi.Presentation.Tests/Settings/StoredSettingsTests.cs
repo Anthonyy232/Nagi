@@ -1,25 +1,27 @@
 using Nagi.Core;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using Nagi.Presentation.Shell;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Theme;
+using NSubstitute;
 using Xunit;
 
 namespace Nagi.Presentation.Tests.Settings;
 
 public class StoredSettingsTests
 {
-    // Existing users' settings are saved under these keys, so they must never change.
     [Fact]
     public void EverySetting_KeepsItsStoreKey()
     {
-        var keys = CoreServiceRegistration.SettingTypes.Concat(PresentationServiceRegistration.SettingTypes).SelectMany(Setting.DeclaredIn)
+        var keys = CoreServiceRegistration.Settings.Concat(PresentationServiceRegistration.Settings)
             .Select(setting => setting.Key).ToList();
 
         keys.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(
@@ -29,8 +31,7 @@ public class StoredSettingsTests
             "FetchOnlineLyricsEnabled", "LyricsRomanizationEnabled", "IgnoreLeadingArticlesOnSort",
             "ArtistSplitCharacters", "GenreSplitCharacters", "LyricsServiceProviders", "MetadataServiceProviders",
             "DiscordRichPresenceEnabled", "DiscordHideWhenPausedEnabled", "DiscordDetailsFormat",
-            "DiscordStateFormat", "LastFmScrobblingEnabled",
-            "LastFmNowPlayingEnabled", "LastFmAuthToken",
+            "DiscordStateFormat",
             "ListenBrainzScrobblingEnabled", "ListenBrainzNowPlayingEnabled", "ListenBrainzServerUrl",
             "ListenBrainzEnabledSinceUtcTicks",
             "AppTheme", "BackdropMaterial", "DynamicThemingEnabled", "AccentColor", "PlayerBackgroundMaterial",
@@ -43,6 +44,25 @@ public class StoredSettingsTests
             "SortOrder_Genres", "SortOrder_Playlists", "SortOrder_FolderView", "SortOrder_AlbumView",
             "SortOrder_ArtistView", "SortOrder_GenreView");
     }
+
+    [Fact]
+    public void EverySetting_ExportsItsDefault()
+    {
+        var declared = CoreServiceRegistration.Settings.Concat(PresentationServiceRegistration.Settings).ToList();
+        var values = new Dictionary<string, object>();
+        var store = Substitute.For<ISettingsStore>();
+        store.Values.Returns(values);
+        var settings = new SettingsService(store, declared, NullLogger<SettingsService>.Instance);
+        foreach (var setting in declared) SetToDefault(settings, (dynamic)setting);
+
+        using var exported = JsonDocument.Parse(settings.Export());
+
+        exported.RootElement.EnumerateObject().Select(entry => entry.Name).Should().BeEquivalentTo(
+            declared.Where(setting => values.ContainsKey(setting.Key)).Select(setting => setting.Key));
+    }
+
+    private static void SetToDefault<T>(SettingsService settings, Setting<T> setting) =>
+        settings.Set(setting, setting.Default);
 
     [Fact]
     public void Settings_WriteTheEncodingsEarlierVersionsRead()
@@ -109,13 +129,12 @@ public class StoredSettingsTests
                 new NavigationItemSetting { Tag = "Artists" },
                 new NavigationItemSetting { Tag = "Genres" },
                 new NavigationItemSetting { Tag = "Favorites" }
-            })
+            }, TestJson.Reflection)
         };
         var settings = TestSettings.Create(values);
 
         var items = settings.Get(NavigationSettings.NavigationItems);
 
-        // Insights is missing from the saved list, so it goes in at its default position, before Favorites.
         items.Select(item => item.Tag).Should().Equal("Albums", "Library", "Folders", "Playlists", "Artists", "Genres", "Insights", "Favorites");
         items.Single(item => item.Tag == "Insights").IsEnabled.Should().BeFalse();
         items[0].IsEnabled.Should().BeFalse();
@@ -137,7 +156,7 @@ public class StoredSettingsTests
             .Select(id => new PlayerButtonSetting { Id = id, IsEnabled = true, DisplayName = "Old" }));
         if (hasDivider) saved.Insert(0, new PlayerButtonSetting { Id = "Separator", IsEnabled = false, DisplayName = "Old" });
         var settings = TestSettings.Create(new Dictionary<string, object>
-        { ["PlayerButtonSettings"] = JsonSerializer.Serialize(saved) });
+        { ["PlayerButtonSettings"] = JsonSerializer.Serialize(saved, TestJson.Reflection) });
 
         var buttons = settings.Get(PlayerSettings.PlayerButtons);
 

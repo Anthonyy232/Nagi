@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Nagi.Core.Lyrics.Romanization;
 
 if (args.Length > 0 && args[0].Equals("generate-key", StringComparison.OrdinalIgnoreCase))
@@ -24,9 +25,9 @@ foreach (var packDirectory in Directory.EnumerateDirectories(options.SourceDirec
     if (!File.Exists(manifestPath)) continue;
 
     await using var manifestStream = File.OpenRead(manifestPath);
-    var manifest = await JsonSerializer.DeserializeAsync<RomanizationPackManifest>(
+    var manifest = await JsonSerializer.DeserializeAsync(
         manifestStream,
-        RomanizationJson.Options) ?? throw new InvalidOperationException($"Invalid manifest: {manifestPath}");
+        RomanizationJsonContext.Default.RomanizationPackManifest) ?? throw new InvalidOperationException($"Invalid manifest: {manifestPath}");
 
     var metadata = await ReadMetadataAsync(packDirectory);
     var archiveName = $"{manifest.Id}-{manifest.Version}.nagipack";
@@ -70,7 +71,7 @@ var unsignedEnvelope = new RomanizationCatalogEnvelope
 };
 
 var unsignedPath = Path.Combine(options.OutputDirectory, "catalog.unsigned.json");
-await File.WriteAllTextAsync(unsignedPath, JsonSerializer.Serialize(unsignedEnvelope, RomanizationJson.Options));
+await File.WriteAllTextAsync(unsignedPath, JsonSerializer.Serialize(unsignedEnvelope, RomanizationJsonContext.Default.RomanizationCatalogEnvelope));
 Console.WriteLine($"Wrote unsigned catalog -> {unsignedPath}");
 
 if (!string.IsNullOrWhiteSpace(privateKeyPem))
@@ -83,7 +84,7 @@ if (!string.IsNullOrWhiteSpace(privateKeyPem))
     };
 
     var signedPath = Path.Combine(options.OutputDirectory, "catalog.json");
-    await File.WriteAllTextAsync(signedPath, JsonSerializer.Serialize(signedEnvelope, RomanizationJson.Options));
+    await File.WriteAllTextAsync(signedPath, JsonSerializer.Serialize(signedEnvelope, RomanizationJsonContext.Default.RomanizationCatalogEnvelope));
     Console.WriteLine($"Wrote signed catalog -> {signedPath}");
 }
 else
@@ -97,9 +98,9 @@ static async Task<CatalogEntryMetadata> ReadMetadataAsync(string packDirectory)
     if (!File.Exists(metadataPath)) return new CatalogEntryMetadata();
 
     await using var stream = File.OpenRead(metadataPath);
-    return await JsonSerializer.DeserializeAsync<CatalogEntryMetadata>(
+    return await JsonSerializer.DeserializeAsync(
         stream,
-        RomanizationJson.Options) ?? new CatalogEntryMetadata();
+        PackToolJsonContext.Default.CatalogEntryMetadata) ?? new CatalogEntryMetadata();
 }
 
 static void CreatePackArchive(string sourceDirectory, string archivePath)
@@ -119,7 +120,7 @@ static void CreatePackArchive(string sourceDirectory, string archivePath)
 
 static string SignCatalog(RomanizationPackCatalog catalog, string privateKeyPem)
 {
-    var payload = JsonSerializer.SerializeToUtf8Bytes(catalog, RomanizationJson.Options);
+    var payload = JsonSerializer.SerializeToUtf8Bytes(catalog, RomanizationJsonContext.Default.RomanizationPackCatalog);
     using var ecdsa = ECDsa.Create();
     ecdsa.ImportFromPem(privateKeyPem);
     return Convert.ToBase64String(ecdsa.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
@@ -145,6 +146,10 @@ internal sealed class CatalogEntryMetadata
     public string Description { get; set; } = string.Empty;
     public string MinAppVersion { get; set; } = "0.0.0.0";
 }
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(CatalogEntryMetadata))]
+internal sealed partial class PackToolJsonContext : JsonSerializerContext;
 
 internal sealed record PackToolOptions
 {

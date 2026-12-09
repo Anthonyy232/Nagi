@@ -29,7 +29,7 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI;
 
-public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
+public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDisposable
 {
     private int _queueDragVersion;
     private NowPlayingIndicatorBinder? _queuePlayingBinder;
@@ -65,7 +65,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         play.Execute(entry);
     }
 
-    // Read by the layout and the player storyboards in XAML as well as by the code here.
     private double ExpandedPlayerHeight => 132;
     private double CollapsedPlayerHeight => 80;
     private double QueuePaneWidth => 332;
@@ -108,10 +107,8 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         InitializeComponent();
         PlayerInputHelper.AttachSeekSlider(MediaSeekerSlider, ViewModel);
         _trayIconViewModel = trayIcon;
-        // Created when first shown: it takes about 70 ms, and a launch into a visible window doesn't need it.
         if (trayIcon.IsTrayIconVisible) AddTrayIcon();
         else trayIcon.PropertyChanged += OnTrayIconPropertyChanged;
-        // Last, so it covers the whole window, player included.
         RootGrid.Children.Add(new InsightsSeeAllOverlay(insights));
 
         navigationService.Initialize(ContentFrame);
@@ -133,7 +130,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     public static readonly DependencyProperty IsLyricsPageShownProperty =
         DependencyProperty.Register(nameof(IsLyricsPageShown), typeof(bool), typeof(MainPage), new PropertyMetadata(false));
 
-    // Read by the lyrics button's template, which can only reach the page through a binding.
     public bool IsLyricsPageShown
     {
         get => (bool)GetValue(IsLyricsPageShownProperty);
@@ -157,7 +153,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         ViewModel.ToggleFullScreenCommand.Execute(null);
     }
 
-    // Full screen belongs to the lyrics page: entering opens it, and leaving it ends full screen.
     private void UpdateFullScreenState()
     {
         VisualStateManager.GoToState(this, ViewModel.IsFullScreen ? "FullScreen" : "Windowed", false);
@@ -306,7 +301,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
 
     private void OnMainPageLoaded(object sender, RoutedEventArgs e)
     {
-        // The page is unloaded only when the window closes or swaps it out, which ends it, so it loads once.
         Loaded -= OnMainPageLoaded;
         SplitViewContentMotion.Attach(QueueSplitView);
         NavView.ApplyTemplate();
@@ -354,8 +348,11 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         RootGrid.Children.Insert(0, _trayIcon);
     }
 
-    private void OnMainPageUnloaded(object sender, RoutedEventArgs e)
+    private void OnMainPageUnloaded(object sender, RoutedEventArgs e) => Dispose();
+
+    public void Dispose()
     {
+        if (_isUnloaded) return;
         _queuePlayingBinder?.Dispose();
         _queuePlayingBinder = null;
         _historyPlayingBinder?.Dispose();
@@ -433,7 +430,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         UpdateNavViewSelection();
 
         var isSettingsPage = page == typeof(SettingsPage);
-        // Keep destination bounds stable while player space changes, so WinUI can finish the outgoing fade.
         var pageHeightAnimation = isSettingsPage ? HiddenPageHeightAnimation : VisiblePageHeightAnimation;
         var reservedHeight = isSettingsPage ? 0 : ShouldExpandPlayer ? ExpandedPlayerHeight : CollapsedPlayerHeight;
         pageHeightAnimation.From = pageHeightAnimation.To = Math.Max(0, ContentRegion.ActualHeight - reservedHeight);
@@ -453,7 +449,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
     {
         _hoverTimer.Stop();
         _pendingPointerOverPlayer = isOverPlayer;
-        // Ignore brief grazes across the transparent hit zone and rapid boundary crossings.
         _hoverTimer.Interval = TimeSpan.FromMilliseconds(isOverPlayer ? 80 : 120);
         _hoverTimer.Start();
     }
@@ -514,7 +509,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider
         }
     }
 
-    // Page-wide keyboard shortcuts give way to text input and to open menus, flyouts and dialogs.
     private bool IsShortcutBlocked(DependencyObject? focusedElement)
     {
         if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count != 0) return true;

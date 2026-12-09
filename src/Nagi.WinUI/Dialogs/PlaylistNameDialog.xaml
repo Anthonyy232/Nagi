@@ -16,7 +16,6 @@
 
     <uicontrols:FillWidthGrid>
         <StackPanel>
-            <!--  A new playlist can start with a cover image; a rename only changes the name.  -->
             <uicontrols:ArtworkImage Margin="0,0,0,12"
                                      HorizontalAlignment="Center"
                                      PlaceholderGlyph="&#xE91B;"

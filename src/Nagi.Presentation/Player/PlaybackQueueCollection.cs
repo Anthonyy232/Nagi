@@ -196,7 +196,6 @@ public sealed class PlaybackQueueCollection(IMusicPlaybackService playbackServic
 
     public bool CanMove(QueueEntry entry) => entry.Id != playbackService.CurrentTrack?.Id;
 
-    /// <summary>Puts the entry back when the service refuses.</summary>
     public void CompleteReorder(QueueEntry entry, int version)
     {
         var index = IndexOf(entry);

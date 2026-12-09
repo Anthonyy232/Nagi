@@ -71,7 +71,6 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
 
     [ObservableProperty] public partial string ArtistBio { get; set; }
 
-    /// <summary>The credit a biography's license asks for, or null if it needs none.</summary>
     [ObservableProperty] public partial string? BiographyCredit { get; set; }
 
     [ObservableProperty]
@@ -85,7 +84,6 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
 
     protected override SongScope? Scope => _artistId != Guid.Empty ? new SongScope.Artist(_artistId) : null;
 
-    // The details can wait on an online lookup, so the songs don't wait for them.
     protected override bool LoadsSongsWithDetails => true;
 
     protected override string NotFoundTitle => Strings.ArtistView_ArtistNotFound;
@@ -107,7 +105,6 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
         return true;
     }
 
-    // With the songs, so the albums follow rescans as well. A search doesn't change them.
     protected override async Task OnAuxiliaryLoadAsync(CancellationToken token)
     {
         await base.OnAuxiliaryLoadAsync(token);

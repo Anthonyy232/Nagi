@@ -13,10 +13,8 @@ public static class ListSettings
 
     public static readonly Setting<bool> ShowSongListHeader = Setting.Value("ShowSongListHeader", true);
 
-    /// <summary>0 shows every song on one page.</summary>
     public static readonly Setting<int> SongsPerPage = Setting.Value("SongsPerPage", 50);
 
-    /// <summary>The values <see cref="SongsPerPage" /> offers, smallest first.</summary>
     public static IReadOnlyList<int> PageSizeOptions { get; } = [25, 50, 100, 250, 500, 0];
 
     public static readonly Setting<SongSortOrder> LibrarySortOrder = Setting.EnumName("SortOrder_Library", SongSortOrder.TitleAsc);

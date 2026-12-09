@@ -78,7 +78,6 @@ public sealed partial class ArtistViewPage : SongListPage
 
     private void ScheduleAlbumsLayoutUpdate()
     {
-        // Defer changes until after measure/arrange and coalesce repeated scroll/size events.
 
         if (_pendingLayoutUpdate) return;
         _pendingLayoutUpdate = true;
@@ -97,7 +96,6 @@ public sealed partial class ArtistViewPage : SongListPage
         var scrollOffset = _songsScrollViewer.VerticalOffset;
         var newHeight = Math.Max(0, _lastKnownAlbumsHeight - scrollOffset);
 
-        // Only apply height if it changed significantly to avoid layout cycles
         if (Math.Abs(AlbumsViewport.Height - newHeight) > 0.5 || double.IsNaN(AlbumsViewport.Height))
         {
             AlbumsViewport.Height = newHeight;

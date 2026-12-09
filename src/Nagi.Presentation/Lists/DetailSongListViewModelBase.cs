@@ -12,17 +12,11 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     A song list a page opens from its navigation parameter.
-/// </summary>
 public interface IDetailListViewModel
 {
     Task OpenAsync(INavigationParameter parameter);
 }
 
-/// <summary>
-///     The songs of one album, artist, genre, folder or playlist, opened from the parameter that names it.
-/// </summary>
 public abstract class DetailSongListViewModelBase<TParameter> : SongListViewModelBase, IDetailListViewModel
     where TParameter : INavigationParameter
 {
@@ -38,25 +32,16 @@ public abstract class DetailSongListViewModelBase<TParameter> : SongListViewMode
     {
     }
 
-    /// <summary>Cancelled when the list opens something else or closes, so late results of the open can be dropped.</summary>
     protected CancellationToken OpenToken => _openCts.Token;
 
-    /// <summary>
-    ///     Whether the details load beside the songs. Otherwise the songs load only once the details are found.
-    /// </summary>
     protected virtual bool LoadsSongsWithDetails => false;
 
-    /// <summary>The title shown when the parameter names nothing in the library.</summary>
     protected virtual string NotFoundTitle => Strings.Generic_NoItems;
 
-    /// <summary>The title shown when opening failed, or null to keep the one from the parameter.</summary>
     protected virtual string? OpenErrorTitle => null;
 
-    /// <summary>Reads what the parameter names and fills in the header.</summary>
-    /// <returns>False when the library has nothing by that name.</returns>
     protected abstract Task<bool> OpenDetailsAsync(TParameter parameter, CancellationToken token);
 
-    /// <summary>Clears the header after a failed or empty open.</summary>
     protected virtual void ClearDetails()
     {
     }

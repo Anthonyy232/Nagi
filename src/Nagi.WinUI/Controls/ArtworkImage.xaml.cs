@@ -5,10 +5,6 @@ using Nagi.WinUI.Helpers;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     Square artwork, or a placeholder icon when there is none. The corners are rounded like other artwork, or
-///     form a circle that follows the size.
-/// </summary>
 public sealed partial class ArtworkImage : UserControl
 {
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
@@ -31,14 +27,12 @@ public sealed partial class ArtworkImage : UserControl
         InitializeComponent();
     }
 
-    /// <summary>The artwork's URI; null or empty shows the placeholder.</summary>
     public string? Source
     {
         get => (string?)GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
     }
 
-    /// <summary>The width and height, in logical pixels; the image is decoded at this size.</summary>
     public double Size
     {
         get => (double)GetValue(SizeProperty);

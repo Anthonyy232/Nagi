@@ -487,7 +487,6 @@
                                     <DataTemplate x:DataType="settings:EqualizerBandViewModel">
                                         <StackPanel Width="44" Spacing="8">
                                             <Grid Height="140">
-                                                <!--  0 dB center line  -->
                                                 <Border Height="1"
                                                         VerticalAlignment="Center"
                                                         Background="{ThemeResource TextFillColorTertiaryBrush}"
@@ -854,32 +853,6 @@
                     </controls:SettingsCard>
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="{x:Bind resources:Strings.SettingsPage_Section_Integrations, Mode=OneTime}" />
-
-                    <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_LastFm_Description, Mode=OneTime}"
-                                               Header="{x:Bind resources:Strings.SettingsPage_LastFm_Header, Mode=OneTime}"
-                                               IsExpanded="{x:Bind ViewModel.Scrobbling.IsLastFmConnected, Mode=OneWay}">
-                        <controls:SettingsExpander.HeaderIcon>
-                            <uicontrols:LastFmIcon Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                        </controls:SettingsExpander.HeaderIcon>
-
-                        <uicontrols:LastFmAccountButtons ViewModel="{x:Bind ViewModel.Scrobbling}" />
-
-                        <controls:SettingsExpander.Items>
-                            <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_LastFm_Scrobbling_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_LastFm_Scrobbling_Header, Mode=OneTime}">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE81C;" />
-                                </controls:SettingsCard.HeaderIcon>
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.Scrobbling.IsLastFmScrobblingEnabled, Mode=TwoWay}" />
-                            </controls:SettingsCard>
-
-                            <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_LastFm_NowPlaying_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_LastFm_NowPlaying_Header, Mode=OneTime}">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE768;" />
-                                </controls:SettingsCard.HeaderIcon>
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.Scrobbling.IsLastFmNowPlayingEnabled, Mode=TwoWay}" />
-                            </controls:SettingsCard>
-                        </controls:SettingsExpander.Items>
-                    </controls:SettingsExpander>
 
                     <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_ListenBrainz_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_ListenBrainz_Header, Mode=OneTime}">
                         <controls:SettingsExpander.HeaderIcon>

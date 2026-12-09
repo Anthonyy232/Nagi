@@ -1,9 +1,5 @@
 namespace Nagi.Presentation.Common;
 
-/// <summary>
-///     Re-triggerable delay: each <see cref="Trigger"/> call cancels the previous
-///     pending invocation and schedules a new one after <see cref="_delay"/>.
-/// </summary>
 public sealed class Debouncer : IDisposable
 {
     private readonly TimeSpan _delay;

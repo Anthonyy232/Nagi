@@ -3,37 +3,22 @@ using System.Runtime.InteropServices;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     The songs queued to play, in their own order and, while shuffling, in a shuffled play order, with the current
-///     position in them. Every edit keeps the reverse index, used for O(1) lookups in very large queues, up to date.
-/// </summary>
-/// <remarks>Not thread-safe: <see cref="MusicPlaybackService" /> serialises access.</remarks>
 internal sealed class PlaybackQueue
 {
     private List<Guid> _order = [];
     private List<Guid>? _shuffled;
     private readonly Dictionary<Guid, int> _positions = new();
 
-    /// <summary>
-    ///     The queue in the order it was built. Replacing the queue starts a new list, so an earlier view keeps
-    ///     showing the old one.
-    /// </summary>
     public ReadOnlyCollection<Guid> Order => _order.AsReadOnly();
 
-    /// <summary>The queue in the order it plays: <see cref="Order" />, or its shuffled order while shuffling.</summary>
     public ReadOnlyCollection<Guid> PlayOrder => ActiveOrder.AsReadOnly();
 
     public bool IsShuffled => _shuffled is not null;
 
     public int Count => _order.Count;
 
-    /// <summary>
-    ///     The song at the current position: the one playing, or the one playback resumes with while stopped.
-    ///     Null only while the queue is empty or nothing has been chosen yet.
-    /// </summary>
     public Guid? CurrentId { get; private set; }
 
-    /// <summary>The position of <see cref="CurrentId" /> in <see cref="PlayOrder" />, or -1.</summary>
     public int CurrentPosition => CurrentId is { } id ? PositionOf(id) : -1;
 
     private List<Guid> ActiveOrder => _shuffled ?? _order;
@@ -42,11 +27,6 @@ internal sealed class PlaybackQueue
 
     public bool Contains(Guid songId) => _positions.ContainsKey(songId);
 
-    /// <summary>
-    ///     Replaces the queue with <paramref name="songIds" />, which must be distinct, and makes
-    ///     <paramref name="startId" /> current. While shuffling it plays first, followed by the rest in
-    ///     <paramref name="shuffledOrder" /> or a random order; without one, the shuffled order decides what plays first.
-    /// </summary>
     public void Replace(List<Guid> songIds, bool shuffle, Guid? startId, IReadOnlyList<Guid>? shuffledOrder = null)
     {
         _order = songIds;
@@ -61,21 +41,18 @@ internal sealed class PlaybackQueue
         Reindex();
     }
 
-    /// <summary>Turns shuffling on with a new random order, or off. The current song stays current.</summary>
     public void SetShuffled(bool shuffle)
     {
         _shuffled = shuffle ? Shuffle(_order) : null;
         Reindex();
     }
 
-    /// <param name="songId">A queued song, or null to have nothing current.</param>
     public void SetCurrent(Guid? songId)
     {
         if (songId is { } id && !Contains(id)) throw new ArgumentException("The song isn't queued.", nameof(songId));
         CurrentId = songId;
     }
 
-    /// <summary>Appends the songs not queued yet; while shuffling they join the shuffled order in random order.</summary>
     public bool Add(IEnumerable<Guid> songIds)
     {
         var added = songIds.Where(id => id != Guid.Empty).Distinct().Where(id => !Contains(id)).ToList();
@@ -86,10 +63,6 @@ internal sealed class PlaybackQueue
         return true;
     }
 
-    /// <summary>
-    ///     Removes songs. When the current song goes, the next remaining song in play order, or else the last one,
-    ///     becomes current.
-    /// </summary>
     public void Remove(IReadOnlySet<Guid> songIds)
     {
         if (CurrentId is { } current && songIds.Contains(current))
@@ -109,10 +82,6 @@ internal sealed class PlaybackQueue
         _positions.Clear();
     }
 
-    /// <summary>
-    ///     Moves <paramref name="songId" /> in play order before <paramref name="beforeSongId" />, or to the end when it
-    ///     is null.
-    /// </summary>
     public bool Move(Guid songId, Guid? beforeSongId)
     {
         var queue = ActiveOrder;
@@ -126,10 +95,6 @@ internal sealed class PlaybackQueue
         return true;
     }
 
-    /// <summary>
-    ///     Places the songs, in the order given, right after the current song in both orders, queueing any that
-    ///     aren't. The current song itself stays where it is.
-    /// </summary>
     public void MoveAfterCurrent(IReadOnlyList<Guid> songIds)
     {
         var moved = songIds.Where(id => id != Guid.Empty && id != CurrentId).Distinct().ToList();
@@ -139,10 +104,6 @@ internal sealed class PlaybackQueue
         Reindex();
     }
 
-    /// <summary>
-    ///     The song before or after <paramref name="from" />, or the current one, in play order, wrapping around when
-    ///     asked.
-    /// </summary>
     public Guid? GetAdjacent(bool forward, bool wrap, Guid? from = null)
     {
         var position = from is { } songId ? PositionOf(songId) : CurrentPosition;
@@ -157,7 +118,6 @@ internal sealed class PlaybackQueue
         return queue[next];
     }
 
-    /// <summary>The first song after the current one in play order that <paramref name="match" /> accepts.</summary>
     public Guid? FindFromCurrent(Func<Guid, bool> match, bool wrap)
     {
         var position = CurrentPosition;
@@ -171,10 +131,6 @@ internal sealed class PlaybackQueue
         return null;
     }
 
-    /// <summary>
-    ///     The play order from the current song, or from the start when there is none, continuing from the start
-    ///     when <paramref name="wrap" /> is set.
-    /// </summary>
     public Guid[] Upcoming(bool wrap)
     {
         var queue = ActiveOrder;

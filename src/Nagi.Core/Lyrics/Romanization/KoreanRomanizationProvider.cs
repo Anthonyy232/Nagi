@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.Lyrics.Romanization;
 
@@ -15,6 +16,8 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
     public override string RulesFileName => "hangul-rules.json";
 
     public override string EngineId => "hangul-v1";
+
+    protected override JsonTypeInfo<HangulRuleSet> RulesJson => RomanizationJsonContext.Default.HangulRuleSet;
 
     public override bool Supports(string text)
     {

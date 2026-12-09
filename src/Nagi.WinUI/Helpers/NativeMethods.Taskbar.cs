@@ -20,7 +20,6 @@ internal static partial class NativeMethods
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface ITaskbarList4
     {
-        // ITaskbarList
         [PreserveSig]
         int HrInit();
 
@@ -36,11 +35,9 @@ internal static partial class NativeMethods
         [PreserveSig]
         int SetActiveAlt(IntPtr hwnd);
 
-        // ITaskbarList2
         [PreserveSig]
         int MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fFullscreen);
 
-        // ITaskbarList3
         [PreserveSig]
         int SetProgressValue(IntPtr hwnd, ulong ullCompleted, ulong ullTotal);
 
@@ -78,7 +75,6 @@ internal static partial class NativeMethods
         [PreserveSig]
         int SetThumbnailClip(IntPtr hwnd, ref RECT prcClip);
 
-        // ITaskbarList4
         [PreserveSig]
         int SetTabProperties(IntPtr hwndTab, STPFLAG stpFlags);
     }

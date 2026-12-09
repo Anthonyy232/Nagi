@@ -6,9 +6,6 @@ public readonly record struct ArgbColor(byte A, byte R, byte G, byte B)
 {
     public static ArgbColor FromRgb(byte r, byte g, byte b) => new(byte.MaxValue, r, g, b);
 
-    /// <summary>
-    ///     Parses a <c>#RRGGBB</c> or <c>#AARRGGBB</c> color; the leading <c>#</c> is optional.
-    /// </summary>
     public static bool TryParseHex(string? hex, out ArgbColor color)
     {
         color = default;

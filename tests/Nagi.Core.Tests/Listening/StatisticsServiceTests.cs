@@ -247,7 +247,6 @@ public class StatisticsServiceTests : IDisposable
                 EndReason = index == 3 ? PlaybackEndReason.Skipped : PlaybackEndReason.Finished,
                 ListenDurationTicks = TimeSpan.FromSeconds(10).Ticks
             }));
-            // "Other" outranks every match, so the top item shows whether the search filtered it out.
             context.ListenHistory.AddRange(new[] { songs[0], songs[2], songs[2] }.Select(song => new ListenHistory
             {
                 Song = song,

@@ -4,12 +4,6 @@ namespace Nagi.Core.Model;
 
 public static class ArtworkUri
 {
-    /// <summary>
-    ///     The image at <paramref name="path" /> as a URI that changes with <paramref name="modifiedUtc" />. Artist and
-    ///     playlist images are replaced in place, and image caches key on the URI, so a new stamp makes them load the
-    ///     new image.
-    /// </summary>
-    /// <returns><paramref name="path" /> unchanged when there is no stamp, and <c>null</c> for no image.</returns>
     public static string? Versioned(string? path, DateTime? modifiedUtc)
     {
         if (string.IsNullOrEmpty(path)) return null;

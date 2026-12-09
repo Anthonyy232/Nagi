@@ -1,10 +1,11 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
 
 namespace Nagi.Core.OnlineProviders;
 
-public class FanartTvService : IFanartTvService
+public partial class FanartTvService : IFanartTvService
 {
     private const string BaseUrl = "https://webservice.fanart.tv/v3/music";
 
@@ -27,7 +28,7 @@ public class FanartTvService : IFanartTvService
             return Task.FromResult(ServiceResult<FanartTvArtistImages>.FromSuccessNotFound());
 
         return _client.GetJsonAsync<FanartTvResponse, FanartTvArtistImages>(
-            apiKey => $"{BaseUrl}/{musicBrainzId}?api_key={apiKey}", response =>
+            apiKey => $"{BaseUrl}/{musicBrainzId}?api_key={apiKey}", FanartTvJson.Default.FanartTvResponse, response =>
             {
                 var images = new FanartTvArtistImages(
                     BackgroundUrl: response.ArtistBackgrounds?.FirstOrDefault()?.Url,
@@ -52,4 +53,8 @@ public class FanartTvService : IFanartTvService
         [JsonPropertyName("url")]
         public string? Url { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(FanartTvResponse))]
+    private sealed partial class FanartTvJson : JsonSerializerContext;
 }

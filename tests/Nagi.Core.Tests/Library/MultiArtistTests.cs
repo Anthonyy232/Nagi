@@ -119,7 +119,6 @@ public class MultiArtistTests : LibraryTestBase
         ArtistSortNames = artistSortName is null ? [] : [artistSortName]
     };
 
-    // A file read again needs a later time than its last scan.
     private async Task ScanAsync(Folder folder, params (SongFileMetadata Tags, DateTime Modified)[] files)
     {
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
@@ -156,7 +155,6 @@ public class MultiArtistTests : LibraryTestBase
         ];
         await ScanAsync(folder, library);
 
-        // Only know1 is read again; know2 and the album must follow.
         library[0] = (Tags("know1", "(K)NoW_NAME", "KNoW NAME"), FirstScan.AddMinutes(1));
         await ScanAsync(folder, library);
 

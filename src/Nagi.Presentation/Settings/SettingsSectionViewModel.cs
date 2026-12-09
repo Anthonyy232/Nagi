@@ -8,13 +8,8 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Base for the settings page and its sections. Their setting properties read and write the settings store
-///     through <see cref="Get{T}" /> and <see cref="Set{T}" />, so a setting changed anywhere shows on the page.
-/// </summary>
 public abstract class SettingsSectionViewModel : ObservableObject, IDisposable
 {
-    // Filled as properties first read their setting; a property nobody has read has nobody to notify.
     private readonly ConcurrentDictionary<Setting, string> _propertyNames = new();
     protected readonly IDispatcherService _dispatcherService;
     protected readonly ILogger _logger;
@@ -39,24 +34,16 @@ public abstract class SettingsSectionViewModel : ObservableObject, IDisposable
         OnDisposing();
     }
 
-    /// <summary>
-    ///     Releases subscriptions and pending work. Runs once, after the section is marked disposed.
-    /// </summary>
     protected virtual void OnDisposing()
     {
     }
 
-    /// <summary>
-    ///     Reads <paramref name="setting" /> for the calling property, which then raises PropertyChanged whenever the
-    ///     setting changes.
-    /// </summary>
     protected T Get<T>(Setting<T> setting, [CallerMemberName] string propertyName = "")
     {
         _propertyNames.TryAdd(setting, propertyName);
         return _settingsService.Get(setting);
     }
 
-    /// <returns>False if the setting couldn't be saved. The failure is logged and the property shows the saved value again.</returns>
     protected bool Set<T>(Setting<T> setting, T value, [CallerMemberName] string propertyName = "")
     {
         try
@@ -72,9 +59,6 @@ public abstract class SettingsSectionViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    ///     Called on the UI thread after a setting changed and its property raised PropertyChanged.
-    /// </summary>
     protected virtual void OnSettingChanged(Setting setting)
     {
     }

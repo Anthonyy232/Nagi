@@ -7,21 +7,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Nagi.Core.Presence;
 
-/// <summary>
-///     Sets the user's activity through the Discord app's local IPC pipe, and reconnects whenever Discord restarts.
-/// </summary>
-public sealed class DiscordIpcClient : IDisposable
+public sealed partial class DiscordIpcClient : IDisposable
 {
     private static readonly string[] RuntimeDirVariables = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"];
     private const int MaxFrameSize = 16 * 1024;
     private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(10);
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
 
     private readonly string _appId;
     private readonly ILogger _logger;
@@ -41,17 +32,10 @@ public sealed class DiscordIpcClient : IDisposable
         _pipeNames = pipeNames ?? DefaultPipeNames;
     }
 
-    /// <summary>
-    ///     Raised each time Discord accepts a connection, including after it restarts.
-    /// </summary>
     public event Action? Ready;
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 
-    /// <summary>
-    ///     Shows the activity once Discord is connected, or clears it when null; an activity identical to the one shown
-    ///     is not sent again.
-    /// </summary>
     public Task SetActivityAsync(DiscordActivity? activity)
     {
         _activity = activity;
@@ -89,7 +73,6 @@ public sealed class DiscordIpcClient : IDisposable
                 }
             }
 
-            // Discord was running a moment ago, so it is likely restarting: look for it again at once.
             if (accepted)
             {
                 retryDelay = MinRetryDelay;
@@ -111,7 +94,7 @@ public sealed class DiscordIpcClient : IDisposable
 
     private async Task RunSessionAsync(Stream stream, CancellationToken cancellationToken)
     {
-        await WriteAsync(stream, Opcode.Handshake, JsonSerializer.Serialize(new { v = 1, client_id = _appId }))
+        await WriteAsync(stream, Opcode.Handshake, JsonSerializer.Serialize(new DiscordHandshake(1, _appId), DiscordJson.Default.DiscordHandshake))
             .ConfigureAwait(false);
         while (true)
         {
@@ -159,17 +142,14 @@ public sealed class DiscordIpcClient : IDisposable
             if (_readyStream is not { } stream || activity == _sentActivity) return;
 
             // Without an activity, Discord clears the one shown.
-            await WriteFrameAsync(stream, Opcode.Frame, JsonSerializer.Serialize(new
-            {
-                cmd = "SET_ACTIVITY",
-                args = new { pid = Environment.ProcessId, activity },
-                nonce = (++_nonce).ToString()
-            }, JsonOptions)).ConfigureAwait(false);
+            await WriteFrameAsync(stream, Opcode.Frame, JsonSerializer.Serialize(
+                new DiscordCommand("SET_ACTIVITY", new DiscordActivityArgs(Environment.ProcessId, activity),
+                    (++_nonce).ToString()),
+                DiscordJson.Default.DiscordCommand)).ConfigureAwait(false);
             _sentActivity = activity;
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
-            // The read loop sees the same failure and reconnects, which sends the activity again.
             _logger.LogDebug("Could not send the Discord activity: {Reason}", ex.Message);
         }
         finally
@@ -221,7 +201,6 @@ public sealed class DiscordIpcClient : IDisposable
             var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             try
             {
-                // No wait: a missing pipe fails at once instead of holding up the others until a timeout.
                 client.Connect(0);
                 _logger.LogDebug("Connected to Discord pipe {Pipe}.", pipeName);
                 return client;
@@ -235,11 +214,6 @@ public sealed class DiscordIpcClient : IDisposable
         return null;
     }
 
-    /// <summary>
-    ///     On Windows, the sandbox name comes first because MSIX virtualizes the plain one. On Unix, Discord's
-    ///     pipe is a socket in one of several temp folders (including Flatpak and Snap ones); only existing
-    ///     sockets are tried.
-    /// </summary>
     private static IEnumerable<string> DefaultPipeNames()
     {
         string[] folders = OperatingSystem.IsWindows()
@@ -277,6 +251,18 @@ public sealed class DiscordIpcClient : IDisposable
         Ping = 3,
         Pong = 4
     }
+
+    internal sealed record DiscordHandshake(int V, string ClientId);
+
+    internal sealed record DiscordCommand(string Cmd, DiscordActivityArgs Args, string Nonce);
+
+    internal sealed record DiscordActivityArgs(int Pid, DiscordActivity? Activity);
+
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonSerializable(typeof(DiscordHandshake))]
+    [JsonSerializable(typeof(DiscordCommand))]
+    internal sealed partial class DiscordJson : JsonSerializerContext;
 }
 
 public sealed record DiscordActivity
@@ -286,15 +272,13 @@ public sealed record DiscordActivity
     public DiscordTimestamps? Timestamps { get; init; }
     public DiscordAssets? Assets { get; init; }
 
-    // Listening.
-    public int Type { get; } = 2;
+    private const int ListeningActivityType = 2;
+
+    public int Type { get; } = ListeningActivityType;
 
     public DiscordStatusDisplay StatusDisplayType { get; init; }
 }
 
-/// <summary>
-///     Unix times in milliseconds.
-/// </summary>
 public sealed record DiscordTimestamps(long Start, long? End);
 
 public sealed record DiscordAssets(string LargeImage, string LargeText, string SmallImage, string SmallText);

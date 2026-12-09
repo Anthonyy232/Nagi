@@ -19,10 +19,6 @@ internal static partial class NativeMethods
     // Segoe Fluent Icons, rounded window corners and the Windows 11 acrylic look need build 22000.
     internal static bool IsWindows11OrNewer => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
-    /// <summary>
-    ///     The window's scale from device-independent to physical pixels. Read it when needed, since it changes
-    ///     when the window moves to a monitor with a different DPI.
-    /// </summary>
     internal static double GetDpiScale(nint hwnd)
     {
         var dpi = GetDpiForWindow(hwnd);

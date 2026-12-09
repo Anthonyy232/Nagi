@@ -7,9 +7,6 @@ namespace Nagi.Presentation.Lists;
 
 public static class SongListColumnsHelper
 {
-    /// <summary>
-    ///     Every column, in the order a song row shows them.
-    /// </summary>
     public static IReadOnlyList<SongListColumns> All { get; } =
     [
         SongListColumns.TrackNumber, SongListColumns.Title, SongListColumns.Artist, SongListColumns.Album,
@@ -34,10 +31,6 @@ public static class SongListColumnsHelper
         _ => throw new ArgumentOutOfRangeException(nameof(column), column, null)
     };
 
-    /// <summary>
-    ///     A song's text in one of the plain text columns, or empty when it has no value. Title, artist and album
-    ///     aren't plain text: the UI lays them out itself.
-    /// </summary>
     public static string GetText(SongListColumns column, Song song, bool showDiscNumber) => column switch
     {
         SongListColumns.TrackNumber => showDiscNumber ? TrackWithDisc(song) : song.TrackNumber?.ToString(),

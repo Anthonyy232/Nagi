@@ -2,13 +2,11 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     Searches the Apple Music catalog through the public iTunes Search API, which needs no key.
-/// </summary>
-public class AppleMusicService : IAppleMusicService
+public partial class AppleMusicService : IAppleMusicService
 {
     private const string SearchUrl = "https://itunes.apple.com/search";
 
@@ -34,7 +32,7 @@ public class AppleMusicService : IAppleMusicService
         var url = $"{SearchUrl}?term={Uri.EscapeDataString($"{artistName} {albumTitle}")}&entity=album&limit=25" +
                   (country.Length == 2 && country != "IV" ? $"&country={country}" : string.Empty);
 
-        return _client.GetJsonAsync<SearchResult, string>(url,
+        return _client.GetJsonAsync<SearchResult, string>(url, AppleMusicJson.Default.SearchResult,
             result =>
             {
                 var album = result.Results?.FirstOrDefault(candidate =>
@@ -65,4 +63,8 @@ public class AppleMusicService : IAppleMusicService
         [JsonPropertyName("artworkUrl100")]
         public string? ArtworkUrl100 { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(SearchResult))]
+    private sealed partial class AppleMusicJson : JsonSerializerContext;
 }

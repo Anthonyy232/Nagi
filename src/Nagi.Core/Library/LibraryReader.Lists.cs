@@ -95,7 +95,6 @@ public partial class LibraryReader
         return new PagedResult<Album> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
 
-    // A root folder's own path is matched as the user added it; any directory under it by its normalized path.
     private async Task<Guid?> GetDirectoryFolderIdAsync(MusicDbContext context, SongScope.Directory directory,
         CancellationToken token)
     {
@@ -120,7 +119,6 @@ public partial class LibraryReader
 
         List<Song> items = [];
         if (take > 0 && totalCount > 0)
-            // Sorted before the projection to list rows, which leaves out the playlist entries the playlist order needs.
             items = await SongQuery.ExcludeHeavyFields(context, SortSongs(songs, scope, sortOrder))
                 .Skip(skip).Take(take).AsSplitQuery().ToListAsync(token).ConfigureAwait(false);
 
@@ -156,7 +154,6 @@ public partial class LibraryReader
         if (!includeSubdirectories)
             return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath == path);
 
-        // So "Music/Rock" doesn't match "Music/Rockabilly".
         var childPrefix = path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         return songs.Where(s => s.FolderId == rootFolderId &&
                                 (s.DirectoryPath == path || s.DirectoryPath.StartsWith(childPrefix)));

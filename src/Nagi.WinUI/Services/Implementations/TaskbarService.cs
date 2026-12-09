@@ -76,7 +76,6 @@ public sealed class TaskbarService : IDisposable
         _dispatcherService = dispatcherService;
     }
 
-    // The accent brush is a top-level app resource, so it is always there.
     private static SolidColorBrush AccentBrush => (SolidColorBrush)Application.Current.Resources[AppResourceKeys.AppPrimaryColorBrush];
 
     public void Start() => _window.Activated += OnWindowActivated;
@@ -111,7 +110,6 @@ public sealed class TaskbarService : IDisposable
         _accentColorCallbackToken = AccentBrush.RegisterPropertyChangedCallback(SolidColorBrush.ColorProperty,
             (_, _) => _ = RefreshIconsAsync());
 
-        // The thumbnail button clicks arrive as window messages.
         _wndProcDelegate = WndProc;
         _oldWndProc = SetWindowLongPtr(_windowHandle, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(_wndProcDelegate));
 
@@ -129,7 +127,6 @@ public sealed class TaskbarService : IDisposable
     {
         if (_isDisposed) return;
 
-        // Explorer restarted.
         if ((uint)msg == _wmTaskbarButtonCreated)
         {
             _logger.LogDebug("TaskbarButtonCreated received, reinitializing buttons");
@@ -139,7 +136,6 @@ public sealed class TaskbarService : IDisposable
         }
         if (_taskbarList is null || msg != WM_COMMAND || HIWORD(wParam) != THBN_CLICKED) return;
 
-        // The same commands as the player's own buttons, so failures are handled the same way.
         var command = LOWORD(wParam) switch
         {
             PreviousButtonId => _player.PreviousCommand,
@@ -161,7 +157,6 @@ public sealed class TaskbarService : IDisposable
                 var foregroundColor = await _dispatcherService.EnqueueAsync(() =>
                     token.IsCancellationRequested || _isDisposed ? default : AccentBrush.Color).ConfigureAwait(false);
 
-                // Win2D icon generation can run off the UI thread.
                 await Task.Run(() =>
                 {
                     if (!token.IsCancellationRequested && !_isDisposed)
@@ -329,7 +324,6 @@ public sealed class TaskbarService : IDisposable
 
         var hIcon = CreateIconIndirect(ref iconInfo);
 
-        // The icon has its own copy
         DeleteObject(hBmColor);
         DeleteObject(hBmMask);
 

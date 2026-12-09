@@ -79,9 +79,6 @@ public class LocalizedResourceTests
                     if (text.Count(c => c == '\n') != original.Count(c => c == '\n'))
                         problems.Add($"{where}: line breaks differ from the source");
 
-                    // A translation may use an ICU plural where the source is plain, or plain text where the
-                    // language has no plurals, but it must still use the same arguments. Plain .NET placeholders
-                    // on both sides must keep their exact format.
                     if (IsIcu(text) || IsIcu(original))
                     {
                         if (!ArgumentIndexes(text).SetEquals(ArgumentIndexes(original)))

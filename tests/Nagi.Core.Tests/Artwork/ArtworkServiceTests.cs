@@ -75,7 +75,6 @@ public class ArtworkServiceTests : LibraryTestBase
         _fileSystem.DidNotReceive().DeleteFile(fetchedPath);
     }
 
-    // Matching timestamps exercise image discovery without importing song metadata again.
     private async Task<(Folder folder, Artist artist, Song song)> SeedUpToDateSongAsync(
         string? localImageCachePath = null)
     {
@@ -179,7 +178,6 @@ public class ArtworkServiceTests : LibraryTestBase
         var notifiedPaths = new List<string?>();
         _library.Notifier.ArtistImagesChanged += (_, changes) => notifiedPaths.AddRange(changes.Select(change => change.ImagePath));
 
-        // Reporting a change makes the scan start the online lookup afterwards.
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
         var expectedPath = hasFolderImage ? Path.Combine(ArtistImageCachePath, $"{artist.Id}.local.jpg") : null;

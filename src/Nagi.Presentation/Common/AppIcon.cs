@@ -1,8 +1,5 @@
 namespace Nagi.Presentation.Common;
 
-/// <summary>
-///     Icons that view models choose between. Each UI head maps them to its platform's icon set.
-/// </summary>
 public enum AppIcon
 {
     None,

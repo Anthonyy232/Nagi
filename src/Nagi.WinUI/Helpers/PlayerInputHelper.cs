@@ -6,15 +6,8 @@ using Windows.System;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     Input the player views share: the main page, the mini player and the tray popup.
-/// </summary>
 internal static class PlayerInputHelper
 {
-    /// <summary>
-    ///     Tells the view model while the user drags or steps <paramref name="slider" />, so position updates don't move
-    ///     the thumb under them.
-    /// </summary>
     public static void AttachSeekSlider(Slider slider, PlayerViewModel viewModel)
     {
         // Slider marks its own pointer events handled, so plain += handlers would never see a drag start or end.

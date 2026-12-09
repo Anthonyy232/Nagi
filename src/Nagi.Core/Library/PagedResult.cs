@@ -6,9 +6,6 @@ public class PagedResult<T>
 
     public int TotalCount { get; init; }
 
-    /// <summary>
-    ///     The 1-based index of the current page.
-    /// </summary>
     public int PageNumber { get; init; }
 
     public int PageSize { get; init; }

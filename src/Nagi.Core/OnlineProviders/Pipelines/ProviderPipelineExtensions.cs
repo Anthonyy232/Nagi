@@ -3,17 +3,8 @@ using Polly.CircuitBreaker;
 
 namespace Nagi.Core.OnlineProviders.Pipelines;
 
-/// <summary>
-///     Runs provider calls with a fallback result and disposes their responses.
-/// </summary>
 internal static class ProviderPipelineExtensions
 {
-    /// <summary>
-    ///     Executes <paramref name="httpCall"/> through the provider's pipeline, feeds the
-    ///     response into <paramref name="processResponse"/>, and returns the result. Returns
-    ///     <paramref name="fallback"/> on a broken circuit, transport failure, provider timeout,
-    ///     or any other non-cancellation exception. Caller-requested cancellation is not swallowed.
-    /// </summary>
     public static async ValueTask<T> ExecuteWithFallbackAsync<T>(
         this ProviderPipelineProvider pipelines,
         string providerId,

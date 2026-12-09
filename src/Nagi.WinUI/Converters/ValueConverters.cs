@@ -11,9 +11,6 @@ using Nagi.WinUI.Helpers;
 
 namespace Nagi.WinUI.Converters;
 
-/// <summary>
-///     Converts a TimeSpan or a double (representing seconds) to a formatted time string (m:ss or h:mm:ss).
-/// </summary>
 public class TimeSpanToTimeStringConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
@@ -154,9 +151,6 @@ public class BooleanToOpacityConverter : IValueConverter
     }
 }
 
-/// <summary>
-///     Supplies a positive maximum for sliders whose minimum is zero, avoiding invalid XAML ranges.
-/// </summary>
 public class SliderMaximumConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
@@ -178,9 +172,6 @@ public class SliderMaximumConverter : IValueConverter
     }
 }
 
-/// <summary>
-///     Converts a double value (0.0 to 1.0) to a percentage string (e.g., "50%").
-/// </summary>
 public class DoubleToPercentageConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
@@ -199,10 +190,6 @@ public class DoubleToPercentageConverter : IValueConverter
     }
 }
 
-/// <summary>
-///     Converts a double volume value (0-100) into a RectangleGeometry clip bound for a FontIcon.
-///     Uses the ConverterParameter as the total width (e.g. "20").
-/// </summary>
 public class VolumeToClipRectConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)

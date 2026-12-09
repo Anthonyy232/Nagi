@@ -11,31 +11,20 @@ public class TestHttpMessageHandler : HttpMessageHandler
     public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? SendAsyncFunc { get; set; }
     public List<HttpRequestMessage> Requests { get; } = new();
 
-    /// <summary>
-    ///     Queues a sequence of canned responses. SendAsync returns them in FIFO order, once each.
-    ///     After the sequence is exhausted, requests fall through to <see cref="SendAsyncFunc" /> or
-    ///     default 200 OK.
-    /// </summary>
     public void RespondSequence(params (HttpStatusCode Status, string Body)[] responses)
     {
         foreach (var r in responses) _sequence.Enqueue(r);
     }
 
-    /// <summary>
-    ///     Answers every later request with this response. A string body is sent as is, anything else as JSON.
-    /// </summary>
     public void Respond(HttpStatusCode status, object body)
     {
-        var text = body as string ?? JsonSerializer.Serialize(body);
+        var text = body as string ?? JsonSerializer.Serialize(body, TestJson.Reflection);
         SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(status)
         {
             Content = new StringContent(text, Encoding.UTF8, "application/json")
         });
     }
 
-    /// <summary>
-    ///     A factory whose every client sends through this handler, so services may dispose the clients they create.
-    /// </summary>
     public IHttpClientFactory CreateFactory()
     {
         var factory = Substitute.For<IHttpClientFactory>();

@@ -11,7 +11,6 @@
 
     <StackPanel Spacing="12">
         <TextBlock Text="{x:Bind resources:Strings.FFmpeg_SetupInstructions}" TextWrapping="Wrap" />
-        <!--  One status line per color, so each follows the dialog's theme.  -->
         <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
                    TextWrapping="Wrap"

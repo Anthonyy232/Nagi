@@ -13,12 +13,6 @@ using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     Owns the player and startup behavior settings directly and
-///     exposes the self-contained sections (<see cref="Appearance" />, <see cref="Audio" />,
-///     <see cref="Library" />, <see cref="Scrobbling" />, <see cref="Romanization" />) as child view
-///     models, loading and disposing them together, plus <see cref="DataManagement" />, which has nothing to load or dispose.
-/// </summary>
 public partial class SettingsViewModel : SettingsSectionViewModel
 {
     private readonly IAppInfoService _appInfoService;
@@ -129,7 +123,6 @@ public partial class SettingsViewModel : SettingsSectionViewModel
     public static string DiscordStatusTextDescription => ResourceFormatter.Format(Strings.SettingsPage_DiscordStatusText_Description,
         PresenceSettings.TitleField, PresenceSettings.ArtistField, PresenceSettings.AlbumField);
 
-    // Launching at sign-in is the operating system's state, read when the page loads.
     [ObservableProperty] public partial bool IsAutoLaunchEnabled { get; set; }
     [ObservableProperty] public partial bool IsUpdatingAutoLaunch { get; set; }
 
@@ -147,10 +140,6 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         Romanization.Dispose();
     }
 
-    /// <summary>
-    ///     Loads the settings page: the saved settings, then the current audio devices, with the romanization packs
-    ///     loading in the background.
-    /// </summary>
     public async Task OpenAsync()
     {
         await LoadSettingsAsync();
@@ -158,10 +147,6 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         _ = Romanization.LoadRomanizationPacksAsync();
     }
 
-    /// <summary>
-    ///     Loads what the settings store doesn't hold directly: the editable lists, the equalizer, the accounts and
-    ///     launching at sign-in. The view models are singletons, so this loads once per app session.
-    /// </summary>
     public async Task LoadSettingsAsync()
     {
         if (_isDisposed || _isLoaded) return;
@@ -172,13 +157,13 @@ public partial class SettingsViewModel : SettingsSectionViewModel
             if (_isDisposed || _isLoaded) return;
 
             var autoLaunchTask = _autoLaunchService.IsEnabledAsync();
-            var scrobblingLoadTask = Scrobbling.LoadAsync();
             var audioLoadTask = Audio.LoadAsync();
+            Scrobbling.Load();
             Appearance.Load();
             Library.Load();
             PlayerButtons.Load(_settingsService.Get(PlayerSettings.PlayerButtons));
 
-            await Task.WhenAll(autoLaunchTask, scrobblingLoadTask, audioLoadTask);
+            await Task.WhenAll(autoLaunchTask, audioLoadTask);
             if (_isDisposed) return;
 
             ApplyWithoutSaving(() => IsAutoLaunchEnabled = autoLaunchTask.Result);

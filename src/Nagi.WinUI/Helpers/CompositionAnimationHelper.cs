@@ -36,9 +36,6 @@ public static class CompositionAnimationHelper
         visual.Opacity = opacity;
     }
 
-    /// <summary>
-    ///     Stops any slide on an element and puts it back fully visible in its laid-out position.
-    /// </summary>
     public static void ResetSlide(UIElement element)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
@@ -49,10 +46,6 @@ public static class CompositionAnimationHelper
         visual.Opacity = 1f;
     }
 
-    /// <summary>
-    ///     Fades an element out while sliding it by <paramref name="offset" />, then calls
-    ///     <paramref name="completed" /> on the UI thread. Without animations it completes immediately.
-    /// </summary>
     public static void AnimateSlideOut(UIElement element, Vector3 offset, int durationMs, Action completed)
     {
         if (!SystemVisualSettings.AnimationsEnabled)
@@ -80,10 +73,6 @@ public static class CompositionAnimationHelper
         batch.Completed += (_, _) => completed();
     }
 
-    /// <summary>
-    ///     Fades an element in while sliding it from <paramref name="offset" /> to its laid-out position,
-    ///     keeping it hidden at the offset until <paramref name="delayMs" /> has passed.
-    /// </summary>
     public static void AnimateSlideIn(UIElement element, Vector3 offset, int durationMs, int delayMs = 0)
     {
         if (!SystemVisualSettings.AnimationsEnabled)
@@ -97,8 +86,6 @@ public static class CompositionAnimationHelper
         visual.StopAnimation("Translation");
         visual.StopAnimation("Opacity");
 
-        // Set the starting state directly: an element shown before keeps its last values through the delay
-        // otherwise, so it would flash in place and then restart its entrance.
         visual.Properties.InsertVector3("Translation", offset);
         visual.Opacity = 0f;
 
@@ -128,7 +115,6 @@ public static class CompositionAnimationHelper
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var compositor = visual.Compositor;
 
-        // Center scale transitions on laid-out elements.
         var width = (float)element.ActualSize.X;
         var height = (float)element.ActualSize.Y;
         if (width > 0 && height > 0)

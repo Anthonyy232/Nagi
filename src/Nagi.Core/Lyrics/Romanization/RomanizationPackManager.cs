@@ -8,12 +8,10 @@ namespace Nagi.Core.Lyrics.Romanization;
 
 public sealed class RomanizationPackManager : IRomanizationPackManager
 {
-    /// <summary>The release that holds the signed catalog and every pack it lists.</summary>
     internal const string ReleaseFolderUrl = AppLinks.Repository + "/releases/download/romanization-packs";
 
     internal const string CatalogUrl = ReleaseFolderUrl + "/catalog.json";
 
-    // Directories being extracted or replaced end with this, so listing the installed packs skips them.
     private const string StagingExtension = ".tmp";
 
     private static readonly HashSet<string> AllowedPackExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -35,7 +33,6 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
     private readonly IFileSystemService _fileSystem;
     private readonly IAppInfoService _appInfo;
     private RomanizationPackCatalog? _cachedCatalog;
-    // Lyrics ask for the installed packs on every load, so the list is read from disk only after a change.
     private readonly Lock _installedLock = new();
     private IReadOnlyList<InstalledRomanizationPack>? _installedPacks;
     private int _installedVersion;
@@ -91,7 +88,6 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
         var packs = await ReadInstalledPacksAsync(cancellationToken).ConfigureAwait(false);
         lock (_installedLock)
         {
-            // A pack installed or removed while the list was read makes it out of date.
             if (version == _installedVersion) _installedPacks = packs;
         }
 
@@ -238,8 +234,8 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
     {
         if (!forceRefresh && _cachedCatalog is not null) return _cachedCatalog;
 
-        var envelope = await _httpClient.GetFromJsonAsync<RomanizationCatalogEnvelope>(
-                           CatalogUrl, RomanizationJson.Options, cancellationToken).ConfigureAwait(false)
+        var envelope = await _httpClient.GetFromJsonAsync(
+                           CatalogUrl, RomanizationJsonContext.Default.RomanizationCatalogEnvelope, cancellationToken).ConfigureAwait(false)
                        ?? throw new InvalidOperationException("Catalog response was empty.");
 
         if (!_catalogVerifier.Verify(envelope))
@@ -254,8 +250,9 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
     private static string StagingPath(string path) => $"{path}.{Guid.NewGuid():N}{StagingExtension}";
 
     private async Task<RomanizationPackManifest?> ReadManifestAsync(string path) =>
-        JsonSerializer.Deserialize<RomanizationPackManifest>(
-            await _fileSystem.ReadAllTextAsync(path).ConfigureAwait(false), RomanizationJson.Options);
+        JsonSerializer.Deserialize(
+            await _fileSystem.ReadAllTextAsync(path).ConfigureAwait(false),
+            RomanizationJsonContext.Default.RomanizationPackManifest);
 
     private string GetPackDirectory(string packId)
     {

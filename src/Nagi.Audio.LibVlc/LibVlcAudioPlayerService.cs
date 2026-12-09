@@ -31,13 +31,11 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
     private Song? _currentSong;
 
     private volatile bool _isDisposed;
-    private volatile bool _isExplicitStop; // Prevents false PlaybackEnded events on a stop, error or media replacement
+    private volatile bool _isExplicitStop;
     private double _replayGainOffset;
 
     private float _basePreamp = EqualizerSettings.DefaultPreampDb;
 
-    // Fade support: tracks user-set volume separately from the live VLC volume so that
-    // fade animations do not propagate to the UI or persist to settings.
     private double _userVolume = PlaybackSettings.Volume.Default;
     private volatile bool _isFading;
     private readonly List<int> _unreportedVlcVolumes = [];
@@ -45,7 +43,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private float _playbackRate = 1f;
 
-    // Tracks if we are currently fading out to pause, so IsPlaying can return false early
     private volatile bool _isPausing;
 
     // LibVLC 4 keeps reporting Playing while it opens the next song, so opening is tracked from Play until the
@@ -105,7 +102,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         _logger.LogDebug("Initializing LibVLC with options: {VlcOptions}", string.Join(" ", vlcOptions));
         _libVlc = new LibVLC(false, vlcOptions.ToArray());
 
-        // Subscribe before MediaPlayer construction so native audio-output diagnostics are captured.
         _libVlc.Log += OnLibVlcLog;
 
         var httpUserAgent = GetHttpUserAgent();
@@ -149,8 +145,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         }
         catch (Exception ex)
         {
-            // Package identity can be unavailable in some development-host scenarios.
-            // User-agent metadata is useful but must never make playback initialization fatal.
             _logger.LogWarning(ex, "Could not determine the package version for LibVLC's HTTP user agent.");
         }
 
@@ -197,7 +191,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private T ReadNative<T>(Func<T> read, T unavailable)
     {
-        // Native callbacks must not wait behind disposal, which can itself wait for callbacks.
         if (_isDisposed || !_isInitialized || !_nativeLifetimeLock.TryEnterReadLock(0)) return unavailable;
         try
         {
@@ -217,8 +210,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
         CancelFade();
 
-        // Cancel any previous in-flight load immediately (cancel-and-supersede pattern).
-        // When user rapidly skips tracks, only the final destination's VLC work executes.
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
         var token = cts.Token;
         var previousLoad = Interlocked.Exchange(ref _loadCts, cts);
@@ -234,7 +225,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
             _logger.LogDebug("Loading media for song '{SongTitle}' from path: {FilePath}", song.Title,
                 song.FilePath);
 
-            // Opening media can block on a stalled network share or stream.
             await Task.Run(() =>
             {
                 if (_isDisposed) return;
@@ -271,7 +261,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Superseded by a newer LoadAsync call — this is expected during rapid skipping.
             _logger.LogDebug("LoadAsync for '{SongTitle}' was superseded by a newer load request.", song.Title);
         }
         catch (Exception ex)
@@ -327,20 +316,17 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
                 if (fadeOnPlay)
                 {
-                    // Silence before playing so fade-in starts from zero.
                     _isFading = true;
                     SetVlcVolume(0);
                 }
                 else
                 {
-                    // Ensure VLC volume matches user volume; a prior fade-out could have left it at 0.
                     SetVlcVolume(ToVlcVolume(_userVolume));
                 }
 
                 // LibVLC 4 queues the start command and returns immediately.
                 _isExplicitStop = false;
                 _mediaPlayer.SetRate(_playbackRate);
-                // Before playing, so the song's first position, which can follow at once, ends it.
                 if (!_hasCurrentMediaStarted) SetOpening(true);
                 if (_mediaPlayer.Play())
                 {
@@ -384,7 +370,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
             _isPausing = true;
 
-            // Fire and forget the fade-out and pause so the UI command completes immediately
             _ = FadeAndPauseAsync(_userVolume, fadeCt);
             return;
         }
@@ -557,7 +542,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         }
         finally
         {
-            // Queued operations still need to acquire and release this managed gate before exiting.
             _vlcOperationLock.Release();
         }
         GC.SuppressFinalize(this);

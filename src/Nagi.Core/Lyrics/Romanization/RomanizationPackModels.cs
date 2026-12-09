@@ -1,8 +1,5 @@
 namespace Nagi.Core.Lyrics.Romanization;
 
-// The catalog signature is checked against these types serialized again with RomanizationJson.Options, which the signing
-// tool uses too, so RomanizationPackCatalog and RomanizationPackCatalogEntry must keep exactly the properties, names and
-// order the tool wrote. Removing one, even one nothing reads, makes every published catalog fail verification.
 public sealed class RomanizationCatalogEnvelope
 {
     public RomanizationPackCatalog Catalog { get; set; } = new();
@@ -78,7 +75,6 @@ public sealed class RomanizationPackOperationResult
 
     public bool Succeeded { get; }
 
-    /// <summary>Why the operation failed, for logs and tests. Not localized, so not for display.</summary>
     public string? ErrorMessage { get; }
 
     public static RomanizationPackOperationResult Success() => new(true);

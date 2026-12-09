@@ -21,6 +21,7 @@ using Nagi.Presentation.Tests.Utils;
 using Nagi.Presentation.Theme;
 using NSubstitute;
 using Xunit;
+using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Tests.Settings;
 
@@ -28,7 +29,7 @@ public class SettingsViewModelTests : IDisposable
 {
     private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
     private readonly SettingsService _settings;
-    private readonly ScrobblingAccounts _accounts;
+    private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();
     private readonly IEqualizerService _equalizer = Substitute.For<IEqualizerService>();
     private readonly IAudioPlayer _audioPlayer = Substitute.For<IAudioPlayer>();
@@ -38,7 +39,6 @@ public class SettingsViewModelTests : IDisposable
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
     private readonly ImmediateDispatcher _dispatcher = new();
-    private readonly ILastFmAuthService _lastFm = Substitute.For<ILastFmAuthService>();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
     private readonly ILoudnessAnalyzer _loudness = Substitute.For<ILoudnessAnalyzer>();
@@ -50,7 +50,7 @@ public class SettingsViewModelTests : IDisposable
     public SettingsViewModelTests()
     {
         _settings = TestSettings.Create();
-        _accounts = TestSettings.Accounts(_settings, _credentials, _lastFm);
+        _listenBrainzAccount = TestSettings.ListenBrainzAccount(_settings, _credentials);
         _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
         _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
@@ -60,7 +60,7 @@ public class SettingsViewModelTests : IDisposable
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, Substitute.For<IMusicServerService>(), _operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
-            new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _accounts, _dispatcher,
+            new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _listenBrainzAccount, _dispatcher,
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
@@ -183,66 +183,6 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LastFm_CancelIgnoresLateTokenOrSession(bool finalizing)
-    {
-        var token = new TaskCompletionSource<(string Token, string AuthUrl)?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var session = new TaskCompletionSource<(string Username, string SessionKey)?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _lastFm.GetAuthenticationTokenAsync().Returns(token.Task);
-        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
-        _lastFm.GetSessionAsync("temporary").Returns(session.Task);
-        var authenticating = finalizing
-            ? _viewModel.Scrobbling.LastFmFinalizeAuthCommand.ExecuteAsync(null)
-            : _viewModel.Scrobbling.LastFmInitialAuthCommand.ExecuteAsync(null);
-
-        _viewModel.Scrobbling.CancelLastFmAuthCommand.Execute(null);
-        token.SetResult(("late-token", "https://www.last.fm/api/auth?token=late-token"));
-        session.SetResult(("user", "late-session"));
-        await authenticating.WaitAsync(TimeSpan.FromSeconds(5));
-
-        _viewModel.Scrobbling.IsLastFmConnected.Should().BeFalse();
-        _viewModel.Scrobbling.IsConnectingToLastFm.Should().BeFalse();
-        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
-        _credentials.DidNotReceive().SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
-        await _ui.DidNotReceive().OpenUriAsync(Arg.Any<Uri>());
-        await _ui.DidNotReceive().ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LastFm_RequestFailureResetsConnectionFlow(bool finalizing)
-    {
-        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
-        if (finalizing)
-            _lastFm.GetSessionAsync("temporary").Returns(Task.FromException<(string Username, string SessionKey)?>(new IOException("Offline")));
-        else
-            _lastFm.GetAuthenticationTokenAsync().Returns(Task.FromException<(string Token, string AuthUrl)?>(new IOException("Offline")));
-
-        await (finalizing ? _viewModel.Scrobbling.LastFmFinalizeAuthCommand : _viewModel.Scrobbling.LastFmInitialAuthCommand).ExecuteAsync(null);
-
-        _viewModel.Scrobbling.IsConnectingToLastFm.Should().BeFalse();
-        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
-        await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LastFm_InitialAuthOpensTheAuthPageAndKeepsTheTokenOnlyIfItOpened(bool opened)
-    {
-        _lastFm.GetAuthenticationTokenAsync().Returns(("token", "https://www.last.fm/api/auth?token=token"));
-        _ui.OpenUriAsync(Arg.Any<Uri>()).Returns(opened);
-
-        await _viewModel.Scrobbling.LastFmInitialAuthCommand.ExecuteAsync(null);
-
-        await _ui.Received(1).OpenUriAsync(new Uri("https://www.last.fm/api/auth?token=token"));
-        _viewModel.Scrobbling.IsConnectingToLastFm.Should().Be(opened);
-        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().Be(opened ? "token" : null);
-    }
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task RestoreFromBackup_RestartsOnlyAfterASuccessfulRestore(bool success)
@@ -274,49 +214,15 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task LastFm_FinalizeSavesTheSessionAndTurnsSubmissionsOn()
-    {
-        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
-        _lastFm.GetSessionAsync("temporary").Returns(("user", "session"));
-        _credentials.RetrieveCredential("Nagi/LastFm").Returns(("user", "session"));
-
-        await _viewModel.Scrobbling.LastFmFinalizeAuthCommand.ExecuteAsync(null);
-
-        _viewModel.Scrobbling.IsLastFmConnected.Should().BeTrue();
-        _viewModel.Scrobbling.IsLastFmScrobblingEnabled.Should().BeTrue();
-        _viewModel.Scrobbling.IsLastFmNowPlayingEnabled.Should().BeTrue();
-        _settings.Get(ScrobblingSettings.LastFmAuthToken).Should().BeNull();
-        _credentials.Received(1).SaveCredential(Arg.Any<string>(), "user", "session");
-    }
-
-    [Fact]
-    public async Task LastFm_FinalizeReportsASessionTheCredentialStoreRefused()
-    {
-        _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
-        _settings.Set(ScrobblingSettings.LastFmAuthToken, "temporary");
-        _lastFm.GetSessionAsync("temporary").Returns(("user", "session"));
-
-        await _viewModel.Scrobbling.LastFmFinalizeAuthCommand.ExecuteAsync(null);
-
-        _viewModel.Scrobbling.IsLastFmConnected.Should().BeFalse();
-        _viewModel.Scrobbling.IsLastFmScrobblingEnabled.Should().BeFalse();
-        await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Strings.Generic_SignInNotSaved);
-    }
-
-    [Fact]
     public async Task Accounts_SignedOutElsewhere_ShowAsDisconnected()
     {
-        _credentials.RetrieveCredential("Nagi/LastFm").Returns(("user", "session"));
         _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "lb-token"));
         await _viewModel.LoadSettingsAsync();
-        _viewModel.Scrobbling.IsLastFmConnected.Should().BeTrue();
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeTrue();
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
 
-        await _accounts.DisconnectLastFmAsync();
-        await _accounts.DisconnectListenBrainzAsync();
+        _listenBrainzAccount.Disconnect();
 
-        _viewModel.Scrobbling.IsLastFmConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzUserToken.Should().BeEmpty();
     }
@@ -338,7 +244,6 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_ATokenThatFailsTheTest_LeavesTheSavedAccountConnected()
     {
-        // The saved token keeps sending listens, so the account has to stay disconnectable.
         _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
         await _viewModel.LoadSettingsAsync();
         _listenBrainz.ValidateTokenAsync("mistyped", string.Empty).Returns(new ValidateTokenResult(false, null, "Invalid token"));
@@ -348,6 +253,38 @@ public class SettingsViewModelTests : IDisposable
 
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeTrue();
         _viewModel.Scrobbling.ListenBrainzConnectionStatus.Should().Contain("Invalid token");
+    }
+
+    [Fact]
+    public async Task ListenBrainz_ATestThatCannotReachTheServer_ReportsItAndSavesNothing()
+    {
+        _listenBrainz.ValidateTokenAsync("token", string.Empty)
+            .Returns(Task.FromException<ValidateTokenResult>(new HttpRequestException("Offline")));
+        _viewModel.Scrobbling.ListenBrainzUserToken = "token";
+
+        await _viewModel.Scrobbling.TestListenBrainzConnectionCommand.ExecuteAsync(null);
+
+        _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
+        _viewModel.Scrobbling.ListenBrainzConnectionStatus.Should().Contain(CoreStrings.ListenBrainz_Unreachable);
+        _credentials.DidNotReceive().SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task ListenBrainz_Disconnect_TurnsScrobblingAndNowPlayingOff()
+    {
+        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
+        await _viewModel.LoadSettingsAsync();
+        _viewModel.Scrobbling.ListenBrainzScrobblingEnabled = true;
+        _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled = true;
+        _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
+        _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
+
+        await _viewModel.Scrobbling.DisconnectListenBrainzCommand.ExecuteAsync(null);
+
+        _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
+        _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
+        _viewModel.Scrobbling.ListenBrainzScrobblingEnabled.Should().BeFalse();
+        _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled.Should().BeFalse();
     }
 
     [Theory]
@@ -487,7 +424,6 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Audio.IsVolumeNormalizationEnabled = true;
 
         _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
-        // The switch the user turned on shows on until it is told the value again.
         switchNotifications.Should().Be(1);
         await _ui.Received(ffmpegInstalled ? 0 : 1).ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>());
         await _ui.Received(ffmpegInstalled ? 1 : 0).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
@@ -573,7 +509,6 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(true)]
     public async Task DelayedLanguageList_DoesNotSaveLanguageOrUpdateDisposedView(bool dispose)
     {
-        // continuation runs inside SetResult
         var languages = new TaskCompletionSource<IReadOnlyList<string>>();
         _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
         _settings.Set(ShellSettings.Language, "ja");
@@ -635,7 +570,6 @@ public class SettingsViewModelTests : IDisposable
         providers[0].Id.Should().Be(ServiceProviderIds.MusicBrainz);
         var dragged = providers[^1];
 
-        // A list view reorders by removing the item and inserting it again.
         providers.Remove(dragged);
         providers.Insert(0, dragged);
         await AdvanceDebouncesAsync();

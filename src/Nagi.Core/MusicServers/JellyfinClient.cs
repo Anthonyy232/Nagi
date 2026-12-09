@@ -7,6 +7,8 @@ using System.Text.Json;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Platform;
 using static Nagi.Core.MusicServers.MusicServerHttp;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.MusicServers;
 
@@ -14,7 +16,7 @@ namespace Nagi.Core.MusicServers;
 ///     Talks to Jellyfin 10.11 and later. Requests carry the <c>Authorization: MediaBrowser</c> header, and stream URLs
 ///     the <c>ApiKey</c> parameter, because Jellyfin 12 turned the legacy ways of passing a token off.
 /// </summary>
-internal sealed class JellyfinClient : IMusicServerClient
+internal sealed partial class JellyfinClient : IMusicServerClient
 {
     private const string SongFields = "Genres,DateCreated,MediaSources,ProviderIds,Path,People";
     private static readonly Version MinimumVersion = new(10, 11);
@@ -35,34 +37,28 @@ internal sealed class JellyfinClient : IMusicServerClient
         _authorizationParameters = $"{AuthorizationParameters(identity)}, Token=\"{Quote(accessToken)}\"";
     }
 
-    /// <summary>
-    ///     Signs in and checks the account can see a music library.
-    /// </summary>
     internal static async Task<ServerSignIn> SignInAsync(HttpClient httpClient, MusicServer server, string password,
         JellyfinClientIdentity identity)
     {
         var baseUrl = server.BaseUrl;
-        // Before signing in, requests introduce Nagi without a token.
         using var publicInfoRequest = new HttpRequestMessage(HttpMethod.Get, baseUrl + "/System/Info/Public");
-        var info = await SendAnonymousAsync<PublicSystemInfo>(httpClient, publicInfoRequest, baseUrl, identity).ConfigureAwait(false);
+        var info = await SendAnonymousAsync(httpClient, publicInfoRequest, JellyfinJson.Default.PublicSystemInfo, baseUrl, identity).ConfigureAwait(false);
         if (!IsSupported(info.Version))
             throw new MusicServerException(MusicServerError.ServerTooOld, $"{baseUrl} runs Jellyfin {info.Version}.");
 
         using var signInRequest = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/Users/AuthenticateByName")
         {
-            Content = JsonContent.Create(new { Username = server.UserName, Pw = password })
+            Content = JsonContent.Create(new AuthenticateByName(server.UserName, password), JellyfinJson.Default.AuthenticateByName)
         };
-        var result = await SendAnonymousAsync<AuthenticationResult>(httpClient, signInRequest, baseUrl, identity).ConfigureAwait(false);
+        var result = await SendAnonymousAsync(httpClient, signInRequest, JellyfinJson.Default.AuthenticationResult, baseUrl, identity).ConfigureAwait(false);
 
         var client = new JellyfinClient(httpClient, baseUrl, result.User.Id, result.AccessToken, identity);
         if ((await client.GetMusicLibraryIdsAsync(CancellationToken.None).ConfigureAwait(false)).Count == 0)
         {
-            // The sign-in isn't kept, so it mustn't stay on the server's list of devices.
             await client.SignOutAsync(CancellationToken.None).ConfigureAwait(false);
             throw new MusicServerException(MusicServerError.NoMusicLibrary, $"{server.UserName} can't see a music library on {baseUrl}.");
         }
 
-        // The access token stands in for the password, which isn't kept.
         return new ServerSignIn(ServerName(info.ServerName, baseUrl), server.UserName, result.User.Id, result.AccessToken);
     }
 
@@ -73,7 +69,7 @@ internal sealed class JellyfinClient : IMusicServerClient
         {
             for (var start = 0; ; start += PageSize)
             {
-                var page = await SendAsync<ItemsResult>(
+                var page = await SendAsync(JellyfinJson.Default.ItemsResult,
                     $"/Items?userId={_userId}&parentId={libraryId}&includeItemTypes=Audio&recursive=true" +
                     $"&fields={SongFields}&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1" +
                     $"&sortBy=SortName&startIndex={start.ToString(CultureInfo.InvariantCulture)}" +
@@ -88,7 +84,7 @@ internal sealed class JellyfinClient : IMusicServerClient
 
     public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken)
     {
-        var listed = await SendAsync<ItemsResult>(
+        var listed = await SendAsync(JellyfinJson.Default.ItemsResult,
             $"/Items?userId={_userId}&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&fields=DateCreated&enableUserData=false",
             cancellationToken).ConfigureAwait(false);
         var playlists = new List<ServerPlaylist>();
@@ -97,9 +93,8 @@ internal sealed class JellyfinClient : IMusicServerClient
             using var response = await SendCoreAsync(HttpMethod.Get,
                 $"/Playlists/{Uri.EscapeDataString(playlist.Id)}/Items?userId={_userId}&enableImages=false&enableUserData=false",
                 cancellationToken).ConfigureAwait(false);
-            // Deleted since it was listed.
             if (response.StatusCode == HttpStatusCode.NotFound) continue;
-            var songs = await ReadAsync<ItemsResult>(response, _baseUrl, cancellationToken).ConfigureAwait(false);
+            var songs = await ReadAsync(response, JellyfinJson.Default.ItemsResult, _baseUrl, cancellationToken).ConfigureAwait(false);
             playlists.Add(new ServerPlaylist(playlist.Id, playlist.Name ?? string.Empty, playlist.DateCreated?.UtcDateTime,
                 songs.Items.Select(song => song.Id).ToList()));
         }
@@ -134,7 +129,7 @@ internal sealed class JellyfinClient : IMusicServerClient
         // Jellyfin answers 404 for a song without lyrics.
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
 
-        var lines = (await ReadAsync<LyricsResult>(response, _baseUrl, cancellationToken).ConfigureAwait(false)).Lyrics;
+        var lines = (await ReadAsync(response, JellyfinJson.Default.LyricsResult, _baseUrl, cancellationToken).ConfigureAwait(false)).Lyrics;
         return lines is null
             ? null
             : LyricsFormatter.Format(lines.Select(line =>
@@ -158,12 +153,10 @@ internal sealed class JellyfinClient : IMusicServerClient
             using var response = await SendCoreAsync(method,
                 $"/UserFavoriteItems/{Uri.EscapeDataString(songId)}?userId={_userId}", cancellationToken)
                 .ConfigureAwait(false);
-            // A song deleted from the server can't be a favorite there, and failing would hold back the others.
             if (response.StatusCode != HttpStatusCode.NotFound) EnsureSuccess(response);
         }
     }
 
-    // Also takes Nagi off the server's list of devices.
     public async Task SignOutAsync(CancellationToken cancellationToken)
     {
         using var response = await SendCoreAsync(HttpMethod.Post, "/Sessions/Logout", cancellationToken)
@@ -173,38 +166,40 @@ internal sealed class JellyfinClient : IMusicServerClient
 
     private async Task<List<string>> GetMusicLibraryIdsAsync(CancellationToken cancellationToken)
     {
-        var views = await SendAsync<ItemsResult>($"/UserViews?userId={_userId}", cancellationToken)
+        var views = await SendAsync(JellyfinJson.Default.ItemsResult, $"/UserViews?userId={_userId}", cancellationToken)
             .ConfigureAwait(false);
         return views.Items.Where(view => string.Equals(view.CollectionType, "music", StringComparison.OrdinalIgnoreCase))
             .Select(view => view.Id).ToList();
     }
 
-    private async Task<T> SendAsync<T>(string pathAndQuery, CancellationToken cancellationToken)
+    private async Task<T> SendAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken)
     {
         using var response = await SendCoreAsync(HttpMethod.Get, pathAndQuery, cancellationToken).ConfigureAwait(false);
-        return await ReadApiAsync<T>(response, _baseUrl, cancellationToken).ConfigureAwait(false);
+        return await ReadApiAsync(response, answer, _baseUrl, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<T> SendAnonymousAsync<T>(HttpClient httpClient, HttpRequestMessage request, string baseUrl,
-        JellyfinClientIdentity identity)
+    private static async Task<T> SendAnonymousAsync<T>(HttpClient httpClient, HttpRequestMessage request,
+        JsonTypeInfo<T> answer, string baseUrl, JellyfinClientIdentity identity)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("MediaBrowser", AuthorizationParameters(identity));
         using var response = await MusicServerHttp.SendAsync(httpClient, request, baseUrl, CancellationToken.None).ConfigureAwait(false);
-        return await ReadApiAsync<T>(response, baseUrl, CancellationToken.None).ConfigureAwait(false);
+        return await ReadApiAsync(response, answer, baseUrl, CancellationToken.None).ConfigureAwait(false);
     }
 
     // An API every Jellyfin server has answers 404 only when the address isn't a Jellyfin server.
-    private static Task<T> ReadApiAsync<T>(HttpResponseMessage response, string baseUrl, CancellationToken cancellationToken) =>
+    private static Task<T> ReadApiAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
+        CancellationToken cancellationToken) =>
         response.StatusCode == HttpStatusCode.NotFound
             ? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{baseUrl} has no Jellyfin API.")
-            : ReadAsync<T>(response, baseUrl, cancellationToken);
+            : ReadAsync(response, answer, baseUrl, cancellationToken);
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, string baseUrl, CancellationToken cancellationToken)
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
+        CancellationToken cancellationToken)
     {
         EnsureSuccess(response, baseUrl);
         try
         {
-            return await response.Content.ReadFromJsonAsync<T>(cancellationToken).ConfigureAwait(false)
+            return await response.Content.ReadFromJsonAsync(answer, cancellationToken).ConfigureAwait(false)
                    ?? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{baseUrl} sent an empty answer.");
         }
         catch (JsonException ex)
@@ -293,6 +288,8 @@ internal sealed class JellyfinClient : IMusicServerClient
 
     private sealed record PublicSystemInfo(string? ServerName, string? Version);
 
+    private sealed record AuthenticateByName(string Username, string Pw);
+
     private sealed record AuthenticationResult(string AccessToken, JellyfinUser User);
 
     private sealed record JellyfinUser(string Id);
@@ -337,6 +334,14 @@ internal sealed class JellyfinClient : IMusicServerClient
         public List<MediaSource>? MediaSources { get; init; }
         public UserItemData? UserData { get; init; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(PublicSystemInfo))]
+    [JsonSerializable(typeof(AuthenticateByName))]
+    [JsonSerializable(typeof(AuthenticationResult))]
+    [JsonSerializable(typeof(ItemsResult))]
+    [JsonSerializable(typeof(LyricsResult))]
+    private sealed partial class JellyfinJson : JsonSerializerContext;
 }
 
 internal sealed class JellyfinConnector(IAppInfoService appInfo) : MusicServerConnector
@@ -346,7 +351,6 @@ internal sealed class JellyfinConnector(IAppInfoService appInfo) : MusicServerCo
     public override Task<ServerSignIn> SignInAsync(HttpClient httpClient, MusicServer server, string secret) =>
         JellyfinClient.SignInAsync(httpClient, server, secret, Identity(server));
 
-    // A Jellyfin server is always added with the ID of the user it signed in as.
     public override IMusicServerClient CreateClient(HttpClient httpClient, MusicServer server, string secret) =>
         new JellyfinClient(httpClient, server.BaseUrl, server.UserId!, secret, Identity(server));
 

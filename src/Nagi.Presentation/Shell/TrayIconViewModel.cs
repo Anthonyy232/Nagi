@@ -74,7 +74,6 @@ public partial class TrayIconViewModel : ObservableObject
             _logger.LogDebug("'Hide to Tray' setting changed to {IsEnabled}", isEnabled);
             UpdateTrayIconVisibility();
 
-            // If the feature is disabled while the window is hidden, show the window to prevent it from becoming inaccessible.
             if (!isEnabled && !_windowService.IsVisible)
             {
                 _logger.LogWarning("'Hide to Tray' disabled while window was hidden. Forcing window to show");

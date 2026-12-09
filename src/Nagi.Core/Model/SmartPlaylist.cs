@@ -9,17 +9,17 @@ public class SmartPlaylist
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     public string Name { get; set; } = string.Empty;
 
     public DateTime DateCreated { get; set; } = DateTime.UtcNow;
 
     public DateTime DateModified { get; set; } = DateTime.UtcNow;
 
-    [MaxLength(5000)]
+    [StringLength(5000)]
     public string? Description { get; set; }
 
-    [MaxLength(2000)]
+    [StringLength(2000)]
     public string? CoverImageUri { get; set; }
 
     [NotMapped]
@@ -29,10 +29,9 @@ public class SmartPlaylist
 
     public SongSortOrder SortOrder { get; set; } = SongSortOrder.TitleAsc;
 
-    [MaxLength(200)]
+    [StringLength(200)]
     public string? SortTag { get; set; }
 
-    /// <summary>Whether the navigation menu lists the playlist.</summary>
     public bool IsPinned { get; set; }
 
     public virtual ICollection<SmartPlaylistRule> Rules { get; set; } = new List<SmartPlaylistRule>();

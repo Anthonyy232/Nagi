@@ -3,10 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Playback;
 
-/// <summary>
-///     Songs played from files outside the library, looked up by id or by file path.
-///     They live only as long as they are queued.
-/// </summary>
 internal sealed class TransientTrackCache
 {
     private readonly Dictionary<Guid, Song> _tracks = new();
@@ -27,10 +23,6 @@ internal sealed class TransientTrackCache
         return false;
     }
 
-    /// <returns>
-    ///     The song already kept for the file, as another add may have read the same file meanwhile, or
-    ///     <paramref name="song" />, which is kept from now on.
-    /// </returns>
     public Song GetOrAdd(Song song)
     {
         if (TryGetByPath(song.FilePath, out var existing)) return existing;

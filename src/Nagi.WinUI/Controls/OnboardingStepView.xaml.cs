@@ -4,10 +4,6 @@ using Microsoft.UI.Xaml.Markup;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     Lays out one onboarding step: its title and description beside the step's controls on wide
-///     windows, and above them on narrow ones.
-/// </summary>
 [ContentProperty(Name = nameof(Body))]
 public sealed partial class OnboardingStepView : UserControl
 {
@@ -43,10 +39,6 @@ public sealed partial class OnboardingStepView : UserControl
         set => SetValue(BodyProperty, value);
     }
 
-    /// <summary>
-    ///     The parts of the step in the order they enter: the title, the description, then each item of a
-    ///     panel body (such as one settings card after another) or the whole body otherwise.
-    /// </summary>
     public IEnumerable<UIElement> EntranceElements
     {
         get

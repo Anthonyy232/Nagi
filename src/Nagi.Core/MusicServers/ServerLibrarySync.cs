@@ -54,7 +54,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     public async Task<Folder> AddAsync(MusicServer server, string name)
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        // Server roots need a unique path too, so they get a key that can never be a real file path.
         server.Folder = new Folder { Id = server.FolderId, Name = name, Path = $"nagi-server:{server.FolderId:N}" };
         context.MusicServers.Add(server);
         await context.SaveChangesAsync().ConfigureAwait(false);
@@ -85,7 +84,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var operationToken = operationCts.Token;
         try
         {
-            // Reading from the server happens outside the write lock, so a slow server doesn't hold up folder scans.
             var songs = new List<ServerSongMetadata>();
             progress?.Report(FetchingProgress(0));
             await foreach (var page in client.GetSongsAsync(operationToken).ConfigureAwait(false))
@@ -109,16 +107,13 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             }
 
             var importChanged = import.Added + import.Updated + import.Removed > 0;
-            // The songs show up now rather than after their covers, which can take a while to download.
             if (importChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
 
             var covers = await DownloadCoversAsync(folderId, client, import.SongsNeedingCovers, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;
-            // A retagged song can bring its cover to an album that had none, so this runs after any change.
             if (importChanged || covers > 0)
             {
-                // Like scans, under the lock: replacing an album cover can delete a file a running scan would reuse.
                 await _writeLock.WaitAsync(operationToken).ConfigureAwait(false);
                 try
                 {
@@ -152,7 +147,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         IsIndeterminate = true
     };
 
-    /// <param name="ReplacedCovers">The cached covers of songs whose cover downloads again, to delete once unused.</param>
     private sealed record ServerImport(int Added, int Updated, int Removed, List<ServerSongMetadata> SongsNeedingCovers,
         List<string> ReplacedCovers);
 
@@ -165,7 +159,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         {
             rootPath = await context.Folders.Where(f => f.Id == folderId).Select(f => f.Path)
                            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-                       // Removed while this sync waited for the write lock.
                        ?? throw new OperationCanceledException($"Server folder {folderId} was removed.");
             existing = await context.Songs.Where(s => s.FolderId == folderId)
                 .Select(s => new StoredSong(s.FilePath, s.RemoteHash, s.AlbumArtUriFromTrack, s.RemoteCoverArtId))
@@ -177,15 +170,11 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
         foreach (var song in songs)
         {
-            // Under the root for folder browsing; escaped so a slash or dot in the ID can't make a subfolder or extension.
             var extension = song.FileExtension is { } suffix ? "." + Uri.EscapeDataString(suffix.ToLowerInvariant()) : string.Empty;
             song.FilePath = $"{rootPath}{Path.DirectorySeparatorChar}{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
-            // There's no file, so the date the server added the song stands in for its creation date in sorts and smart playlists.
             song.FileCreatedDate = song.AddedUtc;
-            // Before hashing, so changing the split characters updates the songs on the next sync.
             song.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
         }
-        // A song can come back twice when the server's list changes between two pages.
         var listed = songs.DistinctBy(song => song.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
         var existingPaths = existing.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -194,7 +183,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var added = toImport.Count(song => !existingPaths.Contains(song.FilePath));
         if (toImport.Count > 0)
         {
-            // The server has no cover or lyrics paths, so a song keeps the ones it already has.
             await using var import = await _importer.BeginAsync(folderId, existingPaths, _ => true, cancellationToken)
                 .ConfigureAwait(false);
             var saved = 0;
@@ -210,18 +198,14 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var listedPaths = listed.Select(song => song.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var gone = existingPaths.Where(path => !listedPaths.Contains(path)).ToList();
         var removed = 0;
-        // Unlike a folder, a server that lists nothing keeps even a few songs.
         if (listed.Count == 0 && gone.Count > 0)
             _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
                 folderId, existing.Count);
         else
             removed = await _importer.DeleteSongsAsync(folderId, gone, existing.Count, added, cancellationToken).ConfigureAwait(false);
-        // Added songs can't leave an artist, album or genre without songs, as with a scan.
         if (toImport.Count > added || removed > 0)
             await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
 
-        // A cover downloads again when the server changed it, or when it's gone from the cache, as a scan re-reads a
-        // song whose cover is gone.
         var coversOnDisk = existing.Values.Select(song => song.AlbumArtUriFromTrack).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         coversOnDisk.RemoveWhere(uri => !_fileSystem.FileExists(uri));
@@ -240,7 +224,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     {
         song.RemoteId = remote.RemoteId;
         song.RemoteHash = remote.ComputeHash();
-        // The server counts plays from every app, so it wins, except for a favorite it hasn't been told of.
         song.PlayCount = remote.PlayCount;
         song.LastPlayedDate = remote.LastPlayedUtc;
         if (!song.IsLovedSyncPending) song.IsLoved = remote.IsFavorite;
@@ -270,7 +253,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                                                               or MusicServerError.SecureConnectionFailed
                                                               or MusicServerError.SignInFailed)
                     {
-                        // Every remaining cover would wait for the same failure, so the next sync tries them instead.
                         _logger.LogWarning(ex, "Stopped downloading covers for server folder {FolderId}.", folderId);
                         await downloadCts.CancelAsync().ConfigureAwait(false);
                     }
@@ -288,7 +270,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // Stopped by a failure every remaining cover would hit.
         }
 
         return updated;
@@ -300,7 +281,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var image = await client.GetCoverArtAsync(coverArtId, cancellationToken).ConfigureAwait(false);
         if (image is null) return 0;
 
-        // Covers are shared by content, so a scan deleting an unused cover could delete the one stored here.
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

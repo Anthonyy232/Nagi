@@ -78,7 +78,7 @@ public class LrcLibServiceTests : IAsyncDisposable
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(searchResults))
+                Content = new StringContent(JsonSerializer.Serialize(searchResults, TestJson.Reflection))
             });
         };
 
@@ -103,7 +103,7 @@ public class LrcLibServiceTests : IAsyncDisposable
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(searchResults))
+                Content = new StringContent(JsonSerializer.Serialize(searchResults, TestJson.Reflection))
             });
         };
 
@@ -131,7 +131,7 @@ public class LrcLibServiceTests : IAsyncDisposable
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(searchResults))
+                Content = new StringContent(JsonSerializer.Serialize(searchResults, TestJson.Reflection))
             });
         };
 
@@ -152,13 +152,13 @@ public class LrcLibServiceTests : IAsyncDisposable
         _httpHandler.SendAsyncFunc = (request, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(request.RequestUri!.AbsolutePath.Contains("/api/get")
-                ? JsonSerializer.Serialize(new { plainLyrics = strictPlain })
+                ? JsonSerializer.Serialize(new { plainLyrics = strictPlain }, TestJson.Reflection)
                 : JsonSerializer.Serialize(new[]
                 {
                     new { syncedLyrics = (string?)null, plainLyrics = searchPlain, duration = 180.0, albumName = "Test Album" },
                     new { syncedLyrics = searchSynced, plainLyrics = (string?)null, duration = 185.0, albumName = "Other Album" },
                     new { syncedLyrics = (string?)null, plainLyrics = (string?)"Wrong duration", duration = 500.0, albumName = "Test Album" }
-                }))
+                }, TestJson.Reflection))
         });
 
         var result = await _service.GetLyricsAsync(Track("Track", "Artist", "Test Album", TimeSpan.FromMinutes(3)));
@@ -212,7 +212,7 @@ public class LrcLibServiceTests : IAsyncDisposable
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(searchResults))
+                Content = new StringContent(JsonSerializer.Serialize(searchResults, TestJson.Reflection))
             });
         };
 

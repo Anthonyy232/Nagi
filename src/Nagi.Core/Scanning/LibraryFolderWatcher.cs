@@ -4,10 +4,6 @@ using Nagi.Core.Metadata;
 
 namespace Nagi.Core.Scanning;
 
-/// <summary>
-///     Watches the library's root folders and refreshes a folder in the background when audio files
-///     in it are added, removed, renamed or changed.
-/// </summary>
 public sealed class LibraryFolderWatcher : IDisposable
 {
     private readonly ILibraryReader _libraryReader;
@@ -32,9 +28,6 @@ public sealed class LibraryFolderWatcher : IDisposable
         _shutdownToken = _shutdownCts.Token;
     }
 
-    /// <summary>
-    ///     How long the folder must stay quiet before it is refreshed, so a large copy triggers one scan.
-    /// </summary>
     internal static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(3);
 
     public void Start()
@@ -66,7 +59,6 @@ public sealed class LibraryFolderWatcher : IDisposable
     {
         try
         {
-            // One sync at a time: an older query that finished last would unwatch a folder a newer one just added.
             await _syncTurn.WaitAsync(_shutdownToken).ConfigureAwait(false);
             try
             {
@@ -137,7 +129,6 @@ public sealed class LibraryFolderWatcher : IDisposable
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // An unreachable drive or share is picked up again by the next full refresh.
             _logger.LogWarning(ex, "Cannot watch library folder {FolderPath} for changes.", path);
             return null;
         }

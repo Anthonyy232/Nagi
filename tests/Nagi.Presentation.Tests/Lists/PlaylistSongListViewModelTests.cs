@@ -55,6 +55,25 @@ public class PlaylistSongListViewModelTests
     }
 
     [Fact]
+    public async Task Reorder_DuringTheDragsRemoveEvent_KeepsReorderingEnabledWithoutNotifying()
+    {
+        using var viewModel = CreateViewModel();
+        await viewModel.OpenAsync(new PlaylistSongViewNavigationParameter { Title = "Playlist", PlaylistId = _playlistId });
+        var notifications = new List<bool>();
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(viewModel.IsReorderingEnabled)) notifications.Add(viewModel.IsReorderingEnabled);
+        };
+        var moved = viewModel.Songs[0];
+
+        viewModel.Songs.RemoveAt(0);
+        notifications.Should().BeEmpty();
+
+        viewModel.Songs.Insert(3, moved);
+        notifications.Should().Equal(true);
+    }
+
+    [Fact]
     public async Task Reorder_WhenSaveFails_ReloadsPersistedOrderAndReportsFailure()
     {
         _playlists.MoveSongAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid?>()).Returns(false);

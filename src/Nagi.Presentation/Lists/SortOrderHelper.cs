@@ -9,7 +9,6 @@ namespace Nagi.Presentation.Lists;
 
 public static class SortOrderHelper
 {
-    /// <summary>The order as a sort menu lists it.</summary>
     public static string GetLabel(Enum sortOrder) => sortOrder switch
     {
         SongSortOrder.TitleAsc => Strings.SortOrder_TitleAsc,
@@ -73,7 +72,6 @@ public static class SortOrderHelper
         _ => Strings.SortOrder_TitleAsc
     };
 
-    /// <summary>The order as a list's sort button names it.</summary>
     public static string GetDisplayName(Enum sortOrder) =>
         sortOrder is SongSortOrder.PlaylistOrder ? Strings.Label_ManualOrder : ResourceFormatter.Format(Strings.SortBy_Format, GetLabel(sortOrder));
 }

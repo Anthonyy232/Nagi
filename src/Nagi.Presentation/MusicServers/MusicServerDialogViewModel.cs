@@ -7,10 +7,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.MusicServers;
 
-/// <summary>
-///     Adds a music server, or signs in to one again once it stops accepting the saved sign-in. The server checks
-///     the details before the dialog closes, so a mistake can be fixed in place.
-/// </summary>
 public sealed partial class MusicServerDialogViewModel : ObservableObject
 {
     private readonly IMusicServerService _musicServers;
@@ -28,9 +24,6 @@ public sealed partial class MusicServerDialogViewModel : ObservableObject
         nameof(AsksForUserName), nameof(CanSubmit))]
     public partial MusicServerKind Kind { get; set; }
 
-    /// <summary>
-    ///     <see cref="Kind" /> as the index of the dialog's kind picker, which lists the kinds in declaration order.
-    /// </summary>
     public int KindIndex
     {
         get => (int)Kind;
@@ -41,16 +34,10 @@ public sealed partial class MusicServerDialogViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    ///     Whether the user chose to sign in to an OpenSubsonic server with an API key instead of a password.
-    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SignInMethodIndex), nameof(UsesApiKey), nameof(AsksForUserName), nameof(CanSubmit))]
     public partial bool SignInWithApiKey { get; set; }
 
-    /// <summary>
-    ///     <see cref="SignInWithApiKey" /> as the dialog's "Password"/"API Key" picker index.
-    /// </summary>
     public int SignInMethodIndex
     {
         get => SignInWithApiKey ? 1 : 0;
@@ -104,15 +91,8 @@ public sealed partial class MusicServerDialogViewModel : ObservableObject
         var server => ResourceFormatter.Format(Strings.MusicServerDialog_SignInPassword_Format, server.UserName, server.BaseUrl)
     };
 
-    /// <summary>
-    ///     The added server's root folder, once <see cref="SubmitAsync" /> has added it.
-    /// </summary>
     public Folder? AddedServer { get; private set; }
 
-    /// <summary>
-    ///     Sets the dialog up to sign in again to the server with root folder <paramref name="folderId" />.
-    /// </summary>
-    /// <returns>False if the folder isn't a server or couldn't be read.</returns>
     public async Task<bool> InitializeForSignInAsync(Guid folderId)
     {
         try
@@ -130,7 +110,6 @@ public sealed partial class MusicServerDialogViewModel : ObservableObject
         return true;
     }
 
-    /// <returns>True once the server accepted the details; false with <see cref="ErrorMessage" /> set when it didn't.</returns>
     public async Task<bool> SubmitAsync()
     {
         IsBusy = true;

@@ -2,11 +2,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Nagi.Core.Data;
 
-/// <summary>
-///     Lets one bulk library write run at a time (a scan, a server import, a folder removal, a reset), and lets a
-///     removal or reset cancel the scan the user started, which it would otherwise wait for. Its shutdown token stops
-///     every library operation when the app closes.
-/// </summary>
 public sealed class LibraryWriteLock : IDisposable
 {
     private readonly SemaphoreSlim _semaphore = new(1, 1);
@@ -26,9 +21,6 @@ public sealed class LibraryWriteLock : IDisposable
 
     public void Release() => _semaphore.Release();
 
-    /// <summary>
-    ///     Marks the scan the user started, which a later scan, removal or reset cancels.
-    /// </summary>
     public void SetActiveScan(CancellationTokenSource cts) => Volatile.Write(ref _activeScanCts, cts);
 
     public void ClearActiveScan(CancellationTokenSource cts) => Interlocked.CompareExchange(ref _activeScanCts, null, cts);
@@ -57,7 +49,6 @@ public sealed class LibraryWriteLock : IDisposable
         }
         catch (ObjectDisposedException)
         {
-            // The operation finished while it was being cancelled.
         }
     }
 }

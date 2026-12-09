@@ -284,7 +284,6 @@ public class BackupRestoreServiceTests : IDisposable
             await wal.CopyToAsync(bytes);
             oldWal = bytes.ToArray();
         }
-        // Recreate journal files left behind by an interrupted process, without a live connection.
         await File.WriteAllBytesAsync(liveDb + "-wal", oldWal);
         await File.WriteAllTextAsync(liveDb + "-journal", "old rollback journal");
         var zipPath = Path.Combine(CreateTempDir(), "backup.zip");

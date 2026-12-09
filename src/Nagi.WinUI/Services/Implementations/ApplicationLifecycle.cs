@@ -21,9 +21,6 @@ public class ApplicationLifecycle : IApplicationLifecycle
 
     public bool IsShowingOnboarding { get; private set; }
 
-    /// <summary>
-    ///     Whether the app starts again once the main window has closed and the services have stopped.
-    /// </summary>
     public bool IsRestarting { get; private set; }
 
     public void ShowMainShell()

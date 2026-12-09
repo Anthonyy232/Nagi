@@ -3,10 +3,11 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
+using Nagi.Core.Threading;
 
 namespace Nagi.Core.Playback;
 
-public class ReplayGainService : IReplayGainService
+public class ReplayGainService : IReplayGainService, IDisposable
 {
     private const double ReplayGainReference = -18.0;
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -53,8 +54,6 @@ public class ReplayGainService : IReplayGainService
 
     public async Task ScanLibraryAsync(IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        // Passes write tags into the audio files, so two must never run at once. A caller arriving during a pass
-        // returns at once and has that pass run one more round, which only picks up songs still missing gain.
         lock (_passLock)
         {
             if (_isPassRunning)
@@ -74,13 +73,11 @@ public class ReplayGainService : IReplayGainService
         }
         catch
         {
-            // A cancelled or failed pass drops queued rounds; the next library scan picks those songs up.
             lock (_passLock) _isPassRunning = _isAnotherRoundRequested = false;
             throw;
         }
     }
 
-    // Ends the pass in the same lock that callers check, so a request cannot slip in between.
     private bool TakeAnotherRoundRequest()
     {
         lock (_passLock)
@@ -100,7 +97,6 @@ public class ReplayGainService : IReplayGainService
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
-        // A server song's gain comes from its server, when the server knows it.
         var songsWithoutReplayGain = await context.Songs.OnDisk()
             .Where(s => s.ReplayGainTrackGain == null)
             .Select(s => s.Id)
@@ -118,7 +114,6 @@ public class ReplayGainService : IReplayGainService
         _logger.LogInformation("Found {Count} songs without ReplayGain data.", totalCount);
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingCount, totalCount), IsIndeterminate = true });
 
-        // Batching strategy: Process in parallel but commit in chunks to minimize SQLite lock contention
         const int BatchSize = 50;
         var parallelOptions = new ParallelOptions
         {
@@ -140,8 +135,6 @@ public class ReplayGainService : IReplayGainService
                 ct.ThrowIfCancellationRequested();
                 if (result is { } values)
                 {
-                    // The player normalizes from the database, so a file whose tags can't be written (read-only, say)
-                    // still gets its gain, and isn't analyzed again on every scan.
                     _metadataService.WriteReplayGain(song.FilePath, values.GainDb, values.Peak);
                     song.ReplayGainTrackGain = values.GainDb;
                     song.ReplayGainTrackPeak = values.Peak;
@@ -169,4 +162,6 @@ public class ReplayGainService : IReplayGainService
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_Complete, processed), Percentage = 100 });
         _logger.LogInformation("ReplayGain scan complete. Processed {Count} songs.", processed);
     }
+
+    public void Dispose() => _dbLock.DisposeWhenIdle();
 }

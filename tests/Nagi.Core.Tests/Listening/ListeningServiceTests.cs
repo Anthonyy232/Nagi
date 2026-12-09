@@ -218,7 +218,6 @@ public class ListeningServiceTests : LibraryTestBase
             new() { Folder = folder, Title = "Keep 100%", FilePath = "C:\\Music\\1.mp3" },
             new() { Folder = folder, Title = "Keep 100% again", FilePath = "C:\\Music\\2.mp3" },
             new() { Folder = folder, Title = "Other", FilePath = "C:\\Music\\3.mp3" },
-            // Matches only if the % in the search were treated as a wildcard.
             new() { Folder = folder, Title = "Keep 1000", FilePath = "C:\\Music\\4.mp3" }
         ];
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())

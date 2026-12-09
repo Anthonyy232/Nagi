@@ -11,7 +11,6 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
     private readonly IReadOnlyList<IRomanizationProvider> _providers;
     private readonly SettingsService _settingsService;
 
-    // An installed pack's files don't change without its version changing.
     private readonly ConcurrentDictionary<(string PackId, string Version), object> _rules = new();
 
     public LyricRomanizationService(
@@ -58,12 +57,10 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
         return snapshot;
     }
 
-    /// <returns>The romanized text, or null when no installed pack changes it.</returns>
     private async Task<string?> RomanizeLineAsync(string text, Dictionary<string, InstalledRomanizationPack> packsByEngine)
     {
         var romanized = text;
 
-        // Each provider romanizes its own script and leaves the rest for the next one.
         foreach (var provider in _providers)
         {
             if (!provider.Supports(romanized)) continue;

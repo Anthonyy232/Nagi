@@ -35,7 +35,6 @@ public sealed partial class TrayPopup : Window
 
     public void ShowPlayerView() => Player.ShowPlayer();
 
-    // The popup is kept and reused, so it follows theme changes made while it exists.
     private void ApplyTheme() =>
         OuterBorder.RequestedTheme = _themeService.IsLightTheme ? ElementTheme.Light : ElementTheme.Dark;
 

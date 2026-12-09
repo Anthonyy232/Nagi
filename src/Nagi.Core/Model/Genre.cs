@@ -10,7 +10,7 @@ public class Genre
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required]
-    [MaxLength(100)]
+    [StringLength(100)]
     public string Name { get; set; } = UnknownName;
 
     public virtual ICollection<Song> Songs { get; set; } = new List<Song>();

@@ -1,8 +1,5 @@
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     The columns a song list can show. Saved in settings as a number, so existing values must not change.
-/// </summary>
 [Flags]
 public enum SongListColumns
 {

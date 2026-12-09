@@ -26,9 +26,6 @@ public partial class EqualizerBandViewModel : ObservableObject, IDisposable
     public uint Index { get; }
     public string FrequencyLabel { get; }
 
-    /// <summary>
-    ///     The band's full frequency for screen readers, which read the short label poorly.
-    /// </summary>
     public string AccessibleName { get; }
 
     [ObservableProperty] public partial float Gain { get; set; }

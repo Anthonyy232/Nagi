@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nagi.Core.Library;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Data;
 
@@ -12,6 +13,7 @@ public class MusicDbContext : DbContext
 {
     private static readonly Data.Interceptors.DenormalizationInterceptor _interceptor = new();
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.ModelIsKept)]
     public MusicDbContext(DbContextOptions<MusicDbContext> options) : base(options)
     {
     }
@@ -49,13 +51,12 @@ public class MusicDbContext : DbContext
     [DbFunction("json_extract", IsBuiltIn = true)]
     public static string? JsonExtract(string? json, string path) => throw new NotSupportedException();
 
-    /// <summary>The number <paramref name="text" /> starts with, or 0 when it starts with none; for queries only.</summary>
     public static double? ToNumber(string? text) => throw new NotSupportedException();
 
-    // By name, so adding or reordering members can't change what saved rows mean.
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.Properties<Enum>().HaveConversion<string>();
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.BuilderExpressionsAreKept)]
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -128,7 +129,6 @@ public class MusicDbContext : DbContext
             entity.HasIndex(a => a.Name).IsUnique();
             entity.HasIndex(a => a.SortName);
 
-            // The metadata loop keeps asking for the few unchecked artists.
             entity.HasIndex(a => a.MetadataLastCheckedUtc)
                 .HasFilter("\"MetadataLastCheckedUtc\" IS NULL")
                 .HasDatabaseName("IX_Artists_MetadataLastCheckedUtc_NullOnly");
@@ -144,10 +144,8 @@ public class MusicDbContext : DbContext
         {
             entity.HasIndex(lh => lh.SongId);
             entity.HasIndex(lh => lh.ListenTimestampUtc);
-            entity.HasIndex(lh => lh.IsScrobbled);
             entity.HasIndex(lh => new { lh.ContextType, lh.ContextId });
 
-            // Statistics filter by time, then group by song.
             entity.HasIndex(lh => new { lh.ListenTimestampUtc, lh.SongId });
         });
 
@@ -175,7 +173,6 @@ public class MusicDbContext : DbContext
         modelBuilder.Entity<Playlist>(entity =>
         {
             entity.Property(p => p.Name).UseCollation("NOCASE");
-            // Only Nagi's own playlists need unique names: a server's can match them, or another server's.
             entity.HasIndex(p => p.Name).IsUnique().HasFilter("\"ServerFolderId\" IS NULL");
             entity.HasIndex(p => new { p.ServerFolderId, p.RemoteId }).IsUnique();
 

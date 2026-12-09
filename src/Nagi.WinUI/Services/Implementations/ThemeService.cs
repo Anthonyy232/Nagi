@@ -43,7 +43,6 @@ public sealed class ThemeService : IThemeService
         SetBrushColor(AppResourceKeys.AccentTextBrush, palette.AccentText);
     }
 
-    // Each new root takes the current theme, and the theme shown can change with it.
     private void OnContentChanged()
     {
         if (_root is not null) _root.ActualThemeChanged -= OnRootActualThemeChanged;
@@ -62,10 +61,6 @@ public sealed class ThemeService : IThemeService
         ActualThemeChanged?.Invoke();
     }
 
-    /// <summary>
-    ///     Updates the color of the app-level <see cref="SolidColorBrush" /> resource <paramref name="resourceKey" />,
-    ///     which every window picks up.
-    /// </summary>
     private void SetBrushColor(string resourceKey, ArgbColor color)
     {
         if (Application.Current.Resources.TryGetValue(resourceKey, out var brushObject) &&

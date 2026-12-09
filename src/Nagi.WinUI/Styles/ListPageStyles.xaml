@@ -136,7 +136,6 @@
         <Setter Property="FontSize" Value="{StaticResource CompactTextFontSize}" />
     </Style>
 
-    <!--  A slim card above a list: a folder path, a playlist's rules, a suggestion.  -->
     <Style x:Key="InfoStripBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
@@ -187,7 +186,6 @@
         <Setter Property="MinHeight" Value="54" />
     </Style>
 
-    <!--  SongListPage.InitializeSongList wires the selection, double-tap and rows of a list with this style.  -->
     <Style x:Key="SongListViewStyle" TargetType="ListView">
         <Setter Property="Padding" Value="{StaticResource PageContentPadding}" />
         <Setter Property="IsItemClickEnabled" Value="True" />
@@ -196,7 +194,6 @@
         <Setter Property="uihelpers:ScrollEdgeFade.IsEnabled" Value="True" />
     </Style>
 
-    <!--  CollectionPage.InitializeCollection opens the clicked item of a grid with this style.  -->
     <Style x:Key="CollectionGridViewStyle" TargetType="GridView">
         <Setter Property="Padding" Value="{StaticResource PageContentPadding}" />
         <Setter Property="IsItemClickEnabled" Value="True" />

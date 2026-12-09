@@ -5,10 +5,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Artwork;
 
-/// <summary>
-///     Where a cached image came from. Its file name, <c>{id}{suffix}{extension}</c>, records the kind, so an online
-///     lookup never replaces an image the user picked or one from the music folder.
-/// </summary>
 internal enum CachedImageKind
 {
     Fetched,
@@ -28,16 +24,11 @@ public static class ImageStorageHelper
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
-    /// <summary>Whether a cached image is one the user picked, which online lookups must not replace.</summary>
     public static bool IsCustomImage(string? path) => IsOfKind(path, CachedImageKind.Custom);
 
-    /// <summary>Whether a cached artist image came from the user or the music folder rather than an online provider.</summary>
     internal static bool IsUserOrFolderImage(string? path) =>
         IsCustomImage(path) || IsOfKind(path, CachedImageKind.Folder);
 
-    /// <summary>
-    ///     <see cref="IsUserOrFolderImage" /> as a filter the database can run.
-    /// </summary>
     internal static Expression<Func<Artist, bool>> HasNoUserOrFolderImage()
     {
         var custom = Marker(CachedImageKind.Custom);
@@ -49,10 +40,8 @@ public static class ImageStorageHelper
     private static bool IsOfKind(string? path, CachedImageKind kind) =>
         path?.Contains(Marker(kind), StringComparison.OrdinalIgnoreCase) == true;
 
-    // The suffix is followed by the extension's dot, which keeps an ID or folder name containing the suffix from matching.
     private static string Marker(CachedImageKind kind) => kind.Suffix() + ".";
 
-    /// <returns>The image of that kind with any supported extension, or null if there is none.</returns>
     internal static string? FindImage(IFileSystemService fs, string directory, string baseFileName, CachedImageKind kind) =>
         fs.DirectoryExists(directory) ? ImagePaths(directory, baseFileName, kind).FirstOrDefault(fs.FileExists) : null;
 
@@ -63,10 +52,6 @@ public static class ImageStorageHelper
             fs.DeleteFile(path);
     }
 
-    /// <summary>
-    ///     Saves the image as <c>{baseFileName}{suffix}.jpg</c> and removes the previous one of that kind only after the
-    ///     new one has been written.
-    /// </summary>
     internal static async Task<string?> SaveImageBytesAsync(IFileSystemService fs, string directory,
         string baseFileName, CachedImageKind kind, byte[] imageBytes)
     {

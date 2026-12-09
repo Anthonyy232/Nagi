@@ -5,7 +5,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Metadata;
 
-// One per pass: files change between passes. Public only for IMetadataService.
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
@@ -22,18 +21,15 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             var listing = new DirectoryFiles(directory.ToArray(), fileSystem);
             _directories[directory.Key!] = new Lazy<DirectoryFiles?>(() => listing);
 
-            // The walk went through every directory between a file and the root, so one not seen has no files.
             var parent = Path.GetDirectoryName(directory.Key);
             while (parent is not null && PathCanonicalizer.IsSameOrInside(parent, normalizedRoot) &&
                    _directories.TryAdd(parent, new Lazy<DirectoryFiles?>(() => new DirectoryFiles([], fileSystem))))
                 parent = Path.GetDirectoryName(parent);
         }
 
-        // Listed when asked instead.
         foreach (var directory in walk.UnlistedDirectories) _directories.TryRemove(Path.TrimEndingDirectorySeparator(directory), out _);
     }
 
-    /// <summary>Nearest the song, up to and including <paramref name="rootPath" />.</summary>
     internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
         var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
@@ -69,7 +65,6 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
             return default;
         })).Value;
 
-    /// <summary>.lrc, else .ttml, else .txt.</summary>
     internal string? FindSidecarLyrics(string songFilePath) =>
         Path.GetDirectoryName(songFilePath) is { Length: > 0 } directory
             ? Listing(directory)?.LyricsByName.GetValueOrDefault(Path.GetFileNameWithoutExtension(songFilePath))
@@ -91,14 +86,12 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
                 return null;
             }
         }));
-        // Not kept, so a share that stalls for a moment is listed again for the next song.
         if (listing.Value is null) _directories.TryRemove(KeyValuePair.Create(directory, listing));
         return listing.Value;
     }
 
     private sealed class DirectoryFiles(string[] files, IFileSystemService fileSystem)
     {
-        // Lazy: the hidden check is a file-system round trip per candidate.
         public Lazy<string?> CoverArt { get; } = new(() => files
             .Where(IsImage)
             .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))

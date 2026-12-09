@@ -6,6 +6,7 @@ using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Playlists;
 
@@ -47,6 +48,7 @@ public class PlaylistService : IPlaylistService
             .ToListAsync(token).ConfigureAwait(false);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     public async Task<Dictionary<Guid, int>> GetAllSongCountsAsync(CancellationToken token = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
@@ -88,15 +90,12 @@ public class PlaylistService : IPlaylistService
             .FirstOrDefaultAsync().ConfigureAwait(false);
     }
 
-    // Removing songs from the library removes them from their playlists, and removing a server removes its playlists.
     private void OnLibraryChanged(object? sender, LibraryChange change)
     {
         if (change.AddsOrRemovesSongs)
             PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Leaves out songs the library lacks; a song listed twice stays where it first appears.</summary>
-    /// <returns>True if a playlist was added, changed or removed.</returns>
     internal async Task<bool> SyncServerPlaylistsAsync(Guid folderId, IReadOnlyList<ServerPlaylist> playlists,
         CancellationToken cancellationToken)
     {
@@ -341,7 +340,6 @@ public class PlaylistService : IPlaylistService
         }
         else
         {
-            // No position is left between the neighbours, so the playlist is numbered again with the song in its new place.
             var others = await context.PlaylistSongs.Where(ps => ps.PlaylistId == playlistId && ps.SongId != songId)
                 .OrderBy(ps => ps.Order).ThenBy(ps => ps.SongId).ToListAsync().ConfigureAwait(false);
             var index = nextSongId is { } before ? others.FindIndex(ps => ps.SongId == before) : -1;
@@ -354,7 +352,6 @@ public class PlaylistService : IPlaylistService
         return true;
     }
 
-    /// <returns>A position strictly between the two, or null when there is none.</returns>
     private static double? OrderBetween(double? previous, double? next)
     {
         var order = (previous, next) switch
@@ -379,11 +376,9 @@ public class PlaylistService : IPlaylistService
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <returns>The playlist, or null when it doesn't exist or comes from a music server.</returns>
     private static Task<Playlist?> FindOwnPlaylistAsync(MusicDbContext context, Guid playlistId) =>
         context.Playlists.FirstOrDefaultAsync(p => p.Id == playlistId && p.ServerFolderId == null);
 
-    // The unique name index covers only Nagi's own playlists.
     private static IQueryable<string> OwnNames(MusicDbContext context, Guid? exceptId) =>
         context.Playlists.Where(p => p.Id != exceptId && p.ServerFolderId == null).Select(p => p.Name);
 }

@@ -4,9 +4,6 @@ using Nagi.Core.Platform;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     Toggles the MSIX startup task declared in Package.appxmanifest.
-/// </summary>
 public class StartupTaskAutoLaunchService(ILogger<StartupTaskAutoLaunchService> logger) : IAutoLaunchService
 {
     private const string StartupTaskId = "NagiAutolaunchStartup";

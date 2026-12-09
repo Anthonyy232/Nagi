@@ -5,9 +5,6 @@ namespace Nagi.WinUI.Helpers;
 
 internal static class PackagedAppData
 {
-    /// <summary>
-    ///     The package's local folder, or <c>%LOCALAPPDATA%\Nagi</c> when the app runs unpackaged (such as in tests).
-    /// </summary>
     internal static string LocalFolderPath
     {
         get

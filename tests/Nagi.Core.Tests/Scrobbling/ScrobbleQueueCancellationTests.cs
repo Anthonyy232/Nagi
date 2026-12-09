@@ -14,25 +14,19 @@ namespace Nagi.Core.Tests.Scrobbling;
 
 public class ScrobbleQueueCancellationTests
 {
-    [Theory]
-    [InlineData(ServiceProviderIds.LastFm, 1)]
-    [InlineData(ServiceProviderIds.ListenBrainz, 100)]
-    public async Task Cancellation_StopsInFlightRequestAndPreservesAcknowledgedListens(string provider, int batchSize)
+    [Fact]
+    public async Task Cancellation_StopsInFlightRequestAndPreservesAcknowledgedListens()
     {
         using var db = new DbContextFactoryTestHelper();
         using var handler = new TestHttpMessageHandler();
-        await using var pipeline = TestProviderPipeline.Build(provider);
+        await using var pipeline = TestProviderPipeline.Build(ServiceProviderIds.ListenBrainz);
         using var cancellation = new CancellationTokenSource();
         var credentials = Substitute.For<ICredentialLockerService>();
-        credentials.RetrieveCredential("Nagi/LastFm").Returns(("user", "session"));
         credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "token"));
         var settings = TestSettings.Create();
-        var accounts = TestSettings.Accounts(settings, credentials);
-        settings.Set(ScrobblingSettings.LastFmScrobbling, true);
+        var account = TestSettings.ListenBrainzAccount(settings, credentials);
         settings.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
         settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, DateTime.UtcNow.AddDays(-1));
-        var keys = Substitute.For<IApiKeyService>();
-        keys.GetApiKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("key");
         var httpFactory = handler.CreateFactory();
 
         await using (var context = db.ContextFactory.CreateDbContext())
@@ -46,22 +40,19 @@ public class ScrobbleQueueCancellationTests
             song.SongArtists.Add(new SongArtist { Artist = new Artist { Name = "Artist" } });
             song.SyncDenormalizedFields();
             context.Songs.Add(song);
-            context.ListenHistory.AddRange(Enumerable.Range(1, batchSize + 1).Select(id => new ListenHistory
+            context.ListenHistory.AddRange(Enumerable.Range(1, 101).Select(id => new ListenHistory
             {
                 Id = id,
                 Song = song,
                 IsEligibleForScrobbling = true,
-                ListenTimestampUtc = DateTime.UtcNow.AddMinutes(-batchSize - 2).AddSeconds(id)
+                ListenTimestampUtc = DateTime.UtcNow.AddMinutes(-102).AddSeconds(id)
             }));
             await context.SaveChangesAsync();
         }
 
-        IListenSubmitter submitter = provider == ServiceProviderIds.LastFm
-            ? new LastFmScrobblerService(httpFactory, pipeline, keys, settings, accounts, db.ContextFactory,
-                NullLogger<LastFmScrobblerService>.Instance)
-            : new ListenBrainzScrobblerService(httpFactory, pipeline, db.ContextFactory, settings, accounts,
-                Substitute.For<IAppInfoService>(), NullLogger<ListenBrainzScrobblerService>.Instance);
-        var successBody = provider == ServiceProviderIds.LastFm ? "<lfm status='ok'><scrobbles accepted='1' ignored='0'><scrobble><ignoredMessage code='0'/></scrobble></scrobbles></lfm>" : "{}";
+        var submitter = new ListenBrainzScrobblerService(httpFactory, pipeline, db.ContextFactory, settings, account,
+            Substitute.For<IAppInfoService>(), NullLogger<ListenBrainzScrobblerService>.Instance);
+        const string successBody = "{}";
         handler.RespondSequence((HttpStatusCode.OK, successBody));
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -81,16 +72,15 @@ public class ScrobbleQueueCancellationTests
 
             await using var context = db.ContextFactory.CreateDbContext();
             var listens = await context.ListenHistory.AsNoTracking().OrderBy(listen => listen.Id).ToListAsync();
-            var submitted = listens.Select(listen => provider == ServiceProviderIds.LastFm
-                ? listen.IsScrobbled : listen.IsSubmittedToListenBrainz).ToArray();
-            submitted.Take(batchSize).Should().OnlyContain(value => value);
+            var submitted = listens.Select(listen => listen.IsSubmittedToListenBrainz).ToArray();
+            submitted.Take(100).Should().OnlyContain(value => value);
             submitted.Last().Should().BeFalse();
 
             handler.Respond(HttpStatusCode.OK, successBody);
             await submitter.SubmitPendingAsync(CancellationToken.None);
             handler.Requests.Should().HaveCount(3);
-            (await context.ListenHistory.AsNoTracking().AllAsync(listen => provider == ServiceProviderIds.LastFm
-                ? listen.IsScrobbled : listen.IsSubmittedToListenBrainz)).Should().BeTrue();
+            (await context.ListenHistory.AsNoTracking().AllAsync(listen => listen.IsSubmittedToListenBrainz))
+                .Should().BeTrue();
         }
         finally
         {

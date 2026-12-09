@@ -12,7 +12,6 @@ namespace Nagi.WinUI.Tests.Services;
 
 public class AppServiceRegistrationTests
 {
-    // Validation checks every registration's dependencies without creating the window or anything else.
     private static ServiceProvider BuildProvider() =>
         new ServiceCollection().AddNagiApp(Substitute.For<IConfiguration>())
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
@@ -36,7 +35,6 @@ public class AppServiceRegistrationTests
     public static TheoryData<Type> ViewModelPages => new(typeof(ViewModelPage).Assembly.GetTypes()
         .Where(type => type.IsSubclassOf(typeof(ViewModelPage)) && !type.IsAbstract));
 
-    // The frame creates pages, so a view model nobody registered would only fail once the page is opened.
     [Theory]
     [MemberData(nameof(ViewModelPages))]
     public async Task ViewModelPages_ViewModelIsRegistered(Type pageType)

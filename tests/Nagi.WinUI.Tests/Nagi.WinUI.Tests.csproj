@@ -10,7 +10,6 @@
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
         <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
-        <!-- The app assembly initializes WinRT for the tests. -->
         <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
     </PropertyGroup>
     <ItemGroup>

@@ -16,10 +16,6 @@ public class ListenHistory
 
     public DateTime ListenTimestampUtc { get; set; } = DateTime.UtcNow;
 
-    /// <summary>
-    ///     Indicates whether this listen has met the time requirements (e.g., >4 mins or 50% played)
-    ///     to be submitted to a scrobbling service.
-    /// </summary>
     public bool IsEligibleForScrobbling { get; set; }
 
     public long ListenDurationTicks { get; set; }
@@ -30,16 +26,8 @@ public class ListenHistory
 
     public Guid? ContextId { get; set; }
 
-    /// <summary>
-    ///     Whether the listen was sent to Last.fm, or dropped because Last.fm rejected it for good.
-    /// </summary>
-    public bool IsScrobbled { get; set; }
-
     public bool IsSubmittedToListenBrainz { get; set; }
 
-    /// <summary>
-    ///     Whether the play was reported to the music server the song streams from. Unused for songs on disk.
-    /// </summary>
     public bool IsSubmittedToServer { get; set; }
 }
 
@@ -47,14 +35,8 @@ public enum PlaybackEndReason
 {
     Finished = 0,
 
-    /// <summary>
-    ///     Another track was chosen, or this one was removed from the queue, before it ended.
-    /// </summary>
     Skipped = 1,
 
-    /// <summary>
-    ///     Playback stopped or the app closed before the track ended.
-    /// </summary>
     PausedAndAbandoned = 2
 }
 
@@ -74,13 +56,7 @@ public enum PlaybackContextType
 
     Search = 6,
 
-    /// <summary>
-    ///     Tracks played from the main library or ad-hoc queue.
-    /// </summary>
     Library = 7,
 
-    /// <summary>
-    ///     Played as a single file without library context.
-    /// </summary>
     Transient = 8
 }

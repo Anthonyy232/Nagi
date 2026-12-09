@@ -146,13 +146,6 @@
                                                Description="{x:Bind resources:Strings.OnboardingPage_Sharing_Description, Mode=OneTime}"
                                                Visibility="Collapsed">
                     <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
-                        <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_LastFm_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_LastFm_Header, Mode=OneTime}">
-                            <controls:SettingsCard.HeaderIcon>
-                                <uicontrols:LastFmIcon Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                            </controls:SettingsCard.HeaderIcon>
-                            <uicontrols:LastFmAccountButtons ViewModel="{x:Bind Settings.Scrobbling}" />
-                        </controls:SettingsCard>
-
                         <ContentControl Content="{x:Bind Settings}"
                                         ContentTemplate="{StaticResource DiscordSettingCard}"
                                         Style="{StaticResource SettingCardHostStyle}" />
@@ -169,7 +162,6 @@
             </Grid>
         </ScrollViewer>
 
-        <!--  The welcome step spans the footer row too, so the footer appearing or leaving never moves it.  -->
         <ScrollViewer x:Name="WelcomeScroller"
                       Grid.Row="1"
                       Grid.RowSpan="2"
@@ -251,7 +243,6 @@
                            VerticalAlignment="Center"
                            SelectedIndexChanged="StepPips_SelectedIndexChanged" />
 
-                <!--  The library and finish steps show the scan in full, so the footer only summarizes it in between.  -->
                 <StackPanel Grid.Column="1"
                             VerticalAlignment="Center"
                             Orientation="Horizontal"

@@ -77,7 +77,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial string SongTitle { get; set; } = Strings.Lyrics_NoSongSelected;
 
-    /// <summary>Synchronized lyrics are shown; plain text sets <see cref="HasUnsyncedLyrics" /> instead.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNoLyricsMessage))]
     public partial bool HasLyrics { get; set; }
@@ -88,16 +87,8 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial LyricLine? CurrentLine { get; set; }
 
-    /// <summary>
-    ///     The position of <see cref="CurrentLine" /> in <see cref="LyricLines" />, or -1 when there is none. It is
-    ///     up to date when <see cref="CurrentLine" /> raises PropertyChanged.
-    /// </summary>
     public int CurrentLineIndex { get; private set; } = -1;
 
-    /// <summary>
-    ///     Raised when newly loaded synchronized lyrics replace <see cref="LyricLines" />, before their first current
-    ///     line is set, so a view can jump to that line instead of animating to it.
-    /// </summary>
     public event Action? LyricsReplaced;
 
     [ObservableProperty] public partial TimeSpan SongDuration { get; set; }
@@ -120,10 +111,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     public ObservableRangeCollection<LyricLine> UnsyncedLyricLines { get; } = new();
 
-    /// <summary>
-    ///     How far playback is through <see cref="CurrentLine" />, from 0 to 1, and the time until the next line starts.
-    ///     The last line runs to the end of the song.
-    /// </summary>
     public (double Fraction, TimeSpan Remaining) GetCurrentLineProgress()
     {
         if (CurrentLine is not { } line) return (0, TimeSpan.Zero);
@@ -137,11 +124,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         return (Math.Clamp(positionInLine / lineDuration, 0, 1), lineDuration - positionInLine);
     }
 
-    /// <summary>
-    ///     How many characters of <see cref="CurrentLine" />'s text have been sung, and how long until its next word
-    ///     starts, which is null when no further word will. Playback is assumed to have carried on since the last
-    ///     reported position, so this is accurate between position updates.
-    /// </summary>
     public (int SungLength, TimeSpan? NextWordIn) GetCurrentLineSungText()
     {
         if (CurrentLine is not { } line) return (0, null);
@@ -257,8 +239,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             {
                 if (Stopwatch.GetElapsedTime(_optimisticSetTimestamp) < OptimisticUpdateGracePeriod)
                 {
-                    // If the "natural" current line is already the one we optimistically set,
-                    // we can clear the optimistic flag early as the seek has successfully caught up.
                     if (ReferenceEquals(newCurrentLine, _optimisticallySetLine))
                     {
                         _optimisticallySetLine = null;
@@ -333,14 +313,12 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             var fullSong = await _libraryReader.GetSongByIdAsync(song.Id).WaitAsync(cancellationToken) ?? song;
             lock (_lyricsFetchLock)
             {
-                // The lookup records where it cached the lyrics on the song it is given, which edits and removals read.
                 if (ReferenceEquals(_currentSong, song)) _currentSong = fullSong;
             }
 
             var lyrics = await _lrcService.GetLyricsAsync(fullSong, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Romanizing every line is too heavy for the UI thread.
             var displayLines = lyrics is null
                 ? []
                 : await Task.Run(() => _lyricRomanizationService.ApplyRomanizationAsync(lyrics.Lines, cancellationToken),
@@ -421,7 +399,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         });
     }
 
-    // Looks the next track's lyrics up ahead of time; the lyrics service decides whether that needs the network.
     private async Task PrefetchNextTrackLyrics(CancellationToken cancellationToken)
     {
         try
@@ -440,7 +417,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         }
     }
 
-    // A queued file from outside the library has no library entry, but the queue knows it in full.
     private async Task<Song?> GetNextSongInQueueAsync()
     {
         if (_playbackService.NextTrackId is not { } id) return null;

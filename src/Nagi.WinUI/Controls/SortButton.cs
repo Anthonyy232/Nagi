@@ -8,9 +8,6 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A list's sort button: its menu offers the list's sort orders, and its tooltip names the current one.
-/// </summary>
 public sealed class SortButton : Button
 {
     public static readonly DependencyProperty SelectionProperty = DependencyProperty.Register(
@@ -41,7 +38,6 @@ public sealed class SortButton : Button
         button.SetBinding(AutomationProperties.NameProperty, text);
     }
 
-    // Built each time it opens, so the checked order is always the current one.
     private void FillMenu()
     {
         _menu.Items.Clear();

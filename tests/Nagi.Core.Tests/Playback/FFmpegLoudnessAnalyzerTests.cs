@@ -60,7 +60,6 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
         var result = await _analyzer.AnalyzeAsync(path);
 
         result.Should().NotBeNull();
-        // Transition windows contribute 30 full-block equivalents across 33 gated blocks.
         var expectedLufs = -18 + 10 * Math.Log10(30d / 33);
         result!.Value.LoudnessLufs.Should().BeApproximately(expectedLufs, 0.1);
     }
@@ -137,7 +136,6 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
         var errors = process.StandardError.ReadToEndAsync();
         try
         {
-            // Only catches a hung ffmpeg: CI runners can stall a launch for many seconds.
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
             process.ExitCode.Should().Be(0, await errors);
         }

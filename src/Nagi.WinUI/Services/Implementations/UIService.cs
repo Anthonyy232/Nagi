@@ -1,4 +1,5 @@
 using Nagi.Core.Model;
+using Nagi.Core.Threading;
 using Nagi.Presentation.Common;
 using Windows.Storage;
 using Windows.System;
@@ -18,7 +19,7 @@ using WinRT.Interop;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-public partial class UIService : IUIService
+public partial class UIService : IUIService, IDisposable
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<UIService> _logger;
@@ -114,8 +115,6 @@ public partial class UIService : IUIService
 
     public async Task<bool> ShowCrashReportDialogAsync(string report)
     {
-        // Startup can fail before the content first loads, when it has no XamlRoot yet, and can replace that content
-        // before it ever loads.
         while (_window.Content is FrameworkElement { IsLoaded: false } pending)
         {
             var ready = new TaskCompletionSource();
@@ -147,7 +146,6 @@ public partial class UIService : IUIService
         }
         catch (Exception ex)
         {
-            // Fall back to a message box when the dialog can't show, for example while another dialog is open.
             _logger.LogWarning(ex, "Could not show the crash report dialog");
             var hwnd = WindowNative.GetWindowHandle(_window);
             var message = $"{Strings.CrashReport_Message}\n\n{report}";
@@ -246,4 +244,6 @@ public partial class UIService : IUIService
             _dialogTurn.Release();
         }
     }
+
+    public void Dispose() => _dialogTurn.DisposeWhenIdle();
 }
