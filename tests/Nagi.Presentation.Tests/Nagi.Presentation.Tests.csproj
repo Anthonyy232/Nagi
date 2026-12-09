@@ -21,4 +21,9 @@
         <Compile Include="..\Nagi.Core.Tests\Utils\TestSettings.cs" Link="TestSettings.cs" />
         <Using Include="Nagi.Core.Tests.Utils" />
     </ItemGroup>
+
+    <!-- The commit rules, replayed over the branch. Through git, for its sh. -->
+    <Target Name="CheckCommits" AfterTargets="Build" Condition="Exists('$(MSBuildThisFileDirectory)..\..\.git')">
+        <Exec Command="git -c alias.x=&quot;!sh .githooks/check-commits&quot; x" WorkingDirectory="$(MSBuildThisFileDirectory)..\.." />
+    </Target>
 </Project>

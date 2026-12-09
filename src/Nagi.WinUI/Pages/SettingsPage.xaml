@@ -608,7 +608,7 @@
                                                         HorizontalAlignment="Center"
                                                         VerticalAlignment="Center"
                                                         Background="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        CornerRadius="1"
+                                                        CornerRadius="{StaticResource ThinSeparatorCornerRadius}"
                                                         Opacity="0.7"
                                                         Visibility="{x:Bind IsSeparator, Mode=OneWay}" />
 

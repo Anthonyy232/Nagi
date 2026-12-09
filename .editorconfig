@@ -22,6 +22,8 @@ indent_size = 2
 
 # Analyzers: .NET's recommended set (AnalysisLevel in Directory.Build.props), less what doesn't fit an app.
 [*.cs]
+# layout is a build warning, so a local build shows what the format check will fail
+dotnet_diagnostic.IDE0055.severity = warning
 # logging isn't on a hot path; source-generated LoggerMessage everywhere isn't worth it
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none

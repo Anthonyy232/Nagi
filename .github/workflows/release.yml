@@ -126,16 +126,38 @@ jobs:
           RELEASE_REPO: ${{ github.repository }}
         # Notes written ahead of the build wait on a draft; the signed files join it.
         run: |
+          fail() { echo "::error::$1"; exit 1; }
+          name="Nagi ${RELEASE_TAG#v}"
+          banner="https://raw.githubusercontent.com/$RELEASE_REPO/media/releases/$RELEASE_TAG.png"
+          store="https://apps.microsoft.com/detail/9P1V1PPML3QT?referrer=appbadge&launch=true&mode=full"
           if draft=$(gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>&1); then
-            [ "$draft" = "true" ] || { echo "Release $RELEASE_TAG is already published"; exit 1; }
+            [ "$draft" = "true" ] || fail "Release $RELEASE_TAG is already published"
+            gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json name,body --jq '.name, .body' | tr -d '\r' > release.md
+            sed -n 1p release.md | grep -qx "$name" || fail "the title is '$name'"
+            sed -n 2p release.md | grep -qF "]($banner)" || fail "the notes open with the banner, $banner"
+            grep -qxE '### (New|Improved|Fixed)' release.md || fail "the changes go under ### New, ### Improved or ### Fixed, one line each, written for users"
+            if grep -E '^#{1,6} ' release.md | grep -qvxE '### (New|Improved|Fixed)'; then fail "the only headings are ### New, ### Improved and ### Fixed"; fi
+            grep -qF "$store" release.md || fail "the Store and GitHub badges follow the changes"
+            grep -q '^\*\*Full changelog:\*\* ' release.md || fail "the notes end with a **Full changelog:** line"
             gh release upload "$RELEASE_TAG" --repo "$RELEASE_REPO" --clobber signed/Nagi.msixbundle signed/Nagi.appinstaller
           elif echo "$draft" | grep -q "release not found"; then
-            gh release create "$RELEASE_TAG" \
-              --repo "$RELEASE_REPO" \
-              --title "Nagi ${RELEASE_TAG#v}" \
-              --draft \
-              signed/Nagi.msixbundle \
-              signed/Nagi.appinstaller
+            previous=$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)
+            cat > notes.md <<EOF
+          ![$name]($banner)
+
+          <!-- One line per change, written for users: no internals, dependency lists or test counts. Delete empty sections. -->
+
+          ### New
+
+          ### Improved
+
+          ### Fixed
+
+          <a href="$store"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from Microsoft Store" width="205"></a>&nbsp;<a href="https://github.com/$RELEASE_REPO/releases/download/$RELEASE_TAG/Nagi.msixbundle"><img src="https://raw.githubusercontent.com/$RELEASE_REPO/media/releases/GetItOnGitHub.png" alt="Download $name from GitHub" width="188"></a>
+
+          **Full changelog:** [$previous...$RELEASE_TAG](https://github.com/$RELEASE_REPO/compare/$previous...$RELEASE_TAG)
+          EOF
+            gh release create "$RELEASE_TAG"               --repo "$RELEASE_REPO"               --title "$name"               --notes-file notes.md               --draft               signed/Nagi.msixbundle               signed/Nagi.appinstaller
           else
             echo "$draft"
             exit 1

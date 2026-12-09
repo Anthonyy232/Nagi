@@ -38,6 +38,7 @@
     <x:Double x:Key="CompactTextFontSize">13</x:Double>
 
     <CornerRadius x:Key="ArtworkCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="ThinSeparatorCornerRadius">1</CornerRadius>
     <Thickness x:Key="SurfaceContentPadding">16</Thickness>
     <Thickness x:Key="CompactSurfaceContentPadding">12</Thickness>
 

@@ -48,6 +48,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-commits reads the commits since the base.
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup-dotnet
 
@@ -55,6 +58,9 @@ jobs:
 
       - name: Build with warnings as errors
         run: dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
       # analyzers and code style are build warnings above; this checks layout, without loading projects
       - name: C# format
@@ -77,6 +83,16 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Here rather than in lint: the package builds wait for this job.
+      - name: Check the tag matches the manifest version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = ([xml](Get-Content src/Nagi.WinUI/Package.appxmanifest -Raw)).Package.Identity.Version
+          if ("v$version" -ne "$($env:TAG).0") { throw "Tag $env:TAG does not match the manifest version $version" }
 
       - uses: ./.github/actions/setup-dotnet
 
