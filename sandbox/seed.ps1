@@ -16,10 +16,10 @@ plays AS (
       ELSE (unicode(Title) + length(Title) * 7) % 9
     END AS count
   FROM Songs)
-INSERT INTO ListenHistory (SongId, ListenTimestampUtc, IsEligibleForScrobbling, ListenDurationTicks, EndReason, ContextType, ContextId, IsScrobbled, IsSubmittedToListenBrainz, IsSubmittedToServer)
+INSERT INTO ListenHistory (SongId, ListenTimestampUtc, IsEligibleForScrobbling, ListenDurationTicks, EndReason, ContextType, ContextId, IsSubmittedToListenBrainz, IsSubmittedToServer)
 SELECT p.Id,
   strftime('%Y-%m-%d %H:%M:%S', '$midnight', '-' || ((n.i * 7 + length(p.Title)) % 28 + 1) || ' days', '+' || ((n.i * 5 + unicode(p.Title)) % 15 + 9) || ' hours'),
-  1, 1800000000, 0, 0, p.AlbumId, 0, 0, 0
+  1, 1800000000, 0, 0, p.AlbumId, 0, 0
 FROM plays p JOIN n ON n.i < p.count;
 UPDATE Songs SET
   PlayCount = (SELECT count(*) FROM ListenHistory WHERE SongId = Songs.Id),

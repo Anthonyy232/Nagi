@@ -1,0 +1,8 @@
+﻿<!-- Imported into every project of the screenshot build (run.ps1): leaves the checkout's appsettings.json, and so its
+     online keys, out of the package. -->
+<Project>
+    <ItemGroup>
+        <None Remove="appsettings.json" />
+        <Content Remove="appsettings.json" />
+    </ItemGroup>
+</Project>

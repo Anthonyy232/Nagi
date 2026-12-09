@@ -13,13 +13,13 @@ if (Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue) { thr
 & "$here\cert.ps1" -Manifest "$Nagi\src\Nagi.WinUI\Package.appxmanifest" -OutDir $work
 if (-not (Test-Path "$work\library")) { node "$here\library.cjs" "$work\library"; if ($LASTEXITCODE) { throw 'library.cjs failed' } }
 
-# x64 Release package signed with the test certificate; no appsettings.json, so no online keys go in.
+# x64 Release package signed with the test certificate, without the checkout's appsettings.json, so no online keys go in.
 $pkg = Join-Path $work 'pkg'
 if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }
 dotnet publish "$Nagi\src\Nagi.WinUI\Nagi.WinUI.csproj" -c Release -r win-x64 -p:Platform=x64 -nologo -v:q `
     -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly `
     -p:AppxPackageSigningEnabled=true -p:PackageCertificateKeyFile="$work\nagi-test.pfx" -p:PackageCertificatePassword= `
-    -p:AppxPackageDir="$pkg\\"
+    -p:AppxPackageDir="$pkg\\" -p:CustomAfterMicrosoftCommonTargets="$here\no-appsettings.targets"
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item (Get-ChildItem $pkg -Recurse -Filter *.msix | Select-Object -First 1).FullName "$work\Nagi.msix" -Force
 
