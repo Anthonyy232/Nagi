@@ -2,10 +2,6 @@ using Nagi.Core.OnlineProviders.Pipelines;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     The lookups that choose their providers by what they can do. Artist images and biographies aren't listed: the
-///     artist lookup names its providers.
-/// </summary>
 [Flags]
 public enum ProviderCapabilities
 {
@@ -13,21 +9,14 @@ public enum ProviderCapabilities
     AlbumCover = 1,
     Lyrics = 2,
 
-    /// <summary>Finds the MusicBrainz IDs that other providers look artists and albums up by.</summary>
     IdResolver = 4
 }
 
-/// <summary>An online source the user can turn on and rank in settings.</summary>
-/// <param name="DisplayName">The provider's name, which isn't translated.</param>
 public sealed record OnlineProvider(string Id, string DisplayName, ProviderCapabilities Capabilities, ProviderPolicy Policy)
 {
     public bool Can(ProviderCapabilities capabilities) => (Capabilities & capabilities) != 0;
 }
 
-/// <summary>
-///     Every online source Nagi asks, what it can provide and how fast it may be called. The request pipelines are
-///     built from this table, so a provider can't be added without a policy.
-/// </summary>
 public static class ProviderCatalog
 {
     // MusicBrainz allows 1 request a second per IP from a client named in its User-Agent, and answers 503 above that.
@@ -75,12 +64,6 @@ public static class ProviderCatalog
         ProviderCapabilities.AlbumCover,
         new ChannelPolicy { PermitsPerWindow = 1, Window = TimeSpan.FromSeconds(3), MaxConcurrent = 1 });
 
-    // Metadata, sign-in and scrobbling share this policy, so an auth failure in one pauses the others. Last.fm's
-    // limits are undisclosed; 5 requests a second per IP is the long-standing convention.
-    public static readonly OnlineProvider LastFm = Provider(ServiceProviderIds.LastFm, "Last.fm",
-        ProviderCapabilities.AlbumCover,
-        new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4, BaseRetryDelay = TimeSpan.FromSeconds(5) });
-
     // LRCLIB documents no rate limit.
     public static readonly OnlineProvider LrcLib = Provider(ServiceProviderIds.LrcLib, "LRCLIB",
         ProviderCapabilities.Lyrics,
@@ -95,18 +78,15 @@ public static class ProviderCatalog
     public static readonly ProviderPolicy ListenBrainz = Policy(ServiceProviderIds.ListenBrainz,
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
 
-    // Nagi's own server, which hands out the API keys of the other providers.
     public static readonly ProviderPolicy NagiApi = Policy("nagi-api",
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
 
-    // Artist and album images come from many CDNs, and the source isn't always knowable from the URL.
     public static readonly ProviderPolicy ImageDownload = Policy("image-download",
         new ChannelPolicy { PermitsPerWindow = 10, MaxConcurrent = 4 });
 
-    /// <summary>Every provider, in the default priority order.</summary>
     public static readonly IReadOnlyList<OnlineProvider> All =
     [
-        MusicBrainz, Wikipedia, CoverArtArchive, FanartTv, TheAudioDb, Deezer, AppleMusic, LastFm, LrcLib, NetEase
+        MusicBrainz, Wikipedia, CoverArtArchive, FanartTv, TheAudioDb, Deezer, AppleMusic, LrcLib, NetEase
     ];
 
     internal static IEnumerable<ProviderPolicy> Policies =>

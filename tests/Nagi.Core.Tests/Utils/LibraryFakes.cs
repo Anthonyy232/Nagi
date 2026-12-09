@@ -7,10 +7,6 @@ using Nagi.Core.Scanning;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     One independent substitute per library contract, so a test only satisfies the calls
-///     the code under test makes through the interface it was actually given.
-/// </summary>
 public sealed class LibraryFakes
 {
     public ILibraryReader Reader { get; } = Substitute.For<ILibraryReader>();

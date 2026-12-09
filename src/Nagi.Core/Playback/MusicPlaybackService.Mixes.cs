@@ -4,10 +4,6 @@ public partial class MusicPlaybackService
 {
     public ShuffleMode CurrentShuffleMode { get; private set; }
 
-    /// <summary>
-    ///     Sets the shuffle mode once the queue's own shuffle has been set, saving the shuffle setting and raising
-    ///     <see cref="ShuffleModeChanged" /> when either changed.
-    /// </summary>
     private void SetShuffleMode(ShuffleMode mode, bool wasShuffled)
     {
         if (mode == CurrentShuffleMode && wasShuffled == IsShuffleEnabled) return;

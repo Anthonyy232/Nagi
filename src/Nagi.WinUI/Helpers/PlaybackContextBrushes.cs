@@ -4,10 +4,6 @@ using Nagi.Presentation.Insights;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     The brush for each playback source's chart color on the Insights page.
-///     Brushes are created on first use, which happens on the UI thread while binding.
-/// </summary>
 public static class PlaybackContextBrushes
 {
     private static readonly Dictionary<PlaybackContextType, Brush> Brushes = [];

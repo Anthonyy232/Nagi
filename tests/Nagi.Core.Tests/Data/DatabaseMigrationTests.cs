@@ -128,7 +128,6 @@ public class DatabaseMigrationTests
                 ({Guid.NewGuid()}, 'An Étude', '', 'The Ärtist', 'The Ärtist', ''),
                 ({Guid.NewGuid()}, '', '', '', '', '');
             """);
-        // The last one's artist key came from an artist sort tag.
         foreach (var (file, title, artistSortName) in new[] { ("a", "The Élan", ""), ("b", "", ""), ("c", "", "Ärtist, The") })
             await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO Songs (Id, Title, SortTitle, ArtistName, PrimaryArtistName, PrimaryArtistSortName, FolderId, FilePath,
@@ -160,7 +159,6 @@ public class DatabaseMigrationTests
             Mode = SqliteOpenMode.Memory,
             Cache = SqliteCacheMode.Shared
         }.ToString();
-        // Keeps the in-memory database alive between contexts.
         await using var connection = new SqliteConnection(connectionString);
         await connection.OpenAsync();
         var log = new List<string>();
@@ -209,7 +207,6 @@ public class DatabaseMigrationTests
         await context.Database.OpenConnectionAsync();
         await context.GetService<IMigrator>().MigrateAsync("20261024222916_AddSongReleaseGroupId");
         var checkedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        // Raw SQL, because the current model has columns this schema doesn't.
         await context.Database.ExecuteSqlAsync($"""
             INSERT INTO Artists (Id, Name, SortName, Biography, LocalImageCachePath, MetadataLastCheckedUtc) VALUES
                 ({Guid.NewGuid()}, 'Complete', 'Complete', 'Bio', 'image.jpg', {checkedAt}),
@@ -311,7 +308,6 @@ public class DatabaseMigrationTests
             new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
         await context.Database.OpenConnectionAsync();
         await context.GetService<IMigrator>().MigrateAsync("20261107031219_StripLyricsLanguagePrefix");
-        // The numbers the old smart playlist sort stored for these sorts.
         var saved = new Dictionary<string, int>
         {
             ["Title"] = 0,
@@ -384,7 +380,6 @@ public class DatabaseMigrationTests
             """).SingleAsync()).Should().Be("25 22 13 1 2 8");
     }
 
-    // Rows go in as SQL: the model has columns an older schema lacks.
     private static async Task<Guid> AddFolderAsync(MusicDbContext context)
     {
         var id = Guid.NewGuid();

@@ -94,7 +94,6 @@ public sealed class MusicServerPromptsTests : IDisposable
             string.Format(Strings.MusicServer_Error_SavedSignIn_Format, "Living Room"), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>());
     }
 
-    // The UI service queues dialogs, so the offer goes to it at once instead of being held back here.
     [Fact]
     public async Task SignInRejectedWhileASongMessageIsOpen_IsStillOffered()
     {

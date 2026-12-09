@@ -49,7 +49,6 @@ public sealed partial class LibVlcAudioPlayerService
             if (_isDisposed || _mediaPlayer is null) return false;
             return await Task.Run(() =>
             {
-                // A device can disappear between opening the dropdown and choosing it.
                 if (deviceId.Length > 0 && !_mediaPlayer.AudioOutputDeviceEnum.Any(d => d.DeviceIdentifier == deviceId))
                     return false;
                 return deviceId.Length == 0

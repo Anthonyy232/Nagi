@@ -4,9 +4,6 @@ using Nagi.Core.Playback;
 
 namespace Nagi.Audio.LibVlc;
 
-/// <summary>
-///     Volume, mute, fades, equalizer and ReplayGain preamp.
-/// </summary>
 public sealed partial class LibVlcAudioPlayerService
 {
     private async Task FadeAndPauseAsync(double targetUserVolume, CancellationToken fadeCt)
@@ -18,9 +15,6 @@ public sealed partial class LibVlcAudioPlayerService
                 if (!_isDisposed) StateChanged?.Invoke();
             });
 
-            // Read the actual VLC volume as the starting point rather than _userVolume.
-            // If a fade-in was canceled mid-way (rapid play→pause), starting from _userVolume
-            // would cause VLC to briefly ramp up before fading out — an audible blip.
             int fromVolume;
             await _vlcOperationLock.WaitAsync(fadeCt).ConfigureAwait(false);
             try
@@ -51,7 +45,6 @@ public sealed partial class LibVlcAudioPlayerService
         }
         catch (OperationCanceledException)
         {
-            // The replacing operation owns the current pausing state.
         }
         catch (Exception ex)
         {
@@ -208,7 +201,6 @@ public sealed partial class LibVlcAudioPlayerService
         _mediaPlayer!.SetVolume(volume);
     }
 
-    /// <summary>Whether a reported volume is one Nagi asked for, rather than a change made outside it.</summary>
     private bool IsOwnVlcVolume(int reported)
     {
         lock (_unreportedVlcVolumes)
@@ -220,11 +212,6 @@ public sealed partial class LibVlcAudioPlayerService
         }
     }
 
-    /// <summary>
-    ///     Ramps the VLC player volume from <paramref name="fromVolume"/> to <paramref name="toVolume"/>, on
-    ///     LibVLC's own scale, over <paramref name="duration"/>, suppressing <see cref="VolumeChanged"/> events
-    ///     throughout. Cancelling <paramref name="ct"/> aborts the ramp immediately.
-    /// </summary>
     private async Task FadeAsync(int fromVolume, int toVolume, TimeSpan duration, CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -254,7 +241,6 @@ public sealed partial class LibVlcAudioPlayerService
         }
         finally
         {
-            // A replacement fade owns the flag once this token is cancelled.
             if (!ct.IsCancellationRequested) _isFading = false;
         }
     }

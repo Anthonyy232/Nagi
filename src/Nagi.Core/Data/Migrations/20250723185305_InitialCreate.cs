@@ -1,6 +1,7 @@
 ﻿#nullable disable
 
 using Microsoft.EntityFrameworkCore.Migrations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Data.Migrations
 {
@@ -8,6 +9,7 @@ namespace Nagi.Core.Data.Migrations
     public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.BuilderExpressionsAreKept)]
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(

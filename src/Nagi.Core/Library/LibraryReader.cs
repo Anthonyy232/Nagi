@@ -3,10 +3,10 @@ using Nagi.Core.Data;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Library;
 
-/// <summary>Thread-safe singleton.</summary>
 public partial class LibraryReader : ILibraryReader
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -90,6 +90,7 @@ public partial class LibraryReader : ILibraryReader
             .ToHashSetAsync().ConfigureAwait(false);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     public async Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
@@ -144,6 +145,7 @@ public partial class LibraryReader : ILibraryReader
             .ToListAsync().ConfigureAwait(false);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     public async Task<IEnumerable<Artist>> GetArtistsForSongAsync(Guid songId)
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);

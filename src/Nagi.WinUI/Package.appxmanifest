@@ -58,7 +58,6 @@
                         <uap:Logo>Assets\AppLogo.png</uap:Logo>
                         <uap:InfoTip>ms-resource:Resources/AppInfoTip</uap:InfoTip>
                         <uap:SupportedFileTypes>
-                            <!-- Audio Formats -->
                             <uap:FileType>.aa</uap:FileType>
                             <uap:FileType>.aac</uap:FileType>
                             <uap:FileType>.aiff</uap:FileType>

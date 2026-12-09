@@ -4,9 +4,6 @@ using Nagi.Presentation.Insights;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The Insights "See all" panel. The shell hosts it so that it covers the whole window, player included.
-/// </summary>
 public sealed partial class InsightsSeeAllOverlay : UserControl
 {
     public InsightsSeeAllOverlay(InsightsViewModel viewModel)

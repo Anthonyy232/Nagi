@@ -39,10 +39,8 @@ public class TrayPopupService : ITrayPopupService, IDisposable
         if (_isDisposed) return;
         _logger.LogDebug("Disposing TrayPopupService.");
 
-        // Cancel any ongoing animations first to prevent TaskCanceledException
-        _animation.Cancel();
+        _animation.Dispose();
 
-        // Explicitly unsubscribe before closing to prevent callbacks during disposal
         if (_popupWindow is not null)
         {
             _popupWindow.Deactivated -= OnPopupDeactivated;
@@ -117,7 +115,6 @@ public class TrayPopupService : ITrayPopupService, IDisposable
         var contentHeight = await popup.ShowAndMeasureAsync(POPUP_WIDTH_DIPS);
         if (_popupWindow != popup)
         {
-            // The popup closed while measuring; leaving the flag set would block every later toggle.
             _isAnimating = false;
             return;
         }

@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Resetovať</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Chyba</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Nepodarilo sa pripojiť k Last.fm. Skúste to prosím neskôr.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentifikácia zlyhala</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Nepodarilo sa získať reláciu z Last.fm. Skúste sa prosím pripojiť znova.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Odpojiť Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Naozaj chcete odpojiť váš účet Last.fm? Vaša história scrobbleovania sa zachová na Last.fm, ale Nagi už nebude môcť scrobbleovať.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Export úspešný</value>
   </data>
@@ -560,9 +542,6 @@ Súbory, ktoré sa nepodarilo importovať: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Vysokokvalitné obrázky interpretov (vyžaduje MusicBrainz ID z vašich značiek alebo z MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biografie interpretov a obaly albumov (záložné)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Obrázky interpretov a obaly albumov, vyhľadávané podľa názvu</value>
@@ -1441,38 +1420,14 @@ Chcete pokračovať?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrácie</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Pripojte svoj Last.fm účet pre scrobbling skladieb a zobrazenie aktuálne prehrávanej piesne.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Pripojiť</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Dokončiť</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Odpojiť</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Povoliť scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Automaticky pridávať skladby, ktoré počúvate na Nagi, do vášho Last.fm profilu.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Aktualizovať práve prehrávané</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Zobrazovať práve prehrávanú skladbu na vašom profile Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Odosielať vaše počúvania do ListenBrainz (otvorená alternatíva k Last.fm).</value>
+    <value>Odosielať vaše počúvania do ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Používateľský token</value>

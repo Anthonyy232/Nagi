@@ -6,18 +6,15 @@ namespace Nagi.Presentation.Navigation;
 
 public static class NavigationSettings
 {
-    /// <summary>Every destination in menu order, shown or not.</summary>
     public static readonly Setting<List<NavigationItemSetting>> NavigationItems =
-        Setting.Json("NavigationItems", DefaultNavigationItems,
+        Setting.Json("NavigationItems", PresentationJsonContext.Default.ListNavigationItemSetting, DefaultNavigationItems,
             saved => IToggleItem.MergeWithDefaults(saved, DefaultNavigationItems(), item => item.Tag));
 
     public static readonly Setting<bool> RememberPaneState = Setting.Value("RememberPaneStateEnabled", true);
 
-    /// <summary>Null until the pane state is saved.</summary>
     public static readonly Setting<bool?> LastPaneOpen = new("LastPaneOpen", () => null, stored => stored switch
     {
         bool isOpen => isOpen,
-        // Older versions saved the state as text.
         string legacy when bool.TryParse(legacy, out var isOpen) => isOpen,
         _ => null
     }, isOpen => isOpen);

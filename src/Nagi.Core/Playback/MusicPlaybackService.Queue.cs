@@ -43,8 +43,6 @@ public partial class MusicPlaybackService
         var queueEdit = _queueCts.Token;
         var request = _requestCts.Token;
         var requested = inputPaths.Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
-        // Walking a folder can touch many files, so only that goes to the thread pool; plain files
-        // stay in call order with other adds.
         var paths = requested.Any(_fileSystem.DirectoryExists)
             ? await Task.Run(() => ExpandToAudioFiles(requested))
             : ExpandToAudioFiles(requested);
@@ -61,12 +59,9 @@ public partial class MusicPlaybackService
                 context: new PlaybackContext(PlaybackContextType.Transient, null)));
     }
 
-    // Called in the step that queues the songs: any queue change in between drops songs that aren't queued.
     private List<Song> KeepTransientSongs(List<(Song Song, bool IsInLibrary)> files) =>
         files.Select(file => file.IsInLibrary ? file.Song : _transientTracks.GetOrAdd(file.Song)).ToList();
 
-    /// <summary>A library file plays as its library song, so its listens count; others only while queued.</summary>
-    /// <returns>Null when cancelled.</returns>
     private async Task<List<(Song Song, bool IsInLibrary)>?> ResolveFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
         var songs = new List<(Song, bool)>(paths.Count);
@@ -151,7 +146,6 @@ public partial class MusicPlaybackService
     {
         var current = _queue.CurrentId;
         if (songId == current || (beforeSongId is { } before && before == current)) return false;
-        // While the upcoming queue wraps around, its end is just before the current song.
         if (beforeSongId is null && Wraps && _queue.CurrentPosition > 0) beforeSongId = current;
         if (!_queue.Move(songId, beforeSongId)) return false;
         CommitQueueChanges();
@@ -203,7 +197,6 @@ public partial class MusicPlaybackService
     {
         CancelQueueEdits();
         _logger.LogDebug("Clearing playback queue.");
-        // Awaited, unlike other ends: a restore that clears the queue needs the database closed when this returns.
         var ending = EndListenSession(PlaybackEndReason.PausedAndAbandoned);
         await StopInternalAsync(request);
         await ending;

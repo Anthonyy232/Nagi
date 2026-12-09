@@ -13,27 +13,18 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Scrobbling;
 
-/// <summary>
-///     Sends listens and "now playing" to ListenBrainz, for a user token with scrobbling or "now playing" turned on,
-///     and checks tokens. Only listens since the account was connected are sent.
-/// </summary>
-public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IListenSubmitter
+public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IListenSubmitter
 {
     private const string DefaultBaseUrl = "https://api.listenbrainz.org";
     private const string SubmitListensPath = "/1/submit-listens";
     private const string ValidateTokenPath = "/1/validate-token";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
 
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly HttpClient _httpClient;
     private readonly ProviderPipelineProvider _pipelines;
     private readonly ILogger<ListenBrainzScrobblerService> _logger;
     private readonly SettingsService _settingsService;
-    private readonly IScrobblingAccounts _accounts;
+    private readonly IListenBrainzAccount _account;
     private readonly IAppInfoService _appInfoService;
 
     public ListenBrainzScrobblerService(
@@ -41,7 +32,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         ProviderPipelineProvider pipelines,
         IDbContextFactory<MusicDbContext> contextFactory,
         SettingsService settingsService,
-        IScrobblingAccounts accounts,
+        IListenBrainzAccount account,
         IAppInfoService appInfoService,
         ILogger<ListenBrainzScrobblerService> logger)
     {
@@ -49,7 +40,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         _pipelines = pipelines;
         _contextFactory = contextFactory;
         _settingsService = settingsService;
-        _accounts = accounts;
+        _account = account;
         _appInfoService = appInfoService;
         _logger = logger;
     }
@@ -61,8 +52,6 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         ScrobblingSettings.ListenBrainzScrobbling, ScrobblingSettings.ListenBrainzNowPlaying, ScrobblingSettings.ListenBrainzServerUrl,
         ScrobblingSettings.ListenBrainzEnabledSinceUtc
     ];
-
-    public ScrobblingAccount? Account => ScrobblingAccount.ListenBrainz;
 
     public async Task UpdateNowPlayingAsync(Song song)
     {
@@ -79,11 +68,10 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
 
     public async Task SubmitPendingAsync(CancellationToken cancellationToken)
     {
-        // Connecting sets the cutoff, and every release with ListenBrainz did, so a token without one has nothing to send.
         if (!_settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) ||
             _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) is not { } enabledSince) return;
 
-        if (string.IsNullOrEmpty(await _accounts.GetListenBrainzUserTokenAsync().ConfigureAwait(false))) return;
+        if (string.IsNullOrEmpty(_account.Token)) return;
         await using var ctx = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
         var pending = await ctx.ListenHistory
@@ -109,7 +97,6 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         if (outcome == SubmissionOutcome.TransientFailure) return false;
         if (outcome == SubmissionOutcome.PermanentFailure && entries.Count > 1)
         {
-            // A single invalid listen must not discard every valid listen in its batch.
             foreach (var entry in entries)
                 if (!await ProcessBatchAsync(context, [entry], cancellationToken).ConfigureAwait(false)) return false;
             return true;
@@ -119,7 +106,6 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
             _logger.LogWarning("ListenBrainz permanently rejected listen {Id}; dropping it from the queue.", entries[0].Id);
         foreach (var entry in entries)
             entry.IsSubmittedToListenBrainz = true;
-        // Saved even if shutdown cancels the rest, so a listen ListenBrainz already has isn't sent again.
         await context.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         return true;
     }
@@ -156,7 +142,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
             if (!response.IsSuccessStatusCode)
                 return new ValidateTokenResult(false, null, string.Format(Resources.Strings.ListenBrainz_ServerError, (int)response.StatusCode));
 
-            var parsed = await response.Content.ReadFromJsonAsync<ListenBrainzValidateTokenResponse>(JsonOptions)
+            var parsed = await response.Content.ReadFromJsonAsync(ListenBrainzJson.Default.ListenBrainzValidateTokenResponse)
                 .ConfigureAwait(false);
 
             if (parsed is null)
@@ -230,8 +216,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
     private async Task<SubmissionOutcome> PostPayloadAsync(
         ListenBrainzSubmitPayload payload, CancellationToken cancellationToken)
     {
-        var token = await _accounts.GetListenBrainzUserTokenAsync().ConfigureAwait(false);
-        // Not signed in, which leaves this destination turned off whatever its settings say.
+        var token = _account.Token;
         if (string.IsNullOrEmpty(token)) return SubmissionOutcome.TransientFailure;
 
         var baseUrl = ResolveBaseUrl();
@@ -243,7 +228,7 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, url);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Token", token);
-                request.Content = JsonContent.Create(payload, options: JsonOptions);
+                request.Content = JsonContent.Create(payload, ListenBrainzJson.Default.ListenBrainzSubmitPayload);
                 _logger.LogDebug("Calling ListenBrainz '{ListenType}' with {Count} listen(s).",
                     payload.ListenType, payload.Payload.Count);
                 return await _httpClient.SendAsync(request, ct).ConfigureAwait(false);
@@ -280,11 +265,6 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
         return DefaultBaseUrl;
     }
 
-    /// <summary>
-    ///     Returns the URL trimmed of any trailing slash if it is an absolute http or https URL.
-    ///     Plain http is only accepted for loopback hosts to avoid leaking the user's token over
-    ///     cleartext. Returns null for any other input, including null/whitespace.
-    /// </summary>
     private static string? SanitizeBaseUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
@@ -294,4 +274,9 @@ public class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IList
             return null;
         return uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
     }
+
+    [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonSerializable(typeof(ListenBrainzSubmitPayload))]
+    [JsonSerializable(typeof(ListenBrainzValidateTokenResponse))]
+    internal sealed partial class ListenBrainzJson : JsonSerializerContext;
 }

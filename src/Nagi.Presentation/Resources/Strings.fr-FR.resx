@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Réinitialiser</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Erreur</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Impossible de se connecter à Last.fm. Veuillez réessayer plus tard.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Échec de l'authentification</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Impossible d'obtenir une session de Last.fm. Veuillez essayer de vous connecter à nouveau.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Déconnecter Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir déconnecter votre compte Last.fm ? Votre historique de scrobbling sera préservé sur Last.fm, mais Nagi ne pourra plus scrobbler.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Exportation réussie</value>
   </data>
@@ -560,9 +542,6 @@ Fichiers qui n'ont pas pu être importés : {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Images d'artistes de haute qualité (nécessite un identifiant MusicBrainz issu de vos balises ou de MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biographies d'artistes et pochettes d'albums (solution de repli)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Images d'artistes et pochettes d'albums, trouvées par nom</value>
@@ -1441,38 +1420,14 @@ Voulez-vous continuer ?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Intégrations</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Connectez votre compte Last.fm pour scrobbler les pistes et afficher votre morceau en cours de lecture.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Connecter</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Terminer</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Déconnecter</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Activer le scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Ajouter automatiquement les pistes que vous écoutez sur Nagi à votre profil Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Mettre à jour « En cours de lecture »</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Afficher le morceau en cours de lecture sur votre profil Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Soumettre vos écoutes à ListenBrainz (une alternative ouverte à Last.fm).</value>
+    <value>Soumettre vos écoutes à ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Jeton utilisateur</value>

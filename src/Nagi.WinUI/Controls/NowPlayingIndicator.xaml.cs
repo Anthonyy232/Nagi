@@ -5,11 +5,6 @@ using Nagi.WinUI.Helpers;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A small "now playing" indicator: 3 bouncing equalizer bars in the app accent color
-///     overlaid on a semi-transparent dark scrim. Used to mark the currently-playing song
-///     in song list rows.
-/// </summary>
 public sealed partial class NowPlayingIndicator : UserControl
 {
     public static readonly DependencyProperty IsActiveProperty = DependencyProperty.Register(
@@ -24,20 +19,12 @@ public sealed partial class NowPlayingIndicator : UserControl
         typeof(NowPlayingIndicator),
         new PropertyMetadata(true, OnPlaybackStateChanged));
 
-    /// <summary>
-    ///     When true, the indicator is visible. When false, it is collapsed and the
-    ///     animation is stopped to avoid wasted work on offscreen rows.
-    /// </summary>
     public bool IsActive
     {
         get => (bool)GetValue(IsActiveProperty);
         set => SetValue(IsActiveProperty, value);
     }
 
-    /// <summary>
-    ///     When true, the equalizer bars animate. When false, the bars freeze in place
-    ///     (mirroring the player's paused state). Only meaningful when IsActive is true.
-    /// </summary>
     public bool IsPlaying
     {
         get => (bool)GetValue(IsPlayingProperty);

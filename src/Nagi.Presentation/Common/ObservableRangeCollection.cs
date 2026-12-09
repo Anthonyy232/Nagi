@@ -4,9 +4,6 @@ using System.ComponentModel;
 
 namespace Nagi.Presentation.Common;
 
-/// <summary>
-/// Batches collection notifications for bulk updates.
-/// </summary>
 public class ObservableRangeCollection<T> : ObservableCollection<T>
 {
     public ObservableRangeCollection() { }
@@ -32,7 +29,6 @@ public class ObservableRangeCollection<T> : ObservableCollection<T>
     {
         CheckReentrancy();
 
-        // Snapshot before clearing: the input may be a query over this collection.
         var newItems = collection.ToList();
         Items.Clear();
         foreach (var item in newItems)

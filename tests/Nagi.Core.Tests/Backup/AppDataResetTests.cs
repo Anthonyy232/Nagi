@@ -17,7 +17,7 @@ public class AppDataResetTests : IDisposable
     private readonly PathConfiguration _paths = new(Directory.CreateTempSubdirectory("Nagi-reset-").FullName);
     private readonly Dictionary<string, object> _storedSettings = new() { ["AppVolume"] = 0.5 };
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
-    private readonly IScrobblingAccounts _accounts = Substitute.For<IScrobblingAccounts>();
+    private readonly IListenBrainzAccount _listenBrainzAccount = Substitute.For<IListenBrainzAccount>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly ILibraryReset _libraryReset = Substitute.For<ILibraryReset>();
     private readonly AppDataReset _reset;
@@ -26,7 +26,7 @@ public class AppDataResetTests : IDisposable
     {
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(_storedSettings);
-        _reset = new AppDataReset(_playback, TestSettings.Create(_storedSettings), _accounts, _autoLaunch, _libraryReset,
+        _reset = new AppDataReset(_playback, TestSettings.Create(_storedSettings), _listenBrainzAccount, _autoLaunch, _libraryReset,
             store, _paths, new FileSystemService(), NullLogger<AppDataReset>.Instance);
 
         File.WriteAllText(_paths.PlaybackStateFilePath, "{}");
@@ -44,7 +44,7 @@ public class AppDataResetTests : IDisposable
     public async Task Reset_ClearsTheQueueAccountsSettingsAndLibrary_AndDeletesTheSessionAndPacks()
     {
         var storedSettingCounts = new List<int>();
-        _accounts.DisconnectListenBrainzAsync().Returns(_ => RecordStoredSettingCount(storedSettingCounts));
+        _listenBrainzAccount.When(account => account.Disconnect()).Do(_ => RecordStoredSettingCount(storedSettingCounts));
         _libraryReset.ClearAllLibraryDataAsync().Returns(_ => RecordStoredSettingCount(storedSettingCounts));
 
         await _reset.ResetAsync();
@@ -52,8 +52,7 @@ public class AppDataResetTests : IDisposable
         Received.InOrder(() =>
         {
             _playback.ClearQueueAsync();
-            _accounts.DisconnectLastFmAsync();
-            _accounts.DisconnectListenBrainzAsync();
+            _listenBrainzAccount.Disconnect();
             _libraryReset.ClearAllLibraryDataAsync();
             _autoLaunch.SetEnabledAsync(false);
         });

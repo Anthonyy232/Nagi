@@ -2,18 +2,12 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nagi.Core.OnlineProviders;
 
-file class ApiKeyResponse
-{
-    public string? Value { get; set; }
-}
-
-/// <summary>
-///     Fetches the providers' API keys from Nagi's API server, which serves each at <c>/api/{name}-key</c>.
-/// </summary>
-public class ApiKeyService : IApiKeyService
+public partial class ApiKeyService : IApiKeyService
 {
     private readonly ConcurrentDictionary<string, Lazy<Task<string?>>> _cachedApiKeys = new();
     private readonly ProviderClient _client;
@@ -40,7 +34,6 @@ public class ApiKeyService : IApiKeyService
         var result = await lazyTask.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (result is null)
         {
-            // Preserve a newer value installed by a concurrent forced refresh.
             _cachedApiKeys.TryRemove(new KeyValuePair<string, Lazy<Task<string?>>>(keyName, lazyTask));
         }
         return result;
@@ -75,7 +68,6 @@ public class ApiKeyService : IApiKeyService
             Path = $"{serverUri.AbsolutePath.TrimEnd('/')}/api/{keyName}-key"
         }.Uri;
 
-        // One fetch serves every caller, so no single caller can cancel it.
         var result = await _client.SendAsync<ServiceResult<string>>(_ =>
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
@@ -88,7 +80,7 @@ public class ApiKeyService : IApiKeyService
             {
                 if (response.IsSuccessStatusCode)
                 {
-                    var apiKeyResponse = await response.Content.ReadFromJsonAsync<ApiKeyResponse>(ct).ConfigureAwait(false);
+                    var apiKeyResponse = await response.Content.ReadFromJsonAsync(ApiKeyJson.Default.ApiKeyResponse, ct).ConfigureAwait(false);
                     var key = apiKeyResponse?.Value;
 
                     if (string.IsNullOrWhiteSpace(key))
@@ -110,4 +102,13 @@ public class ApiKeyService : IApiKeyService
             CancellationToken.None).ConfigureAwait(false);
         return result.Data;
     }
+
+    private sealed class ApiKeyResponse
+    {
+        public string? Value { get; set; }
+    }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(ApiKeyResponse))]
+    private sealed partial class ApiKeyJson : JsonSerializerContext;
 }

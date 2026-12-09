@@ -63,7 +63,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
             _pipelines,
             _dbHelper.ContextFactory,
             _settingsService,
-            TestSettings.Accounts(_settingsService, _credentials),
+            TestSettings.ListenBrainzAccount(_settingsService, _credentials),
             _appInfoService,
             _logger);
     }
@@ -80,7 +80,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
         await SubmitAsync(song, DateTime.UtcNow);
 
-        var info = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!)!
+        var info = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection)!
             .Payload[0].TrackMetadata.AdditionalInfo;
         info.Should().BeEquivalentTo(new ListenBrainzAdditionalInfo
         {
@@ -99,7 +99,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     public async Task SubmitPendingAsync_OneListen_PostsCorrectJsonAndAuthHeader()
     {
         SetupHttpResponse(HttpStatusCode.OK, "{\"status\":\"ok\"}");
-        // Stored without a time zone, as SQLite keeps it.
         var started = new DateTime(2026, 4, 22, 12, 0, 0, DateTimeKind.Unspecified);
 
         await SubmitAsync(CreateTestSong(), started);
@@ -113,17 +112,16 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         req.Headers.Authorization.Parameter.Should().Be(Token);
 
         _capturedRequestBody.Should().NotBeNull();
-        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!);
+        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection);
         body.Should().NotBeNull();
         body!.ListenType.Should().Be("single");
         body.Payload.Should().HaveCount(1);
-        body.Payload[0].ListenedAt.Should().Be(1776859200L); // unix seconds for 2026-04-22T12:00:00Z
+        body.Payload[0].ListenedAt.Should().Be(1776859200L);
         body.Payload[0].TrackMetadata.ArtistName.Should().Be("Test Artist");
         body.Payload[0].TrackMetadata.TrackName.Should().Be("Test Title");
         body.Payload[0].TrackMetadata.ReleaseName.Should().Be("Test Album");
     }
 
-    // Settings restored from a backup made on another computer come without the sign-in.
     [Fact]
     public async Task UpdateNowPlayingAsync_WithoutAToken_IsOffRatherThanAFailure()
     {
@@ -144,7 +142,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         await CreateService().UpdateNowPlayingAsync(CreateTestSong());
 
         _capturedRequestBody.Should().NotBeNull();
-        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!);
+        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection);
         body!.ListenType.Should().Be("playing_now");
         body.Payload[0].ListenedAt.Should().BeNull();
         _capturedRequestBody.Should().NotContain("listened_at");
@@ -165,7 +163,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         (await verify.ListenHistory.SingleAsync()).IsSubmittedToListenBrainz.Should().BeTrue();
     }
 
-    // The token goes in a header, so plain http is only followed to a server on this computer.
     [Theory]
     [InlineData("https://lb.example.com", "https://lb.example.com/1/submit-listens")]
     [InlineData("http://localhost:8100/", "http://localhost:8100/1/submit-listens")]
@@ -240,7 +237,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
         _httpMessageHandler.Requests.Should().HaveCount(1);
         _capturedRequestBody.Should().NotBeNull();
-        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!);
+        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection);
         body!.ListenType.Should().Be("import");
         body.Payload.Should().HaveCount(2);
     }
@@ -334,7 +331,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         _httpMessageHandler.Requests.Should().HaveCount(5);
     }
 
-    // A listen reaching the threshold is sent through the queue, as the coordinator does.
     private async Task SubmitAsync(Song song, DateTime startTime)
     {
         await SeedPendingListensAsync(song, (1, startTime));

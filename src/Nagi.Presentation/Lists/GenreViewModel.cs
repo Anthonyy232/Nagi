@@ -37,7 +37,6 @@ public partial class GenreViewModel : ClientFilteredListViewModelBase<GenreSumma
 
     public SortOrderSelection<GenreSortOrder> Sort { get; }
 
-    // Song counts per genre change only when songs do.
     protected override bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsSongs;
 
     protected override async Task<IEnumerable<GenreSummary>> LoadItemsAsync(CancellationToken token) =>

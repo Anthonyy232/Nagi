@@ -4,9 +4,6 @@ using Jeffijoe.MessageFormat;
 
 namespace Nagi.Presentation.Common;
 
-/// <summary>
-///     Formats localized strings, whether a translation uses ICU plural or select rules or plain .NET placeholders.
-/// </summary>
 public static partial class ResourceFormatter
 {
     public static string Format(string pattern, params object?[] args)
@@ -28,7 +25,6 @@ public static partial class ResourceFormatter
         }
         catch (Exception)
         {
-            // A broken translation shows its pattern rather than crashing the UI.
             return pattern;
         }
     }

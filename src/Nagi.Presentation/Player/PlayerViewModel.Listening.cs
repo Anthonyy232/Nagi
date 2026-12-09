@@ -26,7 +26,6 @@ public partial class PlayerViewModel
 
     public string ListeningPaneTitle => IsHistoryVisible ? Strings.Listening_RecentlyPlayed : Strings.Player_UpNextHeader;
 
-    /// <summary>Names the pane the toggle switches to.</summary>
     public string ListeningPaneToggleText => IsHistoryVisible ? Strings.Player_UpNextHeader : Strings.Listening_RecentlyPlayed;
 
     public AppIcon ListeningPaneToggleIcon => IsHistoryVisible ? AppIcon.Queue : AppIcon.History;
@@ -86,7 +85,7 @@ public partial class PlayerViewModel
         try
         {
             var song = await _libraryReader.GetSongByIdAsync(current.Id);
-            if (!_isCleanedUp && ReferenceEquals(current, CurrentPlayingTrack) && song is not null)
+            if (!_isDisposed && ReferenceEquals(current, CurrentPlayingTrack) && song is not null)
             {
                 current.IsLoved = song.IsLoved;
                 IsCurrentTrackFavorite = song.IsLoved;
@@ -110,11 +109,6 @@ public partial class PlayerViewModel
         }
     });
 
-    /// <summary>
-    ///     What the favorite shortcut does: <paramref name="toggleSelectedFavorite" /> for the active list's selection
-    ///     when it can run, otherwise favoriting the playing track when that list has nothing selected.
-    /// </summary>
-    /// <returns>The command to run, or null when the shortcut does nothing.</returns>
     public IAsyncRelayCommand? GetFavoriteShortcutCommand(IAsyncRelayCommand? toggleSelectedFavorite, bool hasSelectedSongs)
     {
         if (toggleSelectedFavorite?.CanExecute(null) == true) return toggleSelectedFavorite;
@@ -173,7 +167,6 @@ public partial class PlayerViewModel
 
     private void OnStopScheduleChanged() => RunOnUIThread(() =>
     {
-        // Only counts down the shown time; the playback service stops playback itself.
         _countdownTimer?.Dispose();
         _countdownTimer = _playbackService.StopMode == PlaybackStopMode.Timer
             ? _timeProvider.CreateTimer(_ => RunOnUIThread(UpdateStopScheduleText), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))

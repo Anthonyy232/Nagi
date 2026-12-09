@@ -3,9 +3,6 @@ using Serilog.Events;
 
 namespace Nagi.Presentation.Logging;
 
-/// <summary>
-///     Sets up the app's logging. Recent log lines are kept in memory so they can be attached to crash reports.
-/// </summary>
 public static class AppLogging
 {
     public static void Configure(string logsDirectory)

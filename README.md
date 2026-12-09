@@ -43,7 +43,7 @@ On first launch Nagi asks where your music is: add one or more folders and it sc
 
 ## Online services
 
-Nagi stays offline unless you add a server or turn on an online service in Settings: Last.fm and ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
+Nagi stays offline unless you add a server or turn on an online service in Settings: ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
 
 ## Install
 

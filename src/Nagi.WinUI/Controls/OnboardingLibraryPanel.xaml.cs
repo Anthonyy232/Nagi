@@ -4,10 +4,6 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The music folder chosen during onboarding and the progress of building the library from it, or
-///     the button to choose one when there is none yet or the last attempt failed.
-/// </summary>
 public sealed partial class OnboardingLibraryPanel : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(

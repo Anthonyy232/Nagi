@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Επαναφορά</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Σφάλμα</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Αδυναμία σύνδεσης στο Last.fm. Παρακαλώ δοκιμάστε ξανά αργότερα.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Αποτυχία Αυθεντικοποίησης</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Αδυναμία λήψης συνεδρίας από το Last.fm. Παρακαλώ δοκιμάστε να συνδεθείτε ξανά.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Αποσύνδεση Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Είστε βέβαιοι ότι θέλετε να αποσυνδέσετε τον λογαριασμό σας Last.fm; Το ιστορικό scrobbling σας θα διατηρηθεί στο Last.fm, αλλά το Nagi δεν θα μπορεί πλέον να κάνει scrobble.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Επιτυχής Εξαγωγή</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Εικόνες καλλιτεχνών υψηλής ποιότητας (απαιτεί αναγνωριστικό MusicBrainz από τις ετικέτες σας ή το MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Βιογραφίες καλλιτεχνών και εξώφυλλα άλμπουμ (εφεδρική)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Εικόνες καλλιτεχνών και εξώφυλλα άλμπουμ, με αναζήτηση βάσει ονόματος</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Ενσωματώσεις</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Συνδέστε τον λογαριασμό σας στο Last.fm για να καταγράφετε κομμάτια και να εμφανίζετε το τραγούδι που αναπαράγεται αυτήν τη στιγμή.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Σύνδεση</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Ολοκλήρωση</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Αποσύνδεση</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Ενεργοποίηση Scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Αυτόματη προσθήκη των κομματιών που ακούτε στο Nagi στο προφίλ σας στο Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Ενημέρωση «Αναπαράγεται τώρα»</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Εμφάνιση του τραγουδιού που αναπαράγεται αυτή τη στιγμή στο προφίλ σας στο Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Υποβάλετε τις ακροάσεις σας στο ListenBrainz (μια ανοιχτή εναλλακτική λύση του Last.fm).</value>
+    <value>Υποβάλετε τις ακροάσεις σας στο ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Διακριτικό χρήστη</value>

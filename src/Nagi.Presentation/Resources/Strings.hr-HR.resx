@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Poništi</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Pogreška</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Nije se moguće povezati s Last.fm-om. Molimo pokušajte ponovo kasnije.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Provjera autentičnosti nije uspjela</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Nije moguće dobiti sesiju s Last.fm-a. Molimo pokušajte se ponovo povezati.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Prekini vezu s Last.fm-om</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Jeste li sigurni da želite prekinuti vezu sa svojim Last.fm računom? Vaša povijest bilježenja slušanja bit će sačuvana na Last.fm-u, ali Nagi više neće moći bilježiti slušanja.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Izvoz uspješan</value>
   </data>
@@ -560,9 +542,6 @@ Datoteke koje nije bilo moguće uvesti: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Visokokvalitetne slike izvođača (potreban je MusicBrainz ID iz vaših oznaka ili servisa MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biografije izvođača i naslovnice albuma (rezervno)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Slike izvođača i naslovnice albuma, pronađene po nazivu</value>
@@ -1441,38 +1420,14 @@ Ovo će analizirati vašu glazbenu biblioteku i izravno modificirati vaše audio
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integracije</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Povežite svoj Last.fm račun za bilježenje slušanja pjesama i prikaz trenutno reproducirane pjesme.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Poveži</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Dovrši</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Odspoji</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Omogući bilježenje slušanja</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Automatski dodajte pjesme koje slušate na Nagiju na svoj Last.fm profil.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Ažuriraj trenutno reproducirano</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Prikazuje pjesmu koja se trenutno reproducira na vašem Last.fm profilu.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Pošaljite svoja slušanja na ListenBrainz (otvorena alternativa Last.fm-u).</value>
+    <value>Pošaljite svoja slušanja na ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Korisnički token</value>

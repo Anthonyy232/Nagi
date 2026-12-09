@@ -95,13 +95,13 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
                 query["s"].Should().Be("Track Name");
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(searchResponse))
+                    Content = new StringContent(JsonSerializer.Serialize(searchResponse, TestJson.Reflection))
                 };
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(lyricsResponse))
+                Content = new StringContent(JsonSerializer.Serialize(lyricsResponse, TestJson.Reflection))
             };
         };
 
@@ -147,13 +147,13 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(searchResponse))
+                    Content = new StringContent(JsonSerializer.Serialize(searchResponse, TestJson.Reflection))
                 });
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(lyricsResponse))
+                Content = new StringContent(JsonSerializer.Serialize(lyricsResponse, TestJson.Reflection))
             });
         };
 
@@ -188,7 +188,7 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(searchResponse))
+                    Content = new StringContent(JsonSerializer.Serialize(searchResponse, TestJson.Reflection))
                 });
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
@@ -208,7 +208,7 @@ public class NetEaseLyricsServiceTests : IAsyncDisposable
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(searchResponse))
+                    Content = new StringContent(JsonSerializer.Serialize(searchResponse, TestJson.Reflection))
                 });
             }
             cts.Cancel();

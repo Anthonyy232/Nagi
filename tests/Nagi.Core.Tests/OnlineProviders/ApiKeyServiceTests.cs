@@ -99,10 +99,10 @@ public class ApiKeyServiceTests : IDisposable
         SetupValidConfiguration();
         _httpMessageHandler.RespondSequence(
             (failure, "{}"),
-            (HttpStatusCode.OK, JsonSerializer.Serialize(new { Value = "recovered-key" })));
+            (HttpStatusCode.OK, JsonSerializer.Serialize(new { Value = "recovered-key" }, TestJson.Reflection)));
 
-        (await _apiKeyService.GetApiKeyAsync(ApiKeyNames.LastFm)).Should().BeNull();
-        (await _apiKeyService.GetApiKeyAsync(ApiKeyNames.LastFm)).Should().Be("recovered-key");
+        (await _apiKeyService.GetApiKeyAsync(ApiKeyNames.FanartTv)).Should().BeNull();
+        (await _apiKeyService.GetApiKeyAsync(ApiKeyNames.FanartTv)).Should().Be("recovered-key");
     }
 
     [Theory]
@@ -159,7 +159,7 @@ public class ApiKeyServiceTests : IDisposable
         SetupValidConfiguration();
         _httpMessageHandler.SendAsyncFunc = (_, _) => throw new HttpRequestException("Simulated network failure");
 
-        var result = await _apiKeyService.GetApiKeyAsync(ApiKeyNames.LastFm);
+        var result = await _apiKeyService.GetApiKeyAsync(ApiKeyNames.FanartTv);
 
         result.Should().BeNull();
     }
@@ -180,7 +180,7 @@ public class ApiKeyServiceTests : IDisposable
         };
 
         var apiKeyService = new ApiKeyService(_httpClientFactory, _pipelines, _configuration, _logger);
-        var result = await apiKeyService.GetApiKeyAsync(ApiKeyNames.LastFm);
+        var result = await apiKeyService.GetApiKeyAsync(ApiKeyNames.FanartTv);
 
         result.Should().BeNull();
         _httpMessageHandler.Requests.Should().HaveCount(1);

@@ -50,7 +50,6 @@ internal static class SmartPlaylistQueryBuilder
         return query;
     }
 
-    /// <returns>The rule's filter, or null when the rule can't filter and is ignored.</returns>
     internal static Expression<Func<Song, bool>>? BuildRulePredicate(SmartPlaylistRule rule, DateTime utcNow)
     {
         if (!SmartPlaylistFields.Allows(rule.Field, rule.Operator)) return null;
@@ -99,17 +98,16 @@ internal static class SmartPlaylistQueryBuilder
         BuildTextPredicate(rule, matches =>
         {
             var genreMatches = CombineSelector((Genre g) => g.Name, matches);
-            return s => s.Genres.AsQueryable().Any(genreMatches);
+            return AnyOf(s => s.Genres, genreMatches);
         });
 
     private static Expression<Func<Song, bool>>? BuildArtistPredicate(SmartPlaylistRule rule) =>
         BuildTextPredicate(rule, matches =>
         {
             var artistMatches = CombineSelector((SongArtist sa) => sa.Artist.Name, matches);
-            return s => s.SongArtists.AsQueryable().Any(artistMatches);
+            return AnyOf(s => s.SongArtists, artistMatches);
         });
 
-    // Negatives negate the song test, not the value test: no value matches, so songs with none qualify.
     private static Expression<Func<Song, bool>>? BuildTextPredicate(SmartPlaylistRule rule,
         Func<Expression<Func<string?, bool>>, Expression<Func<Song, bool>>> songMatches)
     {
@@ -159,7 +157,7 @@ internal static class SmartPlaylistQueryBuilder
         if (!SmartPlaylistRuleValue.TryParseNumber(rule.Value, out var value)) return null;
 
         // A range translates to SQL better than Math.Abs.
-        const double epsilon = 0.5; // BPM tolerance (e.g., 120 matches 119.5-120.5)
+        const double epsilon = 0.5;
 
         return rule.Operator switch
         {
@@ -177,7 +175,7 @@ internal static class SmartPlaylistQueryBuilder
 
     private static Expression<Func<Song, bool>>? BuildDurationPredicate(SmartPlaylistRule rule)
     {
-        if (!TryParseDuration(rule.Value, out var durationTicks)) return null;
+        if (!TryParseSecondsAsTicks(rule.Value, out var durationTicks)) return null;
 
         return rule.Operator switch
         {
@@ -187,13 +185,13 @@ internal static class SmartPlaylistQueryBuilder
             SmartPlaylistOperator.LessThan => s => s.DurationTicks < durationTicks,
             SmartPlaylistOperator.GreaterThanOrEqual => s => s.DurationTicks >= durationTicks,
             SmartPlaylistOperator.LessThanOrEqual => s => s.DurationTicks <= durationTicks,
-            SmartPlaylistOperator.IsInRange when TryParseDuration(rule.SecondValue, out var upperTicks) =>
+            SmartPlaylistOperator.IsInRange when TryParseSecondsAsTicks(rule.SecondValue, out var upperTicks) =>
                 s => s.DurationTicks >= durationTicks && s.DurationTicks <= upperTicks,
             _ => null
         };
     }
 
-    private static bool TryParseDuration(string? value, out long ticks)
+    private static bool TryParseSecondsAsTicks(string? value, out long ticks)
     {
         ticks = 0;
         if (!SmartPlaylistRuleValue.TryParseNumber(value, out var seconds)) return false;
@@ -244,6 +242,12 @@ internal static class SmartPlaylistQueryBuilder
             _ => null
         };
     }
+
+    private static Expression<Func<Song, bool>> AnyOf<T>(Expression<Func<Song, ICollection<T>>> collection,
+        Expression<Func<T, bool>> matches) =>
+        Expression.Lambda<Func<Song, bool>>(
+            Expression.Call(new Func<IEnumerable<T>, Func<T, bool>, bool>(Enumerable.Any).Method, collection.Body, matches),
+            collection.Parameters);
 
     private static Expression<Func<TSource, bool>> CombineSelector<TSource, T>(
         Expression<Func<TSource, T>> selector,

@@ -3,17 +3,6 @@ using Windows.Foundation;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     A non-virtualizing vertical stack layout for ItemsRepeater.
-///     Unlike <see cref="StackLayout" />, this layout always realizes ALL elements
-///     regardless of the viewport, ensuring <see cref="ItemsRepeater.TryGetElement" />
-///     never returns null for valid indices.
-/// </summary>
-/// <remarks>
-///     This is appropriate for lyrics display where item count is small
-///     and each item is a lightweight TextBlock grid.
-///     Virtualization would cause scroll-to failures and missed visual updates.
-/// </remarks>
 public sealed class NonVirtualizingStackLayout : NonVirtualizingLayout
 {
     protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)

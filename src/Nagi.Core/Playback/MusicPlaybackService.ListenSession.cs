@@ -7,7 +7,6 @@ public partial class MusicPlaybackService
 {
     private bool _isEligibilityMarked;
 
-    /// <returns>The new listen, or null when none is recorded. A listen started for a superseded request is ended at once.</returns>
     private async Task<long?> StartListenAsync(Song song, PlaybackContext context, CancellationToken request)
     {
         if (_transientTracks.ContainsKey(song.Id)) return null;
@@ -16,7 +15,6 @@ public partial class MusicPlaybackService
         return sessionId;
     }
 
-    // Ends a listen that was started but never became current.
     private Task AbandonListenAsync(long? sessionId) => sessionId is { } id
         ? _listening.FinalizeListenSessionAsync(id, TimeSpan.Zero, PlaybackEndReason.PausedAndAbandoned)
         : Task.CompletedTask;
@@ -27,12 +25,6 @@ public partial class MusicPlaybackService
         _isEligibilityMarked = false;
     }
 
-    /// <remarks>
-    ///     The session and position are taken at once: stopping the player resets its position, and a track ending
-    ///     at the same moment must not end the same session again.
-    /// </remarks>
-    /// <param name="position">How far the listen got, or null for where the player is now.</param>
-    /// <returns>The write, which logs its own failure.</returns>
     private Task EndListenSession(PlaybackEndReason reason, TimeSpan? position = null)
     {
         if (CurrentListenHistoryId is not { } sessionId) return Task.CompletedTask;
@@ -60,8 +52,6 @@ public partial class MusicPlaybackService
                 }
                 catch
                 {
-                    // A failed write is tried again on the next position update. A listen whose history was cleared
-                    // is not, since it can never be marked.
                     if (CurrentListenHistoryId == sessionId) _isEligibilityMarked = false;
                     throw;
                 }

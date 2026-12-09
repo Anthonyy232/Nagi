@@ -23,7 +23,6 @@ public interface IFileSystemService
     FileInfo GetFileInfo(string path);
     bool IsHiddenOrSystemFile(string path);
 
-    /// <summary>Mapped drive to UNC, NFC, separators, drive letter case, no trailing separator.</summary>
     string NormalizePath(string path);
 
     bool IsNetworkPath(string path);

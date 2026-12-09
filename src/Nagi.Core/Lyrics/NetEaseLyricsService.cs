@@ -4,14 +4,12 @@ using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nagi.Core.Lyrics;
 
-/// <summary>
-///     Finds synchronized lyrics on NetEase Cloud Music through the unofficial endpoints open-source players use. It
-///     often has lyrics for Asian music (J-Pop, K-Pop, anime) that LRCLIB lacks.
-/// </summary>
-public class NetEaseLyricsService : ILyricsProvider
+public partial class NetEaseLyricsService : ILyricsProvider
 {
     private const string SearchUrl = "https://music.163.com/api/search/get";
     private const string LyricsUrl = "https://music.163.com/api/song/lyric";
@@ -55,6 +53,7 @@ public class NetEaseLyricsService : ILyricsProvider
                         ["offset"] = "0"
                     })
                 },
+                NetEaseJson.Default.NetEaseSearchResult,
                 result => ServiceResult<NetEaseSong>.FromSuccessOrNotFound(SelectBestMatch(result, trackName, artistName)),
                 $"song search for {query}", cancellationToken)
             .ConfigureAwait(false);
@@ -64,7 +63,7 @@ public class NetEaseLyricsService : ILyricsProvider
             return match.IsConclusive ? ServiceResult<string>.FromSuccessNotFound() : ServiceResult<string>.FromTemporaryError();
         }
 
-        var lyrics = await _client.GetJsonAsync<NetEaseLyricsResult, string>($"{LyricsUrl}?id={match.Data.Id}&lv=1",
+        var lyrics = await _client.GetJsonAsync<NetEaseLyricsResult, string>($"{LyricsUrl}?id={match.Data.Id}&lv=1", NetEaseJson.Default.NetEaseLyricsResult,
                 result => ServiceResult<string>.FromSuccessOrNotFound(result.Lrc?.Lyric is { } lrc &&
                                                                         !string.IsNullOrWhiteSpace(lrc) &&
                                                                         LrcParser.Parse(lrc).Document.Lines.Count > 0
@@ -76,7 +75,6 @@ public class NetEaseLyricsService : ILyricsProvider
         return lyrics;
     }
 
-    // Score: exact title 4, title contained 2, plus 1 for a matching artist.
     private static NetEaseSong? SelectBestMatch(NetEaseSearchResult result, string trackName, string? artistName) =>
         result.Result?.Songs?
             .Select(s =>
@@ -131,4 +129,9 @@ public class NetEaseLyricsService : ILyricsProvider
     {
         public string? Lyric { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(NetEaseSearchResult))]
+    [JsonSerializable(typeof(NetEaseLyricsResult))]
+    private sealed partial class NetEaseJson : JsonSerializerContext;
 }

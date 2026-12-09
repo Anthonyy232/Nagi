@@ -24,7 +24,6 @@ public class AtlMetadataServiceTests : IDisposable
 {
     private const string LrcCachePath = "C:\\cache\\lrc";
 
-    // ATL's separator for values written as separate tags.
     private const char Separate = '\u02F5';
     private readonly IFileSystemService _fileSystem;
     private readonly IImageProcessor _imageProcessor;
@@ -53,10 +52,8 @@ public class AtlMetadataServiceTests : IDisposable
     {
         using var ms = new MemoryStream();
 
-        // ID3v2.3 header with an empty tag.
         ms.Write(new byte[] { 0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 });
 
-        // MPEG1 Layer3 frames at 128 kbps and 44100 Hz (417 bytes per frame).
         for (var i = 0; i < 10; i++)
         {
             ms.Write(new byte[] { 0xFF, 0xFB, 0x90, 0x00 });
@@ -320,7 +317,6 @@ public class AtlMetadataServiceTests : IDisposable
 
         var result = await _metadataService.ExtractMetadataAsync(audioFilePath);
 
-        // A stale cache is re-extracted, and this file has no embedded lyrics to extract.
         result.LrcFilePath.Should().Be(usesCache ? cachePath : null);
     }
 
@@ -378,7 +374,7 @@ public class AtlMetadataServiceTests : IDisposable
     [Fact]
     public async Task ExtractMetadataAsync_DirectoryArtTakesPriorityOverEmbeddedArt()
     {
-        var embeddedPictureData = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }; // PNG header
+        var embeddedPictureData = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
         var audioFilePath = CreateTestAudioFile("botharts.mp3", track =>
         {
             track.Title = "Both Arts Song";
@@ -386,7 +382,7 @@ public class AtlMetadataServiceTests : IDisposable
         });
 
         var coverJpgPath = Path.Combine(_tempDirectory, "cover.jpg");
-        var directoryArtBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }; // JPEG SOI header (distinct from embedded)
+        var directoryArtBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 };
         _fileSystem.GetFiles(_tempDirectory, "*.*").Returns(new[] { coverJpgPath });
         _fileSystem.ReadAllBytesAsync(coverJpgPath).Returns(Task.FromResult(directoryArtBytes));
 

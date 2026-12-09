@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using System.Diagnostics.CodeAnalysis;
 
 #nullable disable
 
@@ -9,6 +10,7 @@ namespace Nagi.Core.Data.Migrations
     public partial class AddMultiArtistAndAlbumArtistDenorm : Migration
     {
         /// <inheritdoc />
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.BuilderExpressionsAreKept)]
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropForeignKey(

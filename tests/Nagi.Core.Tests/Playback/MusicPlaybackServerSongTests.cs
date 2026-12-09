@@ -64,7 +64,6 @@ public partial class MusicPlaybackServiceTests
         _service.CurrentTrack.Should().BeNull();
         await _audioPlayer.DidNotReceiveWithAnyArgs().LoadAsync(default!, default);
 
-        // Signed in again since, so Play picks up where the queue left off.
         var stream = new Uri("https://music.example.com/rest/stream.view?id=s1");
         _musicServers.GetStreamUriAsync(song).Returns(stream);
         await _service.PlayPauseAsync();

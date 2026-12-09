@@ -79,7 +79,6 @@ public partial class AlbumViewModel : PagedListViewModelBase<Album>, ICollection
         Items.AppendOrReplace(result.Items.Select(a => new AlbumViewModelItem(a)), append);
     }
 
-    // Service's own semaphore dedupes concurrent runs of the metadata fetch.
     protected override void OnPageLoaded() => _ = _artwork.StartMetadataBackgroundFetchAsync();
 
     public void OpenAlbum(AlbumViewModelItem album) => _musicNavigationService.OpenAlbum(album.Id);

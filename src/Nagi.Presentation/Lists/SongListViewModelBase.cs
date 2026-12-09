@@ -26,7 +26,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     protected readonly IMusicNavigationService _musicNavigationService;
     public bool HasLoadedPlaylists { get; private set; }
 
-    // Loaded on demand unless a view requires it for editing.
     private readonly Lock _fullSongIdsLock = new();
     private List<Guid> _fullSongIdList = new();
     private Task<List<Guid>>? _fullSongIdLoadTask;
@@ -34,7 +33,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     protected virtual bool PrefetchSongIds => false;
 
-    // No-tracking rows each get their own copy of their album, within a page as well as across pages.
     private readonly Dictionary<Guid, Album> _loadedAlbums = [];
 
     protected SongListViewModelBase(
@@ -113,7 +111,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         return LoadAsync(CancellationToken.None);
     }
 
-    /// <summary>Saves a chosen order for a list whose order isn't kept in a setting.</summary>
     protected virtual Task SaveSortOrderAsync(SongSortOrder sortOrder) => Task.CompletedTask;
 
     [ObservableProperty]
@@ -122,7 +119,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     [ObservableProperty] public partial bool ShowsColumnHeader { get; set; }
 
-    /// <summary>Less any that every row would repeat, such as the album on an album's page.</summary>
     public virtual SongListColumns VisibleColumns => ChosenColumns;
 
     public virtual bool ShowsGoToAlbum => true;
@@ -253,7 +249,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         }
     }
 
-    /// <returns>False when the cache already holds that order.</returns>
     protected bool ReplaceCachedSongIds(IReadOnlyList<Guid> ids)
     {
         lock (_fullSongIdsLock)
@@ -278,7 +273,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     protected override string FormatTotalItemsText(PagedResult<Song> result) =>
         ResourceFormatter.Format(Strings.SongList_TotalItems_Format, result.TotalCount);
 
-    /// <summary>Null while nothing is open.</summary>
     protected virtual SongScope? Scope => null;
 
     protected virtual Task<PagedResult<Song>> LoadSongsPagedAsync(int pageNumber, int pageSize, SongSortOrder sortOrder,
@@ -313,7 +307,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         {
             var playlists = await _playlistService.GetAllPlaylistsAsync();
             if (_isDisposed) return;
-            // A server's playlists follow the server, so songs can't be added to them here.
             AvailablePlaylists = new ObservableCollection<Playlist>(playlists.Where(playlist => !playlist.IsFromServer));
             HasLoadedPlaylists = true;
             AddSelectedSongsToPlaylistCommand.NotifyCanExecuteChanged();
@@ -432,7 +425,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     [RelayCommand]
     private Task GoToAlbumAsync(Song? song) => song is null ? Task.CompletedTask : _musicNavigationService.OpenAlbumAsync(song);
 
-    /// <returns>The artists, or <c>null</c> if they couldn't be loaded.</returns>
     public async Task<IReadOnlyList<Artist>?> GetArtistsForSongAsync(Song song)
     {
         try
@@ -481,7 +473,6 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         UpdateSelectionDependentCommands();
     }
 
-    /// <summary>In list order.</summary>
     protected virtual Task<List<Guid>> GetCurrentSelectionIdsAsync()
     {
         var selected = SelectedSongs.Select(song => song.Id).ToHashSet();

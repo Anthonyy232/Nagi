@@ -4,10 +4,6 @@ using Nagi.Core.Library;
 
 namespace Nagi.Presentation.Shell;
 
-/// <summary>
-///     The app-wide status bar for long-running library work such as adding, rescanning or removing
-///     folders and metadata or ReplayGain scans: whether one is running, its progress, and how to cancel it.
-/// </summary>
 public partial class GlobalOperationViewModel : ObservableObject
 {
     private Action? _cancel;
@@ -21,11 +17,6 @@ public partial class GlobalOperationViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     public partial bool IsCancellable { get; set; }
 
-    /// <summary>
-    ///     Shows an operation as running until the returned scope is disposed, offering <paramref name="cancel" />
-    ///     through <see cref="CancelCommand" /> meanwhile.
-    /// </summary>
-    /// <returns>The scope, or <c>null</c> when another operation is already running.</returns>
     public IDisposable? TryBegin(string status, Action? cancel = null)
     {
         if (IsInProgress) return null;
@@ -50,7 +41,6 @@ public partial class GlobalOperationViewModel : ObservableObject
         IsCancellable = cancel != null;
     }
 
-    /// <summary>Shows a scan's progress here until <paramref name="token" /> is cancelled.</summary>
     public IProgress<ScanProgress> CreateProgress(CancellationToken token = default) =>
         new Progress<ScanProgress>(progress =>
         {

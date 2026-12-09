@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core;
 using Nagi.Core.Backup;
+using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Insights;
 using Nagi.Presentation.Lists;
@@ -17,16 +18,16 @@ namespace Nagi.Presentation;
 
 public static class PresentationServiceRegistration
 {
-    public static readonly Type[] SettingTypes =
+    public static readonly IReadOnlyList<Setting> Settings =
     [
-        typeof(ThemeSettings), typeof(ShellSettings), typeof(NavigationSettings), typeof(PlayerSettings),
-        typeof(ListSettings)
+        .. Setting.DeclaredIn(typeof(ThemeSettings)), .. Setting.DeclaredIn(typeof(ShellSettings)),
+        .. Setting.DeclaredIn(typeof(NavigationSettings)), .. Setting.DeclaredIn(typeof(PlayerSettings)),
+        .. Setting.DeclaredIn(typeof(ListSettings))
     ];
 
-    /// <summary>The UI head registers its implementations, such as <see cref="IUIService" />.</summary>
     public static IServiceCollection AddNagiPresentation(this IServiceCollection services)
     {
-        services.AddSettings(SettingTypes);
+        services.AddSettings(Settings);
         services.AddSingleton<IMusicNavigationService, MusicNavigationService>();
         services.AddSingleton<MusicServerPrompts>();
         services.AddSingleton<ThemeCoordinator>();
@@ -40,7 +41,6 @@ public static class PresentationServiceRegistration
         services.AddSingleton<TrayIconViewModel>();
         services.AddSingleton<SupportPromptViewModel>();
 
-        // Singletons for fast navigation; they refresh on data changes.
         services.AddSingleton<LibraryViewModel>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<FolderViewModel>();
@@ -58,7 +58,6 @@ public static class PresentationServiceRegistration
         services.AddSingleton<SettingsViewModel>();
         services.AddTransient<OnboardingViewModel>();
 
-        // Owned by one page or dialog, which resolves them from its own scope and disposes the scope with it.
         services.AddScoped<AlbumViewViewModel>();
         services.AddScoped<ArtistViewViewModel>();
         services.AddScoped<GenreViewViewModel>();

@@ -13,10 +13,6 @@ public static class SmartPlaylistRuleValue
         Date
     }
 
-    /// <summary>
-    ///     Converts a value typed in the editor to the culture-invariant form a rule is stored and matched with:
-    ///     round-trip numbers, ISO 8601 dates, and otherwise NFC-normalized, trimmed text (null when blank).
-    /// </summary>
     public static string? ToStoredValue(SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string? value) =>
         FormatOf(field, ruleOperator) switch
         {

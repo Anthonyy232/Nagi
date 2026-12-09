@@ -12,25 +12,25 @@ namespace NagiAppFunctions.Tests;
 public class KeyProviderFunctionsTests
 {
     [Fact]
-    public void GetLastFmKey_ReturnsTheConfiguredKey()
+    public void GetFanartTvKey_ReturnsTheConfiguredKey()
     {
         var config = Substitute.For<IConfiguration>();
-        config["LastFm:ApiKey"].Returns("provider-key");
+        config["FanartTv:ApiKey"].Returns("provider-key");
         var functions = new KeyProviderFunctions(config, Substitute.For<ILogger<KeyProviderFunctions>>());
 
-        var result = Assert.IsType<OkObjectResult>(functions.GetLastFmKey(new DefaultHttpContext().Request));
+        var result = Assert.IsType<OkObjectResult>(functions.GetFanartTvKey(new DefaultHttpContext().Request));
         var key = JsonSerializer.SerializeToElement(result.Value).GetProperty("Value").GetString();
 
         Assert.Equal("provider-key", key);
     }
 
     [Fact]
-    public void GetLastFmKey_ReturnsUnavailableWhenTheKeyIsMissing()
+    public void GetFanartTvKey_ReturnsUnavailableWhenTheKeyIsMissing()
     {
         var config = Substitute.For<IConfiguration>();
         var functions = new KeyProviderFunctions(config, Substitute.For<ILogger<KeyProviderFunctions>>());
 
-        var result = Assert.IsType<ObjectResult>(functions.GetLastFmKey(new DefaultHttpContext().Request));
+        var result = Assert.IsType<ObjectResult>(functions.GetFanartTvKey(new DefaultHttpContext().Request));
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, result.StatusCode);
     }

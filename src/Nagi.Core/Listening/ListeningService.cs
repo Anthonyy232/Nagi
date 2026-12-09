@@ -33,7 +33,6 @@ public sealed class ListeningService : IListeningService
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(s => s.IsLoved, loved)
                 .SetProperty(s => s.IsLovedSyncPending, s => s.RemoteId != null)
-                // Re-read on the next sync even if the server describes it as before.
                 .SetProperty(s => s.RemoteHash, (string?)null))
             .ConfigureAwait(false);
         if (updated > 0) _notifier.Raise(LibraryChangeKind.FavoritesChanged);
@@ -62,7 +61,6 @@ public sealed class ListeningService : IListeningService
     public async Task FinalizeListenSessionAsync(long listenHistoryId, TimeSpan finalDuration, PlaybackEndReason endReason)
     {
         await using var dbContext = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        // Serialize the read and counter updates with eligibility changes from playback callbacks.
         await using var transaction = await dbContext.Database.BeginTransactionAsync().ConfigureAwait(false);
         var historyEntry = await dbContext.ListenHistory
             .Include(lh => lh.Song)

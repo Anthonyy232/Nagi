@@ -81,9 +81,6 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         base.Dispose();
     }
 
-    /// <summary>
-    ///     Disables folder actions while any library operation runs, including scans started from Settings.
-    /// </summary>
     public bool IsAnyOperationInProgress => _globalOperation.IsInProgress;
 
     private void OnGlobalOperationPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -137,7 +134,6 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
     {
         if (string.IsNullOrWhiteSpace(folderPath)) return;
 
-        // Adding a folder that is already in the library hands it back, so say so here rather than rescanning it.
         var canonicalNew = PathCanonicalizer.Normalize(folderPath);
         if (AllItems.Any(f => PathCanonicalizer.Normalize(f.Path).Equals(canonicalNew, StringComparison.OrdinalIgnoreCase)))
         {

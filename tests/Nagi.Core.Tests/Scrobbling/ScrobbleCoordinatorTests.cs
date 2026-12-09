@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -16,8 +17,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
 {
     private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
     private readonly SettingsService _settingsService;
-    private readonly ILastFmAuthService _lastFmAuth = Substitute.For<ILastFmAuthService>();
-    private readonly ScrobblingAccounts _accounts;
+    private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
     private readonly FakeTimeProvider _time = new();
     private readonly List<ScrobbleCoordinator> _coordinators = [];
@@ -26,7 +26,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     {
         _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(true);
         _settingsService = TestSettings.Create();
-        _accounts = TestSettings.Accounts(_settingsService, _credentials, _lastFmAuth);
+        _listenBrainzAccount = TestSettings.ListenBrainzAccount(_settingsService, _credentials);
     }
 
     public void Dispose()
@@ -49,7 +49,6 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     [Fact]
     public async Task AFailedRun_DoesNotBlockTheDestinationsNextRun()
     {
-        // Network failures are handled inside each destination; what escapes is unexpected, such as a database error.
         var failing = new FakeSubmitter { Failure = new InvalidOperationException("database unavailable") };
         Create(failing).Start();
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
@@ -76,42 +75,28 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     }
 
     [Fact]
-    public async Task ConnectingAndDisconnecting_RunsOnlyTheAffectedDestinationOnce()
+    public async Task ConnectingAndDisconnecting_RunsEachDestinationOnce()
     {
-        var lastFm = new FakeSubmitter
+        var submitter = new FakeSubmitter
         {
-            Settings = [ScrobblingSettings.LastFmScrobbling, ScrobblingSettings.LastFmNowPlaying],
-            Account = ScrobblingAccount.LastFm
-        };
-        var listenBrainz = new FakeSubmitter
-        {
-            Settings = [ScrobblingSettings.ListenBrainzScrobbling, ScrobblingSettings.ListenBrainzEnabledSinceUtc],
-            Account = ScrobblingAccount.ListenBrainz
+            Settings = [ScrobblingSettings.ListenBrainzScrobbling, ScrobblingSettings.ListenBrainzEnabledSinceUtc]
         };
         var song = new Song { Title = "Breakwater" };
         _playback.CurrentTrack.Returns(song);
         _playback.CurrentListenHistoryId.Returns(7L);
-        Create(lastFm, listenBrainz).Start();
+        Create(submitter).Start();
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
-        await Task.WhenAll(lastFm.WaitForRunsAsync(1), listenBrainz.WaitForRunsAsync(1));
-        _lastFmAuth.GetAuthenticationTokenAsync().Returns(("token", "https://last.fm/auth"));
-        _lastFmAuth.GetSessionAsync("token").Returns(("user", "session"));
+        await submitter.WaitForRunsAsync(1);
 
-        await _accounts.BeginLastFmSignInAsync();
-        await _accounts.FinishLastFmSignInAsync();
+        _listenBrainzAccount.Connect("token");
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
-        await lastFm.WaitForRunsAsync(2);
-        await _accounts.ConnectListenBrainzAsync("token");
+        await submitter.WaitForRunsAsync(2);
+        _listenBrainzAccount.Disconnect();
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
-        await listenBrainz.WaitForRunsAsync(2);
-        await _accounts.DisconnectLastFmAsync();
-        _time.Advance(ScrobbleCoordinator.CoalesceDelay);
-        await lastFm.WaitForRunsAsync(3);
+        await submitter.WaitForRunsAsync(3);
 
-        lastFm.Runs.Should().Be(3);
-        lastFm.Announcements.Should().Be(2);
-        listenBrainz.Runs.Should().Be(2);
-        listenBrainz.Announcements.Should().Be(1);
+        submitter.Runs.Should().Be(3);
+        submitter.Announcements.Should().Be(2);
     }
 
     [Fact]
@@ -141,8 +126,6 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
         await submitter.WaitForRunsAsync(1);
 
         _playback.ScrobbleEligibilityReached += Raise.Event<Action>();
-        // From a pool thread the second run continues inside Advance, so it has got as far as it can before the first
-        // run ends by the time Advance returns.
         await Task.Run(() => _time.Advance(ScrobbleCoordinator.CoalesceDelay));
         submitter.Runs.Should().Be(1);
 
@@ -153,13 +136,13 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     [Fact]
     public async Task Dispose_StopsReactingToChanges()
     {
-        var submitter = new FakeSubmitter { Settings = [ScrobblingSettings.LastFmScrobbling], Account = ScrobblingAccount.ListenBrainz };
+        var submitter = new FakeSubmitter { Settings = [ScrobblingSettings.ListenBrainzScrobbling] };
         var coordinator = Create(submitter);
         coordinator.Start();
         coordinator.Dispose();
 
-        _settingsService.Set(ScrobblingSettings.LastFmScrobbling, true);
-        await _accounts.ConnectListenBrainzAsync("token");
+        _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
+        _listenBrainzAccount.Connect("token");
         _playback.ScrobbleEligibilityReached += Raise.Event<Action>();
         _time.Advance(TimeSpan.FromHours(1));
 
@@ -220,7 +203,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
 
     private ScrobbleCoordinator Create(params IListenSubmitter[] submitters)
     {
-        var coordinator = new ScrobbleCoordinator(_playback, submitters, _settingsService, _accounts,
+        var coordinator = new ScrobbleCoordinator(_playback, submitters, _settingsService, _listenBrainzAccount,
             NullLogger<ScrobbleCoordinator>.Instance, _time);
         _coordinators.Add(coordinator);
         return coordinator;
@@ -228,7 +211,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
 
     private sealed class FakeSubmitter : IListenSubmitter
     {
-        private readonly SemaphoreSlim _runs = new(0);
+        private readonly Channel<bool> _runs = Channel.CreateUnbounded<bool>();
         private int _runCount;
         private int _announcements;
 
@@ -241,7 +224,6 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
 
         public string Name => "fake";
         public IReadOnlyCollection<Setting> Settings { get; init; } = [];
-        public ScrobblingAccount? Account { get; init; }
 
         public Task UpdateNowPlayingAsync(Song song)
         {
@@ -253,7 +235,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
         {
             LastToken = cancellationToken;
             Interlocked.Increment(ref _runCount);
-            _runs.Release();
+            _runs.Writer.TryWrite(true);
             if (Failure is not null) return Task.FromException(Failure);
             if (Hold is not null) return Hold;
             return Block ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
@@ -262,7 +244,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
         public async Task WaitForRunsAsync(int count)
         {
             while (Runs < count)
-                (await _runs.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+                await _runs.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
 }

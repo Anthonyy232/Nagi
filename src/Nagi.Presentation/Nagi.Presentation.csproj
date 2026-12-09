@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!--
-      Platform-neutral presentation layer: view models, app services such as settings and navigation,
-      the abstractions each UI head implements, and the localized UI strings. It must not reference
-      any UI framework, so every platform head (Nagi.WinUI today) can share it.
-    -->
     <PropertyGroup>
         <TargetFramework>net$(NetVersion)</TargetFramework>
     </PropertyGroup>

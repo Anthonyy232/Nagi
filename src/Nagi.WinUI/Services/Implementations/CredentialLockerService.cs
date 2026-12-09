@@ -6,8 +6,6 @@ namespace Nagi.WinUI.Services.Implementations;
 
 public class CredentialLockerService : ICredentialLockerService
 {
-    // The HResult for the "Element not found" exception, which PasswordVault
-    // throws when a resource is not found. We handle this explicitly as it's an expected condition.
     private const int ELEMENT_NOT_FOUND_HRESULT = unchecked((int)0x80070490);
     private readonly ILogger<CredentialLockerService> _logger;
 
@@ -25,7 +23,6 @@ public class CredentialLockerService : ICredentialLockerService
             var credential = new PasswordCredential(resource, userName, password);
             _vault.Add(credential);
 
-            // Keep the previous credential until the replacement has been saved successfully.
             foreach (var previous in _vault.FindAllByResource(resource))
                 if (previous.UserName != userName) _vault.Remove(previous);
 
@@ -78,7 +75,6 @@ public class CredentialLockerService : ICredentialLockerService
         }
         catch (Exception ex) when (ex.HResult == ELEMENT_NOT_FOUND_HRESULT)
         {
-            // Silently ignore, as this is not an error. The credential was already gone.
         }
         catch (Exception ex)
         {

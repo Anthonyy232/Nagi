@@ -21,7 +21,6 @@ namespace Nagi.WinUI.Services;
 
 public static class AppServiceRegistration
 {
-    /// <summary>Resolve <see cref="MainWindow" /> first, on the UI thread: services use its dispatcher queue.</summary>
     public static IServiceCollection AddNagiApp(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddLogging(loggingBuilder => loggingBuilder.AddSerilog());
@@ -56,7 +55,6 @@ public static class AppServiceRegistration
         services.AddSingleton<JumpListService>();
     }
 
-    // Each factory call builds an instance the container doesn't keep, so closing it releases it.
     private static void AddShell(IServiceCollection services)
     {
         services.AddSingleton<MainWindow>();

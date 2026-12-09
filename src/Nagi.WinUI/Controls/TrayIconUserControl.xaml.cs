@@ -3,9 +3,6 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     Hosts the tray icon in the main page, whose theme its context menu follows. The control itself is invisible.
-/// </summary>
 public sealed partial class TrayIconUserControl : UserControl, IDisposable
 {
     private bool _isDisposed;

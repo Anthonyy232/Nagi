@@ -7,10 +7,6 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The small player shared by the mini player and the tray popup: the current song, the seek bar and the
-///     transport buttons, or the songs up next. Each view switches between the two on its own.
-/// </summary>
 public sealed partial class CompactPlayerView : UserControl
 {
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
@@ -36,10 +32,6 @@ public sealed partial class CompactPlayerView : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
-    /// <summary>
-    ///     Light controls for showing the player over album art, as the mini player does. Set it in XAML: it has
-    ///     no effect once the control has loaded.
-    /// </summary>
     public bool IsOnImage
     {
         get => _isOnImage;
@@ -53,18 +45,15 @@ public sealed partial class CompactPlayerView : UserControl
         }
     }
 
-    /// <summary>Shown at the end of the header row, such as the mini player's restore button.</summary>
     public object? HeaderTrailingContent
     {
         get => GetValue(HeaderTrailingContentProperty);
         set => SetValue(HeaderTrailingContentProperty, value);
     }
 
-    /// <summary>The parts that take pointer input, for a host that drags its window by the rest.</summary>
     public FrameworkElement[] InteractiveElements =>
         [MediaSeekerSlider, MediaControlsPanel, BackButton, QueueListView, Artists];
 
-    /// <summary>Raised after the view switched between the player and the queue.</summary>
     public event Action? ViewChanged;
 
     public void ShowPlayer()

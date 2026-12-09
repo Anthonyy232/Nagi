@@ -15,14 +15,13 @@
         <ProjectReference Include="..\..\src\Nagi.Presentation\Nagi.Presentation.csproj" />
     </ItemGroup>
 
-    <!-- Shared with the Core tests rather than copied. -->
     <ItemGroup>
         <Compile Include="..\Nagi.Core.Tests\Utils\LibraryFakes.cs" Link="LibraryFakes.cs" />
         <Compile Include="..\Nagi.Core.Tests\Utils\TestSettings.cs" Link="TestSettings.cs" />
+        <Compile Include="..\Nagi.Core.Tests\Utils\TestJson.cs" Link="TestJson.cs" />
         <Using Include="Nagi.Core.Tests.Utils" />
     </ItemGroup>
 
-    <!-- The commit rules, replayed over the branch. Through git, for its sh. -->
     <Target Name="CheckCommits" AfterTargets="Build" Condition="Exists('$(MSBuildThisFileDirectory)..\..\.git')">
         <Exec Command="git -c alias.x=&quot;!sh .githooks/check-commits&quot; x" WorkingDirectory="$(MSBuildThisFileDirectory)..\.." />
     </Target>

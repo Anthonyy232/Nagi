@@ -9,7 +9,7 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Player;
 
-public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposable
+public partial class RecentHistoryViewModel : SearchableViewModelBase
 {
     private readonly ILibraryReader _library;
     private readonly IListeningService _listening;
@@ -151,12 +151,13 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase, IDisposab
     private DateTime LocalDay(RecentListen listen) =>
         TimeZoneInfo.ConvertTimeFromUtc(listen.TimestampUtc, _timeProvider.LocalTimeZone).Date;
 
-    public void Dispose()
+    public override void Dispose()
     {
         _isDisposed = true;
         ResetState();
         _loadCts?.Cancel();
         _loadCts?.Dispose();
+        base.Dispose();
     }
 
     private sealed class HistoryEntries(RecentHistoryViewModel owner)

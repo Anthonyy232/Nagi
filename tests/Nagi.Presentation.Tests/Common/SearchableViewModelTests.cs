@@ -42,6 +42,19 @@ public class SearchableViewModelTests
         }
     }
 
+    [Fact]
+    public async Task Dispose_CancelsRunningSearch()
+    {
+        var viewModel = new SearchViewModel();
+        var search = viewModel.SearchAsync();
+        var token = await viewModel.Searches.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+
+        viewModel.Dispose();
+
+        token.IsCancellationRequested.Should().BeTrue();
+        await search.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     private sealed class SearchViewModel() : SearchableViewModelBase(new ImmediateDispatcher(), NullLogger.Instance)
     {
         public Channel<CancellationToken> Searches { get; } = Channel.CreateUnbounded<CancellationToken>();

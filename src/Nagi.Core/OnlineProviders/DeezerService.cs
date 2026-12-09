@@ -1,13 +1,12 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     Searches Deezer's public catalog, which needs no API key.
-/// </summary>
-public class DeezerService : IDeezerService
+public partial class DeezerService : IDeezerService
 {
     private const string BaseUrl = "https://api.deezer.com";
 
@@ -31,8 +30,9 @@ public class DeezerService : IDeezerService
 
         // Deezer's quoted field search is accent-sensitive ("Beyonce" misses "Beyoncé"), so search loosely
         // and let the name check reject the near misses.
-        return SearchAsync<DeezerArtist>(
+        return SearchAsync(
             $"{BaseUrl}/search/artist?q={Uri.EscapeDataString(artistName)}&limit=10",
+            DeezerJson.Default.DeezerSearchResultDeezerArtist,
             artists => artists.FirstOrDefault(artist =>
                 NameMatch.AreEquivalent(artist.Name, artistName) && HasImage(artist.PictureXl))?.PictureXl,
             $"artist image for {artistName}",
@@ -45,8 +45,9 @@ public class DeezerService : IDeezerService
         if (string.IsNullOrWhiteSpace(albumTitle) || string.IsNullOrWhiteSpace(artistName))
             return Task.FromResult(ServiceResult<string>.FromSuccessNotFound());
 
-        return SearchAsync<DeezerAlbum>(
+        return SearchAsync(
             $"{BaseUrl}/search/album?q={Uri.EscapeDataString($"{artistName} {albumTitle}")}&limit=10",
+            DeezerJson.Default.DeezerSearchResultDeezerAlbum,
             albums => albums.FirstOrDefault(album =>
                 NameMatch.AreEquivalent(album.Artist?.Name, artistName) &&
                 NameMatch.AreSameAlbum(album.Title, albumTitle) && HasImage(album.CoverXl))?.CoverXl,
@@ -59,9 +60,9 @@ public class DeezerService : IDeezerService
         !string.IsNullOrEmpty(url) &&
         url.IndexOf("//", url.IndexOf("://", StringComparison.Ordinal) + 3, StringComparison.Ordinal) < 0;
 
-    private Task<ServiceResult<string>> SearchAsync<T>(
-        string url, Func<List<T>, string?> selectUrl, string operation, CancellationToken cancellationToken) =>
-        _client.GetJsonAsync<DeezerSearchResult<T>, string>(url,
+    private Task<ServiceResult<string>> SearchAsync<T>(string url, JsonTypeInfo<DeezerSearchResult<T>> result,
+        Func<List<T>, string?> selectUrl, string operation, CancellationToken cancellationToken) =>
+        _client.GetJsonAsync<DeezerSearchResult<T>, string>(url, result,
             result => ServiceResult<string>.FromSuccessOrNotFound(result.Data is { } data ? selectUrl(data) : null),
             $"Deezer {operation}", cancellationToken,
             result => result.Error switch
@@ -106,4 +107,9 @@ public class DeezerService : IDeezerService
         [JsonPropertyName("artist")]
         public DeezerArtist? Artist { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(DeezerSearchResult<DeezerArtist>))]
+    [JsonSerializable(typeof(DeezerSearchResult<DeezerAlbum>))]
+    private sealed partial class DeezerJson : JsonSerializerContext;
 }

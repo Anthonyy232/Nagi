@@ -6,7 +6,6 @@
     <!--  ThemePalette.BrandAccentColor, which XAML can't read. It shows until the saved theme is applied.  -->
     <Color x:Key="BrandAccentColor">#FF26854D</Color>
     <SolidColorBrush x:Key="AppPrimaryColorBrush" Color="{StaticResource BrandAccentColor}" />
-    <!--  The accent as text and icons: toned for contrast with the theme's surfaces.  -->
     <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource BrandAccentColor}" />
     <SolidColorBrush x:Key="TextOnAppPrimaryBrush" Color="#FFFFFFFF" />
     <StaticResource x:Key="NavigationViewSelectionIndicatorForeground" ResourceKey="AppPrimaryColorBrush" />
@@ -29,12 +28,10 @@
     <SolidColorBrush x:Key="MediaOnImageControlSecondaryBrush" Color="#80FFFFFF" />
     <SolidColorBrush x:Key="MediaOnImageControlTrackBrush" Color="#66FFFFFF" />
     <SolidColorBrush x:Key="MediaOnImageTextSecondaryBrush" Color="#B0FFFFFF" />
-    <!--  Dark layers over artwork that keep what is drawn on it readable, from strongest to lightest.  -->
     <SolidColorBrush x:Key="MediaOnImageControlsScrimBrush" Color="#90000000" />
     <SolidColorBrush x:Key="MediaOnImageIndicatorBackgroundBrush" Color="#80000000" />
     <SolidColorBrush x:Key="MediaOnImageHoverScrimBrush" Color="#66000000" />
 
-    <!--  Secondary list text and counts: between the ramp's caption and body sizes.  -->
     <x:Double x:Key="CompactTextFontSize">13</x:Double>
 
     <CornerRadius x:Key="ArtworkCornerRadius">12</CornerRadius>
@@ -44,7 +41,6 @@
 
     <x:Double x:Key="CollectionCardImageSize">160</x:Double>
     <x:Double x:Key="HeaderImageSize">150</x:Double>
-    <!--  Half of HeaderImageSize, for what covers a circular header image.  -->
     <CornerRadius x:Key="HeaderImageCircleRadius">75</CornerRadius>
     <x:Double x:Key="AlbumCardImageSize">110</x:Double>
     <x:Double x:Key="FloatingPlayerArtSize">56</x:Double>
@@ -381,7 +377,6 @@
     <animation:CubicEase x:Key="CubicEaseOut" EasingMode="EaseOut" />
 
     <ResourceDictionary.ThemeDictionaries>
-        <!--  Default serves the light theme too; the colors are the same in both.  -->
         <ResourceDictionary x:Key="Default">
             <StaticResource x:Key="SliderThumbBackground" ResourceKey="AppPrimaryColorBrush" />
             <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="AppPrimaryColorBrush" />

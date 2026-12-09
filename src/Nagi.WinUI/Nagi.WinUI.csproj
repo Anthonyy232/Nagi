@@ -24,6 +24,7 @@
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <PublishProfile>win-$(Platform).pubxml</PublishProfile>
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
+        <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -33,7 +34,6 @@
         <TrimMode>partial</TrimMode>
         <!-- Trimming turns it off; the taskbar's ComImport class needs it. -->
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
     <ItemGroup Condition="'$(Configuration)' == 'Release'">
@@ -55,7 +55,6 @@
         <ProjectReference Include="..\Nagi.Presentation\Nagi.Presentation.csproj" />
         <ProjectReference Include="..\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" />
 
-        <!-- Without the unused AI/ML components. -->
         <PackageReference Include="Microsoft.WindowsAppSDK.Runtime">
             <TreatAsUsed>true</TreatAsUsed>
         </PackageReference>
@@ -114,4 +113,8 @@
     <Target Name="GenerateResourceAccessorsBeforeXaml"
             BeforeTargets="MarkupCompilePass1"
             DependsOnTargets="PrepareResourceNames;ResGen" />
+    <Target Name="RequirePartialTrimming" BeforeTargets="BeforeBuild"
+            Condition="'$(PublishTrimmed)' == 'true' And '$(TrimMode)' != 'partial'">
+        <Error Text="Nagi.Core's EF Core queries are trim-safe only while Nagi.Core and EF Core stay whole (TrimMode=partial); see EfCoreTrimming." />
+    </Target>
 </Project>

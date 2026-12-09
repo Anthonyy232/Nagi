@@ -31,7 +31,6 @@ public partial class MusicPlaybackService
     {
         _logger.LogDebug("Attempting to restore previous playback state.");
         var savedIds = (state.PlaybackQueueTrackIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
-        // Songs can leave the library while the app is closed, for example when it is rescanned.
         var libraryIds = await Task.Run(() => _libraryReader.GetExistingSongIdsAsync(savedIds));
         if (_isDisposed) return false;
         if (libraryIds.Count < savedIds.Count)
@@ -43,7 +42,6 @@ public partial class MusicPlaybackService
         SetShuffleMode(Enum.IsDefined(state.ShuffleMode) ? state.ShuffleMode : ShuffleMode.Random, IsShuffleEnabled);
 
         var restoredShuffle = (state.ShuffledQueueTrackIds ?? []).Where(libraryIds.Contains).ToList();
-        // Equal lengths alone do not rule out duplicate or unrelated tracks.
         var shuffledOrder = restoredShuffle.Count == restoredIds.Count && restoredShuffle.ToHashSet().SetEquals(restoredIds)
             ? restoredShuffle
             : null;
@@ -58,7 +56,6 @@ public partial class MusicPlaybackService
         if (song is null) return true;
         var streamUri = await _musicServers.GetStreamUriAsync(song);
         if (_isDisposed) return false;
-        // With nothing loaded, Play starts the song from the queue, which stops cleanly while it can't stream.
         if (song.IsFromServer && streamUri is null) return true;
         CurrentTrack = song;
         try
@@ -67,7 +64,6 @@ public partial class MusicPlaybackService
         }
         catch (Exception ex)
         {
-            // Like a song that can't stream: the queue is kept, and Play tries the song again.
             _logger.LogError(ex, "Could not load the last song, so the session is restored stopped.");
             CurrentTrack = null;
         }

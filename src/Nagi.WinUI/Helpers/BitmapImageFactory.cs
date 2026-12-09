@@ -5,13 +5,6 @@ namespace Nagi.WinUI.Helpers;
 
 public static class BitmapImageFactory
 {
-    /// <summary>
-    ///     Creates a BitmapImage with an explicit logical decode width. The decode hint must
-    ///     be set BEFORE the URI source so the framework decodes at the requested resolution
-    ///     instead of the source's native size — using new BitmapImage(uri) starts decoding
-    ///     immediately and ignores any subsequent DecodePixelWidth assignment.
-    ///     The framework multiplies the logical width by the active DPI scale.
-    /// </summary>
     public static ImageSource? CreateDecoded(string? uriString, int decodePixelWidth)
     {
         if (decodePixelWidth <= 0 || !Uri.TryCreate(uriString, UriKind.Absolute, out var uri))

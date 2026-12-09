@@ -8,10 +8,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.MusicServers;
 
-/// <summary>
-///     Runs the background syncs of the music servers and tells the user about failures that no page asked about: a
-///     server song that won't play, and a background sync that finds the server no longer accepts the saved sign-in.
-/// </summary>
 public sealed class MusicServerPrompts : IDisposable
 {
     private readonly IMusicServerService _musicServers;
@@ -19,9 +15,7 @@ public sealed class MusicServerPrompts : IDisposable
     private readonly IUIService _ui;
     private readonly IDispatcherService _dispatcher;
     private readonly ILogger<MusicServerPrompts> _logger;
-    // Playing a song again while its message is open fails again, and one message is enough.
     private bool _isExplainingSongFailure;
-    // Offered once per server each run, so a user who declines isn't asked again at every sync.
     private readonly HashSet<Guid> _offeredSignIns = [];
 
     public MusicServerPrompts(IMusicServerService musicServers, IMusicPlaybackService playback, IUIService ui,
@@ -34,9 +28,6 @@ public sealed class MusicServerPrompts : IDisposable
         _logger = logger;
     }
 
-    /// <summary>
-    ///     Starts syncing every server now and every half hour, and the prompts, once the main content can show them.
-    /// </summary>
     public void Start()
     {
         _playback.ServerSongFailed += OnServerSongFailed;
@@ -55,7 +46,6 @@ public sealed class MusicServerPrompts : IDisposable
     // Jellyfin keeps streaming with a sign-in it no longer accepts, so playback alone wouldn't reveal it.
     private void OnSignInRejected(Guid folderId) => _dispatcher.TryEnqueue(() => _ = OfferSignInAsync(folderId));
 
-    // Asks the server what went wrong, so the message can say what to do about it.
     private async Task ExplainServerSongFailureAsync(Song song)
     {
         if (_isExplainingSongFailure) return;
@@ -72,13 +62,11 @@ public sealed class MusicServerPrompts : IDisposable
                 error = ex.Error;
                 _logger.LogWarning(ex, "Server song {SongId} couldn't be played.", song.Id);
             }
-            // Not knowing why still gets the plain message below.
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Server song {SongId} couldn't be played.", song.Id);
             }
 
-            // A server removed meanwhile took its songs with it, so there's nothing left to explain.
             if (await _musicServers.GetServerAsync(song.FolderId) is not { } server) return;
             var name = server.Folder.Name;
             await MusicServerErrors.ShowAsync(_ui, song.FolderId, name, error, error == MusicServerError.NotFound

@@ -157,7 +157,6 @@ public class ServerLibrarySyncTests : LibraryTestBase
         await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Breakwater", isFavorite: true)));
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
             await _library.Listening.SetSongsLovedAsync([await context.Songs.Select(s => s.Id).SingleAsync()], false);
-        // The server was told, then the favorite came back from another app, so the server lists the song as before.
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
             await context.Songs.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false));
 
@@ -275,7 +274,6 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await _library.Servers.SyncAsync(folder.Id, client);
 
-        // Song lists reload for covers, which they do on SongsChanged.
         changes.Should().Equal(new LibraryChange(LibraryChangeKind.FolderRescanned, folder.Id),
             new LibraryChange(LibraryChangeKind.SongsChanged));
     }
@@ -353,7 +351,6 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await _library.Servers.SyncAsync(folder.Id, client).WaitAsync(TimeSpan.FromSeconds(5));
 
-        // Covers download a few at a time, so only the ones already started when the first failed were asked for.
         asked.Should().BeLessThan(songs.Length);
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(songs.Length);
@@ -452,7 +449,6 @@ public class ServerLibrarySyncTests : LibraryTestBase
     {
         var folder = await AddServerAsync();
         await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Breakwater")));
-        // Like the real normalization, which resolves a key that isn't a path against the working directory.
         _fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => @"C:\Nagi\" + call.Arg<string>());
 
         await _library.Folders.DeduplicateLibraryAsync();
@@ -474,7 +470,6 @@ public class ServerLibrarySyncTests : LibraryTestBase
         },
         "Navidrome");
 
-    // A sync tells what it changed only through the library's and the playlists' change events.
     private async Task<bool> SyncChangesLibraryAsync(Guid folderId, IMusicServerClient client)
     {
         var changed = false;

@@ -12,7 +12,6 @@ namespace Nagi.WinUI.Controls;
 public sealed partial class MiniPlayerView : UserControl
 {
     private readonly Window _parentWindow;
-    // The whole view drags the window, except these, which must still take clicks and wheel input.
     private readonly FrameworkElement[] _interactiveElements;
     private bool _isUnloaded;
 
@@ -46,7 +45,6 @@ public sealed partial class MiniPlayerView : UserControl
         _isUnloaded = false;
         _parentWindow.Activated += OnWindowActivated;
 
-        // Initialize hover controls visual to ensure first hover works immediately.
         CompositionAnimationHelper.SetOpacityImmediate(HoverControlsContainer, 0f);
 
         UpdateInteractiveRegions();
@@ -63,11 +61,6 @@ public sealed partial class MiniPlayerView : UserControl
         UpdateInteractiveRegions();
     }
 
-    /// <summary>
-    ///     Marks the interactive controls as passthrough regions so that the custom title-bar drag does not intercept
-    ///     their pointer / wheel input. WinUI 3's automatic exclusion for controls inside a custom title bar is
-    ///     unreliable for custom-styled buttons and scrollable content, so we register the regions explicitly.
-    /// </summary>
     private void UpdateInteractiveRegions()
     {
         if (_isUnloaded) return;
@@ -85,7 +78,6 @@ public sealed partial class MiniPlayerView : UserControl
         }
         catch
         {
-            // XamlRoot or AppWindow may be transiently unavailable during teardown; ignore.
         }
     }
 

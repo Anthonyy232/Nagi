@@ -13,9 +13,6 @@ public static class FileExtensions
         ".mpeg", ".mpg", ".mpe"
     }, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    ///     Supported image file extensions for cover art (WinUI 3 BitmapImage compatible).
-    /// </summary>
     public static readonly IReadOnlySet<string> ImageFileExtensions = new HashSet<string>(new[]
     {
         ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".tif", ".ico"
@@ -32,7 +29,6 @@ public static class FileExtensions
 
     public const string ArtistImageFileName = "artist";
 
-    /// <summary>Returns a lower value for preferred cover names, or int.MaxValue for other names.</summary>
     public static int GetCoverArtPriority(string fileNameWithoutExt) =>
         CoverArtPriorities.GetValueOrDefault(fileNameWithoutExt, int.MaxValue);
 }

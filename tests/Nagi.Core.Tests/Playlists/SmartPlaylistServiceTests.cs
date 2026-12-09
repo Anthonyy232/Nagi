@@ -186,7 +186,6 @@ public class SmartPlaylistServiceTests : IDisposable
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "With Ordered Rules" });
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            // Ids and insertion order run opposite to Order, so only an explicit sort puts Artist first.
             context.SmartPlaylistRules.AddRange(
                 new SmartPlaylistRule
                 {

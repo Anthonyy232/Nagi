@@ -15,7 +15,7 @@ using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Player;
 
-public partial class PlayerViewModel : ObservableObject
+public partial class PlayerViewModel : ObservableObject, IDisposable
 {
     private const double VolumeLowThreshold = 33;
     private const double VolumeMediumThreshold = 66;
@@ -32,7 +32,7 @@ public partial class PlayerViewModel : ObservableObject
     private readonly ILibraryNotifier _libraryNotifier;
     private readonly TimeProvider _timeProvider;
 
-    private bool _isCleanedUp;
+    private bool _isDisposed;
 
     private double _lastReportedPosition;
     private int _lastDisplayedSecond = -1;
@@ -44,8 +44,6 @@ public partial class PlayerViewModel : ObservableObject
 
     private int _compactQueueViews;
 
-    // A song that opens normally starts within about a quarter of a second, so waiting longer keeps the indicator
-    // from flashing on every change of song.
     private static readonly TimeSpan OpeningIndicatorDelay = TimeSpan.FromMilliseconds(500);
     private readonly Debouncer _openingIndicator;
 
@@ -90,9 +88,6 @@ public partial class PlayerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PlayPauseButtonToolTip))]
     public partial bool IsPlaying { get; set; }
 
-    /// <summary>
-    ///     True once the current song has spent a moment opening, such as while a slow music server answers.
-    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayPauseButtonToolTip))]
     public partial bool IsOpening { get; set; }
@@ -140,15 +135,10 @@ public partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial bool IsQueuePanelOpen { get; set; }
     [ObservableProperty] public partial QueueDisplaySettings QueueDisplaySettings { get; set; } = new();
 
-    /// <summary>The songs up next, as the side panel, the mini player and the tray popup show them.</summary>
     public PlaybackQueueCollection Queue { get; }
 
     partial void OnIsQueuePanelOpenChanged(bool value) => UpdateActivePane();
 
-    /// <summary>
-    ///     Tells the queue a mini player or tray popup started or stopped showing it, so it loads only while some view
-    ///     shows it. Each call that shows it must be matched by one that hides it.
-    /// </summary>
     public void SetCompactQueueShown(bool shown)
     {
         _compactQueueViews += shown ? 1 : -1;
@@ -198,9 +188,6 @@ public partial class PlayerViewModel : ObservableObject
 
     public string VolumeButtonToolTip => IsMuted ? Strings.Tooltip_Unmute : Strings.Tooltip_Mute;
 
-    /// <summary>
-    ///     Whether the main window fills the screen, which it only does while a song is there to show.
-    /// </summary>
     [ObservableProperty]
     public partial bool IsFullScreen { get; private set; }
 
@@ -245,11 +232,11 @@ public partial class PlayerViewModel : ObservableObject
         }
     }
 
-    public void Cleanup()
+    public void Dispose()
     {
-        if (_isCleanedUp) return;
-        _isCleanedUp = true;
-        _logger.LogDebug("Cleaning up PlayerViewModel resources");
+        if (_isDisposed) return;
+        _isDisposed = true;
+        _logger.LogDebug("Disposing PlayerViewModel");
         UnsubscribeFromPlaybackServiceEvents();
         CleanupListening();
         _libraryNotifier.Changed -= OnQueueLibraryChanged;
@@ -263,7 +250,7 @@ public partial class PlayerViewModel : ObservableObject
 
     private void LoadPlayerButtonSettings()
     {
-        if (_isCleanedUp) return;
+        if (_isDisposed) return;
         var allButtons = _settingsService.Get(PlayerSettings.PlayerButtons);
 
         var enabledButtons = allButtons.Where(s => s.IsEnabled).ToList();
@@ -338,11 +325,9 @@ public partial class PlayerViewModel : ObservableObject
             collection.ReplaceRange(newItems);
     }
 
-    /// <returns>Whether the navigation pane was open last time, or <c>null</c> when its state isn't remembered.</returns>
     public bool? GetRememberedPaneOpen() =>
         _settingsService.Get(NavigationSettings.RememberPaneState) ? _settingsService.Get(NavigationSettings.LastPaneOpen) : null;
 
-    /// <returns>The navigation items the user has turned on, in their chosen order.</returns>
     public IReadOnlyList<NavigationItemSetting> GetVisibleNavigationItems() =>
         _settingsService.Get(NavigationSettings.NavigationItems).Where(item => item.IsEnabled).ToList();
 
@@ -369,7 +354,7 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private Task NextAsync() => RunActionAsync(_playbackService.NextAsync);
 
-    private Task RunActionAsync(Func<Task> action) => UserAction.RunAsync(action, _logger, _uiService, () => _isCleanedUp);
+    private Task RunActionAsync(Func<Task> action) => UserAction.RunAsync(action, _logger, _uiService, () => _isDisposed);
 
     [RelayCommand]
     private Task ToggleShuffleAsync() =>
@@ -395,7 +380,6 @@ public partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private Task SetPlaybackRateAsync(double rate) => RunActionAsync(() => _playbackService.SetPlaybackRateAsync(rate));
 
-    // Without a request it opens the playing song's artist.
     [RelayCommand(CanExecute = nameof(CanGoToArtist))]
     private async Task GoToArtistAsync(ArtistNavigationRequest? request)
     {
@@ -432,7 +416,6 @@ public partial class PlayerViewModel : ObservableObject
 
     partial void OnIsMutedChanged(bool value) => UpdateButtonState(PlayerButtonIds.Volume, VolumeIcon, VolumeButtonToolTip);
 
-    /// <summary>Moves the volume one step, as the mouse wheel does over a volume control.</summary>
     public void StepVolume(bool up) => CurrentVolume = Math.Clamp(CurrentVolume + (up ? 5 : -5), 0, 100);
 
     partial void OnCurrentVolumeChanged(double value)
@@ -466,7 +449,6 @@ public partial class PlayerViewModel : ObservableObject
             _ = ApplySliderChangeAsync(() => _playbackService.SeekAsync(TimeSpan.FromSeconds(CurrentPosition)));
     }
 
-    // A slider reports many values in a row, so a failure is logged rather than shown.
     private async Task ApplySliderChangeAsync(Func<Task> change)
     {
         try { await change(); }
@@ -498,7 +480,6 @@ public partial class PlayerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Queues dropped files and folders in file name order.</summary>
     public Task AddFilesToQueueAsync(IEnumerable<string> paths) =>
         _playbackService.AddTransientFilesToQueueAsync(paths.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase));
 
@@ -515,7 +496,7 @@ public partial class PlayerViewModel : ObservableObject
     {
         void ApplyUpdate()
         {
-            if (!_isCleanedUp) action();
+            if (!_isDisposed) action();
         }
 
         if (_dispatcherService.HasThreadAccess) ApplyUpdate();
@@ -595,7 +576,6 @@ public partial class PlayerViewModel : ObservableObject
         {
             _lastDisplayedSecond = -1;
             UpdateTrackDetails(_playbackService.CurrentTrack);
-            // A song loaded paused reports no duration of its own, so take the library's until it plays.
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
             _lastReportedPosition = _playbackService.CurrentPosition.TotalSeconds;
             CurrentPosition = _lastReportedPosition;

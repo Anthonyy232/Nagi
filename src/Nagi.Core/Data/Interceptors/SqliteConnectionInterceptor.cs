@@ -6,9 +6,6 @@ using System.Globalization;
 
 namespace Nagi.Core.Data.Interceptors;
 
-/// <summary>
-///     Configures SQLite connection settings, native .NET conversions used by migrations, and Unicode case folding.
-/// </summary>
 public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
 {
     public static SqliteConnectionInterceptor Instance { get; } = new();

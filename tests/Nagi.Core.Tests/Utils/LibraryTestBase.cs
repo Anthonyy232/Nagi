@@ -12,9 +12,6 @@ using NSubstitute;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     The library services over a test database, with substitutes for everything outside the library.
-/// </summary>
 public abstract class LibraryTestBase : IDisposable
 {
     protected readonly DbContextFactoryTestHelper _dbHelper;
@@ -22,7 +19,6 @@ public abstract class LibraryTestBase : IDisposable
     protected readonly IFileSystemService _fileSystem;
     protected readonly IHttpClientFactory _httpClientFactory;
     protected readonly TestHttpMessageHandler _httpMessageHandler;
-    protected readonly ILastFmMetadataService _lastFmService;
 
     protected readonly TestLibrary _library;
     protected readonly LibraryReader _libraryReader;
@@ -37,6 +33,7 @@ public abstract class LibraryTestBase : IDisposable
     protected readonly IFanartTvService _fanartTvService;
     protected readonly ITheAudioDbService _theAudioDbService;
     protected readonly IDeezerService _deezerService = Substitute.For<IDeezerService>();
+    protected readonly IWikipediaService _wikipediaService = Substitute.For<IWikipediaService>();
     protected readonly IAlbumCoverService _albumCoverService = Substitute.For<IAlbumCoverService>();
     protected readonly IImageProcessor _imageProcessor;
     private readonly ProviderPipelineProvider _pipelines;
@@ -47,7 +44,6 @@ public abstract class LibraryTestBase : IDisposable
         _fileSystem = Substitute.For<IFileSystemService>();
         _fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => PathCanonicalizer.Normalize(call.Arg<string>()));
         _metadataService = Substitute.For<IMetadataService>();
-        _lastFmService = Substitute.For<ILastFmMetadataService>();
         _pathConfig = Substitute.For<IPathConfiguration>();
         _settingsService = TestSettings.Create();
         _replayGainService = Substitute.For<IReplayGainService>();
@@ -76,12 +72,11 @@ public abstract class LibraryTestBase : IDisposable
             _fileSystem,
             _metadataService,
             new ArtistMetadataService(
-                _lastFmService,
                 _musicBrainzService,
                 _fanartTvService,
                 _theAudioDbService,
                 _deezerService,
-                Substitute.For<IWikipediaService>(),
+                _wikipediaService,
                 _settingsService,
                 _artistMetadataLogger),
             _albumCoverService,
@@ -102,12 +97,10 @@ public abstract class LibraryTestBase : IDisposable
         _httpMessageHandler.Dispose();
     }
 
-    // Concurrency tests use a file database, whose writers wait for each other the way the app's do; the shared
-    // in-memory database locks whole tables instead.
     protected TestLibrary CreateLibrary(DbContextFactoryTestHelper database) =>
         new(database.ContextFactory, _fileSystem, _metadataService,
-            new ArtistMetadataService(_lastFmService, _musicBrainzService, _fanartTvService, _theAudioDbService,
-                _deezerService, Substitute.For<IWikipediaService>(), _settingsService, _artistMetadataLogger),
+            new ArtistMetadataService(_musicBrainzService, _fanartTvService, _theAudioDbService,
+                _deezerService, _wikipediaService, _settingsService, _artistMetadataLogger),
             _albumCoverService, _httpClientFactory, _pathConfig, _settingsService, _replayGainService,
             _imageProcessor, _pipelines, _time);
 }

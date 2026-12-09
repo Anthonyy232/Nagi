@@ -14,7 +14,7 @@ namespace Nagi.Core.Tests.Artwork;
 public class ArtworkServiceMetadataTests : LibraryTestBase
 {
     [Theory]
-    [InlineData(ServiceProviderIds.LastFm)]
+    [InlineData(ServiceProviderIds.Deezer)]
     [InlineData(ServiceProviderIds.TheAudioDb)]
     [InlineData(ServiceProviderIds.FanartTv)]
     [InlineData(ServiceProviderIds.MusicBrainz)]
@@ -32,8 +32,8 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, providerId);
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
-            ServiceResult<ArtistInfo>.FromTemporaryError(), ServiceResult<ArtistInfo>.FromSuccessNotFound());
+        _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>()).Returns(
+            ServiceResult<string>.FromTemporaryError(), ServiceResult<string>.FromSuccessNotFound());
         _theAudioDbService.GetArtistMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             ServiceResult<TheAudioDbArtistInfo>.FromTemporaryError(), ServiceResult<TheAudioDbArtistInfo>.FromSuccessNotFound());
         _fanartTvService.GetArtistImagesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
@@ -69,29 +69,22 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         await _musicBrainzService.DidNotReceive().SearchArtistAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData(ServiceProviderIds.TheAudioDb)]
-    [InlineData(ServiceProviderIds.MusicBrainz)]
-    public async Task ArtistMetadata_ProviderFailure_UsesLowerPriorityBiography(string providerId)
+    [Fact]
+    public async Task ArtistMetadata_ProviderFailure_UsesLowerPriorityBiography()
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        var artist = new Artist
-        {
-            Name = "Fallback artist",
-            MusicBrainzId = providerId == ServiceProviderIds.MusicBrainz ? null : Guid.NewGuid().ToString()
-        };
+        var artist = new Artist { Name = "Fallback artist", MusicBrainzId = Guid.NewGuid().ToString() };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, providerId, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb,
+            ServiceProviderIds.Wikipedia);
         _theAudioDbService.GetArtistMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult<TheAudioDbArtistInfo>.FromTemporaryError());
-        _musicBrainzService.SearchArtistAsync(artist.Name, Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<string>.FromTemporaryError());
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo { Biography = "Fallback biography" }));
+        _wikipediaService.GetArtistBiographyAsync(artist.MusicBrainzId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<string>.FromSuccess("Fallback biography"));
 
         var result = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
@@ -103,19 +96,16 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     public async Task ArtistMetadata_FailedImageDownload_RetriesWithoutLosingBiography()
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        var artist = new Artist { Name = "Image retry artist" };
+        var artist = new Artist { Name = "Image retry artist", MusicBrainzId = Guid.NewGuid().ToString() };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
-            {
-                Biography = "Biography",
-                ImageUrl = "https://example.com/artist.jpg"
-            }));
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb);
+        _theAudioDbService.GetArtistMetadataAsync(artist.MusicBrainzId!, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<TheAudioDbArtistInfo>.FromSuccess(
+                new TheAudioDbArtistInfo("Biography", "https://example.com/artist.jpg", null)));
         _httpMessageHandler.SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
         var failed = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
@@ -141,7 +131,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     public async Task ArtistMetadata_WithACustomImage_TakesTheBiographyAndLeavesTheImageAlone()
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        var artist = new Artist { Id = Guid.NewGuid(), Name = "Custom image artist" };
+        var artist = new Artist { Id = Guid.NewGuid(), Name = "Custom image artist", MusicBrainzId = Guid.NewGuid().ToString() };
         var customImage = Path.Combine(_pathConfig.ArtistImageCachePath, $"{artist.Id}.custom.jpg");
         artist.LocalImageCachePath = customImage;
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -149,13 +139,10 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
-            {
-                Biography = "Biography",
-                ImageUrl = "https://example.com/artist.jpg"
-            }));
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb);
+        _theAudioDbService.GetArtistMetadataAsync(artist.MusicBrainzId!, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<TheAudioDbArtistInfo>.FromSuccess(
+                new TheAudioDbArtistInfo("Biography", "https://example.com/artist.jpg", null)));
 
         var result = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
@@ -177,10 +164,10 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.Deezer);
         var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var provider = new TaskCompletionSource<ServiceResult<ArtistInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(call =>
+        var provider = new TaskCompletionSource<ServiceResult<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>()).Returns(call =>
         {
             started.TrySetResult(call.Arg<CancellationToken>());
             return provider.Task;
@@ -191,10 +178,9 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         Task reset = Task.CompletedTask;
         if (action == "dispose") _library.Dispose();
         else if (action == "disable") _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, false);
-        // The reset may finish at once: cancelling the run can unwind it, releasing the fetch, within that call.
         else reset = _library.Reset.ClearAllLibraryDataAsync();
         token.IsCancellationRequested.Should().BeTrue();
-        provider.SetResult(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo { Biography = "Late result" }));
+        provider.SetResult(ServiceResult<string>.FromSuccess("https://example.com/late.jpg"));
         await Task.WhenAll(run, reset).WaitAsync(TimeSpan.FromSeconds(5));
 
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -203,25 +189,25 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
             if (action == "reset") stored.Should().BeNull();
             else
             {
-                stored!.Biography.Should().BeNull();
+                stored!.LocalImageCachePath.Should().BeNull();
                 stored.MetadataLastCheckedUtc.Should().BeNull();
             }
         }
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccessNotFound());
+        _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<string>.FromSuccessNotFound());
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(5));
-        await _lastFmService.Received(action == "disable" ? 2 : 1)
-            .GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _deezerService.Received(action == "disable" ? 2 : 1)
+            .GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task BackgroundMetadataFetch_AttemptsEachArtistOncePerRunAndRetriesOnNextRun()
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
-        _lastFmService.GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromTemporaryError());
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.Deezer);
+        _deezerService.GetArtistImageUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<string>.FromTemporaryError());
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.AddRange(Enumerable.Range(0, 51).Select(i => new Artist { Name = $"Artist {i}" }));
@@ -230,15 +216,15 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
 
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
-        await _lastFmService.Received(51).GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _deezerService.Received(51).GetArtistImageUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
             (await context.Artists.CountAsync(a => a.MetadataLastCheckedUtc == null)).Should().Be(51);
 
-        _lastFmService.GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccessNotFound());
+        _deezerService.GetArtistImageUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<string>.FromSuccessNotFound());
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
-        await _lastFmService.Received(102).GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _deezerService.Received(102).GetArtistImageUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Artists.CountAsync(a => a.MetadataLastCheckedUtc == null)).Should().Be(0);
     }
@@ -248,18 +234,24 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
         var artist = new Artist
-        { Id = Guid.NewGuid(), Name = "Remote Artist", Biography = null, LocalImageCachePath = null };
+        {
+            Id = Guid.NewGuid(),
+            Name = "Remote Artist",
+            MusicBrainzId = Guid.NewGuid().ToString(),
+            Biography = null,
+            LocalImageCachePath = null
+        };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             await context.SaveChangesAsync();
         }
 
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb);
 
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
-            { Biography = "A cool bio.", ImageUrl = "http://example.com/image.jpg" }));
+        _theAudioDbService.GetArtistMetadataAsync(artist.MusicBrainzId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<TheAudioDbArtistInfo>.FromSuccess(
+                new TheAudioDbArtistInfo("A cool bio.", "http://example.com/image.jpg", null)));
 
         var artistCachePath = _pathConfig.ArtistImageCachePath;
         var artistImageFilename = $"{artist.Id}.fetched.jpg";
@@ -304,7 +296,8 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         result.Should().NotBeNull();
         result!.Biography.Should().BeNull();
 
-        await _lastFmService.DidNotReceive().GetArtistInfoAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        _deezerService.ReceivedCalls().Should().BeEmpty();
+        _theAudioDbService.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
@@ -339,43 +332,41 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
         }
 
         _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.TheAudioDb, ServiceProviderIds.FanartTv,
-            ServiceProviderIds.LastFm);
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo { Biography = "Available biography" }));
+            ServiceProviderIds.Wikipedia, ServiceProviderIds.Deezer);
+        _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<string>.FromSuccessNotFound());
 
-        var result = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
-        result!.Biography.Should().Be("Available biography");
+        await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
+        await _deezerService.Received(1).GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>());
         await _theAudioDbService.DidNotReceive().GetArtistMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await _fanartTvService.DidNotReceive().GetArtistImagesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _wikipediaService.DidNotReceive().GetArtistBiographyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ArtistMetadata_UsesDeezerImageOverLastFmWhenNoMbidIsKnown()
+    public async Task ArtistMetadata_TakesTheImageAndTheBiographyFromTheFirstProviderThatHasEach()
     {
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        var artist = new Artist { Id = Guid.NewGuid(), Name = "Artist Without MBID" };
+        var artist = new Artist { Id = Guid.NewGuid(), Name = "Artist", MusicBrainzId = Guid.NewGuid().ToString() };
         using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Artists.Add(artist);
             context.SaveChanges();
         }
 
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.FanartTv, ServiceProviderIds.Deezer,
-            ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.Deezer,
+            ServiceProviderIds.TheAudioDb);
         _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>())
             .Returns(ServiceResult<string>.FromSuccess("https://deezer.test/artist.jpg"));
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(ServiceResult<ArtistInfo>.FromSuccess(new ArtistInfo
-            {
-                Biography = "Last.fm biography",
-                ImageUrl = "https://lastfm.test/artist.jpg"
-            }));
+        _theAudioDbService.GetArtistMetadataAsync(artist.MusicBrainzId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult<TheAudioDbArtistInfo>.FromSuccess(
+                new TheAudioDbArtistInfo("TheAudioDB biography", "https://theaudiodb.test/artist.jpg", null)));
 
         var result = await _library.Artwork.GetArtistDetailsAsync(artist.Id);
 
-        result!.Biography.Should().Be("Last.fm biography");
-        result.BiographySource.Should().Be(ServiceProviderIds.LastFm);
+        result!.Biography.Should().Be("TheAudioDB biography");
+        result.BiographySource.Should().Be(ServiceProviderIds.TheAudioDb);
         _httpMessageHandler.Requests.Select(request => request.RequestUri!.AbsoluteUri)
             .Should().Equal("https://deezer.test/artist.jpg");
     }
@@ -488,7 +479,7 @@ public class ArtworkServiceMetadataTests : LibraryTestBase
 
         await _library.Artwork.StartMetadataBackgroundFetchAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
-        _lastFmService.ReceivedCalls().Should().BeEmpty();
+        _deezerService.ReceivedCalls().Should().BeEmpty();
         _albumCoverService.ReceivedCalls().Should().BeEmpty();
     }
 }

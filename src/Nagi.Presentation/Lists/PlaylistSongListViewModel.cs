@@ -39,7 +39,6 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
         Songs.CollectionChanged += OnSongsCollectionChanged;
     }
 
-    // Reordering by dragging needs every song in the list.
     protected override bool IsPaged => false;
 
     public bool IsReorderingEnabled => !_isDisposed && !_isSavingOrder && !IsLoading && !HasLoadError &&
@@ -86,7 +85,6 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
         CoverImageUri = parameter.CoverImageUri;
         var playlist = await _playlistService.GetPlaylistByIdAsync(parameter.PlaylistId);
         if (token.IsCancellationRequested) return true;
-        // A server's playlist follows the server at each sync, so it can't be changed here.
         CanEditPlaylist = playlist?.IsFromServer != true;
         return true;
     }
@@ -118,7 +116,6 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
         return CanEditPlaylist && HasSelectedSongs;
     }
 
-    /// <summary>Persists the completed drag, including every item in a multi-selection.</summary>
     public async Task OnSongsReorderedAsync(IReadOnlyCollection<Song> movedSongs)
     {
         if (!IsReorderingEnabled || !_currentPlaylistId.HasValue || movedSongs.Count == 0) return;
@@ -168,7 +165,6 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
 
     private void OnSongsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // Do not disable an active drag during the intermediate Remove events.
         if (Songs.Count == TotalItemCount) OnPropertyChanged(nameof(IsReorderingEnabled));
     }
 

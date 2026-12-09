@@ -10,9 +10,6 @@ using Nagi.Presentation.Lists;
 
 namespace Nagi.Presentation.Insights;
 
-/// <summary>
-///     The Insights "See all" overlay: one category's whole ranking, searchable and paged like the other lists.
-/// </summary>
 public sealed partial class InsightsSeeAllViewModel : PagedListViewModelBase<InsightsRankedItem>
 {
     private readonly Func<TimeRange> _timeRange;
@@ -24,7 +21,6 @@ public sealed partial class InsightsSeeAllViewModel : PagedListViewModelBase<Ins
         _timeRange = timeRange;
     }
 
-    /// <summary>The category shown, or <c>null</c> while the overlay is closed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen))]
     public partial InsightsCategoryViewModel? Category { get; private set; }
@@ -52,7 +48,6 @@ public sealed partial class InsightsSeeAllViewModel : PagedListViewModelBase<Ins
     protected override async Task<PagedResult<InsightsRankedItem>> LoadPageItemsAsync(int pageNumber, int pageSize,
         CancellationToken token)
     {
-        // Page size and sort settings reload the closed overlay too.
         if (Category is not { } category) return new PagedResult<InsightsRankedItem>();
 
         var page = await category.LoadAsync(_timeRange(), (pageNumber - 1) * pageSize, pageSize, SearchTerm, token);

@@ -9,13 +9,7 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     Shared plumbing for paged list VMs: settings-backed page size, next/previous
-///     commands, library-change debounce, search reset, past-end clamp, and the load
-///     envelope. Subclasses own their typed item collection and override
-///     <see cref="ApplyItemsToCollection"/> to write into it on the UI thread.
-/// </summary>
-public abstract partial class PagedListViewModelBase<TItem> : SearchableViewModelBase, IPagedListViewModel, IDisposable
+public abstract partial class PagedListViewModelBase<TItem> : SearchableViewModelBase, IPagedListViewModel
 {
     protected readonly ILibraryNotifier _libraryNotifier;
     protected readonly SettingsService _settingsService;
@@ -52,7 +46,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     [NotifyPropertyChangedFor(nameof(CanPaginate), nameof(ShowEmptyState))]
     public partial int TotalItemCount { get; set; }
 
-    /// <summary>Whether a load has finished and found nothing, so the list doesn't look empty while it loads.</summary>
     public bool ShowEmptyState => _hasLoaded && !IsLoading && !HasLoadError && TotalItemCount == 0;
 
     public bool CanPaginate => PageSizeSelection.IsUsefulFor(TotalItemCount);
@@ -60,7 +53,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     public bool HasNextPage => IsPaged && CurrentPage < TotalPages;
     public bool HasPreviousPage => IsPaged && CurrentPage > 1;
 
-    /// <summary>Whether the list shows one page at a time. Otherwise it loads every page, one after another.</summary>
     protected virtual bool IsPaged => PageSize.Size != 0;
 
     private int FetchSize => IsPaged ? PageSize.Size : Paging.MaxPageSize;
@@ -86,28 +78,18 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
 
     protected abstract string FormatTotalItemsText(PagedResult<TItem> result);
 
-    /// <summary>The header text after a failed load.</summary>
     protected virtual string LoadErrorText => Strings.Generic_Error;
 
     protected virtual void OnPageLoaded() { }
 
-    /// <summary>Runs beside the page query of every load except a step to the next or previous page.</summary>
     protected virtual Task OnAuxiliaryLoadAsync(CancellationToken token) => Task.CompletedTask;
 
     protected virtual void OnLoadingChanged() { }
 
     protected virtual bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsSongs;
 
-    /// <summary>
-    ///     Writes a page's items into the typed collection. Runs on the UI thread in the same dispatcher hop that sets the
-    ///     pager, so bindings see one coherent change.
-    /// </summary>
     protected virtual void ApplyItemsToCollection(PagedResult<TItem> result, bool append) { }
 
-    /// <summary>
-    ///     Async continuations must read continuation values from <paramref name="result"/>,
-    ///     not the VM properties — the dispatch hop may not have run yet.
-    /// </summary>
     protected void ProcessPagedResult(PagedResult<TItem> result, CancellationToken token)
     {
         if (token.IsCancellationRequested || _isDisposed) return;
@@ -131,7 +113,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
 
     partial void OnIsLoadingChanged(bool value) => OnLoadingChanged();
 
-    // The reader sorts songs, albums and artists by the leading-articles setting, so every list reloads for it.
     private void OnSettingChanged(Setting setting)
     {
         if (setting == LibrarySettings.IgnoreLeadingArticlesOnSort) _dispatcherService.TryEnqueue(ReloadFromFirstPage);
@@ -182,17 +163,11 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         await RunLoadAsync(stepsPage: true, CancellationToken.None);
         _dispatcherService.TryEnqueue(() =>
         {
-            // A failed request leaves the existing items visible. Keep their page number too,
-            // unless a newer search, page-size change, or reload has already moved the view.
             if (!_isDisposed && HasLoadError && CurrentPage == requestedPage)
                 CurrentPage = previousPage;
         });
     }
 
-    /// <summary>
-    ///     Loads the current page. A load requested while one runs is queued and runs once it finishes, with whatever
-    ///     sort, page size, search or library state the caller has just applied.
-    /// </summary>
     public Task LoadAsync(CancellationToken cancellationToken) => RunLoadAsync(stepsPage: false, cancellationToken);
 
     private async Task RunLoadAsync(bool stepsPage, CancellationToken cancellationToken)
@@ -260,7 +235,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     {
         var result = await LoadPageItemsAsync(pageNumber, pageSize, token);
         token.ThrowIfCancellationRequested();
-        // Deletions can leave the requested page past the end; show the last page that remains.
         var totalPages = Math.Max(1, result.TotalPages);
         if (pageNumber > totalPages && result.TotalCount > 0)
         {
@@ -339,11 +313,11 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         lock (_loadLock) _pendingReload = false;
     }
 
-    public virtual void Dispose()
+    public override void Dispose()
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        CancelPendingSearch();
+        base.Dispose();
 
         _libraryNotifier.Changed -= OnLibraryChanged;
         _settingsService.SettingChanged -= OnSettingChanged;

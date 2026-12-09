@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>ਰੀਸੈਟ ਕਰੋ</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>ਗਲਤੀ</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Last.fm ਨਾਲ ਕਨੈਕਟ ਨਹੀਂ ਕਰ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>ਪ੍ਰਮਾਣਿਕਤਾ ਅਸਫਲ</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Last.fm ਤੋਂ ਸੈਸ਼ਨ ਪ੍ਰਾਪਤ ਨਹੀਂ ਕਰ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕਨੈਕਟ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Last.fm ਡਿਸਕਨੈਕਟ ਕਰੋ</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>ਕੀ ਤੁਸੀਂ ਆਪਣੇ Last.fm ਖਾਤੇ ਨੂੰ ਡਿਸਕਨੈਕਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਤੁਹਾਡਾ ਸਕ੍ਰੌਬਲਿੰਗ ਇਤਿਹਾਸ Last.fm 'ਤੇ ਸੁਰੱਖਿਅਤ ਰਹੇਗਾ, ਪਰ Nagi ਹੁਣ ਸਕ੍ਰੌਬਲ ਨਹੀਂ ਕਰ ਸਕੇਗਾ।</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>ਨਿਰਯਾਤ ਸਫਲ</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>ਉੱਚ-ਗੁਣਵੱਤਾ ਵਾਲੇ ਕਲਾਕਾਰ ਚਿੱਤਰ (ਤੁਹਾਡੇ ਟੈਗਾਂ ਜਾਂ MusicBrainz ਤੋਂ MusicBrainz ID ਦੀ ਲੋੜ ਹੈ)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>ਕਲਾਕਾਰ ਦੀਆਂ ਜੀਵਨੀਆਂ ਅਤੇ ਐਲਬਮ ਕਵਰ (ਫਾਲਬੈਕ)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>ਕਲਾਕਾਰ ਚਿੱਤਰ ਅਤੇ ਐਲਬਮ ਕਵਰ, ਨਾਮ ਨਾਲ ਲੱਭੇ ਗਏ</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>ਏਕੀਕਰਣ</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>ਟਰੈਕ ਸਕ੍ਰੌਬਲ ਕਰਨ ਅਤੇ ਆਪਣੇ ਮੌਜੂਦਾ ਚੱਲ ਰਹੇ ਗੀਤ ਨੂੰ ਦਿਖਾਉਣ ਲਈ ਆਪਣੇ Last.fm ਖਾਤੇ ਨੂੰ ਕਨੈਕਟ ਕਰੋ।</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>ਕਨੈਕਟ ਕਰੋ</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>ਪੂਰਾ ਕਰੋ</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>ਡਿਸਕਨੈਕਟ ਕਰੋ</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>ਸਕ੍ਰੋਬਲਿੰਗ ਚਾਲੂ ਕਰੋ</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Nagi 'ਤੇ ਸੁਣੇ ਗਏ ਟ੍ਰੈਕਾਂ ਨੂੰ ਆਪਣੇ ਆਪ ਆਪਣੇ Last.fm ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ।</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>ਹੁਣ ਚੱਲ ਰਿਹਾ ਹੈ ਅੱਪਡੇਟ ਕਰੋ</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>ਆਪਣੀ Last.fm ਪ੍ਰੋਫਾਈਲ 'ਤੇ ਇਸ ਵੇਲੇ ਚੱਲ ਰਿਹਾ ਗੀਤ ਦਿਖਾਓ।</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>ਆਪਣੇ ਸੁਣੇ ਗਏ ਗੀਤਾਂ ਦੀ ਜਾਣਕਾਰੀ ListenBrainz ਨੂੰ ਭੇਜੋ (Last.fm ਦਾ ਇੱਕ ਖੁੱਲ੍ਹਾ ਬਦਲ)।</value>
+    <value>ਆਪਣੇ ਸੁਣੇ ਗਏ ਗੀਤਾਂ ਦੀ ਜਾਣਕਾਰੀ ListenBrainz ਨੂੰ ਭੇਜੋ।</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>ਉਪਭੋਗਤਾ ਟੋਕਨ</value>

@@ -21,6 +21,5 @@ runs:
         @{ Discord = @{ AppId = $env:DISCORD_APP_ID }; NagiApiServer = @{ Url = 'https://nagiflexapiserver.azurewebsites.net'; ApiKey = $env:API_KEY } } |
           ConvertTo-Json -Depth 3 | Out-File src/Nagi.WinUI/appsettings.json -Encoding UTF8
 
-    # Release, so the ReadyToRun compiler is restored too.
     - shell: pwsh
       run: dotnet restore src/Nagi.WinUI/Nagi.WinUI.csproj -p:Configuration=Release

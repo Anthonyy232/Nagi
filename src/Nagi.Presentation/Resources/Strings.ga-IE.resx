@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Athshocraigh</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Earráid</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Níorbh fhéidir ceangal le Last.fm. Bain triail eile as níos déanaí le do thoil.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Theip ar Fhíordheimhniú</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Níorbh fhéidir seisiún a fháil ó Last.fm. Bain triail as ceangal arís le do thoil.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Dínasc Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>An bhfuil tú cinnte gur mhaith leat do chuntas Last.fm a dhínascadh? Caomhnófar do stair scrobbláil ar Last.fm, ach ní bheidh Nagi in ann scrobbláil a dhéanamh a thuilleadh.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Easpórtáil Rathúil</value>
   </data>
@@ -560,9 +542,6 @@ Comhaid nárbh fhéidir a iompórtáil: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Íomhánna ardcháilíochta ealaíontóirí (teastaíonn Aitheantas MusicBrainz ó do chlibeanna nó ó MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Beathaisnéisí ealaíontóirí agus clúdaigh albam (cúlú)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Íomhánna ealaíontóirí agus clúdaigh albam, aimsithe de réir ainm</value>
@@ -1441,38 +1420,14 @@ Ar mhaith leat leanúint ar aghaidh?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Comhtháthaithe</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Ceangail do chuntas Last.fm chun rianta a scrobbláil agus chun an t-amhrán atá á sheinm agat faoi láthair a thaispeáint.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Ceangail</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Comhlánaigh</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Dínasc</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Cumasaigh Scrobbláil</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Cuir na rianta a éisteann tú le Nagi go huathoibríoch le do phróifíl Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Nuashonraigh “Á Sheinm Anois”</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Taispeáin an t-amhrán atá á sheinm faoi láthair ar do phróifíl Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Cuir isteach do chuid éisteachtaí chuig ListenBrainz (rogha oscailte eile seachas Last.fm).</value>
+    <value>Cuir isteach do chuid éisteachtaí chuig ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Comhartha Úsáideora</value>

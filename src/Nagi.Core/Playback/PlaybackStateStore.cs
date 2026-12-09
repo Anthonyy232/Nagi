@@ -12,7 +12,7 @@ public sealed class PlaybackStateStore(IPathConfiguration pathConfig, ILogger<Pl
         try
         {
             var json = await File.ReadAllTextAsync(pathConfig.PlaybackStateFilePath).ConfigureAwait(false);
-            return JsonSerializer.Deserialize<PlaybackState>(json);
+            return JsonSerializer.Deserialize(json, CoreJsonContext.Default.PlaybackState);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -37,7 +37,7 @@ public sealed class PlaybackStateStore(IPathConfiguration pathConfig, ILogger<Pl
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(state)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(state, CoreJsonContext.Default.PlaybackState)).ConfigureAwait(false);
             File.Move(temporaryPath, path, overwrite: true);
         }
         finally

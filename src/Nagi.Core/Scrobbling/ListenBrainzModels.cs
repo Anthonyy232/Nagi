@@ -2,9 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Nagi.Core.Scrobbling;
 
-/// <summary>
-///     Payload for POST /1/submit-listens. See https://listenbrainz.readthedocs.io/en/latest/users/api/core.html
-/// </summary>
 internal sealed class ListenBrainzSubmitPayload
 {
     [JsonPropertyName("listen_type")]
@@ -16,9 +13,6 @@ internal sealed class ListenBrainzSubmitPayload
 
 internal sealed class ListenBrainzListen
 {
-    /// <summary>
-    ///     Unix epoch seconds. Required for listen_type "single"; must be omitted for "playing_now".
-    /// </summary>
     [JsonPropertyName("listened_at")]
     public long? ListenedAt { get; set; }
 
@@ -41,7 +35,6 @@ internal sealed class ListenBrainzTrackMetadata
     public ListenBrainzAdditionalInfo AdditionalInfo { get; set; } = new();
 }
 
-/// <summary>MusicBrainz IDs let ListenBrainz link a listen without guessing from names.</summary>
 internal sealed class ListenBrainzAdditionalInfo
 {
     [JsonPropertyName("recording_mbid")]
@@ -69,7 +62,6 @@ internal sealed class ListenBrainzAdditionalInfo
     public string? SubmissionClientVersion { get; set; }
 }
 
-/// <summary>Response from GET /1/validate-token.</summary>
 internal sealed class ListenBrainzValidateTokenResponse
 {
     [JsonPropertyName("valid")]
@@ -82,8 +74,4 @@ internal sealed class ListenBrainzValidateTokenResponse
     public string? Message { get; set; }
 }
 
-/// <summary>
-///     Result of validating a user token. Surfaces the resolved username on success so the
-///     settings UI can show it.
-/// </summary>
 public record ValidateTokenResult(bool IsValid, string? Username, string? Error);

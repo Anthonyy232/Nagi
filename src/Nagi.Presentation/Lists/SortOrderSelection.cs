@@ -9,9 +9,6 @@ namespace Nagi.Presentation.Lists;
 
 public sealed record SortOption(Enum Order, string Label);
 
-/// <summary>
-///     What a sort menu needs from a list, whatever the type of its sort orders.
-/// </summary>
 public interface ISortOrderSelection : INotifyPropertyChanged
 {
     IReadOnlyList<SortOption> Options { get; }
@@ -20,16 +17,12 @@ public interface ISortOrderSelection : INotifyPropertyChanged
     ICommand ChangeCommand { get; }
 }
 
-/// <summary>
-///     The orders a list offers and the one it is sorted by. Choosing one saves it and re-sorts the list.
-/// </summary>
 public sealed partial class SortOrderSelection<TSort> : ObservableObject, ISortOrderSelection where TSort : struct, Enum
 {
     private readonly Func<TSort, Task> _save;
     private readonly Func<Task> _apply;
     private readonly ILogger _logger;
 
-    /// <param name="apply">Re-sorts the list after the order changed.</param>
     public SortOrderSelection(IReadOnlyList<TSort> options, TSort current, Func<TSort, Task> save, Func<Task> apply,
         ILogger logger)
     {
@@ -40,7 +33,6 @@ public sealed partial class SortOrderSelection<TSort> : ObservableObject, ISortO
         _logger = logger;
     }
 
-    /// <summary>Starts from the order saved in <paramref name="setting" /> and saves each choice there.</summary>
     public SortOrderSelection(IReadOnlyList<TSort> options, Setting<TSort> setting, SettingsService settings,
         Func<Task> apply, ILogger logger)
         : this(options, settings.Get(setting), order =>

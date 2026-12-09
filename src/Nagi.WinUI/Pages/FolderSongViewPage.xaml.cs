@@ -18,7 +18,6 @@ public sealed partial class FolderSongViewPage : SongListPage
 
     public string EmptyGlyph(bool isServer) => isServer ? "\uE8CE" : "\uE8B7";
 
-    // Rows are subfolders or songs.
     protected override Song? GetSong(object? item) => (item as FolderContentItem)?.Song;
 
     private void OnBreadcrumbItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
@@ -41,7 +40,6 @@ public sealed partial class FolderSongViewPage : SongListPage
             && !FolderContentsListView.SelectedItems.Contains(contentItem))
             FolderContentsListView.SelectedItem = contentItem;
 
-        // The folder menu's one submenu is Add to playlist.
         PlaylistMenuFlyoutHelper.Populate(menuFlyout.Items.OfType<MenuFlyoutSubItem>().Single(), ViewModel.AvailablePlaylists,
             ViewModel.AddSelectedSongsToPlaylistCommand);
     }

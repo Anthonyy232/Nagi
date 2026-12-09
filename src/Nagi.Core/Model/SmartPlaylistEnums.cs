@@ -10,7 +10,6 @@ public enum SmartPlaylistField
     Comment,
     Grouping,
 
-    /// <summary>One of <see cref="Song.Tags" />, which <see cref="SmartPlaylistRule.TagName" /> names.</summary>
     Tag,
 
     PlayCount,
@@ -50,7 +49,6 @@ public enum SmartPlaylistOperator
     LessThanOrEqual,
     IsInRange,
 
-    // Value is in days.
     IsInTheLast,
     IsNotInTheLast,
 

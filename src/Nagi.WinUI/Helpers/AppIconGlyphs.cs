@@ -2,9 +2,6 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     Maps <see cref="AppIcon" /> to Segoe Fluent Icons glyphs.
-/// </summary>
 public static class AppIconGlyphs
 {
     public static string ToGlyph(AppIcon icon) => icon switch

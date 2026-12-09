@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Återställ</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Fel</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Kunde inte ansluta till Last.fm. Försök igen senare.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentisering misslyckades</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Kunde inte få en session från Last.fm. Försök att ansluta igen.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Koppla från Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Är du säker på att du vill koppla bort ditt Last.fm-konto? Din scrobbling-historik kommer att bevaras på Last.fm, men Nagi kommer inte längre att kunna scrobbla.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Export lyckades</value>
   </data>
@@ -560,9 +542,6 @@ Filer som inte kunde importeras: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Högkvalitativa artistbilder (kräver ett MusicBrainz-ID från dina taggar eller MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Artistbiografier och skivomslag (reserv)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Artistbilder och skivomslag, hittade via namn</value>
@@ -1441,38 +1420,14 @@ Vill du fortsätta?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrationer</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Anslut ditt Last.fm-konto för att "scrobbla" spår och visa din nuvarande låt.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Anslut</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Slutför</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Koppla från</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Aktivera scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Lägg automatiskt till de spår du lyssnar på i Nagi till din Last.fm-profil.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Uppdatera spelas nu</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Visa låten som spelas för närvarande på din Last.fm-profil.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Skicka dina lyssningar till ListenBrainz (ett öppet alternativ till Last.fm).</value>
+    <value>Skicka dina lyssningar till ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Användartoken</value>

@@ -24,12 +24,10 @@ internal sealed class SplitViewContentMotion
                 if (animation is null || animation.KeyFrames.Count == 0 ||
                     animation.KeyFrames[^1] is not SplineDoubleKeyFrame endFrame) continue;
 
-                // Keep WinUI's pane transitions and named objects; replace only the inline content motion.
                 animation.ClearValue(Storyboard.TargetNameProperty);
                 Storyboard.SetTarget(animation, contentRoot);
                 Storyboard.SetTargetProperty(animation, nameof(FrameworkElement.Width));
                 animation.EnableDependentAnimation = true;
-                // Hold the final bounds until WinUI commits the destination state.
                 animation.FillBehavior = FillBehavior.HoldEnd;
                 animation.KeyFrames.Clear();
                 animation.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero) });
@@ -44,7 +42,6 @@ internal sealed class SplitViewContentMotion
                         storyboard.Children.RemoveAt(j);
                 }
 
-                // Use the full viewport during the transition so the final inline column cannot clip it early.
                 foreach (var (property, value) in new (string, object)[]
                 {
                     (nameof(FrameworkElement.HorizontalAlignment), splitView.PanePlacement == SplitViewPanePlacement.Left
@@ -100,7 +97,6 @@ internal sealed class SplitViewContentMotion
         if (VisualTreeHelper.GetChildrenCount(splitView) == 0 ||
             VisualTreeHelper.GetChild(splitView, 0) is not FrameworkElement templateRoot ||
             templateRoot.FindName("ContentRoot") is not FrameworkElement contentRoot) return;
-        // The split view's events keep this alive for as long as the split view lives.
         _ = new SplitViewContentMotion(splitView, templateRoot, contentRoot);
     }
 }

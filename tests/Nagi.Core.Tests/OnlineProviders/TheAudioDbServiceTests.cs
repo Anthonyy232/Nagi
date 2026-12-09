@@ -127,7 +127,6 @@ public class TheAudioDbServiceTests : IDisposable
                     strBiographyEN = "English Bio",
                     strBiographyDe = localizedBio,
                     strBiographyJP = "Japanese Bio",
-                    // Cutting "fil" to two letters would wrongly pick this one.
                     strBiographyFI = "Finnish Bio"
                 }
             }

@@ -73,7 +73,6 @@ public class M3uPlaylistExportService : IPlaylistExportService
                 return new PlaylistImportResult(false, 0, unmatchedCount);
             }
 
-            // Nagi's playlist names are unique, so re-importing a file adds "Name (2)" rather than failing.
             var name = await _playlistService.FindFreeNameAsync(Path.GetFileNameWithoutExtension(filePath)).ConfigureAwait(false);
             var playlist = await _playlistService.CreatePlaylistAsync(name).ConfigureAwait(false);
             var songsAdded = false;
@@ -149,7 +148,6 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
             foreach (var playlist in playlistList)
             {
-                // A server song has no file other players could open, and its stream URL would give away the sign-in.
                 var songs = (await _playlistService.GetSongsInPlaylistOrderedAsync(playlist.Id).ConfigureAwait(false))
                     .Where(song => !song.IsFromServer)
                     .ToList();

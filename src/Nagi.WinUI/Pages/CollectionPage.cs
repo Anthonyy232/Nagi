@@ -4,15 +4,10 @@ using Nagi.Presentation.Lists;
 
 namespace Nagi.WinUI.Pages;
 
-/// <summary>
-///     A page with a grid of albums, artists, genres, playlists or folders, which loads when shown and opens the
-///     item that is clicked.
-/// </summary>
 public abstract class CollectionPage : ViewModelPage
 {
     private ICollectionViewModel? _collection;
 
-    /// <summary>Call after InitializeComponent, with the grid styled <c>CollectionGridViewStyle</c>.</summary>
     protected void InitializeCollection(ICollectionViewModel collection, ListViewBase grid)
     {
         _collection = collection;

@@ -7,11 +7,6 @@ using Windows.System;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A list's search box, hidden behind a toggle button. Opening it focuses the box; closing it, or Escape, clears
-///     the search. The button's tooltip and accessible name follow the state. Each time the control loads, the box
-///     opens if the list still has a search term, so cached pages come back in a consistent state.
-/// </summary>
 public sealed partial class SearchToggle : UserControl
 {
     public static readonly DependencyProperty SearchTermProperty = DependencyProperty.Register(
@@ -44,15 +39,12 @@ public sealed partial class SearchToggle : UserControl
         set => SetValue(PlaceholderTextProperty, value);
     }
 
-    /// <summary>The toggle button's tooltip and name while the box is closed.</summary>
     public string SearchToolTip
     {
         get => (string)GetValue(SearchToolTipProperty);
         set => SetValue(SearchToolTipProperty, value);
     }
 
-    // A term that differs from the box came from the list, which may clear its own search, for example when the
-    // panel showing it closes. Emptying the box by typing leaves it open.
     private void OnSearchTermChanged(string term)
     {
         if (term == SearchTextBox.Text) return;

@@ -11,9 +11,6 @@ public enum FFmpegSetupStatus
     StillNotDetected
 }
 
-/// <summary>
-///     The FFmpeg setup dialog, which stays open until a recheck finds FFmpeg or the user cancels.
-/// </summary>
 public partial class FFmpegSetupViewModel(Func<Task<bool>> isInstalled) : ObservableObject
 {
     [ObservableProperty]
@@ -34,7 +31,6 @@ public partial class FFmpegSetupViewModel(Func<Task<bool>> isInstalled) : Observ
         _ => Strings.FFmpeg_Status_NotDetected
     };
 
-    /// <returns>Whether FFmpeg is installed, so the dialog can close.</returns>
     public async Task<bool> RecheckAsync()
     {
         Status = FFmpegSetupStatus.Checking;

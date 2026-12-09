@@ -9,13 +9,12 @@ public static class PlayerSettings
     public static readonly Setting<bool> PlayerAnimation = Setting.Value("PlayerAnimationEnabled", true);
     public static readonly Setting<bool> ShowCoverArtInTrayFlyout = Setting.Value("ShowCoverArtInTrayFlyout", true);
 
-    /// <summary>Every player button in order, shown or not, with a separator between playback and the rest.</summary>
     public static readonly Setting<List<PlayerButtonSetting>> PlayerButtons =
-        Setting.Json("PlayerButtonSettings", DefaultPlayerButtons,
+        Setting.Json("PlayerButtonSettings", PresentationJsonContext.Default.ListPlayerButtonSetting, DefaultPlayerButtons,
             saved => IToggleItem.MergeWithDefaults(saved, DefaultPlayerButtons(), item => item.Id));
 
     public static readonly Setting<QueueDisplaySettings> QueueDisplay =
-        Setting.Json("QueueDisplaySettings", () => new QueueDisplaySettings());
+        Setting.Json("QueueDisplaySettings", PresentationJsonContext.Default.QueueDisplaySettings, () => new QueueDisplaySettings());
 
     private static List<PlayerButtonSetting> DefaultPlayerButtons() =>
     [

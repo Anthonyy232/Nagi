@@ -4,7 +4,6 @@ namespace Nagi.Core.Playback;
 
 internal sealed class Ebur128Meter : SafeHandle
 {
-    // FFmpegLoudnessAnalyzer asks FFmpeg for exactly this format, which AddFrames reads as interleaved float frames.
     public const string FFmpegSampleFormat = "f32le";
     public const int Channels = 2;
     public const int SampleRate = 48000;

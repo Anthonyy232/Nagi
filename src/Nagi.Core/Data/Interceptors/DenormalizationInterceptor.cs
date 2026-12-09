@@ -39,7 +39,6 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
                 entry.Property(a => a.SortTitle).CurrentValue = entry.Entity.TaggedSortTitle ?? SortKeyHelper.Normalize(entry.Entity.Title);
         }
 
-        // Added entities already have their relationships in memory.
         var existingSongs = context.ChangeTracker.Entries<SongArtist>()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => songs.GetValueOrDefault(e.Entity.SongId))
@@ -63,7 +62,6 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
         foreach (var entry in songs.Values.Where(e => e.State == EntityState.Added)) entry.Entity.SyncDenormalizedFields();
         foreach (var entry in albums.Values.Where(e => e.State == EntityState.Added)) entry.Entity.SyncDenormalizedFields();
 
-        // Bulk scans disable automatic change detection; added entities are saved as they are.
         foreach (var entry in existingSongs)
         {
             entry.Entity.SyncDenormalizedFields();

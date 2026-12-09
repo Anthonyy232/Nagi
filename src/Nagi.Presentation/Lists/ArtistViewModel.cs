@@ -26,10 +26,6 @@ public partial class ArtistViewModelItem : ObservableObject
     public override string ToString() => Name;
 }
 
-/// <summary>
-///     Only the current page is held in the VM; image
-///     metadata for the whole library is fetched in the background by <see cref="IArtworkService" />.
-/// </summary>
 public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollectionViewModel
 {
     private readonly Dictionary<Guid, ArtistViewModelItem> _artistLookup = new();
@@ -96,7 +92,6 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
         Items.AppendOrReplace(items, append);
     }
 
-    // Service's own semaphore dedupes concurrent runs of the metadata fetch.
     protected override void OnPageLoaded() => _ = _artwork.StartMetadataBackgroundFetchAsync();
 
     public void OpenArtist(ArtistViewModelItem artist) => _musicNavigationService.OpenArtist(artist.Id);

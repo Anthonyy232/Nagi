@@ -81,7 +81,6 @@ public sealed class WindowService : IWindowService, IDisposable
         {
             miniPlayer.RestoreRequested -= ShowAndActivate;
             miniPlayer.Closed -= OnMiniPlayerClosed;
-            // During shutdown the dispatcher may refuse this or the close may fail; the window then goes with the process.
             _dispatcherService.TryEnqueue(() =>
             {
                 try
@@ -100,7 +99,6 @@ public sealed class WindowService : IWindowService, IDisposable
 
     public void ShowAndActivate()
     {
-        // Force high priority immediately to prevent black screen lag during activation
         SetEfficiencyMode(false);
 
         var windowHandle = WindowNative.GetWindowHandle(_mainWindow);
@@ -192,7 +190,6 @@ public sealed class WindowService : IWindowService, IDisposable
         else IsExiting = true;
     }
 
-    // Also covers closes that skip Closing, so that nothing replaces the content of a closing window.
     private void OnWindowClosed(object sender, WindowEventArgs args) => IsExiting = true;
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
@@ -238,8 +235,6 @@ public sealed class WindowService : IWindowService, IDisposable
         miniPlayer.Closed -= OnMiniPlayerClosed;
         _miniPlayerWindow = null;
 
-        // Closing the mini player any other way than restoring, such as with Alt+F4, must not leave the main
-        // window hidden or minimized out of the taskbar.
         if (!IsExiting && (!IsVisible || IsMinimized)) ShowAndActivate();
 
         UIStateChanged?.Invoke();

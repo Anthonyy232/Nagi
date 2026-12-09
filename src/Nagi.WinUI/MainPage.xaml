@@ -588,7 +588,6 @@
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
 
-                                    <!--  Opacity is set through Composition.  -->
                                     <StackPanel x:Name="SecondaryControlsContainer"
                                                 Grid.Column="2"
                                                 HorizontalAlignment="Right"
@@ -637,7 +636,6 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <!--  Opacity is set through Composition.  -->
                                 <Grid x:Name="SeekBarGrid" VerticalAlignment="Bottom">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
@@ -842,7 +840,6 @@
                     </Storyboard>
                 </VisualState>
             </VisualStateGroup>
-            <!--  Beside the content the window backdrop shows through; over the content it needs its own surface.  -->
             <VisualStateGroup x:Name="QueuePaneStates">
                 <VisualState x:Name="QueuePaneInline" />
                 <VisualState x:Name="QueuePaneOverlay">

@@ -114,7 +114,6 @@ public partial class AtlMetadataService : IMetadataService
             metadata.Failure = ExtractionFailure.Unexpected;
         }
 
-        // A file that couldn't be read gets the names the library stores for missing tags, as a read one did above.
         if (metadata.Failure is not null) metadata.NormalizeTags(splitCharacters, genreSplitCharacters);
         return metadata;
     }
@@ -203,7 +202,6 @@ public partial class AtlMetadataService : IMetadataService
         }
     }
 
-    // Multi-artist IDs arrive joined by whatever separator the tagger chose, so match the IDs themselves.
     private static List<string> ParseMusicBrainzIds(string value) =>
         MusicBrainzIdRegex().Matches(value).Select(match => match.Value.ToLowerInvariant()).ToList();
 
@@ -211,7 +209,6 @@ public partial class AtlMetadataService : IMetadataService
     private static List<string> MultiValues(string? tag) =>
         tag?.Split([AtlMultiValueSeparator, '\0']).Select(TextNormalizer.Normalize).OfType<string>().ToList() ?? [];
 
-    // As foobar2000 shows several values in one field.
     private static string? Text(string? tag) => MultiValues(tag) is { Count: > 0 } values ? string.Join("; ", values) : null;
 
     private async Task<(string? Uri, string? Light, string? Dark)> ProcessAlbumArtAsync(
@@ -231,7 +228,6 @@ public partial class AtlMetadataService : IMetadataService
 
     public async Task<string?> GetLyricsPathAsync(string filePath)
     {
-        // The tags name the cached lyrics, so they're read as a scan reads them.
         var metadata = await ExtractMetadataAsync(filePath, includeMediaAssets: false).ConfigureAwait(false);
         if (metadata.Failure is not null) return null;
 
@@ -252,7 +248,6 @@ public partial class AtlMetadataService : IMetadataService
     private static Task<Track> ReadTrackAsync(string filePath) =>
         Task.Run(() => new Track(filePath)).WaitAsync(TimeSpan.FromSeconds(30));
 
-    // The user's override wins; lyrics extracted from the tags are reused until the audio file changes.
     private async Task<string?> GetLrcPathAsync(string audioFilePath, DateTime audioFileLastWriteTime, string? artist, string? album, string? title, Track track,
         MediaFileFinder mediaFiles)
     {

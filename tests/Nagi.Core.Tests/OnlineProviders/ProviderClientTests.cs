@@ -6,14 +6,12 @@ using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nagi.Core.Tests.OnlineProviders;
 
-/// <summary>
-///     What every provider gets from <see cref="ProviderClient" />. Provider tests cover only their own URLs, parsing
-///     and body status rules.
-/// </summary>
-public sealed class ProviderClientTests : IDisposable
+public sealed partial class ProviderClientTests : IDisposable
 {
     private const string KeyName = "fanarttv";
 
@@ -39,12 +37,16 @@ public sealed class ProviderClientTests : IDisposable
 
     private sealed record Body(string? Name, string? Error);
 
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(Body))]
+    private sealed partial class BodyJson : JsonSerializerContext;
+
     private Task<ServiceResult<string>> GetAsync(CancellationToken cancellationToken = default) =>
-        _client.GetJsonAsync<Body, string>("https://provider.test/item",
+        _client.GetJsonAsync<Body, string>("https://provider.test/item", BodyJson.Default.Body,
             body => ServiceResult<string>.FromSuccess(body.Name!), "item", cancellationToken);
 
     private Task<ServiceResult<string>> GetWithKeyAsync() =>
-        _keyedClient.GetJsonAsync<Body, string>(key => $"https://provider.test/item?key={key}",
+        _keyedClient.GetJsonAsync<Body, string>(key => $"https://provider.test/item?key={key}", BodyJson.Default.Body,
             body => ServiceResult<string>.FromSuccess(body.Name!), "item", CancellationToken.None);
 
     [Fact]
@@ -158,7 +160,7 @@ public sealed class ProviderClientTests : IDisposable
     {
         _http.Respond(status, error is null ? """{"name":"found"}""" : $$"""{"error":"{{error}}"}""");
 
-        var result = await _client.GetJsonAsync<Body, string>("https://provider.test/item",
+        var result = await _client.GetJsonAsync<Body, string>("https://provider.test/item", BodyJson.Default.Body,
             body => ServiceResult<string>.FromSuccess(body.Name!), "item", CancellationToken.None,
             body => body.Error switch
             {

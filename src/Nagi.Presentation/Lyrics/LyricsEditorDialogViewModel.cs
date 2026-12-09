@@ -19,7 +19,6 @@ public sealed partial class LyricsEditorDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanSave))]
     public partial string Lyrics { get; set; }
 
-    /// <summary>Empty when there are no saved lyrics to remove, which hides the button.</summary>
     public string RemoveButtonText { get; }
 
     // Line endings don't count as a change, since a text box may convert them.

@@ -41,7 +41,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
 
         for (var i = 0; i < 5; i++)
             await File.WriteAllTextAsync(Path.Combine(_root, $"song{i}.mp3"), "audio");
-        // File system events arrive on their own thread; the first one schedules the refresh.
         await _time.Scheduled.WaitAsync(EventTimeout);
 
         _time.Advance(LibraryFolderWatcher.QuietPeriod - TimeSpan.FromTicks(1));
@@ -55,7 +54,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
     [InlineData(@"C:\Music\SONG.FLAC", true, true)]
     [InlineData(@"C:\Music\notes.txt", true, false)]
     [InlineData(@"C:\Music\Album", true, true)]
-    // A folder's Changed event only says something inside it changed, which raises its own event.
     [InlineData(@"C:\Music\Album", false, false)]
     public void OnlyAudioFilesAndMovedFolders_CanChangeTheLibrary(string path, bool includeFolders, bool expected)
     {
@@ -130,9 +128,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
         _time.UnwatchedFolders.Should().Be(0);
     }
 
-    // A fresh write raises Created and then Changed events on the watcher's thread. A late one re-arms the debounce,
-    // as in production, and one that lands inside FakeTimeProvider.Advance can make it skip the due timer. A timer
-    // armed before Advance always fires inside it, so a missed refresh means a later re-arm: wait for it and advance again.
     private async Task AdvanceUntilRefreshedAsync()
     {
         while (true)
@@ -144,7 +139,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
         }
     }
 
-    // The stubbed folder list completes synchronously, so the watchers exist as soon as Start returns.
     private Folder StartWatching(string path)
     {
         var folder = new Folder { Name = Path.GetFileName(path), Path = path };
@@ -153,10 +147,6 @@ public sealed class LibraryFolderWatcherTests : IDisposable
         return folder;
     }
 
-    /// <summary>
-    ///     A fake clock that tells when the watcher schedules a refresh, which a file system event on another thread does.
-    ///     The watcher creates one timer per watched folder and disposes it when it stops watching the folder.
-    /// </summary>
     private sealed class SchedulingTimeProvider : FakeTimeProvider
     {
         private readonly TaskCompletionSource _scheduled = new(TaskCreationOptions.RunContinuationsAsynchronously);

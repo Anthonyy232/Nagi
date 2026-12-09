@@ -1,10 +1,11 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
 
 namespace Nagi.Core.OnlineProviders;
 
-public class MusicBrainzService : IMusicBrainzService
+public partial class MusicBrainzService : IMusicBrainzService
 {
     private const string BaseUrl = "https://musicbrainz.org/ws/2";
 
@@ -36,7 +37,6 @@ public class MusicBrainzService : IMusicBrainzService
         if (string.IsNullOrWhiteSpace(albumTitle) || string.IsNullOrWhiteSpace(artistName))
             return Task.FromResult(ServiceResult<string>.FromSuccessNotFound());
 
-        // Both phrases must score well; a looser match would attach another album's cover.
         return SearchAsync(
             $"release-group?query=releasegroup:{Phrase(albumTitle)}%20AND%20artist:{Phrase(artistName)}",
             result => result.ReleaseGroups, minimumScore: 90, $"album: {albumTitle} by {artistName}", cancellationToken);
@@ -50,6 +50,7 @@ public class MusicBrainzService : IMusicBrainzService
         Func<MusicBrainzSearchResult, List<MusicBrainzMatch>?> selectMatches, int minimumScore, string subject,
         CancellationToken cancellationToken) =>
         _client.GetJsonAsync<MusicBrainzSearchResult, string>($"{BaseUrl}/{pathAndQuery}&limit=1&fmt=json",
+            MusicBrainzJson.Default.MusicBrainzSearchResult,
             result =>
             {
                 var match = selectMatches(result)?.FirstOrDefault();
@@ -87,4 +88,8 @@ public class MusicBrainzService : IMusicBrainzService
         [JsonPropertyName("score")]
         public int Score { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(MusicBrainzSearchResult))]
+    private sealed partial class MusicBrainzJson : JsonSerializerContext;
 }

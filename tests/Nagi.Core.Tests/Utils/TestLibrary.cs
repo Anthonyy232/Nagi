@@ -17,9 +17,6 @@ using NSubstitute;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     The library services wired together as the app wires them, over a test database and the given collaborators.
-/// </summary>
 public sealed class TestLibrary : IDisposable
 {
     public TestLibrary(

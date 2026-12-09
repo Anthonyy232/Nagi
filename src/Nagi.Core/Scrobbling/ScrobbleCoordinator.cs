@@ -2,26 +2,20 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
+using Nagi.Core.Threading;
 
 namespace Nagi.Core.Scrobbling;
 
-/// <summary>
-///     Tells every <see cref="IListenSubmitter" /> what is playing and sends them the listens that count: at startup, as
-///     soon as a listen reaches the scrobble threshold, when one of a destination's settings or its sign-in changes, and
-///     every quarter of an hour for listens that couldn't be sent before, such as while offline.
-/// </summary>
 public sealed class ScrobbleCoordinator : IDisposable
 {
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(15);
 
-    // Connecting an account saves its sign-in and then turns settings on one by one; waiting this long lets every one
-    // of those changes share a single run.
     internal static readonly TimeSpan CoalesceDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly IMusicPlaybackService _playback;
     private readonly IReadOnlyList<Destination> _destinations;
     private readonly SettingsService _settingsService;
-    private readonly IScrobblingAccounts _accounts;
+    private readonly IListenBrainzAccount _listenBrainzAccount;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ScrobbleCoordinator> _logger;
     private readonly CancellationTokenSource _shutdownCts = new();
@@ -34,22 +28,19 @@ public sealed class ScrobbleCoordinator : IDisposable
         IMusicPlaybackService playback,
         IEnumerable<IListenSubmitter> submitters,
         SettingsService settingsService,
-        IScrobblingAccounts accounts,
+        IListenBrainzAccount listenBrainzAccount,
         ILogger<ScrobbleCoordinator> logger,
         TimeProvider? timeProvider = null)
     {
         _playback = playback;
         _destinations = submitters.Select(submitter => new Destination(submitter)).ToList();
         _settingsService = settingsService;
-        _accounts = accounts;
+        _listenBrainzAccount = listenBrainzAccount;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _shutdown = _shutdownCts.Token;
     }
 
-    /// <summary>
-    ///     Starts listening for changes and sends what is pending in the background.
-    /// </summary>
     public void Start()
     {
         if (_isStarted) return;
@@ -58,7 +49,7 @@ public sealed class ScrobbleCoordinator : IDisposable
         _playback.PlaybackStateChanged += AnnounceCurrentListen;
         _playback.ScrobbleEligibilityReached += OnScrobbleEligibilityReached;
         _settingsService.SettingChanged += OnSettingChanged;
-        _accounts.CredentialsChanged += OnCredentialsChanged;
+        _listenBrainzAccount.Changed += OnListenBrainzAccountChanged;
         RequestRuns(_destinations, announce: false);
         _retryTimer = _timeProvider.CreateTimer(_ => RequestRuns(_destinations, announce: false), null, RetryInterval,
             RetryInterval);
@@ -71,31 +62,28 @@ public sealed class ScrobbleCoordinator : IDisposable
         _playback.PlaybackStateChanged -= AnnounceCurrentListen;
         _playback.ScrobbleEligibilityReached -= OnScrobbleEligibilityReached;
         _settingsService.SettingChanged -= OnSettingChanged;
-        _accounts.CredentialsChanged -= OnCredentialsChanged;
+        _listenBrainzAccount.Changed -= OnListenBrainzAccountChanged;
         _retryTimer?.Dispose();
         _shutdownCts.Cancel();
         _shutdownCts.Dispose();
+        foreach (var destination in _destinations) destination.Dispose();
     }
 
     private void AnnounceCurrentListen()
     {
-        // A track restored at startup isn't being listened to yet, so only a track with a listen counts as playing now.
-        // Its listen starts when it is first played, which changes the playback state and not the track.
         if (CurrentListen() is not { } song || _playback.CurrentListenHistoryId == _nowPlayingListenId) return;
         _nowPlayingListenId = _playback.CurrentListenHistoryId;
         _ = Task.WhenAll(_destinations.Select(destination => destination.Submitter.UpdateNowPlayingAsync(song)));
     }
 
-    // The listen is already marked eligible, so each destination's queue picks it up with any that failed earlier.
     private void OnScrobbleEligibilityReached() =>
         RequestRuns(_destinations, announce: false);
 
-    // A destination just signed in to, or with "now playing" just turned on, hears about the current track at once.
     private void OnSettingChanged(Setting setting) =>
         RequestRuns(_destinations.Where(destination => destination.Submitter.Settings.Contains(setting)), announce: true);
 
-    private void OnCredentialsChanged(ScrobblingAccount account) =>
-        RequestRuns(_destinations.Where(destination => destination.Submitter.Account == account), announce: true);
+    private void OnListenBrainzAccountChanged() =>
+        RequestRuns(_destinations, announce: true);
 
     private Song? CurrentListen() =>
         _playback.CurrentListenHistoryId is null ? null : _playback.CurrentTrack;
@@ -111,7 +99,6 @@ public sealed class ScrobbleCoordinator : IDisposable
 
     private async Task RunAsync(Destination destination)
     {
-        // A request made while a run waits to start is covered by that run.
         if (Interlocked.Exchange(ref destination.RunQueued, 1) == 1) return;
         try
         {
@@ -132,7 +119,6 @@ public sealed class ScrobbleCoordinator : IDisposable
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
         {
-            // The app closed; what wasn't sent waits for the next start.
         }
         catch (Exception ex)
         {
@@ -144,9 +130,8 @@ public sealed class ScrobbleCoordinator : IDisposable
         }
     }
 
-    private sealed class Destination(IListenSubmitter submitter)
+    private sealed class Destination(IListenSubmitter submitter) : IDisposable
     {
-        // A destination's runs take turns, so two of them can't send the same listen.
         public readonly SemaphoreSlim RunLock = new(1, 1);
         public int RunQueued;
         private int _announceRequested;
@@ -156,5 +141,7 @@ public sealed class ScrobbleCoordinator : IDisposable
         public void RequestAnnounce() => Volatile.Write(ref _announceRequested, 1);
 
         public bool TakeAnnounceRequest() => Interlocked.Exchange(ref _announceRequested, 0) == 1;
+
+        public void Dispose() => RunLock.DisposeWhenIdle();
     }
 }

@@ -5,12 +5,8 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     Changing and removing an artist's custom image, shared by the artist grid and the artist page.
-/// </summary>
 internal static class ArtistImageActions
 {
-    /// <summary>Lets the user pick an image file and stores it as the artist's custom image.</summary>
     public static Task ChangeAsync(Guid artistId, IUIService uiService, IArtworkService artwork, ILogger logger,
         Func<bool> isClosed) =>
         UserAction.RunAsync(async () =>

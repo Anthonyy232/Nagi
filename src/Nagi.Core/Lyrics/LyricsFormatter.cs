@@ -5,10 +5,6 @@ namespace Nagi.Core.Lyrics;
 
 internal static class LyricsFormatter
 {
-    /// <summary>
-    ///     Writes lyric lines as LRC when every line has a start time, and as plain text otherwise.
-    /// </summary>
-    /// <returns>The lyrics, or null when no line has text.</returns>
     public static string? Format(IReadOnlyCollection<(TimeSpan? Start, string? Text)> lines)
     {
         if (lines.Any(line => line.Start is null))

@@ -7,10 +7,6 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Shell;
 
-/// <summary>
-///     Asks a returning user, once, to rate Nagi where they got it: the Store, or a star on GitHub. Either answer
-///     ends it for good.
-/// </summary>
 public partial class SupportPromptViewModel : ObservableObject
 {
     public const int LaunchesBeforeAsking = 5;

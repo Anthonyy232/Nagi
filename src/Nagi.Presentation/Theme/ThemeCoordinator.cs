@@ -5,10 +5,6 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Presentation.Theme;
 
-/// <summary>
-///     Re-themes the app whenever the theme, accent, dynamic theming or player design settings, the playing track or
-///     the light or dark theme shown change.
-/// </summary>
 public sealed class ThemeCoordinator
 {
     private static readonly Setting[] ReappliedOn =
@@ -33,9 +29,6 @@ public sealed class ThemeCoordinator
         _logger = logger;
     }
 
-    /// <summary>
-    ///     Applies the saved theme and keeps it applied from now on.
-    /// </summary>
     public void Start()
     {
         _settingsService.SettingChanged += OnSettingChanged;

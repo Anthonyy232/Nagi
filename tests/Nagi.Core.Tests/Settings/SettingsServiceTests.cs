@@ -51,7 +51,6 @@ public class SettingsServiceTests
     [Fact]
     public void Providers_ReconcileSavedPriorityWithCurrentDefinitionsWithoutRewritingStorage()
     {
-        // As older versions saved it, with a name, category and position for each provider.
         const string saved = """
             [{"Id":"NETEASE","DisplayName":"Old","Category":0,"IsEnabled":false,"Order":0},
              {"Id":"netease","DisplayName":"NetEase","Category":0,"IsEnabled":true,"Order":1},
@@ -85,27 +84,47 @@ public class SettingsServiceTests
         var saved = JsonSerializer.Serialize(new[]
         {
             new ServiceProviderSetting(ServiceProviderIds.MusicBrainz),
-            new ServiceProviderSetting(ServiceProviderIds.LastFm)
-        });
+            new ServiceProviderSetting(ServiceProviderIds.Wikipedia)
+        }, TestJson.Reflection);
         var settings = TestSettings.Create(new Dictionary<string, object> { ["MetadataServiceProviders"] = saved });
 
         var providers = settings.Get(OnlineProviderSettings.MetadataProviders);
 
-        // The saved two agree with the default ranking, so every source missing from it lands in its default slot.
         providers.Select(p => p.Id).Should().Equal(OnlineProviderSettings.MetadataProviders.Default.Select(p => p.Id));
+    }
+
+    [Theory]
+    [InlineData("MetadataServiceProviders",
+        """[{"Id":"deezer","IsEnabled":false},{"Id":"lastfm","IsEnabled":true},{"Id":"musicbrainz","IsEnabled":true}]""")]
+    [InlineData("LyricsServiceProviders",
+        """[{"Id":"netease","IsEnabled":false},{"Id":"lastfm","IsEnabled":true},{"Id":"lrclib","IsEnabled":true}]""")]
+    public void Providers_ASavedOrderWithAProviderNagiNoLongerHas_DropsItAndKeepsTheRestInOrder(string key, string saved)
+    {
+        var settings = TestSettings.Create(new Dictionary<string, object> { [key] = saved });
+        var setting = key == "LyricsServiceProviders"
+            ? OnlineProviderSettings.LyricsProviders
+            : OnlineProviderSettings.MetadataProviders;
+
+        var providers = settings.Get(setting);
+
+        providers.Select(p => p.Id).Should().NotContain("lastfm")
+            .And.BeEquivalentTo(setting.Default.Select(p => p.Id));
+        var saveOrder = saved.Contains("deezer")
+            ? new[] { ServiceProviderIds.Deezer, ServiceProviderIds.MusicBrainz }
+            : new[] { ServiceProviderIds.NetEase, ServiceProviderIds.LrcLib };
+        providers.Select(p => p.Id).Where(saveOrder.Contains).Should().Equal(saveOrder);
+        providers.Single(p => p.Id == saveOrder[0]).IsEnabled.Should().BeFalse();
     }
 
     [Fact]
     public void Providers_MissingFromASavedOrderStayBelowSourcesTheUserRankedDifferently()
     {
-        // The pre-update default order, which ranked TheAudioDB above Fanart.tv.
         var saved = JsonSerializer.Serialize(new[]
         {
             new ServiceProviderSetting(ServiceProviderIds.MusicBrainz),
             new ServiceProviderSetting(ServiceProviderIds.TheAudioDb),
-            new ServiceProviderSetting(ServiceProviderIds.FanartTv),
-            new ServiceProviderSetting(ServiceProviderIds.LastFm)
-        });
+            new ServiceProviderSetting(ServiceProviderIds.FanartTv)
+        }, TestJson.Reflection);
         var settings = TestSettings.Create(new Dictionary<string, object> { ["MetadataServiceProviders"] = saved });
 
         var ids = settings.Get(OnlineProviderSettings.MetadataProviders).Select(p => p.Id).ToList();
@@ -150,7 +169,7 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void ExportThenImport_RestoresEveryValueWithItsType_ButNotTheLastFmAuthToken()
+    public void ExportThenImport_RestoresEveryDeclaredValueWithItsType_AndForgetsRetiredLastFmKeys()
     {
         var exported = new Dictionary<string, object>
         {
@@ -159,6 +178,8 @@ public class SettingsServiceTests
             ["ListenBrainzEnabledSinceUtcTicks"] = 638_000_000_000_000_000L,
             ["PlaybackVolume"] = 1.0,
             ["MusicRepeatMode"] = "RepeatAll",
+            ["LastFmScrobblingEnabled"] = true,
+            ["LastFmNowPlayingEnabled"] = true,
             ["LastFmAuthToken"] = "temporary"
         };
         var snapshot = TestSettings.Create(exported).Export();
@@ -166,9 +187,28 @@ public class SettingsServiceTests
 
         TestSettings.Create(restored).Import(snapshot);
 
-        exported.Remove("LastFmAuthToken");
-        // Boxed values compare by type too, so 1.0 restored as an int would fail.
+        exported.Keys.Should().NotContain(key => key.StartsWith("LastFm"));
         restored.Should().Equal(exported);
+    }
+
+    [Fact]
+    public void Import_ABackupWithRetiredLastFmKeys_StillRestoresTheSettingsNagiKnows()
+    {
+        const string snapshot = """
+            {
+              "LastFmScrobblingEnabled": { "Type": "Boolean", "Value": true },
+              "LastFmNowPlayingEnabled": { "Type": "Boolean", "Value": true },
+              "LastFmAuthToken": { "Type": "String", "Value": "temporary" },
+              "ListenBrainzScrobblingEnabled": { "Type": "Boolean", "Value": true }
+            }
+            """;
+        var restored = new Dictionary<string, object>();
+        var settings = TestSettings.Create(restored);
+
+        settings.Import(snapshot);
+
+        settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeTrue();
+        restored.Keys.Should().Equal("ListenBrainzScrobblingEnabled");
     }
 
     [Theory]

@@ -11,6 +11,7 @@ using Nagi.Core.Metadata;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Scanning;
 
@@ -65,16 +66,12 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
     private enum ScanKind
     {
-        /// <summary>The user rescanned one folder; it cancels other scans, and a folder that is gone is removed.</summary>
         Manual,
 
-        /// <summary>The folder watcher saw changes; it never cancels another scan or removes a folder.</summary>
         Background,
 
-        /// <summary>Every folder; one that can't be reached is skipped.</summary>
         All,
 
-        /// <summary>Every file of every folder is read again, and a folder that fails stops the scan with an error.</summary>
         Forced
     }
 
@@ -91,7 +88,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         if (roots.FirstOrDefault(f => f.Path.Equals(normalizedPath, StringComparison.OrdinalIgnoreCase)) is { } existingFolder)
             return existingFolder;
 
-        // Scans assume each file belongs to one root, so a root inside another would re-add the other's songs.
         if (roots.Any(f => PathCanonicalizer.IsSameOrInside(normalizedPath, f.Path) || PathCanonicalizer.IsSameOrInside(f.Path, normalizedPath)))
             throw new FolderOverlapsException(normalizedPath);
 
@@ -144,7 +140,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     public Task<bool> RefreshFolderInBackgroundAsync(Guid folderId, CancellationToken cancellationToken = default) =>
         ScanAsync(ScanKind.Background, folderId, null, cancellationToken);
 
-    /// <returns>True if the library changed.</returns>
     internal Task<bool> RefreshAllFoldersAsync() =>
         ScanAsync(ScanKind.All, null, null, CancellationToken.None);
 
@@ -152,7 +147,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         CancellationToken cancellationToken = default) =>
         ScanAsync(ScanKind.Forced, null, progress, cancellationToken);
 
-    /// <param name="folderId">The folder to scan, or null for every folder on disk.</param>
     private async Task<bool> ScanAsync(ScanKind kind, Guid? folderId, IProgress<ScanProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -193,13 +187,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 }
                 catch (OperationCanceledException)
                 {
-                    // The folder being scanned keeps what it had already written.
                     changed = true;
                     throw;
                 }
                 finally
                 {
-                    // Once for every folder, also when a later folder fails or the scan is cancelled.
                     if (changed) _notifier.Raise(LibraryChangeKind.LibraryRescanned);
                 }
             }
@@ -256,7 +248,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
         catch (OperationCanceledException) when (kind is ScanKind.Manual or ScanKind.Background)
         {
-            // A cancelled scan keeps what it had already written.
             _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
             throw;
         }
@@ -273,7 +264,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
     }
 
-    /// <returns>True if the library changed.</returns>
     private async Task<bool> ScanFolderCoreAsync(ScanKind kind, Guid folderId, IProgress<ScanProgress>? progress,
         CancellationToken token)
     {
@@ -291,8 +281,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         if (!_fileSystem.DirectoryExists(folder.Path))
         {
-            // A NAS that isn't mounted yet or a removable drive that isn't inserted must not lose its songs, so only a
-            // rescan the user asked for treats a missing folder as gone.
             if (kind != ScanKind.Manual)
                 return Fail(new DirectoryNotFoundException($"Library folder was not found: {folder.Path}"), Resources.Strings.Status_ScanFailed);
 
@@ -316,7 +304,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var removed = await _importer.DeleteSongsAsync(folderId, changes.Removed, changes.ExistingCount, changes.Added.Count, token)
             .ConfigureAwait(false);
 
-        // Before the folder image check, so it can replace the images that are gone.
         var clearedArtistImages = await _libraryArtwork.ClearMissingArtistImagesAsync(folderId, token).ConfigureAwait(false);
 
         var filesToRead = changes.Added.Concat(changes.Updated).ToList();
@@ -326,15 +313,12 @@ public sealed class LibraryFolderService : ILibraryFolderService
         token.ThrowIfCancellationRequested();
         _importer.DeleteCachedLyrics(import.ReplacedLyrics);
 
-        // Reading a file looks for its lyrics and folder art, so only songs that weren't read need a look for files
-        // the user put beside them since.
         var lookForMediaFiles = changes.Untouched > 0 || changes.KeepMediaAssets.Count > 0;
         var lrcTask = lookForMediaFiles ? UpdateSidecarLrcPathsAsync(folderId, mediaFiles, token) : Task.FromResult(0);
         var coverArtTask = lookForMediaFiles ? UpdateMissingCoverArtAsync(folderId, folder.Path, mediaFiles, token) : Task.FromResult(0);
         var artistImageTask = _libraryArtwork.UpdateMissingArtistImagesFromFoldersAsync(folderId, mediaFiles, token);
         await Task.WhenAll(lrcTask, coverArtTask, artistImageTask,
             EnsureSubFoldersExistAsync(folderId, folder.Path, import.Directories, token)).ConfigureAwait(false);
-        // Adding songs to an album leaves it the cover it has.
         var onlyAdded = changes.Added.Count > 0 && changes.Updated.Count == 0 && removed == 0;
         var covers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, onlyAdded, token).ConfigureAwait(false);
 
@@ -355,11 +339,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var changed = removed > 0 || import.SongCount > 0 || lrcUpdates > 0 || coverArtUpdates > 0 ||
                       artistImageUpdates > 0 || covers.Albums > 0 || clearedArtistImages > 0;
-        // A scan of every folder announces them together when it is done.
         if (changed && kind is ScanKind.Manual or ScanKind.Background) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
         return changed;
 
-        // A forced scan reports every folder that fails; the others skip it.
         bool Fail(Exception error, string status)
         {
             _logger.LogWarning("Cannot scan folder {FolderId}: {Reason}", folderId, error.Message);
@@ -426,17 +408,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return await context.Folders.OnDisk().AnyAsync(f => f.Id == folderId, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <param name="Updated">
-    ///     Songs to read again: their file changed, or their cached cover or the lyrics file beside them is missing, or a
-    ///     forced scan reads them all.
-    /// </param>
-    /// <param name="KeepMediaAssets">
-    ///     The updates a forced scan reads although they didn't change on disk, so they keep their art and lyrics.
-    /// </param>
-    /// <param name="Untouched">The number of songs that are read neither now nor in the import.</param>
     private sealed record FolderChanges(List<string> Added, List<string> Updated, HashSet<string> KeepMediaAssets,
         List<string> Removed, int Untouched, int ExistingCount);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<FolderChanges> AnalyzeFolderChangesAsync(Guid folderId, string folderPath, bool readAllFiles,
         MediaFileFinder mediaFiles, CancellationToken cancellationToken)
     {
@@ -448,7 +423,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .Select(s => new { s.FilePath, s.FileModifiedDate, s.AlbumArtUriFromTrack, s.LrcFilePath })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        // Covers are named by their content, so re-reading a song recreates a deleted cover at its old path.
         var missingCovers = dbFiles.Select(s => s.AlbumArtUriFromTrack).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         missingCovers.RemoveWhere(_fileSystem.FileExists);
@@ -461,8 +435,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .Where(x => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(x.Path)))
             .ToDictionary(x => x.Path, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
 
-        // A lyrics file beside a song hides the lyrics in its tags, so they're read again once it's gone. Looked up in
-        // the listing: a check per file costs a round trip each on a network share.
         var pathsOnDisk = listing.Files.Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missingLyricsFiles = dbFiles
             .Where(s => s.LrcFilePath is { } lrcPath && !LrcCache.Contains(_pathConfig.LrcCachePath, lrcPath) &&
@@ -503,7 +475,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        // A failed listing, as when a share hiccups, doesn't mean its songs are gone.
         var removed = dbFileMap.Keys
             .Where(path => !diskFileMap.ContainsKey(path) &&
                            !listing.UnlistedDirectories.Any(directory => PathCanonicalizer.IsSameOrInside(path, directory)))
@@ -511,15 +482,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return new FolderChanges(added, updated, keepMediaAssets, removed, untouched, dbFiles.Count);
     }
 
-    /// <param name="ReplacedCovers">Covers the updated songs used before, to delete once unused.</param>
-    /// <param name="ReplacedLyrics">Lyrics files the updated songs used before, to delete if Nagi cached them.</param>
     private sealed record FileImport(int SongCount, HashSet<string> Directories, IReadOnlyCollection<string> ReplacedCovers,
         IReadOnlyCollection<string> ReplacedLyrics);
 
-    /// <summary>
-    ///     Reads the files in parallel and writes their songs in batches as they come, so writing starts at once and
-    ///     only a few batches are held in memory.
-    /// </summary>
     private async Task<FileImport> ImportFilesAsync(Guid folderId, string baseFolderPath, List<string> filesToProcess,
         FolderChanges changes, MediaFileFinder mediaFiles, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
@@ -551,7 +516,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         {
             try
             {
-                // Limit concurrent file opens on network storage to reduce transient I/O failures.
                 var degreeOfParallelism = isNetworkFolder
                     ? Math.Min(4, Environment.ProcessorCount)
                     : Environment.ProcessorCount;
@@ -571,8 +535,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
                             var metadata = await _metadataService.ExtractMetadataAsync(filePath, baseFolderPath, includeMediaAssets, mediaFiles)
                                 .WaitAsync(ct).ConfigureAwait(false);
 
-                            // Timeouts and file-access errors are often a network share stalling for a moment, so they get
-                            // one more try after a pause long enough for a brief stall to pass; other failures are permanent.
                             if (metadata.Failure is ExtractionFailure.Timeout or ExtractionFailure.FileAccess)
                             {
                                 await Task.Delay(500, ct).ConfigureAwait(false);
@@ -659,7 +621,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     {
         try
         {
-            // Merged first, so the scan doesn't read a folder the library holds twice.
             await DeduplicateLibraryAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -670,10 +631,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         await RefreshAllFoldersAsync().ConfigureAwait(false);
     }
 
-    /// <summary>
-    ///     Collapses library rows that represent the same physical folder or file under different path
-    ///     representations (e.g., mapped drive vs UNC), keeping playlist entries and listening history.
-    /// </summary>
     internal async Task<int> DeduplicateLibraryAsync()
     {
         var cancellationToken = _writeLock.ShutdownToken;
@@ -741,7 +698,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 removed += await context.Folders.Where(f => f.Id == dup.Id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
             }
 
-            // Remove aliases before renaming: the canonical spelling may belong to a deleted row.
             if (survivor.Path != group.Key)
                 await context.Folders.Where(f => f.Id == survivor.Id)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Path, group.Key), ct).ConfigureAwait(false);
@@ -750,6 +706,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return removed;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> CollapseDuplicateSongsAsync(MusicDbContext context, CancellationToken ct)
     {
         var songs = await context.Songs
@@ -837,7 +794,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var normalizedRootPath = PathCanonicalizer.NormalizeDirectoryPath(rootFolderPath);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Include empty intermediate directories so the browser can reach nested albums.
         foreach (var directory in discoveredDirectories)
         {
             var currentPath = PathCanonicalizer.NormalizeDirectoryPath(directory);
@@ -851,7 +807,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        // Parents are shorter than their descendants and must be inserted first.
         foreach (var path in paths.OrderBy(p => p.Length))
         {
             var parentPath = Path.GetDirectoryName(path);
@@ -880,10 +835,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    ///     Gives songs the .lrc, .ttml or .txt file the user put beside them since the song was read, in place of lyrics
-    ///     Nagi cached from the tags or online. The user's own edit is kept.
-    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> UpdateSidecarLrcPathsAsync(Guid folderId, MediaFileFinder mediaFiles, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -904,7 +856,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var replacedLyrics = new List<string>();
         var updated = await UpdateSongsAsync(context, lrcPaths, (song, lrcPath) =>
         {
-            // Saving an edit doesn't wait for scans.
             if (song.LrcFilePath is { } current && LrcCache.IsOverride(current)) return;
             if (song.LrcFilePath is not null) replacedLyrics.Add(song.LrcFilePath);
             song.LrcFilePath = lrcPath;
@@ -914,10 +865,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return updated;
     }
 
-    /// <summary>
-    ///     Gives songs without art the cover art file (cover.jpg, folder.png and the like) the user put in their
-    ///     directory or above it since the song was read.
-    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> UpdateMissingCoverArtAsync(Guid folderId, string baseFolderPath, MediaFileFinder mediaFiles,
         CancellationToken cancellationToken)
     {

@@ -10,15 +10,10 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.Presence;
 
-/// <summary>
-///     Shows what is playing on the user's Discord profile while Discord Rich Presence is turned on.
-/// </summary>
 public class DiscordPresenceService : IDisposable
 {
     private static readonly TimeSpan PositionCheckInterval = TimeSpan.FromSeconds(5);
 
-    // Absorbs the small lag between reading the playback position and handling it, so normal
-    // playback never spends an update from Discord's rate limit.
     private static readonly TimeSpan SyncTolerance = TimeSpan.FromSeconds(2);
 
     private readonly string? _discordAppId;
@@ -67,9 +62,6 @@ public class DiscordPresenceService : IDisposable
             _logger.LogWarning("Discord AppId is not configured. Discord Rich Presence will be disabled.");
     }
 
-    /// <summary>
-    ///     Follows playback, and connects to Discord whenever Rich Presence is turned on.
-    /// </summary>
     public void Start()
     {
         if (_isStarted) return;
@@ -126,7 +118,6 @@ public class DiscordPresenceService : IDisposable
     {
         _logger.LogInformation("Discord Rich Presence is Ready. Waiting for warm-up...");
 
-        // Let Discord finish initializing before sending presence, and ignore an old connection's callback.
         await Task.Delay(2000).ConfigureAwait(false);
         lock (_clientLock)
         {
@@ -136,7 +127,6 @@ public class DiscordPresenceService : IDisposable
             RequestUpdate();
         }
 
-        // A track that started before Discord connected skipped its cover lookup.
         if (_currentSong is { } song) _ = ShowAlbumCoverAsync(song);
     }
 
@@ -144,7 +134,6 @@ public class DiscordPresenceService : IDisposable
     {
         var song = _playbackService.CurrentTrack;
         var listenId = _playbackService.CurrentListenHistoryId;
-        // A song played again gets a new listen, which restarts its time on the profile.
         if (song?.Id == _currentSongId && listenId == _currentListenId) return;
         _currentSongId = song?.Id;
         _currentListenId = listenId;
@@ -152,7 +141,6 @@ public class DiscordPresenceService : IDisposable
 
         if (song is null)
         {
-            // Keeps the last track: stopped counts as paused.
             _isPlaying = false;
             _timestamps = null;
             RequestUpdate();
@@ -164,7 +152,6 @@ public class DiscordPresenceService : IDisposable
         _timestamps = BuildTimestamps(TimeSpan.Zero);
         RequestUpdate();
 
-        // Without a Discord connection there is nothing to show the cover on, so skip the network lookup.
         if (_isReady) _ = ShowAlbumCoverAsync(song);
     }
 
@@ -202,7 +189,6 @@ public class DiscordPresenceService : IDisposable
     private void OnPlaybackStateChanged()
     {
         _isPlaying = _playbackService.IsPlaying;
-        // The sampled progress can be a whole check interval old.
         _currentProgress = _playbackService.CurrentPosition;
         _timestamps = _isPlaying ? BuildTimestamps(_currentProgress) : null;
         RequestUpdate();
@@ -210,7 +196,6 @@ public class DiscordPresenceService : IDisposable
 
     private void RequestUpdate()
     {
-        // Coalesces bursts of changes, such as skipping through tracks, into one update.
         lock (_clientLock)
         {
             if (_client == null) return;
@@ -264,7 +249,6 @@ public class DiscordPresenceService : IDisposable
                 StatusDisplayType = DiscordStatusDisplay.Details,
                 Timestamps = _timestamps,
                 Assets = new DiscordAssets(
-                    // A lookup for the previous track can finish after the switch; never show its cover.
                     _cover is { } cover && ReferenceEquals(cover.Song, _currentSong) ? cover.Url : "logo",
                     (_currentSong.Album?.Title ?? Resources.Strings.Presence_AppName).Truncate(128),
                     _isPlaying ? "play_icon" : "pause_icon",
@@ -295,7 +279,6 @@ public class DiscordPresenceService : IDisposable
     {
         if (_currentSongId is null || _playbackService.Duration <= TimeSpan.Zero) return;
 
-        // Position changes many times a second, and drift only matters past the sync tolerance.
         var now = Stopwatch.GetTimestamp();
         if (_lastPositionCheck is { } lastCheck && Stopwatch.GetElapsedTime(lastCheck, now) < PositionCheckInterval) return;
         _lastPositionCheck = now;
@@ -316,7 +299,6 @@ public class DiscordPresenceService : IDisposable
         }
         else if ((progress - previousProgress).Duration() > SyncTolerance)
         {
-            // Seeking while paused changes the position shown in the paused text.
             RequestUpdate();
         }
     }

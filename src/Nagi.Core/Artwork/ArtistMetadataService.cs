@@ -8,7 +8,6 @@ namespace Nagi.Core.Artwork;
 public class ArtistMetadataService : IArtistMetadataService, IDisposable
 {
     private readonly OnlineLookupGate _gate;
-    private readonly ILastFmMetadataService _lastFmService;
     private readonly IMusicBrainzService _musicBrainzService;
     private readonly IFanartTvService _fanartTvService;
     private readonly ITheAudioDbService _theAudioDbService;
@@ -17,7 +16,6 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
     private readonly ILogger<ArtistMetadataService> _logger;
 
     public ArtistMetadataService(
-        ILastFmMetadataService lastFmService,
         IMusicBrainzService musicBrainzService,
         IFanartTvService fanartTvService,
         ITheAudioDbService theAudioDbService,
@@ -26,14 +24,12 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
         SettingsService settingsService,
         ILogger<ArtistMetadataService> logger)
     {
-        _lastFmService = lastFmService;
         _musicBrainzService = musicBrainzService;
         _fanartTvService = fanartTvService;
         _theAudioDbService = theAudioDbService;
         _deezerService = deezerService;
         _wikipediaService = wikipediaService;
         _logger = logger;
-        // Any enabled source, so an artist none of them can describe is marked as looked up rather than retried.
         _gate = new OnlineLookupGate(settingsService, OnlineProviderSettings.FetchOnlineMetadata, OnlineProviderSettings.MetadataProviders);
     }
 
@@ -51,7 +47,6 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
             artistName, string.Join(", ", enabledProviders.Select(p => p.Id)));
 
         var enabledIds = enabledProviders.Select(p => p.Id).ToHashSet();
-        // The invariant culture names no language, so each provider uses its default.
         var language = CultureInfo.CurrentCulture.Equals(CultureInfo.InvariantCulture)
             ? null
             : CultureInfo.CurrentCulture.TwoLetterISOLanguageName;
@@ -61,9 +56,6 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
             ? _musicBrainzService.SearchArtistAsync(artistName, cancellationToken)
             : null;
 
-        // Name-based providers can start before MusicBrainz resolves the ID the others need.
-        if (enabledIds.Contains(ServiceProviderIds.LastFm))
-            lookups[ServiceProviderIds.LastFm] = _lastFmService.GetArtistInfoAsync(artistName, language, cancellationToken);
         if (enabledIds.Contains(ServiceProviderIds.Deezer))
             lookups[ServiceProviderIds.Deezer] = MapAsync(_deezerService.GetArtistImageUrlAsync(artistName, cancellationToken),
                 url => new ArtistInfo { ImageUrl = url });
@@ -87,7 +79,6 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
             if (enabledIds.Contains(ServiceProviderIds.TheAudioDb))
                 lookups[ServiceProviderIds.TheAudioDb] = MapAsync(
                     _theAudioDbService.GetArtistMetadataAsync(mbid, language, cancellationToken),
-                    // A square thumbnail suits the round artist frame better than landscape fanart.
                     info => new ArtistInfo { ImageUrl = info.ThumbUrl ?? info.FanartUrl, Biography = info.Biography });
             if (enabledIds.Contains(ServiceProviderIds.FanartTv))
                 lookups[ServiceProviderIds.FanartTv] = MapAsync(_fanartTvService.GetArtistImagesAsync(mbid, cancellationToken),
@@ -117,6 +108,13 @@ public class ArtistMetadataService : IArtistMetadataService, IDisposable
     }
 
     private sealed record ProviderAnswer(string ProviderId, ArtistInfo Info);
+
+    private sealed record ArtistInfo
+    {
+        public string? Biography { get; init; }
+
+        public string? ImageUrl { get; init; }
+    }
 
     private static async Task<ServiceResult<TResult>> MapAsync<T, TResult>(Task<ServiceResult<T>> lookup,
         Func<T, TResult> map)

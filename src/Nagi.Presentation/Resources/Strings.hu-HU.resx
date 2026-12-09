@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Visszaállítás</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Hiba</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Nem sikerült csatlakozni a Last.fm-hez. Kérjük, próbálja meg később.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Hitelesítés sikertelen</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Nem sikerült munkamenetet szerezni a Last.fm-től. Kérjük, próbálja meg újra csatlakoztatni.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Last.fm leválasztása</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Biztosan le szeretné választani Last.fm fiókját? A scrobble előzményei megmaradnak a Last.fm-en, de a Nagi többé nem fog tudni scrobble-t végezni.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Exportálás sikeres</value>
   </data>
@@ -560,9 +542,6 @@ Nem importálható fájlok: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Kiváló minőségű előadóképek (MusicBrainz-azonosító szükséges a címkéiből vagy a MusicBrainz szolgáltatásból)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Előadói életrajzok és albumborítók (tartalék)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Előadóképek és albumborítók, név alapján keresve</value>
@@ -1441,38 +1420,14 @@ Szeretné folytatni?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrációk</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Csatlakoztassa Last.fm fiókját a számok scrobblálásához és az éppen játszott dal megjelenítéséhez.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Csatlakozás</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Befejezés</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Leválasztás</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Scrobbling engedélyezése</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Automatikusan hozzáadja a Nagiban hallgatott számokat a Last.fm profiljához.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Most szóló dal frissítése</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>A jelenleg játszott dal megjelenítése a Last.fm profilján.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Küldje el hallgatásait a ListenBrainz-nek (egy nyílt alternatíva a Last.fm-hez).</value>
+    <value>Küldje el hallgatásait a ListenBrainz-nek.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Felhasználói token</value>

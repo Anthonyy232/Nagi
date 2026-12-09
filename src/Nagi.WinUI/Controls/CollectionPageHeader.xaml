@@ -15,7 +15,6 @@
                     Orientation="Horizontal"
                     Spacing="12">
             <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind Title, Mode=OneWay}" />
-            <!--  Sits on the title's baseline rather than its middle.  -->
             <TextBlock Margin="0,0,0,5"
                        VerticalAlignment="Bottom"
                        FontSize="{StaticResource CompactTextFontSize}"

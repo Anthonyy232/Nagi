@@ -11,18 +11,11 @@ internal static class MusicServerHttp
 
     public static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    /// <summary>
-    ///     Turns what the user typed into a base URL such as <c>https://music.example.com:4533/navidrome</c>.
-    ///     An address without a scheme means HTTPS: falling back to HTTP on its own would send the sign-in
-    ///     unencrypted, so plain HTTP must be asked for.
-    /// </summary>
-    /// <exception cref="MusicServerException">The address can't be a server URL.</exception>
     public static string NormalizeAddress(string address)
     {
         var trimmed = address.Trim();
         if (!trimmed.Contains("://", StringComparison.Ordinal)) trimmed = $"https://{trimmed}";
 
-        // Credentials or a query in the address would be stored and logged with it.
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) ||
             uri.Host.Length == 0 || uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0)
@@ -31,14 +24,9 @@ internal static class MusicServerHttp
         return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
 
-    /// <summary>
-    ///     Whether the status comes from a proxy in front of a server that is down or restarting, so the request is
-    ///     worth asking again later.
-    /// </summary>
     public static bool IsServerDown(HttpStatusCode status) =>
         status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
-    /// <exception cref="MusicServerException">The server couldn't be reached.</exception>
     public static async Task<HttpResponseMessage> SendAsync(HttpClient httpClient, HttpRequestMessage request,
         string baseUrl, CancellationToken cancellationToken)
     {
@@ -48,7 +36,6 @@ internal static class MusicServerHttp
         }
         catch (HttpRequestException ex)
         {
-            // A home server reached without a scheme often only speaks HTTP, which the user can fix by asking for it.
             var error = ex.HttpRequestError == HttpRequestError.SecureConnectionError
                 ? MusicServerError.SecureConnectionFailed
                 : MusicServerError.Unreachable;

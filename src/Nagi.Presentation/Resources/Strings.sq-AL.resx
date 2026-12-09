@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Rivendos</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Gabim</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Nuk mund të lidhej me Last.fm. Ju lutemi provoni përsëri më vonë.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentifikimi dështoi</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Nuk mund të merrej një seancë nga Last.fm. Ju lutemi provoni të lidheni përsëri.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Shkëput Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Jeni të sigurt që dëshironi të shkëputni llogarinë tuaj Last.fm? Historia juaj e scrobbling-ut do të ruhet në Last.fm, por Nagi nuk do të jetë më në gjendje të scrobble-ojë.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Eksportimi i suksesshëm</value>
   </data>
@@ -560,9 +542,6 @@ Skedarët që nuk u mundësuan të importohen: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Imazhe artistësh me cilësi të lartë (kërkon një ID MusicBrainz nga etiketat tuaja ose nga MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biografi artistësh dhe kopertina albumesh (rezervë)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Imazhe artistësh dhe kopertina albumesh, të gjetura sipas emrit</value>
@@ -1441,38 +1420,14 @@ Dëshironi të vazhdoni?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrime</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Lidhni llogarinë tuaj Last.fm për të regjistruar këngët dhe për të shfaqur këngën tuaj që po luhet aktualisht.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Lidh</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Përfundo</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Shkëput</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Aktivizo skroblimin</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Shtoni automatikisht këngët që dëgjoni në Nagi në profilin tuaj Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Përditëso «Po luhet tani»</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Shfaqni këngën që po luhet aktualisht në profilin tuaj Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Dorëzoni dëgjimet tuaja te ListenBrainz (një alternativë e hapur ndaj Last.fm).</value>
+    <value>Dorëzoni dëgjimet tuaja te ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Tokeni i përdoruesit</value>

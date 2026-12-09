@@ -1,13 +1,11 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     Reads album covers from the Cover Art Archive, the image store that MusicBrainz releases link to.
-/// </summary>
-public class CoverArtArchiveService : ICoverArtArchiveService
+public partial class CoverArtArchiveService : ICoverArtArchiveService
 {
     private const string BaseUrl = "https://coverartarchive.org";
 
@@ -33,10 +31,10 @@ public class CoverArtArchiveService : ICoverArtArchiveService
             return Task.FromResult(ServiceResult<string>.FromSuccessNotFound());
 
         return _client.GetJsonAsync<CoverArtListing, string>($"{BaseUrl}/{entity}/{Uri.EscapeDataString(id)}",
+            CoverArtArchiveJson.Default.CoverArtListing,
             listing =>
             {
                 var front = listing.Images?.FirstOrDefault(image => image.Front);
-                // The 1200px thumbnail keeps downloads small; the original can be a huge scan.
                 var imageUrl = front?.Thumbnails?.GetValueOrDefault("1200")
                                ?? front?.Thumbnails?.GetValueOrDefault("large")
                                ?? front?.Image;
@@ -66,4 +64,8 @@ public class CoverArtArchiveService : ICoverArtArchiveService
         [JsonPropertyName("thumbnails")]
         public Dictionary<string, string>? Thumbnails { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(CoverArtListing))]
+    private sealed partial class CoverArtArchiveJson : JsonSerializerContext;
 }

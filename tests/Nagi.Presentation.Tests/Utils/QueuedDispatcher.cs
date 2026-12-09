@@ -4,12 +4,10 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Presentation.Tests.Utils;
 
-/// <summary>Holds dispatched callbacks until the test runs them, so it can interleave a reset or a newer update.</summary>
 internal sealed class QueuedDispatcher : IDispatcherService
 {
     private readonly Channel<Func<Task>> _queued = Channel.CreateUnbounded<Func<Task>>();
 
-    /// <summary>While false, callbacks run at once, as on the UI thread.</summary>
     public bool Hold { get; set; } = true;
 
     public bool HasThreadAccess => !Hold;

@@ -5,11 +5,6 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Presentation.Shell;
 
-/// <summary>
-///     What the main window does when it is closed, minimized or shown at launch: hide to the tray, give way to the
-///     mini player or start minimized, as the settings ask. Onboarding keeps the ordinary behaviour, since nothing
-///     can be playing yet. While nothing plays and the main window is out of sight, the app runs in efficiency mode.
-/// </summary>
 public sealed class WindowBehavior
 {
     private readonly IWindowService _windowService;
@@ -45,10 +40,6 @@ public sealed class WindowBehavior
         if (!StartMinimized) _windowService.ShowAndActivate();
     }
 
-    /// <summary>
-    ///     Shows the main window once the app has loaded, unless it starts minimized and no other launch asked for it.
-    ///     Starting minimized opens the mini player, a minimized window or only the tray icon.
-    /// </summary>
     public void ShowWhenLoaded(bool activatedExternally)
     {
         if (activatedExternally || !StartMinimized) _windowService.ShowAndActivate();
@@ -76,7 +67,6 @@ public sealed class WindowBehavior
 
     private void OnClosing(WindowClosingEventArgs args)
     {
-        // Closing during onboarding exits, since there is nothing to keep running in the tray.
         if (_windowService.IsExiting || !HideToTray || _applicationLifecycle.IsShowingOnboarding) return;
 
         args.Cancel = true;

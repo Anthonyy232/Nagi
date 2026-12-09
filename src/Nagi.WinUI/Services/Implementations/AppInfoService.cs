@@ -2,11 +2,12 @@
 using Windows.ApplicationModel;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
+using Nagi.Core.Threading;
 using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-public class AppInfoService : IAppInfoService
+public class AppInfoService : IAppInfoService, IDisposable
 {
     private readonly ILogger<AppInfoService> _logger;
     private readonly SemaphoreSlim _languageCacheLock = new(1, 1);
@@ -70,4 +71,6 @@ public class AppInfoService : IAppInfoService
             _languageCacheLock.Release();
         }
     }
+
+    public void Dispose() => _languageCacheLock.DisposeWhenIdle();
 }

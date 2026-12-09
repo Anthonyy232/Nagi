@@ -49,7 +49,6 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
         Rules.CollectionChanged += OnRulesCollectionChanged;
     }
 
-    // The list's own sort menu leaves out the tag orders: only the editor can name the tag.
     public static IReadOnlyList<SortOption> SortOptions { get; } =
         SmartPlaylistSongListViewModel.SortOrders.Append(SongSortOrder.TagAsc).Append(SongSortOrder.TagDesc)
             .Select(order => new SortOption(order, SortOrderHelper.GetLabel(order))).ToList();
@@ -66,9 +65,6 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(MatchLogicIndex))]
     public partial bool MatchAllRules { get; set; } = true;
 
-    /// <summary>
-    ///     The match logic as the editor's "All"/"Any" picker index.
-    /// </summary>
     public int MatchLogicIndex
     {
         get => MatchAllRules ? 0 : 1;
@@ -89,15 +85,11 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(CoverPreviewUri))]
     public partial string? CoverImageUri { get; set; }
 
-    /// <summary>The chosen cover for display, which shows the saved cover as it is now.</summary>
     public string? CoverPreviewUri =>
         CoverImageUri == _editingPlaylist?.CoverImageUri ? _editingPlaylist?.CoverUri : CoverImageUri;
 
     [ObservableProperty] public partial string MatchCountText { get; set; } = Strings.SmartPlaylist_Status_Calculating;
 
-    /// <summary>
-    ///     The created or updated playlist after a successful <see cref="SaveAsync" />.
-    /// </summary>
     public SmartPlaylist? ResultPlaylist { get; private set; }
 
     public void Initialize(SmartPlaylist? editing)
@@ -145,10 +137,6 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
         if (file is not null) CoverImageUri = file;
     }
 
-    /// <summary>
-    ///     Creates or updates the playlist. On anything other than <see cref="SmartPlaylistSaveResult.Saved" />
-    ///     the editor should stay open; <see cref="MatchCountText" /> explains save failures.
-    /// </summary>
     public async Task<SmartPlaylistSaveResult> SaveAsync()
     {
         _matchCountDebouncer.Cancel();
@@ -179,9 +167,6 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>
-    ///     The playlist described by the editor, or null while it has no name.
-    /// </summary>
     private SmartPlaylist? BuildPlaylist()
     {
         if (string.IsNullOrWhiteSpace(Name)) return null;

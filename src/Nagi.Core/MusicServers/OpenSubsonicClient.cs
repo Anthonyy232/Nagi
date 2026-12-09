@@ -12,12 +12,7 @@ using static Nagi.Core.MusicServers.MusicServerHttp;
 
 namespace Nagi.Core.MusicServers;
 
-/// <summary>
-///     Talks to servers that implement the OpenSubsonic API, such as Navidrome, Gonic and Ampache. Only servers that
-///     declare OpenSubsonic support are accepted. Requests sign in with an API key or a salted password token, never
-///     the password itself, and ask for JSON.
-/// </summary>
-internal sealed class OpenSubsonicClient : IMusicServerClient
+internal sealed partial class OpenSubsonicClient : IMusicServerClient
 {
     // OpenSubsonic extends the last Subsonic API version instead of raising it.
     private const string ApiVersion = "1.16.1";
@@ -30,7 +25,6 @@ internal sealed class OpenSubsonicClient : IMusicServerClient
     private readonly bool _usesApiKey;
     private readonly string _clientName;
 
-    /// <param name="secret">The API key when <paramref name="usesApiKey" /> is set, otherwise the password.</param>
     public OpenSubsonicClient(HttpClient httpClient, string baseUrl, string userName, string secret, bool usesApiKey,
         string clientName)
     {
@@ -42,9 +36,6 @@ internal sealed class OpenSubsonicClient : IMusicServerClient
         _clientName = clientName;
     }
 
-    /// <summary>
-    ///     Signs in and checks the server speaks OpenSubsonic.
-    /// </summary>
     internal static async Task<ServerSignIn> SignInAsync(HttpClient httpClient, MusicServer server, string secret,
         string clientName)
     {
@@ -97,7 +88,6 @@ internal sealed class OpenSubsonicClient : IMusicServerClient
             }
             catch (MusicServerException ex) when (ex.Error == MusicServerError.NotFound)
             {
-                // Deleted since it was listed.
             }
         }
 
@@ -188,7 +178,7 @@ internal sealed class OpenSubsonicClient : IMusicServerClient
         SubsonicEnvelope? envelope;
         try
         {
-            envelope = await response.Content.ReadFromJsonAsync<SubsonicEnvelope>(cancellationToken).ConfigureAwait(false);
+            envelope = await response.Content.ReadFromJsonAsync(OpenSubsonicJson.Default.SubsonicEnvelope, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException ex)
         {
@@ -364,6 +354,10 @@ internal sealed class OpenSubsonicClient : IMusicServerClient
         public DateTimeOffset? Played { get; init; }
         public DateTimeOffset? Created { get; init; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(SubsonicEnvelope))]
+    private sealed partial class OpenSubsonicJson : JsonSerializerContext;
 }
 
 internal sealed class OpenSubsonicConnector(string clientName) : MusicServerConnector
@@ -373,7 +367,6 @@ internal sealed class OpenSubsonicConnector(string clientName) : MusicServerConn
     public override string NormalizeAddress(string address)
     {
         var baseUrl = base.NormalizeAddress(address);
-        // People often paste the API address, which ends in /rest.
         return baseUrl.EndsWith("/rest", StringComparison.OrdinalIgnoreCase) ? baseUrl[..^"/rest".Length] : baseUrl;
     }
 

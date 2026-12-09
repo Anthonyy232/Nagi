@@ -5,7 +5,7 @@ using Nagi.Benchmarks.Helpers;
 namespace Nagi.Benchmarks.Benchmarks;
 
 [MemoryDiagnoser]
-public class LibraryScanBenchmarks
+public class LibraryScanBenchmarks : IDisposable
 {
     private LibraryBenchmarkFixture _fixture = null!;
     private Guid _folderId;
@@ -24,7 +24,7 @@ public class LibraryScanBenchmarks
     }
 
     [GlobalCleanup]
-    public void Cleanup() => _fixture.Dispose();
+    public void Dispose() => _fixture.Dispose();
 
     [IterationSetup(Target = nameof(InitialScan))]
     public void ResetLibrary()

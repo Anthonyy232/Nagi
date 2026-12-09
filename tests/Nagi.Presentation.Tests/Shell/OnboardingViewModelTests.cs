@@ -44,7 +44,6 @@ public class OnboardingViewModelTests
         _viewModel.IsScanning.Should().BeTrue();
         _viewModel.SkipSetupCommand.CanExecute(null).Should().BeTrue();
         _viewModel.FinishCommand.CanExecute(null).Should().BeFalse();
-        // Going back to the welcome step would offer a language change, which restarts the app mid-scan.
         _viewModel.GoToStepCommand.CanExecute(OnboardingStep.Library).Should().BeTrue();
         _viewModel.GoToStepCommand.CanExecute(OnboardingStep.Welcome).Should().BeFalse();
 

@@ -3,16 +3,11 @@ using Windows.UI.ViewManagement;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     The Windows animation, transparency and high contrast switches. The change events are raised on the UI thread
-///     with the new value.
-/// </summary>
 internal static class SystemVisualSettings
 {
     private static readonly UISettings Settings = new();
     private static readonly AccessibilitySettings Accessibility = new();
 
-    // Every reader and subscriber runs on the UI thread, so the first use captures its dispatcher.
     private static readonly DispatcherQueue? UIDispatcher = DispatcherQueue.GetForCurrentThread();
 
     private static bool _lastHighContrast = Accessibility.HighContrast;
@@ -35,9 +30,6 @@ internal static class SystemVisualSettings
 
     public static bool AnimationsEnabled => Settings.AnimationsEnabled;
 
-    /// <summary>
-    ///     Whether acrylic, mica and other blur effects may be used.
-    /// </summary>
     public static bool TransparencyEffectsEnabled => Settings.AdvancedEffectsEnabled;
 
     public static bool HighContrast => Accessibility.HighContrast;

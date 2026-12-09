@@ -8,10 +8,10 @@ using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Scanning;
 
-/// <summary>Callers hold the <see cref="LibraryWriteLock" />.</summary>
 public sealed class LibraryImporter
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -43,8 +43,6 @@ public sealed class LibraryImporter
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>Batches are written one after another.</summary>
-    /// <param name="keepMediaAssets">Paths whose cover and lyrics weren't read, so keep the ones they have.</param>
     internal async Task<SongImport> BeginAsync(Guid folderId, IReadOnlySet<string> existingPaths,
         Func<string, bool> keepMediaAssets, CancellationToken cancellationToken)
     {
@@ -68,7 +66,6 @@ public sealed class LibraryImporter
         int addedCount, CancellationToken cancellationToken)
     {
         if (filePaths.Count == 0) return 0;
-        // A pass that misses most songs saw a NAS or server offline; deleting would lose playlists and history.
         if (existingCount > 0 && filePaths.Count > Math.Max(50, existingCount / 2) && addedCount < filePaths.Count / 10)
         {
             _logger.LogError(
@@ -86,7 +83,6 @@ public sealed class LibraryImporter
         return deleted;
     }
 
-    /// <returns>False if the folder isn't in the library or couldn't be removed.</returns>
     internal async Task<bool> RemoveRootAsync(Guid folderId, CancellationToken cancellationToken)
     {
         SongFiles files;
@@ -125,6 +121,7 @@ public sealed class LibraryImporter
         return true;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     internal async Task CleanUpOrphansAsync(CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -138,7 +135,6 @@ public sealed class LibraryImporter
                 path = Path.GetDirectoryName(path);
         }
 
-        // Delete leaves first, preserving roots and ancestors of occupied directories.
         while (true)
         {
             var leaves = await context.Folders
@@ -155,8 +151,6 @@ public sealed class LibraryImporter
         await context.Albums.Where(a => !a.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.Genres.Where(g => !g.Songs.Any()).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
-        // Removal can drop the sort tag an artist sorted by. One transaction: once the artist's key is saved, a later run
-        // no longer finds the songs still on the old key.
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             var resortedArtistIds = await context.Artists
@@ -177,13 +171,10 @@ public sealed class LibraryImporter
         _artwork.DeleteArtistImages(orphanedArtistIds);
     }
 
-    /// <summary>An artist sorts by its songs' and albums' alphabetically first sort tag.</summary>
     internal static async Task ApplyArtistSortTagsAsync(MusicDbContext context, IEnumerable<Guid> artistIds,
         CancellationToken cancellationToken)
     {
         var ids = artistIds.ToArray();
-        // Songs and albums are saved with their artist's name key, so only artists sorted by a tag, before or after,
-        // can leave theirs stale.
         var tagSorted = context.Artists.Where(a => ids.Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
             .Select(a => a.Id);
         var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -240,7 +231,6 @@ public sealed class LibraryImporter
 
     internal void DeleteCachedLyrics(IEnumerable<string> lrcPaths)
     {
-        // Only files in Nagi's own cache: an LRC that sits next to the song belongs to the user.
         foreach (var lrcPath in lrcPaths.Where(path => LrcCache.Contains(_pathConfig.LrcCachePath, path) && _fileSystem.FileExists(path)))
             try
             {
@@ -252,6 +242,7 @@ public sealed class LibraryImporter
             }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<ImportCaches> LoadCachesAsync(MusicDbContext context, CancellationToken cancellationToken)
     {
         var caches = new ImportCaches(
@@ -290,7 +281,6 @@ public sealed class LibraryImporter
     }
 }
 
-/// <summary>For one import, so later batches reuse rows earlier ones created.</summary>
 internal sealed record ImportCaches(
     Dictionary<string, Guid> ArtistIds,
     Dictionary<(string Title, string Artist), Guid> AlbumIds,
@@ -306,7 +296,6 @@ internal sealed class SongImport(
     string genreSplitCharacters,
     TimeProvider timeProvider) : IAsyncDisposable
 {
-    // Each batch costs a commit; past about this many its commands land on the large object heap.
     public const int BatchSize = 200;
 
     public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -315,11 +304,9 @@ internal sealed class SongImport(
 
     public ValueTask DisposeAsync() => context.DisposeAsync();
 
-    /// <param name="apply">Fills in what <typeparamref name="TMetadata" /> knows beyond the tags; isNew is true for an added song.</param>
     public async Task WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
         Action<Song, TMetadata, bool>? apply = null) where TMetadata : SongFileMetadata
     {
-        // An initial scan only adds songs, so it skips loading songs that can't exist.
         var updatePaths = batch.Select(m => m.FilePath).Where(existingPaths.Contains).ToList();
         var existingSongs = updatePaths.Count == 0
             ? new Dictionary<string, Song>(StringComparer.OrdinalIgnoreCase)
@@ -332,7 +319,6 @@ internal sealed class SongImport(
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
         foreach (var metadata in batch) metadata.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
-        // Artists whose sort tags this batch can change, including those the songs no longer credit.
         var resortedArtistIds = existingSongs.Values.SelectMany(s => s.SongArtists).Select(sa => sa.ArtistId).ToHashSet();
 
         var artistNames = batch.SelectMany(m => m.Artists.Concat(m.AlbumArtists))
@@ -361,7 +347,6 @@ internal sealed class SongImport(
         // Automatic change detection is off, so edited navigation collections need it; added entities are saved as they are.
         foreach (var entry in context.ChangeTracker.Entries().Where(entry => entry.State != EntityState.Added).ToList())
             entry.DetectChanges();
-        // Including album artists the albums no longer credit.
         resortedArtistIds.UnionWith(context.ChangeTracker.Entries<AlbumArtist>().Select(entry => entry.Entity.ArtistId));
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -379,7 +364,6 @@ internal sealed class SongImport(
     private static (string Title, string Artist) AlbumKey(SongFileMetadata metadata) =>
         AlbumKey(metadata.Album!, metadata.AlbumArtists[0]);
 
-    // The batch's first song of an album gives its title, artists and sort tags.
     private static Dictionary<(string Title, string Artist), (SongFileMetadata Tags, int? Year)> BuildAlbumDefinitions(
         IEnumerable<SongFileMetadata> batch)
     {
@@ -404,7 +388,6 @@ internal sealed class SongImport(
     private Dictionary<string, Artist> ResolveArtists(IReadOnlyCollection<string> artistNames)
     {
         var artistLookup = new Dictionary<string, Artist>(StringComparer.OrdinalIgnoreCase);
-        // The cache holds every existing artist, and batches are written one after another.
         foreach (var name in artistNames.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (caches.ArtistIds.TryGetValue(name, out var id))
@@ -425,7 +408,6 @@ internal sealed class SongImport(
         return artistLookup;
     }
 
-    // Tags only fill artists without an ID, so an ID resolved earlier is never replaced mid-scan.
     private async Task ApplyTaggedArtistIdsAsync(IEnumerable<SongFileMetadata> batch,
         Dictionary<string, Artist> artistLookup, CancellationToken cancellationToken)
     {
@@ -460,7 +442,6 @@ internal sealed class SongImport(
 
         void Collect(List<string> names, List<string> musicBrainzIds)
         {
-            // Tags can't say which ID belongs to which name unless there is one per artist.
             if (names.Count != musicBrainzIds.Count) return;
             for (var i = 0; i < names.Count; i++)
             {
@@ -477,7 +458,6 @@ internal sealed class SongImport(
             .Select(entry => entry.Entity)
             .ToDictionary(genre => genre.Id);
 
-        // Reuse genres loaded with existing songs before attaching stubs.
         foreach (var name in genreNames.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             Genre genre;
@@ -542,7 +522,6 @@ internal sealed class SongImport(
             }
         }
 
-        // The cache holds every existing album and only this import adds albums, so a miss is a new album.
         foreach (var albumKey in uncachedKeys)
         {
             var definition = albumDefinitions[albumKey];
@@ -612,7 +591,6 @@ internal sealed class SongImport(
             song.AlbumArtUriFromTrack = metadata.CoverArtUri;
             song.LightSwatchId = metadata.LightSwatchId;
             song.DarkSwatchId = metadata.DarkSwatchId;
-            // An edit stays: a read can time out before finding it, or start before it's saved.
             if (song.LrcFilePath is not { } lrcPath || !LrcCache.IsOverride(lrcPath)) song.LrcFilePath = metadata.LrcFilePath;
         }
         song.Year = metadata.Year;

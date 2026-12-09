@@ -67,7 +67,6 @@ public class DiscordPresenceServiceTests
         var longCredit = JsonElement.Parse(await discord.ReadActivityAsync()).GetProperty("state").GetString();
 
         paused.Should().Contain("Kalimba").And.Contain("3:00");
-        // Discord's limit cuts the artist, not the paused text.
         longCredit.Should().HaveLength(128).And.StartWith(paused.Replace("Kalimba", "", StringComparison.Ordinal));
     }
 
@@ -222,18 +221,15 @@ public class DiscordPresenceServiceTests
 
         first.Should().Be(expected);
         second.Should().Be(expected);
-        // Without online metadata there is no answer to keep, so the next song asks again.
         await _albumCovers.Received(onlineMetadata ? 1 : 2).FindCoverUrlAsync(Arg.Any<AlbumCoverQuery>(), Arg.Any<CancellationToken>());
         await _albumCovers.Received(1).FindCoverUrlAsync(
             Arg.Is<AlbumCoverQuery>(q => q.Title == "Album" && q.ReleaseId == "release"), Arg.Any<CancellationToken>());
     }
 
-    // Discord clears the status for a missing or null activity.
     private static bool IsClear(JsonElement frame) =>
         frame.GetProperty("cmd").GetString() == "SET_ACTIVITY" &&
         (!frame.GetProperty("args").TryGetProperty("activity", out var activity) || activity.ValueKind == JsonValueKind.Null);
 
-    // Connected, with the playing status already read.
     private async Task<DiscordPresenceService> StartPlayingAsync(FakeDiscord discord)
     {
         var configuration = Substitute.For<IConfiguration>();

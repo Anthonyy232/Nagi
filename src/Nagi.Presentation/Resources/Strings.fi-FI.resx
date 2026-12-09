@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Nollaa</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Virhe</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Yhteyttä Last.fm:ään ei voitu muodostaa. Yritä myöhemmin uudelleen.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Todennus epäonnistui</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Istuntoa ei saatu Last.fm:stä. Yritä yhdistämistä uudelleen.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Katkaise yhteys Last.fm:stä</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Haluatko varmasti katkaista yhteyden Last.fm-tiliisi? Kuunteluhistoriasi säilyy Last.fm:ssä, mutta Nagi ei voi enää scrobblata.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Vienti onnistui</value>
   </data>
@@ -560,9 +542,6 @@ Tiedostoja, joita ei voitu tuoda: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Laadukkaat artistikuvat (vaatii MusicBrainz-ID:n tageistasi tai MusicBrainzista)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Artistien elämäkerrat ja albumien kansikuvat (vararatkaisu)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Artistikuvat ja albumien kansikuvat nimen perusteella</value>
@@ -1441,38 +1420,14 @@ Haluatko jatkaa?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integraatiot</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Yhdistä Last.fm-tilisi scrobblataksesi kappaleita ja näyttääksesi parhaillaan toistettavan kappaleen.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Yhdistä</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Valmis</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Katkaise yhteys</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Ota scrobblaus käyttöön</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Lisää automaattisesti Nagissa kuuntelemasi kappaleet Last.fm-profiiliisi.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Päivitä ”Toistetaan nyt”</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Näytä parhaillaan toistettava kappale Last.fm-profiilissasi.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Lähetä kuuntelutieto ListenBrainziin (avoin vaihtoehto Last.fm:lle).</value>
+    <value>Lähetä kuuntelutieto ListenBrainziin.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Käyttäjän tunnus</value>

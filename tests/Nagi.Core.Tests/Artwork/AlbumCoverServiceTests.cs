@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nagi.Core.Tests.Artwork;
 
-public class AlbumCoverServiceTests
+public sealed class AlbumCoverServiceTests : IDisposable
 {
     private static readonly ServiceResult<string> NotFound = ServiceResult<string>.FromSuccessNotFound();
 
@@ -18,7 +18,6 @@ public class AlbumCoverServiceTests
     private readonly IMusicBrainzService _musicBrainz = Substitute.For<IMusicBrainzService>();
     private readonly IAppleMusicService _appleMusic = Substitute.For<IAppleMusicService>();
     private readonly IDeezerService _deezer = Substitute.For<IDeezerService>();
-    private readonly ILastFmMetadataService _lastFm = Substitute.For<ILastFmMetadataService>();
     private readonly SettingsService _settings = TestSettings.Create();
     private readonly AlbumCoverService _service;
 
@@ -29,11 +28,12 @@ public class AlbumCoverServiceTests
         _musicBrainz.SearchReleaseGroupAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
         _appleMusic.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
         _deezer.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
-        _lastFm.GetAlbumCoverUrlAsync(default!, default!, default).ReturnsForAnyArgs(NotFound);
         _settings.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        _service = new AlbumCoverService(_coverArtArchive, _musicBrainz, _appleMusic, _deezer, _lastFm, _settings,
+        _service = new AlbumCoverService(_coverArtArchive, _musicBrainz, _appleMusic, _deezer, _settings,
             NullLogger<AlbumCoverService>.Instance);
     }
+
+    public void Dispose() => _service.Dispose();
 
     private async Task<ServiceResult<string>> FindAsync(AlbumCoverQuery album, params string[] providerIds)
     {
@@ -48,7 +48,7 @@ public class AlbumCoverServiceTests
         _appleMusic.GetAlbumCoverUrlAsync("Album", "Artist", default).ReturnsForAnyArgs(ServiceResult<string>.FromSuccess("apple"));
 
         var result = await FindAsync(new AlbumCoverQuery("Album", "Artist"),
-            ServiceProviderIds.LastFm, ServiceProviderIds.Deezer, ServiceProviderIds.AppleMusic);
+            ServiceProviderIds.CoverArtArchive, ServiceProviderIds.Deezer, ServiceProviderIds.AppleMusic);
 
         result.Data.Should().Be("deezer");
         await _appleMusic.DidNotReceiveWithAnyArgs().GetAlbumCoverUrlAsync(default!, default!, default);
@@ -92,13 +92,12 @@ public class AlbumCoverServiceTests
     {
         var result = await FindAsync(new AlbumCoverQuery(Album.UnknownAlbumName, "Artist"),
             ServiceProviderIds.MusicBrainz, ServiceProviderIds.CoverArtArchive, ServiceProviderIds.AppleMusic,
-            ServiceProviderIds.Deezer, ServiceProviderIds.LastFm);
+            ServiceProviderIds.Deezer);
 
         result.Status.Should().Be(ServiceResultStatus.SuccessNotFound);
         _musicBrainz.ReceivedCalls().Should().BeEmpty();
         _appleMusic.ReceivedCalls().Should().BeEmpty();
         _deezer.ReceivedCalls().Should().BeEmpty();
-        _lastFm.ReceivedCalls().Should().BeEmpty();
     }
 
     [Theory]

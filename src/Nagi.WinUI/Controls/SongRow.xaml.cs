@@ -13,10 +13,6 @@ using Nagi.WinUI.Styles;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     A row of a song list with its context menu, shared by every song list page. Created with
-///     <c>isHeader</c> it is instead the list's column header, so the two always line up.
-/// </summary>
 public sealed partial class SongRow : UserControl, INowPlayingRow
 {
     public static readonly DependencyProperty SongProperty = DependencyProperty.Register(
@@ -35,7 +31,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         nameof(ShowDiscNumber), typeof(bool), typeof(SongRow), new PropertyMetadata(true));
 
     private readonly List<(SongListColumns Column, TextBlock Cell)> _textCells = new();
-    // The cells the star columns hide: the title and links in a row, the labels in a header.
     private FrameworkElement _titleCell;
     private FrameworkElement _artistCell;
     private FrameworkElement _albumCell;
@@ -53,7 +48,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
         foreach (var column in SongListColumnsHelper.All)
         {
-            // Title, artist and album are the star columns in the XAML; the track number goes before them.
             if (column is SongListColumns.Title or SongListColumns.Artist or SongListColumns.Album) continue;
             if (column != SongListColumns.TrackNumber)
                 RowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -78,16 +72,12 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
     private SongListColumns Columns => (SongListColumns)GetValue(ColumnsProperty);
 
-    /// <summary>
-    ///     Whether the track column includes the disc number. Lists grouped under disc headers turn it off.
-    /// </summary>
     public bool ShowDiscNumber
     {
         get => (bool)GetValue(ShowDiscNumberProperty);
         set => SetValue(ShowDiscNumberProperty, value);
     }
 
-    // The list decides which columns every row shows.
     private void BindColumns(SongListViewModelBase? viewModel)
     {
         if (viewModel is null) ClearValue(ColumnsProperty);
@@ -96,7 +86,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
     private static Style SecondaryTextStyle => (Style)Application.Current.Resources[AppResourceKeys.SongListViewPageSecondaryTextBlockStyle];
 
-    // Fixed widths, not Auto, so the cells line up from row to row and with the header.
     private static (double Width, TextAlignment Alignment) GetCellLayout(SongListColumns column) => column switch
     {
         SongListColumns.TrackNumber => (30, TextAlignment.Center),
@@ -133,7 +122,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
     {
         RowGrid.Height = 32;
         RowGrid.ContextFlyout = null;
-        // Hidden but still laid out, so the artwork column keeps its width.
         PlayButton.Opacity = 0;
         PlayButton.IsHitTestVisible = false;
         PlayButton.IsTabStop = false;
@@ -148,7 +136,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         foreach (var (column, cell) in _textCells)
         {
             var label = SongListColumnsHelper.GetLabel(column);
-            // The track number column is too narrow for a word.
             cell.Text = column == SongListColumns.TrackNumber ? "#" : label;
             ToolTipService.SetToolTip(cell, label);
         }
@@ -193,7 +180,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
     {
         var viewModel = ViewModel!;
 
-        // Right-clicking a row outside the selection acts on that row alone.
         if (this.FindAscendant<ListViewItem>() is { } container
             && ItemsControl.ItemsControlFromItemContainer(container) is ListViewBase list
             && !list.SelectedItems.Contains(container.Content))
@@ -216,7 +202,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         if (isSingle && viewModel.ShowsGoToArtist) PopulateArtistMenu(Song!, viewModel);
     }
 
-    // A song read without its artists loads them while the menu is open.
     private void PopulateArtistMenu(Song song, SongListViewModelBase viewModel)
     {
         GoToArtistSubMenu.Items.Clear();

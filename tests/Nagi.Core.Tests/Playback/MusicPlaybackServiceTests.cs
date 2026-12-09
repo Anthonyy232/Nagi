@@ -78,7 +78,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
 
     private static IEnumerable<Guid> Ids(IEnumerable<Song> songs) => songs.Select(song => song.Id);
 
-    // The metadata service hands tags back cleaned up, which the queue relies on.
     private static SongFileMetadata Extracted(SongFileMetadata metadata)
     {
         metadata.NormalizeTags(string.Empty, string.Empty);
@@ -601,15 +600,21 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public void VolumeOnLibVlcScale_ReadsTheKeyVersionsUpTo280SavedItUnder()
+    {
+        PlaybackSettings.VolumeOnLibVlcScale.Key.Should().Be("AppVolume");
+    }
+
+    [Fact]
     public async Task InitializeAsync_MovesAVolumeSavedOnLibVlcsScaleToTheMixersAtTheSameLoudness()
     {
-        _settingsService.Set(PlaybackSettings.LegacyVolume, 0.5);
+        _settingsService.Set(PlaybackSettings.VolumeOnLibVlcScale, 0.5);
 
         await _service.InitializeAsync();
 
         await _audioPlayer.Received(1).SetVolumeAsync(0.125);
         _settingsService.Get(PlaybackSettings.Volume).Should().Be(0.125);
-        _settingsService.Get(PlaybackSettings.LegacyVolume).Should().BeNull();
+        _settingsService.Get(PlaybackSettings.VolumeOnLibVlcScale).Should().BeNull();
     }
 
     [Fact]
@@ -1514,7 +1519,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _service.StopAsync();
         _mediaControls.Received(1).Clear();
         _mediaControls.ClearReceivedCalls();
-        // The player can report its last state change after the stop.
         _audioPlayer.StateChanged += Raise.Event<Action>();
 
         _mediaControls.DidNotReceive().SetPlaybackStatus(Arg.Any<SystemMediaPlaybackStatus>());
@@ -1794,7 +1798,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     public async Task PlayAsync_WhenNoQueuedSongCanBeFound_GivesUpRatherThanCircleARepeatingQueue()
     {
         await _service.SetRepeatModeAsync(RepeatMode.RepeatAll);
-        // Yields, so a search that never ends fails the wait below instead of hanging the test run.
         _library.Reader.GetSongByIdAsync(Arg.Any<Guid>()).Returns(async _ =>
         {
             await Task.Yield();
@@ -1817,7 +1820,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
 
         await _service.PlayAsync(_testSongs[0].Id);
 
-        // A peak at half of full scale leaves 6.02 dB of headroom; 0.9 leaves 0.92 dB.
         await _audioPlayer.Received(1).SetReplayGainAsync(6);
         _testSongs[1].ReplayGainTrackGain = 6;
         _testSongs[1].ReplayGainTrackPeak = 0.9;
@@ -1954,7 +1956,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _audioPlayer.Volume.Returns(0.33);
         _audioPlayer.IsMuted.Returns(true);
 
-        // As when the user changes it in the Windows volume mixer.
         _audioPlayer.VolumeChanged += Raise.Event<Action>();
 
         shown.Should().Be(1);

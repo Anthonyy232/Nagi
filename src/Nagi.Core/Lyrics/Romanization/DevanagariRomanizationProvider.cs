@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.Lyrics.Romanization;
 
@@ -7,6 +8,8 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
     public override string RulesFileName => "devanagari-rules.json";
 
     public override string EngineId => "devanagari-v1";
+
+    protected override JsonTypeInfo<DevanagariRuleSet> RulesJson => RomanizationJsonContext.Default.DevanagariRuleSet;
 
     public override bool Supports(string text)
     {

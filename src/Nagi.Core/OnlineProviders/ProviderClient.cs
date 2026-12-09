@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>What a provider reports in a response body, for providers that report failures there.</summary>
 internal enum BodyStatus
 {
     Ok,
@@ -14,18 +14,11 @@ internal enum BodyStatus
     KeyRejected
 }
 
-/// <summary>A read response, or a rejection of the API keys the request was sent with.</summary>
 internal readonly record struct ProviderReply<TResult>(TResult Result, bool KeyRejected = false)
 {
     public static implicit operator ProviderReply<TResult>(TResult result) => new(result);
 }
 
-/// <summary>
-///     Sends the requests of one provider through its pipeline, with the provider's API keys if it has any. Rejected
-///     keys are fetched again and the request retried once. The JSON and byte requests turn every outcome into a
-///     <see cref="ServiceResult{T}" />: a 404 means not found; any other failure status, an open circuit, a transport
-///     error or a timeout is a retryable error.
-/// </summary>
 internal sealed class ProviderClient
 {
     private readonly ProviderPolicy _policy;
@@ -50,21 +43,19 @@ internal sealed class ProviderClient
 
     public HttpRequestHeaders DefaultRequestHeaders => _httpClient.DefaultRequestHeaders;
 
-    public Task<ServiceResult<T>> GetJsonAsync<TBody, T>(string url, Func<TBody, ServiceResult<T>> map, string operation,
-        CancellationToken cancellationToken, Func<TBody, BodyStatus>? checkBody = null) where T : class =>
-        SendJsonAsync(_ => new HttpRequestMessage(HttpMethod.Get, url), map, operation, cancellationToken, checkBody);
-
-    /// <param name="url">Builds the URL around the provider's API key.</param>
-    public Task<ServiceResult<T>> GetJsonAsync<TBody, T>(Func<string, string> url, Func<TBody, ServiceResult<T>> map,
-        string operation, CancellationToken cancellationToken, Func<TBody, BodyStatus>? checkBody = null) where T : class =>
-        SendJsonAsync(keys => new HttpRequestMessage(HttpMethod.Get, url(keys[0])), map, operation, cancellationToken, checkBody);
-
-    /// <param name="checkBody">
-    ///     For a provider that reports failures in the body: the body is then read whatever the status, and this
-    ///     decides what it means.
-    /// </param>
-    public Task<ServiceResult<T>> SendJsonAsync<TBody, T>(Func<string[], HttpRequestMessage> request,
+    public Task<ServiceResult<T>> GetJsonAsync<TBody, T>(string url, JsonTypeInfo<TBody> body,
         Func<TBody, ServiceResult<T>> map, string operation, CancellationToken cancellationToken,
+        Func<TBody, BodyStatus>? checkBody = null) where T : class =>
+        SendJsonAsync(_ => new HttpRequestMessage(HttpMethod.Get, url), body, map, operation, cancellationToken, checkBody);
+
+    public Task<ServiceResult<T>> GetJsonAsync<TBody, T>(Func<string, string> url, JsonTypeInfo<TBody> body,
+        Func<TBody, ServiceResult<T>> map, string operation, CancellationToken cancellationToken,
+        Func<TBody, BodyStatus>? checkBody = null) where T : class =>
+        SendJsonAsync(keys => new HttpRequestMessage(HttpMethod.Get, url(keys[0])), body, map, operation, cancellationToken,
+            checkBody);
+
+    public Task<ServiceResult<T>> SendJsonAsync<TBody, T>(Func<string[], HttpRequestMessage> request,
+        JsonTypeInfo<TBody> body, Func<TBody, ServiceResult<T>> map, string operation, CancellationToken cancellationToken,
         Func<TBody, BodyStatus>? checkBody = null) where T : class =>
         SendAsync(request, async (response, ct) =>
         {
@@ -76,13 +67,13 @@ internal sealed class ProviderClient
                 if (!response.IsSuccessStatusCode) return Failed<T>(response.StatusCode, operation);
             }
 
-            var body = await response.Content.ReadFromJsonAsync<TBody>(ct).ConfigureAwait(false);
-            if (body is null)
+            var content = await response.Content.ReadFromJsonAsync(body, ct).ConfigureAwait(false);
+            if (content is null)
                 return response.IsSuccessStatusCode
                     ? ServiceResult<T>.FromSuccessNotFound()
                     : Failed<T>(response.StatusCode, operation);
 
-            switch (checkBody?.Invoke(body) ?? BodyStatus.Ok)
+            switch (checkBody?.Invoke(content) ?? BodyStatus.Ok)
             {
                 case BodyStatus.NotFound:
                     return ServiceResult<T>.FromSuccessNotFound();
@@ -94,7 +85,7 @@ internal sealed class ProviderClient
                     return ServiceResult<T>.FromTemporaryError();
             }
 
-            return response.IsSuccessStatusCode ? map(body) : Failed<T>(response.StatusCode, operation);
+            return response.IsSuccessStatusCode ? map(content) : Failed<T>(response.StatusCode, operation);
         }, ServiceResult<T>.FromTemporaryError(), operation, cancellationToken);
 
     public Task<ServiceResult<byte[]>> GetBytesAsync(Uri url, string operation, CancellationToken cancellationToken) =>
@@ -105,13 +96,10 @@ internal sealed class ProviderClient
             return ServiceResult<byte[]>.FromSuccess(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
         }, ServiceResult<byte[]>.FromTemporaryError(), operation, cancellationToken);
 
-    /// <param name="request">Builds the request around the API keys, in the order the provider names them.</param>
-    /// <param name="fallback">The result when the keys are unavailable or the request fails before a reply.</param>
     public async Task<TResult> SendAsync<TResult>(Func<string[], HttpRequestMessage> request,
         Func<HttpResponseMessage, CancellationToken, Task<ProviderReply<TResult>>> read, TResult fallback,
         string operation, CancellationToken cancellationToken)
     {
-        // Checked before the keys too, so a failing provider doesn't cost a key request.
         if (_pipelines.IsCircuitOpen(ProviderId)) return fallback;
 
         var keys = await GetApiKeysAsync(refresh: false, cancellationToken).ConfigureAwait(false);

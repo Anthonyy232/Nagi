@@ -299,9 +299,6 @@ public class SmartPlaylistService : ISmartPlaylistService
             Order = order
         }).ToList();
 
-    /// <summary>
-    ///     Saves a change to the playlist, stamping it as modified, and tells listeners.
-    /// </summary>
     private async Task SaveChangesAsync(MusicDbContext context, SmartPlaylist playlist)
     {
         playlist.DateModified = UtcNow;
@@ -313,7 +310,6 @@ public class SmartPlaylistService : ISmartPlaylistService
     private static IQueryable<string> OtherNames(MusicDbContext context, Guid smartPlaylistId) =>
         context.SmartPlaylists.Where(sp => sp.Id != smartPlaylistId).Select(sp => sp.Name);
 
-    /// <returns>False when the cover couldn't be replaced and the current one stays.</returns>
     private async Task<bool> SetCoverAsync(SmartPlaylist playlist, string? path)
     {
         var (replaced, cover) = await _rules.ReplaceCoverAsync(playlist.Id, path).ConfigureAwait(false);

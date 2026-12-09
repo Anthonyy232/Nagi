@@ -2,10 +2,6 @@ using Nagi.Core.Settings;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     Lets an online lookup run only while its setting is on and an enabled source can answer it, and stops the
-///     lookups in flight when the user turns the setting off.
-/// </summary>
 internal sealed class OnlineLookupGate : IDisposable
 {
     private readonly Lock _lock = new();
@@ -15,10 +11,6 @@ internal sealed class OnlineLookupGate : IDisposable
     private readonly ProviderCapabilities? _capabilities;
     private CancellationTokenSource _running = new();
 
-    /// <param name="providers">The setting that lists the lookups' sources in the user's order.</param>
-    /// <param name="capabilities">
-    ///     What an enabled source must be able to do for the lookup to run, or null to run with any enabled source.
-    /// </param>
     public OnlineLookupGate(SettingsService settingsService, Setting<bool> enabled,
         Setting<List<ServiceProviderSetting>> providers, ProviderCapabilities? capabilities = null)
     {
@@ -29,15 +21,9 @@ internal sealed class OnlineLookupGate : IDisposable
         _settingsService.SettingChanged += OnSettingChanged;
     }
 
-    /// <param name="lookup">Runs with every enabled source, in the user's order.</param>
-    /// <returns>
-    ///     The lookup's result, or null when the setting is off, no enabled source can answer, or the setting was
-    ///     turned off while it ran.
-    /// </returns>
     public async Task<T?> RunAsync<T>(Func<IReadOnlyList<ServiceProviderSetting>, CancellationToken, Task<T>> lookup,
         CancellationToken cancellationToken) where T : class?
     {
-        // Taken before the setting is read, so a lookup either sees the setting off or is cancelled.
         CancellationToken turnedOff;
         lock (_lock) turnedOff = _running.Token;
         if (!_settingsService.Get(_enabled)) return null;

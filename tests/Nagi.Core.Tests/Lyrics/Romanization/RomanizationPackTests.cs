@@ -103,7 +103,6 @@ public sealed class RomanizationPackTests : IDisposable
         var installedPath = Path.Combine(_tempRoot, "RomanizationPacks", "hindi");
         ExtractArchive(originalBytes, installedPath);
         var replacement = CreateDevanagariPack(("replacement.txt", "new"));
-        // Simulate the staging directory becoming unavailable before the final move.
         var provider = DevanagariProviderThat(beforeValidation: () =>
             Directory.Delete(Directory.EnumerateDirectories(Path.GetDirectoryName(installedPath)!, "*.tmp").Single(), true));
         var manager = CreateManager(CreateCatalogJson(CreateEntry("hindi", "devanagari-v1", replacement)),
@@ -199,7 +198,6 @@ public sealed class RomanizationPackTests : IDisposable
         packs.Should().BeEmpty();
     }
 
-    // The app reports three version parts and a catalog may give four.
     [Theory]
     [InlineData("2.7.0.0", true)]
     [InlineData("2.8.0", false)]
@@ -330,7 +328,7 @@ public sealed class RomanizationPackTests : IDisposable
         };
         var provider = new JapaneseRomanizationProvider();
 
-        var result = provider.Romanize("愛情歌 キャ 愛情 愛", provider.ParseRules(JsonSerializer.Serialize(rules)));
+        var result = provider.Romanize("愛情歌 キャ 愛情 愛", provider.ParseRules(JsonSerializer.Serialize(rules, TestJson.Reflection)));
 
         result.Should().Be("aijouka kya aijou ai");
     }
@@ -340,9 +338,9 @@ public sealed class RomanizationPackTests : IDisposable
     {
         var distDirectory = Path.Combine(FindRepoRoot(), "tools", "romanization-packs", "dist");
         var catalogPath = Path.Combine(distDirectory, "catalog.json");
-        var envelope = JsonSerializer.Deserialize<RomanizationCatalogEnvelope>(
+        var envelope = JsonSerializer.Deserialize(
             File.ReadAllText(catalogPath),
-            RomanizationJson.Options)!;
+            RomanizationJsonContext.Default.RomanizationCatalogEnvelope)!;
 
         new EcdsaRomanizationCatalogVerifier().Verify(envelope).Should().BeTrue();
 
@@ -405,7 +403,6 @@ public sealed class RomanizationPackTests : IDisposable
         return appInfo;
     }
 
-    // A real Devanagari provider that runs an action when a pack's rules are read for validation.
     private static IRomanizationProvider DevanagariProviderThat(Action beforeValidation)
     {
         var real = new DevanagariRomanizationProvider();
@@ -435,7 +432,7 @@ public sealed class RomanizationPackTests : IDisposable
             Signature = "test-signature"
         };
 
-        return JsonSerializer.Serialize(envelope, RomanizationJson.Options);
+        return JsonSerializer.Serialize(envelope, RomanizationJsonContext.Default.RomanizationCatalogEnvelope);
     }
 
     private static RomanizationPackCatalogEntry CreateEntry(string id, string engineId, byte[] bytes)

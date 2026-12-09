@@ -8,9 +8,6 @@ using CoreStrings = Nagi.Core.Resources.Strings;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     A read-only view of a song's tags, file details and listening stats. Loaded once before it is shown.
-/// </summary>
 public sealed class SongInfoViewModel(
     ILibraryReader libraryReader,
     IFileSystemService fileSystem,
@@ -23,7 +20,6 @@ public sealed class SongInfoViewModel(
 
     public async Task LoadAsync(Song song)
     {
-        // List pages load songs without genres, comments and other heavy fields.
         try
         {
             song = await libraryReader.GetSongByIdAsync(song.Id) ?? song;
@@ -57,7 +53,6 @@ public sealed class SongInfoViewModel(
             Section(Strings.SongInfo_Section_OtherTags,
                 SongTags.Parse(song.Tags).Select(tag => (tag.Key, (string?)tag.Value)).ToArray()),
             Section(Strings.Label_File,
-                // A server song's path is a library key, not a file, so its server is shown instead.
                 song.IsFromServer ? (Strings.Label_Server, song.Folder?.Name) : (Strings.Label_Path, song.FilePath),
                 (Strings.Label_Format, song.FileExtension.TrimStart('.').ToUpperInvariant()),
                 (Strings.Label_Duration, DurationFormatter.Format(song.Duration)),
@@ -65,7 +60,6 @@ public sealed class SongInfoViewModel(
                 (Strings.Label_SampleRate, Format(Strings.SongInfo_SampleRate_Format, song.SampleRate)),
                 (Strings.Label_Channels, song.Channels?.ToString()),
                 (Strings.Label_FileSize, song.IsFromServer ? null : Format(Strings.SongInfo_FileSize_Format, GetFileSizeInMegabytes(song.FilePath))),
-                // A server song's creation date is the date its server added it, already shown as Date Added.
                 (Strings.Label_DateCreated, song.IsFromServer ? null : FormatDate(song.FileCreatedDate)),
                 (Strings.Label_DateModified, FormatDate(song.FileModifiedDate))),
             Section(Strings.SongInfo_Section_Listening,

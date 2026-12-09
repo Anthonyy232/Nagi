@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Listening;
 
+[UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
 public class StatisticsService : IStatisticsService
 {
     private static readonly Expression<Func<ListenHistory, ScoredListen>> Score = WithPlayRule((listen, countsAsPlay) =>
@@ -54,7 +56,6 @@ public class StatisticsService : IStatisticsService
             .Select(genre => genre.Id),
         (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
 
-    // Totals per song first, so the join probes each played song once rather than every song or credit.
     private static IQueryable<ScoredListen> BySong(IQueryable<ScoredListen> listens) => listens.GroupBy(listen => listen.SongId)
         .Select(group => new ScoredListen
         {
@@ -113,7 +114,6 @@ public class StatisticsService : IStatisticsService
             ? totals.OrderByDescending(row => row.Plays).ThenBy(row => row.Id)
             : totals.OrderByDescending(row => row.DurationTicks).ThenBy(row => row.Id);
 
-        // A search filters the full ranking rather than ranking only the matches, so each item keeps its place.
         var pattern = LikePatternHelper.SearchPattern(searchTerm);
         var matching = pattern is null ? null : kind.Matching(dbContext, pattern);
         var rows = matching is null
@@ -169,7 +169,6 @@ public class StatisticsService : IStatisticsService
         await using var dbContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var query = ApplyTimeRange(dbContext.ListenHistory.AsNoTracking(), range);
 
-        // Convert locally so history uses the same time-zone rules as the rest of the app.
         var counts = await query
             .Select(lh => lh.ListenTimestampUtc)
             .AsAsyncEnumerable()

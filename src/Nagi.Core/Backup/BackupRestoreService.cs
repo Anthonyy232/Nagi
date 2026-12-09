@@ -12,7 +12,6 @@ namespace Nagi.Core.Backup;
 public class BackupRestoreService : IBackupRestoreService
 {
     private static readonly string[] SqliteSidecarSuffixes = ["-wal", "-shm", "-journal"];
-    // Settings live in the platform's settings store, so the backup carries them as a snapshot file.
     private const string SettingsFileName = "settings.json";
 
     private readonly IPathConfiguration _pathConfiguration;
@@ -38,7 +37,6 @@ public class BackupRestoreService : IBackupRestoreService
         _logger = logger;
     }
 
-    // Entries sit at the archive's root under the names they have in the data folder.
     private string DatabaseFileName => Path.GetFileName(_pathConfiguration.DatabasePath);
 
     public async Task<BackupResult> CreateBackupAsync(string destinationFolderPath)
@@ -49,7 +47,6 @@ public class BackupRestoreService : IBackupRestoreService
 
             try
             {
-                // A scan could otherwise delete a cover between listing the folder and copying the file.
                 await _libraryReset.RunWhileQuietAsync("backup", async () =>
                 {
                     var databasePath = _pathConfiguration.DatabasePath;
@@ -74,7 +71,6 @@ public class BackupRestoreService : IBackupRestoreService
                 var pendingArchivePath = Path.Combine(destinationFolderPath, $".Nagi_Backup_{Guid.NewGuid():N}.tmp");
                 try
                 {
-                    // Publish only a complete archive, and never overwrite an earlier backup.
                     await ZipFile.CreateFromDirectoryAsync(stagingPath, pendingArchivePath).ConfigureAwait(false);
                     for (var suffix = 2; ; suffix++)
                     {
@@ -130,8 +126,6 @@ public class BackupRestoreService : IBackupRestoreService
             var destPath = destinationDirectory.FullName;
             Directory.CreateDirectory(destPath);
 
-            // Keep staging and rollback data beside AppDataRoot so every move stays on the
-            // same volume. This lets us reverse the complete restore if any item fails.
             var destinationParent = destinationDirectory.Parent?.FullName
                 ?? throw new InvalidOperationException("The application data directory must have a parent directory.");
             var transactionPath = Path.Combine(
@@ -174,14 +168,9 @@ public class BackupRestoreService : IBackupRestoreService
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
                 }
 
-                // A scan holds database connections that would block the swap, and would write the old library into
-                // the restored one after it.
                 RestoreResult? failure = null;
                 await _libraryReset.RunWhileQuietAsync("restoring a backup", async () =>
                 {
-                    // The app restarts through its normal shutdown after a restore, which ends the current listen by its
-                    // row ID and saves the queue. Ending them now keeps the listen in the database it belongs to and leaves
-                    // nothing to write over the restored data. The playback service is changed from the UI context only.
                     await _dispatcher.EnqueueAsync(_playback.ClearQueueAsync).ConfigureAwait(false);
 
                     try
@@ -205,9 +194,6 @@ public class BackupRestoreService : IBackupRestoreService
 
                     try
                     {
-                        // A restored snapshot must not inherit journals from the replaced database.
-                        // Keep them in the rollback transaction so any later failure restores the
-                        // original database and its complete recovery state together.
                         if (incomingDatabaseLock is not null)
                         {
                             foreach (var suffix in SqliteSidecarSuffixes)
@@ -236,8 +222,6 @@ public class BackupRestoreService : IBackupRestoreService
                                 MoveEntry(destinationItem, originalItem);
                             }
 
-                            // Record the original before installing the replacement so this item
-                            // participates in rollback even if the second move fails.
                             journal.Add(new RestoreJournalEntry(destinationItem, originalItem));
                             MoveEntry(incomingItem, destinationItem);
                             restoredCount++;
@@ -274,7 +258,6 @@ public class BackupRestoreService : IBackupRestoreService
                     }
                     catch (JsonException ex)
                     {
-                        // Backups made before settings moved to the platform store keep them in another format.
                         _logger.LogWarning(ex, "Skipped settings in an unsupported format; the library was restored.");
                     }
                 }

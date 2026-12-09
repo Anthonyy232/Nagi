@@ -3,10 +3,6 @@ using Nagi.Core.OnlineProviders.Pipelines;
 
 namespace Nagi.Core.Tests.Utils;
 
-/// <summary>
-///     Builds a fast, no-retry <see cref="ProviderPipelineProvider"/> for a given provider id
-///     so unit tests don't pay real-world rate-limit or backoff delays.
-/// </summary>
 internal static class TestProviderPipeline
 {
     public static ProviderPipelineProvider Build(string providerId) =>

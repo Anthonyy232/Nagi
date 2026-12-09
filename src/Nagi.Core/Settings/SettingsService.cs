@@ -1,26 +1,26 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 
 namespace Nagi.Core.Settings;
 
-public sealed class SettingsService
+public sealed partial class SettingsService
 {
+    private static readonly string[] RetiredKeys = ["LastFmScrobblingEnabled", "LastFmNowPlayingEnabled", "LastFmAuthToken"];
+
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
     private readonly ISettingsStore _store;
 
-    /// <param name="settings">Every declared setting, which a reset and a backup cover.</param>
     public SettingsService(ISettingsStore store, IEnumerable<Setting> settings, ILogger<SettingsService> logger)
     {
         _store = store;
         _settings = settings.ToList();
         _logger = logger;
+        foreach (var key in RetiredKeys) _store.Values.Remove(key);
     }
 
-    /// <summary>
-    ///     Raised on the thread that changed the setting, only when its effective value changed.
-    /// </summary>
     public event Action<Setting>? SettingChanged;
 
     public T Get<T>(Setting<T> setting)
@@ -45,9 +45,6 @@ public sealed class SettingsService
         if (!Equals(previous, stored)) SettingChanged?.Invoke(setting);
     }
 
-    /// <summary>
-    ///     Returns every setting to its default. <see cref="Backup.IAppDataReset" /> resets the rest of the app.
-    /// </summary>
     public void ResetToDefaults()
     {
         var previous = _settings.Select(setting => (Setting: setting, Value: StoredFormOf(setting))).ToList();
@@ -58,32 +55,31 @@ public sealed class SettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
-    /// <summary>
-    ///     Captures every stored setting, for a backup. Account credentials live in the operating system's
-    ///     credential store and are not included.
-    /// </summary>
     public string Export()
     {
         var snapshot = new Dictionary<string, StoredSetting>();
-        foreach (var setting in _settings.Where(setting => setting.IsBackedUp))
+        foreach (var setting in _settings)
             if (_store.Values.TryGetValue(setting.Key, out var value))
-                snapshot[setting.Key] = new StoredSetting(value.GetType().Name, JsonSerializer.SerializeToElement(value));
-        return JsonSerializer.Serialize(snapshot);
+            {
+                if (ToJsonElement(value) is { } element)
+                    snapshot[setting.Key] = new StoredSetting(value.GetType().Name, element);
+                else
+                    _logger.LogWarning("Leaving setting {Key} out of the export: {Type} is not a stored setting type.",
+                        setting.Key, value.GetType().Name);
+            }
+
+        return JsonSerializer.Serialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting);
     }
 
-    /// <summary>
-    ///     Replaces every stored setting with a snapshot from <see cref="Export" />, without raising
-    ///     <see cref="SettingChanged" />: it takes full effect after a restart. Throws
-    ///     <see cref="JsonException" /> without changing anything if the snapshot isn't valid.
-    /// </summary>
     public void Import(string snapshot)
     {
         Dictionary<string, object> values;
         try
         {
-            var entries = JsonSerializer.Deserialize<Dictionary<string, StoredSetting>>(snapshot)
+            var entries = JsonSerializer.Deserialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting)
                           ?? throw new JsonException("The settings snapshot is empty.");
-            values = entries.ToDictionary(entry => entry.Key, entry => ToStoredValue(entry.Value));
+            values = entries.Where(entry => !RetiredKeys.Contains(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => ToStoredValue(entry.Value));
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException)
         {
@@ -108,7 +104,6 @@ public sealed class SettingsService
         }
     }
 
-    // Settings read stored values by type, so the snapshot records it rather than relying on JSON number kinds.
     private static object ToStoredValue(StoredSetting setting) => setting.Type switch
     {
         nameof(Boolean) => setting.Value.GetBoolean(),
@@ -119,5 +114,23 @@ public sealed class SettingsService
         _ => throw new JsonException($"Unsupported setting type '{setting.Type}'.")
     };
 
+    private static JsonElement? ToJsonElement(object value) => value switch
+    {
+        bool flag => JsonSerializer.SerializeToElement(flag, SettingsJson.Default.Boolean),
+        int number => JsonSerializer.SerializeToElement(number, SettingsJson.Default.Int32),
+        long number => JsonSerializer.SerializeToElement(number, SettingsJson.Default.Int64),
+        double number => JsonSerializer.SerializeToElement(number, SettingsJson.Default.Double),
+        string text => JsonSerializer.SerializeToElement(text, SettingsJson.Default.String),
+        _ => null
+    };
+
     private sealed record StoredSetting(string Type, JsonElement Value);
+
+    [JsonSerializable(typeof(Dictionary<string, StoredSetting>))]
+    [JsonSerializable(typeof(bool))]
+    [JsonSerializable(typeof(int))]
+    [JsonSerializable(typeof(long))]
+    [JsonSerializable(typeof(double))]
+    [JsonSerializable(typeof(string))]
+    private sealed partial class SettingsJson : JsonSerializerContext;
 }

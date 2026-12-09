@@ -14,6 +14,5 @@ public sealed partial class AlbumViewPage : SongListPage
 
     public AlbumViewViewModel ViewModel { get; }
 
-    // Multi-disc albums show the songs in a list grouped under disc headers.
     protected override ListView ActiveSongList => ViewModel.IsGroupedByDisc ? GroupedSongsListView : SongsListView;
 }

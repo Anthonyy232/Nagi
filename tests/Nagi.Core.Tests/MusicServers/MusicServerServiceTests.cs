@@ -22,7 +22,6 @@ public class MusicServerServiceTests : IDisposable
     private const string BaseUrl = "https://music.example.com";
     private const string OkResponse = """{"subsonic-response":{"status":"ok","type":"navidrome","openSubsonic":true}}""";
 
-    // Favorites are pushed from an event handler while a test reads the database, so contexts run at the same time.
     private readonly DbContextFactoryTestHelper _dbHelper = new(useFileDatabase: true);
     private readonly TestHttpMessageHandler _handler = new();
     private readonly IServerLibrarySync _serverLibrary = Substitute.For<IServerLibrarySync>();
@@ -185,7 +184,6 @@ public class MusicServerServiceTests : IDisposable
         _handler.Requests.Should().BeEmpty();
     }
 
-    // As after restoring a backup on another computer, which brings the server without its sign-in.
     [Fact]
     public async Task RemoveAsync_ServerWhoseSignInIsGone_IsStillRemoved()
     {
@@ -295,7 +293,6 @@ public class MusicServerServiceTests : IDisposable
         (await synced.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
 
         _time.Advance(TimeSpan.FromMinutes(29));
-        // Nothing signals a sync that didn't start, so one that wrongly did gets a moment to show.
         (await synced.WaitAsync(TimeSpan.FromMilliseconds(100))).Should().BeFalse();
         _time.Advance(TimeSpan.FromMinutes(1));
         (await synced.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
@@ -336,7 +333,6 @@ public class MusicServerServiceTests : IDisposable
         _notifier.Raise(LibraryChangeKind.FavoritesChanged);
 
         (await sent.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().Be("/rest/star.view");
-        // A sync sends favorites one at a time after the push the change started, so it returns once that push is done.
         await _service.SyncAsync(server.FolderId);
         (await IsLovedPendingAsync()).Should().BeFalse();
         _handler.Requests.Should().ContainSingle();
@@ -348,7 +344,6 @@ public class MusicServerServiceTests : IDisposable
         var (server, _) = await SeedServerAsync(lovedPending: true);
         _handler.SendAsyncFunc = async (_, token) =>
         {
-            // The user takes the favorite back while the server is being told about it.
             await using (var context = _dbHelper.ContextFactory.CreateDbContext())
                 await context.Songs.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLoved, false), token);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(OkResponse, Encoding.UTF8, "application/json") };
@@ -442,7 +437,6 @@ public class MusicServerServiceTests : IDisposable
         return (server, song);
     }
 
-    // A library sync that started and then went quiet, until it is cancelled.
     private static async Task StallAsync(TaskCompletionSource started, CancellationToken cancellationToken)
     {
         started.TrySetResult();
@@ -483,5 +477,5 @@ public class MusicServerServiceTests : IDisposable
         });
 
     private static HttpResponseMessage Json(object body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body, TestJson.Reflection), Encoding.UTF8, "application/json") };
 }

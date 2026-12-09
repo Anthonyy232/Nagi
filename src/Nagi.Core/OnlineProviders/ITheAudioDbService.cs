@@ -8,7 +8,6 @@ public interface ITheAudioDbService
         CancellationToken cancellationToken = default);
 }
 
-/// <param name="Biography">Localized biography, falling back to English when unavailable.</param>
 public record TheAudioDbArtistInfo(
     string? Biography,
     string? ThumbUrl,

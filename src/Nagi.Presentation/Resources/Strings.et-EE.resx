@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Lähtesta</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Viga</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Last.fm-iga ei saa ühendust. Palun proovige hiljem uuesti.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentimine ebaõnnestus</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Last.fm-ist seanssi ei saadud. Palun proovige uuesti ühendust luua.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Ühenda Last.fm lahti</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Kas olete kindel, et soovite Last.fm-i konto lahti ühendada? Teie skroblimise ajalugu säilib Last.fm-is, kuid Nagi ei saa enam skroblida.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Eksportimine õnnestus</value>
   </data>
@@ -560,9 +542,6 @@ Failid, mida ei õnnestunud importida: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Kvaliteetsed artistide pildid (vajab MusicBrainzi ID-d sinu siltidest või MusicBrainzist)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Artistide biograafiad ja albumite kaanepildid (varuvariant)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Artistide pildid ja albumite kaanepildid, leitud nime järgi</value>
@@ -1441,38 +1420,14 @@ Kas soovite jätkata?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integratsioonid</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Ühenda oma Last.fm konto lugude skroblimiseks ja hetkel mängitava loo näitamiseks.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Ühenda</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Lõpeta</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Katkesta ühendus</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Luba skroblimine</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Lisage automaatselt Nagis kuulatud lood oma Last.fm profiilile.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Uuenda praegu mängitavat lugu</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Kuva praegu mängitav lugu oma Last.fm profiilil.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Edasta oma kuulamised ListenBrainzile (avatud alternatiiv Last.fm-ile).</value>
+    <value>Edasta oma kuulamised ListenBrainzile.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Kasutaja token</value>

@@ -10,10 +10,11 @@ using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
+using Nagi.Core.Threading;
 
 namespace Nagi.Core.Artwork;
 
-public sealed class ArtworkService : IArtworkService
+public sealed class ArtworkService : IArtworkService, IDisposable
 {
     internal const string ImageHttpClientName = "ImageDownloader";
 
@@ -75,7 +76,6 @@ public sealed class ArtworkService : IArtworkService
 
         var needsUpdate = string.IsNullOrWhiteSpace(artist.Biography) ||
                           string.IsNullOrWhiteSpace(artist.LocalImageCachePath);
-        // Once looked up, the result stands, so an artist with nothing to find isn't looked up on every visit.
         if (needsUpdate && artist.MetadataLastCheckedUtc == null)
         {
             try
@@ -110,7 +110,6 @@ public sealed class ArtworkService : IArtworkService
         Interlocked.Exchange(ref _metadataFetchCts, runCts);
         try
         {
-            // A hold that began before the token source was published couldn't cancel it.
             if (Volatile.Read(ref _metadataFetchHolds) > 0) return;
             var token = runCts.Token;
             await Task.Run(() => Task.WhenAll(FetchMissingArtistMetadataAsync(token), FetchMissingAlbumCoversAsync(token)),
@@ -142,7 +141,6 @@ public sealed class ArtworkService : IArtworkService
             }
             catch (ObjectDisposedException)
             {
-                // The run finished and disposed its token source after it was read.
             }
 
             await _metadataFetchSemaphore.WaitAsync(ShutdownToken).ConfigureAwait(false);
@@ -229,7 +227,6 @@ public sealed class ArtworkService : IArtworkService
                 .ToListAsync(token).ConfigureAwait(false);
 
             if (artistsInBatch.Count == 0) break;
-            // A failed lookup stays retryable, but must not loop forever in this run.
             afterId = artistsInBatch[^1].Id;
             var directoriesByArtist = await LibraryArtwork.LoadSongDirectoriesByArtistAsync(batchContext,
                 artistsInBatch.Select(a => a.Id).ToList(), token).ConfigureAwait(false);
@@ -283,7 +280,6 @@ public sealed class ArtworkService : IArtworkService
 
             if (token.IsCancellationRequested) break;
 
-            // Saves MetadataLastCheckedUtc even for artists nothing was found for.
             await batchContext.SaveChangesAsync(token).ConfigureAwait(false);
 
             if (pendingUpdates.Count > 0)
@@ -294,17 +290,9 @@ public sealed class ArtworkService : IArtworkService
         }
     }
 
-    /// <summary>
-    ///     Looks for the artist's image in its song directories, then online. The caller saves the tracked artist.
-    /// </summary>
-    /// <returns>
-    ///     LookedUp is false when online metadata is off or has no source, so only a folder image was looked for.
-    /// </returns>
     private async Task<(bool LookedUp, bool Updated)> FetchArtistMetadataAsync(Artist artist,
         IReadOnlyList<string?> songDirectories, CancellationToken cancellationToken)
     {
-        // As in Navidrome, a folder image (artist.*, album/artist.*) comes before the online sources, and replaces a
-        // fetched image but never a custom image or an earlier folder image.
         var updated = !ImageStorageHelper.IsUserOrFolderImage(artist.LocalImageCachePath)
                       && await _libraryArtwork.UseFolderImageAsync(artist, songDirectories, new MediaFileFinder(_fileSystem, _logger),
                           cancellationToken).ConfigureAwait(false);
@@ -353,7 +341,6 @@ public sealed class ArtworkService : IArtworkService
             }
         }
 
-        // Incomplete metadata remains retryable after a provider or image-download failure.
         if (isConclusive ||
             (!string.IsNullOrWhiteSpace(artist.Biography) && !string.IsNullOrWhiteSpace(artist.LocalImageCachePath)))
         {
@@ -372,8 +359,6 @@ public sealed class ArtworkService : IArtworkService
     private async Task<string?> DownloadAndCacheArtistImageAsync(Artist artist, Uri imageUrl, CancellationToken cancellationToken)
     {
         var artistId = artist.Id;
-        // Callers share one download that runs until shutdown, and each stops waiting on its own token. The entry
-        // goes when the download ends rather than when a caller gives up, so it is never started twice.
         var lazyTask = _artistImageDownloads.GetOrAdd(artistId, _ => new Lazy<Task<string?>>(async () =>
         {
             try
@@ -416,7 +401,6 @@ public sealed class ArtworkService : IArtworkService
     private async Task FetchMissingAlbumCoversAsync(CancellationToken token)
     {
         const int batchSize = 50;
-        // "Unknown Album" groups unrelated tracks, so no single cover is right for it.
         var unknownAlbum = Album.UnknownAlbumName;
         Guid? afterId = null;
         var lookupsOff = false;
@@ -436,7 +420,6 @@ public sealed class ArtworkService : IArtworkService
             }
 
             if (albums.Count == 0) break;
-            // A failed lookup stays retryable, but must not loop forever in this run.
             afterId = albums[^1].Id;
 
             var updatedCount = 0;
@@ -469,7 +452,6 @@ public sealed class ArtworkService : IArtworkService
         }
     }
 
-    /// <returns>Whether the album got a cover, or null when online metadata is off or has no cover source.</returns>
     private async Task<bool?> FetchAlbumCoverAsync(AlbumCoverCandidate album, CancellationToken token)
     {
         var result = await _albumCoverService.FindCoverUrlAsync(
@@ -479,10 +461,8 @@ public sealed class ArtworkService : IArtworkService
         var imageBytes = result.Data is null
             ? null
             : await DownloadImageBytesAsync(new Uri(result.Data), token).ConfigureAwait(false);
-        // A cover that failed to download stays retryable, like a source that failed.
         if (imageBytes is null && (result.Data is not null || !result.IsConclusive)) return false;
 
-        // Covers are shared by content, so a scan deleting an unused cover could delete the one stored here.
         await _writeLock.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -505,7 +485,6 @@ public sealed class ArtworkService : IArtworkService
 
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var checkedAt = DateTime.UtcNow;
-        // Art a scan found in the meantime wins, so only an album still without a cover takes the online one.
         var stored = cover.Uri is not null && await context.Albums.Where(a => a.Id == albumId && a.CoverArtUri == null)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(a => a.CoverArtUri, cover.Uri)
@@ -527,6 +506,8 @@ public sealed class ArtworkService : IArtworkService
             .ConfigureAwait(false);
         return true;
     }
+
+    public void Dispose() => _metadataFetchSemaphore.DisposeWhenIdle();
 
     private sealed record AlbumCoverCandidate(Guid Id, string Title, string ArtistName, string? ReleaseId, string? ReleaseGroupId);
 }

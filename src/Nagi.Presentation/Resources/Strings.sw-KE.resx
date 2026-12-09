@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Weka Upya</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Hitilafu</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Imeshindwa kuunganisha kwenye Last.fm. Tafadhali jaribu tena baadaye.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Uthibitishaji Umeshindwa</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Imeshindwa kupata kipindi kutoka Last.fm. Tafadhali jaribu kuunganisha tena.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Tenganisha Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Una uhakika unataka kukata akaunti yako ya Last.fm? Historia yako ya scrobbling itahifadhiwa kwenye Last.fm, lakini Nagi haitaweza tena kufanya scrobbling.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Usafirishaji Umefanikiwa</value>
   </data>
@@ -560,9 +542,6 @@ Faili ambazo hazikuweza kuingizwa: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Picha za wasanii za hali ya juu (inahitaji kitambulisho cha MusicBrainz kutoka kwenye lebo zako au MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Wasifu wa wasanii na majalada ya albamu (mbadala)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Picha za wasanii na majalada ya albamu, zinazopatikana kwa jina</value>
@@ -1441,38 +1420,14 @@ Je, unataka kuendelea?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Miunganisho</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Unganisha akaunti yako ya Last.fm ili kuweka kumbukumbu za nyimbo na kuonyesha wimbo wako unaocheza sasa.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Unganisha</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Kamilisha</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Kata Muunganisho</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Washa Scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Ongeza nyimbo unazosikiliza kwenye Nagi kiotomatiki kwenye wasifu wako wa Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Sasisha Inayochezwa Sasa</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Onyesha wimbo unaochezwa sasa kwenye Wasifu wako wa Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Tuma vipindi vyako vya kusikiliza kwa ListenBrainz (mbadala huru wa Last.fm).</value>
+    <value>Tuma vipindi vyako vya kusikiliza kwa ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Tokeni ya Mtumiaji</value>

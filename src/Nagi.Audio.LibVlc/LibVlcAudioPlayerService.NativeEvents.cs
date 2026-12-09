@@ -55,7 +55,6 @@ public sealed partial class LibVlcAudioPlayerService
         _isExplicitStop = true;
         SetOpening(false);
 
-        // Redacted like VLC's log: a server stream's URL carries the sign-in.
         var lastVlcError = UrlRedaction.RemoveQueries(ReadNative(() => _libVlc?.LastLibVLCError, null));
         _logger.LogError("Playback error occurred. LibVLC error: {LastError}", lastVlcError);
         _dispatcherService.TryEnqueue(() =>
@@ -69,8 +68,6 @@ public sealed partial class LibVlcAudioPlayerService
     {
         if (_isDisposed || _mediaPlayer is null) return;
 
-        // Capture volatile fields before enqueueing to prevent TOCTOU races.
-        // Between the outer check and lambda execution, Dispose/Stop could null these fields.
         var currentSong = _currentSong;
         var isExplicitStop = _isExplicitStop;
 
@@ -126,7 +123,6 @@ public sealed partial class LibVlcAudioPlayerService
         // snapshot in sync so the next track does not restore a stale value over the user's
         // Windows mixer adjustment.
         var reportedVolume = ReadNative(() => _mediaPlayer?.Volume ?? -1, -1);
-        // Matched even mid-fade, so the fade's own reports are cleared.
         var isExternal = reportedVolume >= 0 && !IsOwnVlcVolume(reportedVolume);
         if (_isFading) return;
         if (isExternal)

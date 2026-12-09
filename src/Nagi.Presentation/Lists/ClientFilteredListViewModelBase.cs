@@ -6,11 +6,7 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Lists;
 
-/// <summary>
-///     A list small enough to load whole: it loads every item, reloads shortly after the library changes, and filters
-///     and sorts in memory.
-/// </summary>
-public abstract partial class ClientFilteredListViewModelBase<TItem> : SearchableViewModelBase, IDisposable
+public abstract partial class ClientFilteredListViewModelBase<TItem> : SearchableViewModelBase
 {
     private readonly ILibraryNotifier _libraryNotifier;
     private readonly Debouncer _libraryChangeDebouncer;
@@ -29,10 +25,8 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
         Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyState));
     }
 
-    /// <summary>The items the search and sort let through.</summary>
     public ObservableRangeCollection<TItem> Items { get; } = new();
 
-    /// <summary>Whether a load has finished and nothing passes the search, so the list doesn't look empty while it loads.</summary>
     public bool ShowEmptyState => _hasLoaded && !IsLoading && !HasLoadError && Items.Count == 0;
 
     [ObservableProperty]
@@ -43,7 +37,6 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     public partial bool HasLoadError { get; set; }
 
-    /// <summary>Every loaded item, before the search and sort.</summary>
     protected List<TItem> AllItems { get; private set; } = [];
 
     protected abstract Task<IEnumerable<TItem>> LoadItemsAsync(CancellationToken token);
@@ -52,7 +45,6 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
 
     protected virtual bool MatchesSearch(TItem item, string searchTerm) => true;
 
-    /// <summary>Puts the items in the order the list shows them.</summary>
     protected abstract IEnumerable<TItem> Arrange(IEnumerable<TItem> items);
 
     protected virtual void OnLoadingChanged() { }
@@ -70,7 +62,6 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
         });
     }
 
-    /// <summary>Loads every item. A newer load supersedes one still running, whose result is then dropped.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         if (_isDisposed) return;
@@ -139,12 +130,13 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
         CancelLoad();
     }
 
-    public virtual void Dispose()
+    public override void Dispose()
     {
         if (_isDisposed) return;
         _isDisposed = true;
         _libraryNotifier.Changed -= OnLibraryChanged;
         ResetState();
         _libraryChangeDebouncer.Dispose();
+        base.Dispose();
     }
 }

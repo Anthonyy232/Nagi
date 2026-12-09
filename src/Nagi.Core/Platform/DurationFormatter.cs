@@ -2,12 +2,8 @@ namespace Nagi.Core.Platform;
 
 public static class DurationFormatter
 {
-    /// <summary>
-    ///     Formats as <c>m:ss</c>, <c>h:mm:ss</c> from one hour, or <c>Xh Ym</c> from 100 hours.
-    /// </summary>
     public static string Format(TimeSpan timeSpan)
     {
-        // Seconds are noise at this scale.
         if (timeSpan.TotalHours >= 100)
             return $"{(int)timeSpan.TotalHours}h {timeSpan.Minutes}m";
 

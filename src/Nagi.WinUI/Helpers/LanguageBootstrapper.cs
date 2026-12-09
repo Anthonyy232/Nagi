@@ -25,14 +25,11 @@ public static class LanguageBootstrapper
             }
             else
             {
-                // If the setting is empty (System Default), clear the override so the app reverts to the system language.
                 ApplicationLanguages.PrimaryLanguageOverride = string.Empty;
             }
         }
         catch (Exception)
         {
-            // Silently fail during bootstrap - defaults will be used.
-            // We avoid logging here as the logging infrastructure isn't set up yet.
         }
     }
 }

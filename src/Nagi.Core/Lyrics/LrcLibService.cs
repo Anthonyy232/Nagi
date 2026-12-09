@@ -5,13 +5,12 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nagi.Core.Lyrics;
 
-/// <summary>
-///     Looks lyrics up on LRCLIB (https://lrclib.net/docs), preferring synchronized lyrics over plain text.
-/// </summary>
-public class LrcLibService : ILyricsProvider
+public partial class LrcLibService : ILyricsProvider
 {
     private const string BaseUrl = "https://lrclib.net/api/get";
     private const string SearchUrl = "https://lrclib.net/api/search";
@@ -76,7 +75,7 @@ public class LrcLibService : ILyricsProvider
         query["album_name"] = albumName;
         query["duration"] = duration.TotalSeconds.ToString("F0", CultureInfo.InvariantCulture);
 
-        return _client.GetJsonAsync<LrcLibResponse, LrcLibResponse>($"{BaseUrl}?{query}",
+        return _client.GetJsonAsync<LrcLibResponse, LrcLibResponse>($"{BaseUrl}?{query}", LrcLibJson.Default.LrcLibResponse,
             ServiceResult<LrcLibResponse>.FromSuccess, $"lyrics for {artistName} - {trackName}", cancellationToken);
     }
 
@@ -86,11 +85,9 @@ public class LrcLibService : ILyricsProvider
         var query = HttpUtility.ParseQueryString(string.Empty);
         query["track_name"] = trackName;
         if (artistName is not null) query["artist_name"] = artistName;
-        // Not sending album_name to search to be more permissive; filter locally below.
 
-        return _client.GetJsonAsync<List<LrcLibResponse>, LrcLibResponse>($"{SearchUrl}?{query}", results =>
+        return _client.GetJsonAsync<List<LrcLibResponse>, LrcLibResponse>($"{SearchUrl}?{query}", LrcLibJson.Default.ListLrcLibResponse, results =>
         {
-            // Prefer synchronized lyrics, then album match and closest duration within ±30s.
             var targetDurationSeconds = duration.TotalSeconds;
             var bestMatch = results
                 .Where(r => !string.IsNullOrWhiteSpace(r.SyncedLyrics) || !string.IsNullOrWhiteSpace(r.PlainLyrics))
@@ -113,4 +110,9 @@ public class LrcLibService : ILyricsProvider
         public string? SyncedLyrics { get; set; }
         public string? PlainLyrics { get; set; }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(LrcLibResponse))]
+    [JsonSerializable(typeof(List<LrcLibResponse>))]
+    private sealed partial class LrcLibJson : JsonSerializerContext;
 }

@@ -13,7 +13,6 @@ public sealed partial class FFmpegSetupDialog : ContentDialog
 
     public FFmpegSetupViewModel ViewModel { get; }
 
-    // Stays open until a recheck finds FFmpeg.
     private async void OnRecheckClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         var deferral = args.GetDeferral();

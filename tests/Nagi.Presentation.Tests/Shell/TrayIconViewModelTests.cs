@@ -20,7 +20,6 @@ public class TrayIconViewModelTests
         _viewModel = new TrayIconViewModel(_settings, _popup, _window, Substitute.For<IAppInfoService>(),
             new ImmediateDispatcher(), NullLogger<TrayIconViewModel>.Instance);
 
-    // Without the tray icon, a hidden window would have no way back.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

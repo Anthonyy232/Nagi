@@ -5,10 +5,6 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Settings;
 
-/// <summary>
-///     A settings list the user reorders by dragging and switches items on and off in. Every change saves the whole
-///     list, debounced so that a drag, which removes and re-inserts an item, saves once.
-/// </summary>
 public sealed class ReorderableToggleList<T> : ObservableRangeCollection<T>, IDisposable where T : class, IToggleItem
 {
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(300);
@@ -20,8 +16,6 @@ public sealed class ReorderableToggleList<T> : ObservableRangeCollection<T>, IDi
     private List<T> _subscribedItems = [];
     private bool _isLoading;
 
-    /// <param name="save">Saves the list in its current order. Runs on the UI thread.</param>
-    /// <param name="isPinnedFirst">Marks an item that must stay at the top, whatever the user drags.</param>
     public ReorderableToggleList(Action<IReadOnlyList<T>> save, IDispatcherService dispatcherService,
         TimeProvider? timeProvider = null, Func<T, bool>? isPinnedFirst = null)
     {
@@ -33,9 +27,6 @@ public sealed class ReorderableToggleList<T> : ObservableRangeCollection<T>, IDi
 
     internal Task PendingSave => _saveDebouncer.PendingInvocation;
 
-    /// <summary>
-    ///     Shows <paramref name="items" /> without saving them.
-    /// </summary>
     public void Load(IEnumerable<T> items)
     {
         _isLoading = true;
@@ -49,9 +40,6 @@ public sealed class ReorderableToggleList<T> : ObservableRangeCollection<T>, IDi
         }
     }
 
-    /// <summary>
-    ///     Replaces the list with <paramref name="items" /> and saves it at once, dropping any save still waiting.
-    /// </summary>
     public void Reset(IEnumerable<T> items)
     {
         _saveDebouncer.Cancel();

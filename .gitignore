@@ -1,4 +1,3 @@
-# User-specific & IDE
 *.suo
 *.user
 *.userosscache
@@ -9,7 +8,6 @@ _ReSharper*/
 *.[Rr]e[Ss]harper
 *.DotSettings.user
 
-# Build artifacts
 [Bb]in/
 [Oo]bj/
 [Rr]elease/
@@ -18,7 +16,6 @@ _ReSharper*/
 [Bb]undle[Aa]rtifacts/
 BenchmarkDotNet.Artifacts/
 
-# Test Results & Logs
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*
 *.[Tt]rx
@@ -29,7 +26,6 @@ coverage/
 *.pdb
 *.tmp
 
-# Packaging
 AppPackages/
 Bundle/
 *.pfx
@@ -40,20 +36,17 @@ Bundle/
 *.zip
 *.exe
 
-# OS-generated files
 .DS_Store
 Thumbs.db
 ehthumbs.db
 [Dd]esktop.ini
 
-# Secrets
 *.key
 tools/romanization-packs/.signing/
 tools/romanization-packs/dist/catalog.unsigned.json
 [Aa]ppsettings.json
 [Ll]ocal.settings.json
 
-# Build output and temp files
 build_output.txt
 *_sub
 *.bak

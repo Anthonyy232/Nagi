@@ -1,14 +1,12 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.OnlineProviders.Pipelines;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.OnlineProviders;
 
-/// <summary>
-///     Finds artist biographies on Wikipedia through Wikidata, which records each artist's MusicBrainz ID
-///     (property P434). Wikimedia asks API clients to identify themselves with a User-Agent.
-/// </summary>
-public class WikipediaService : IWikipediaService
+public partial class WikipediaService : IWikipediaService
 {
     private const string WikidataApiUrl = "https://www.wikidata.org/w/api.php";
     private const string FallbackLanguage = "en";
@@ -33,6 +31,7 @@ public class WikipediaService : IWikipediaService
 
         var itemId = await GetAsync<WikidataSearchResponse, string>(
             $"{WikidataApiUrl}?action=query&list=search&srsearch=haswbstatement:P434={Uri.EscapeDataString(musicBrainzId)}&srlimit=1&format=json",
+            WikipediaJson.Default.WikidataSearchResponse,
             response => response.Query?.Search?.FirstOrDefault()?.Title,
             $"Wikidata item for MBID {musicBrainzId}", cancellationToken).ConfigureAwait(false);
         if (itemId.Data is null) return itemId;
@@ -40,6 +39,7 @@ public class WikipediaService : IWikipediaService
         var siteFilter = language == FallbackLanguage ? "enwiki" : $"{language}wiki|enwiki";
         var article = await GetAsync<WikidataEntitiesResponse, Article>(
             $"{WikidataApiUrl}?action=wbgetentities&ids={itemId.Data}&props=sitelinks&sitefilter={Uri.EscapeDataString(siteFilter)}&format=json",
+            WikipediaJson.Default.WikidataEntitiesResponse,
             response => SelectArticle(response, itemId.Data, language),
             $"Wikipedia article for {itemId.Data}", cancellationToken).ConfigureAwait(false);
         if (article.Data is null)
@@ -48,6 +48,7 @@ public class WikipediaService : IWikipediaService
         var (articleLanguage, title) = article.Data;
         return await GetAsync<WikipediaExtractResponse, string>(
             $"https://{articleLanguage}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}",
+            WikipediaJson.Default.WikipediaExtractResponse,
             response => response.Query?.Pages?.FirstOrDefault()?.Extract is { } extract && !string.IsNullOrWhiteSpace(extract)
                 ? extract.Trim()
                 : null,
@@ -71,10 +72,10 @@ public class WikipediaService : IWikipediaService
         return sitelinks.GetValueOrDefault("enwiki")?.Title is { } englishTitle ? new Article(FallbackLanguage, englishTitle) : null;
     }
 
-    private Task<ServiceResult<TResult>> GetAsync<TResponse, TResult>(
-        string url, Func<TResponse, TResult?> select, string operation, CancellationToken cancellationToken)
+    private Task<ServiceResult<TResult>> GetAsync<TResponse, TResult>(string url, JsonTypeInfo<TResponse> response,
+        Func<TResponse, TResult?> select, string operation, CancellationToken cancellationToken)
         where TResult : class =>
-        _client.GetJsonAsync<TResponse, TResult>(url,
+        _client.GetJsonAsync<TResponse, TResult>(url, response,
             body => ServiceResult<TResult>.FromSuccessOrNotFound(select(body)), operation, cancellationToken);
 
     private sealed record Article(string Language, string Title);
@@ -132,4 +133,10 @@ public class WikipediaService : IWikipediaService
             public string? Extract { get; set; }
         }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(WikidataSearchResponse))]
+    [JsonSerializable(typeof(WikidataEntitiesResponse))]
+    [JsonSerializable(typeof(WikipediaExtractResponse))]
+    private sealed partial class WikipediaJson : JsonSerializerContext;
 }

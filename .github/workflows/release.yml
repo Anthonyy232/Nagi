@@ -124,7 +124,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.inputs.tag }}
           RELEASE_REPO: ${{ github.repository }}
-        # Notes written ahead of the build wait on a draft; the signed files join it.
         run: |
           fail() { echo "::error::$1"; exit 1; }
           name="Nagi ${RELEASE_TAG#v}"

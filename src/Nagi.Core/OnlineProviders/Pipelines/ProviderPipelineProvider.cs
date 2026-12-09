@@ -7,10 +7,6 @@ using Polly.Retry;
 
 namespace Nagi.Core.OnlineProviders.Pipelines;
 
-/// <summary>
-///     Builds a rate-limit/retry pipeline and a circuit breaker for each provider.
-///     The breaker sees every retry attempt, not just the final outcome.
-/// </summary>
 public sealed class ProviderPipelineProvider : IAsyncDisposable
 {
     private readonly ILogger<ProviderPipelineProvider> _logger;
@@ -39,11 +35,6 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
         _rateLimiters.Clear();
     }
 
-    /// <summary>
-    ///     Runs an HTTP call through the provider's pipeline. The call returns the response itself so the pipeline can
-    ///     base its retry and breaker decisions on the status.
-    /// </summary>
-    /// <exception cref="BrokenCircuitException">The provider's circuit breaker is open.</exception>
     public ValueTask<HttpResponseMessage> ExecuteAsync(
         string providerId,
         Func<CancellationToken, ValueTask<HttpResponseMessage>> httpCall,
@@ -59,7 +50,6 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
             cancellationToken);
     }
 
-    /// <summary>Lets callers skip a failing provider without waiting for a rate-limit permit.</summary>
     public bool IsCircuitOpen(string providerId)
         => _providers.TryGetValue(providerId, out var entry)
            && entry.CircuitBreakerStateProvider.CircuitState
@@ -134,7 +124,6 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
                             : retryAfter;
                         return ValueTask.FromResult<TimeSpan?>(clamped);
                     }
-                    // Fall through to Polly's default exponential-with-jitter calculation.
                     return ValueTask.FromResult<TimeSpan?>(null);
                 },
                 OnRetry = args =>
@@ -172,17 +161,12 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
         return builder.Build();
     }
 
-    // Shared by the retry strategy and the circuit breaker so the two can't diverge.
     private static PredicateBuilder<HttpResponseMessage> TransientNetworkPredicate()
         => new PredicateBuilder<HttpResponseMessage>()
             .Handle<HttpRequestException>()
             .Handle<IOException>()
             .Handle<System.Net.Sockets.SocketException>();
 
-    /// <summary>
-    ///     Statuses that count toward the breaker. Adds 401/403 to the transient set so auth
-    ///     issues trip the breaker quickly (we want to bail when blocked, not keep hammering).
-    /// </summary>
     private static bool IsCircuitTrippingFailure(HttpResponseMessage response)
         => HttpStatusClassification.IsTransient(response.StatusCode)
            || response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;

@@ -248,5 +248,5 @@ public class JellyfinClientTests : IDisposable
     }
 
     private static HttpResponseMessage Json(object body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body, TestJson.Reflection), Encoding.UTF8, "application/json") };
 }

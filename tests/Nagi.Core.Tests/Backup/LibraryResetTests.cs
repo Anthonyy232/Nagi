@@ -14,9 +14,8 @@ public class LibraryResetTests : LibraryTestBase
     [Fact]
     public async Task RunWhileQuiet_TakesTheWriteLockOnlyOnceTheMetadataFetchHasStopped()
     {
-        // The fetch takes the write lock to store a cover, so taking the write lock first could deadlock with it.
         _settingsService.Set(OnlineProviderSettings.FetchOnlineMetadata, true);
-        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.LastFm);
+        _settingsService.EnableOnly(OnlineProviderSettings.MetadataProviders, ServiceProviderIds.Deezer);
         var artist = new Artist { Name = "Pending artist" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -24,14 +23,12 @@ public class LibraryResetTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        // The lookup blocks its caller instead of returning a pending task: a cancelled fetch stops waiting for a
-        // pending lookup, so it could end, and let the quiet step run, at any moment.
         var lookup = new ManualResetEventSlim();
-        _lastFmService.GetArtistInfoAsync(artist.Name, Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>()).Returns(_ =>
         {
             started.TrySetResult();
             lookup.Wait(TimeSpan.FromSeconds(5));
-            return ServiceResult<ArtistInfo>.FromSuccessNotFound();
+            return ServiceResult<string>.FromSuccessNotFound();
         });
         var fetch = _library.Artwork.StartMetadataBackgroundFetchAsync();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));

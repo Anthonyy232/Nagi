@@ -4,9 +4,6 @@ using Serilog.Events;
 
 namespace Nagi.Presentation.Logging;
 
-/// <summary>
-///     Keeps the most recent log events, oldest dropped first, so they can be attached to a crash report.
-/// </summary>
 internal sealed class MemoryLog : ILogEventSink
 {
     private const int MaxEntries = 200;

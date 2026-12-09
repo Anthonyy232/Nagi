@@ -10,7 +10,6 @@ using Xunit;
 
 namespace Nagi.Core.Tests.Scanning;
 
-// A file database's writers wait for each other the way the app's do; the shared in-memory one locks whole tables.
 public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDatabase: true)
 {
     [Fact]

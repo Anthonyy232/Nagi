@@ -24,9 +24,6 @@ public sealed class BreadcrumbItem
     public override string ToString() => Name;
 }
 
-/// <summary>
-///     Folders and songs are paged together in a single virtual list: folders appear first, then songs.
-/// </summary>
 public partial class FolderSongListViewModel : DetailSongListViewModelBase<FolderSongViewNavigationParameter>
 {
     private static readonly char[] PathSeparators = ['\\', '/'];
@@ -117,10 +114,8 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
 
     protected override string LoadErrorText => Strings.Folders_ErrorLoading;
 
-    // Play all covers subfolders too, so a folder that holds only subfolders still has something to play.
     protected override bool HasPlayableSongs => TotalItemCount > 0;
 
-    // Searching plays what the page shows: the matching songs of this folder. Otherwise the folder plays with its subfolders.
     protected override SongScope? Scope => CurrentDirectory is { } directory && !IsSearchActive
         ? new SongScope.DirectoryTree(directory.RootFolderId, directory.Path)
         : CurrentDirectory;
@@ -133,7 +128,6 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
     private Task NavigateToBreadcrumbAsync(BreadcrumbItem? breadcrumb) =>
         breadcrumb is null || breadcrumb.IsLast ? Task.CompletedTask : NavigateToDirectoryAsync(breadcrumb.Path);
 
-    // A load already running finishes first and is then followed by one for the new directory.
     private Task NavigateToDirectoryAsync(string path)
     {
         if (_isDisposed || !_rootFolderId.HasValue) return Task.CompletedTask;
@@ -190,7 +184,6 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
 
     public override void OnSongsSelectionChanged(IEnumerable<object> selectedItems)
     {
-        // Rows are subfolders or songs; selected subfolders contribute all the songs inside them.
         var rows = selectedItems.OfType<FolderContentItem>().ToList();
         _selectedFolders.Clear();
         _selectedFolders.AddRange(rows.Select(row => row.Folder).OfType<Folder>());

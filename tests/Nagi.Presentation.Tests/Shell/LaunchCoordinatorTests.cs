@@ -42,8 +42,8 @@ public class LaunchCoordinatorTests : IDisposable
     private readonly IThemeService _theme = Substitute.For<IThemeService>();
     private readonly IMusicServerService _musicServers = Substitute.For<IMusicServerService>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
 
-    // Each service started below gets its own of these, so what it received shows that it started.
     private readonly IMusicPlaybackService _discordPlayback = Substitute.For<IMusicPlaybackService>();
     private readonly IWindowService _trayWindow = Substitute.For<IWindowService>();
     private readonly IMusicPlaybackService _scrobblePlayback = Substitute.For<IMusicPlaybackService>();
@@ -77,7 +77,7 @@ public class LaunchCoordinatorTests : IDisposable
             NullLogger<DiscordPresenceService>.Instance, _discordPlayback, Substitute.For<IAlbumCoverService>(),
             _settings);
         _scrobbling = new ScrobbleCoordinator(_scrobblePlayback, [], _settings,
-            Substitute.For<IScrobblingAccounts>(), NullLogger<ScrobbleCoordinator>.Instance, _time);
+            Substitute.For<IListenBrainzAccount>(), NullLogger<ScrobbleCoordinator>.Instance, _time);
         _watcher = new LibraryFolderWatcher(_watcherReader, _library.Notifier, _library.Folders,
             NullLogger<LibraryFolderWatcher>.Instance, _time);
         var appInfo = Substitute.For<IAppInfoService>();
@@ -91,7 +91,7 @@ public class LaunchCoordinatorTests : IDisposable
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, _musicServers, operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _time),
             new ScrobblingSettingsViewModel(_settings, _ui, Substitute.For<IListenBrainzScrobblerService>(),
-                Substitute.For<IScrobblingAccounts>(), _dispatcher, NullLogger<ScrobblingSettingsViewModel>.Instance),
+                Substitute.For<IListenBrainzAccount>(), _dispatcher, NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
             new DataManagementSettingsViewModel(_ui, Substitute.For<IPlaylistExportService>(),
@@ -113,12 +113,12 @@ public class LaunchCoordinatorTests : IDisposable
             _player, _settingsViewModel,
             new ThemeCoordinator(_theme, _settings, _playback, _dispatcher, NullLogger<ThemeCoordinator>.Instance),
             _musicServerPrompts,
-            _dispatcher, NullLogger<LaunchCoordinator>.Instance);
+            _dispatcher, _credentials, NullLogger<LaunchCoordinator>.Instance);
     }
 
     public void Dispose()
     {
-        _player.Cleanup();
+        _player.Dispose();
         _settingsViewModel.Dispose();
         _watcher.Dispose();
         _scrobbling.Dispose();
@@ -149,6 +149,15 @@ public class LaunchCoordinatorTests : IDisposable
         await _playback.Received().InitializeAsync(true);
         await _autoLaunch.Received().IsEnabledAsync();
         await Task.WhenAll(_watcherStarted.Task, _foldersRefreshed.Task);
+    }
+
+    [Fact]
+    public async Task Start_RemovesTheLastFmSessionAnEarlierVersionSaved()
+    {
+        await _launch.StartAsync(Task.CompletedTask);
+
+        _credentials.Received(1).RemoveCredential("Nagi/LastFm");
+        _credentials.DidNotReceive().RemoveCredential("Nagi/ListenBrainz");
     }
 
     [Fact]

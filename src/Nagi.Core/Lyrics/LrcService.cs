@@ -23,8 +23,6 @@ public class LrcService : ILrcService, IDisposable
 
     private readonly OnlineLookupGate _onlineLookups;
 
-    // Server songs the server had no lyrics for this session. Only an online lookup marks a song as checked, so one
-    // played while online lyrics are off is still looked up online once they are turned on.
     private readonly ConcurrentDictionary<Guid, byte> _songsWithoutServerLyrics = new();
 
     public LrcService(
@@ -65,7 +63,6 @@ public class LrcService : ILrcService, IDisposable
 
         if (LyricsParser.Parse(song.EmbeddedLyrics?.Text) is { } embeddedLyrics) return embeddedLyrics;
 
-        // Like lyrics embedded in a file, a server song's own lyrics come first and don't need online lyrics turned on.
         if (song.IsFromServer && (forceOnlineRefresh || song.LyricsLastCheckedUtc == null) &&
             !_songsWithoutServerLyrics.ContainsKey(song.Id))
         {
@@ -76,7 +73,6 @@ public class LrcService : ILrcService, IDisposable
             }
             catch (MusicServerException ex)
             {
-                // Not marked as checked, so the server is asked again once it's back.
                 _logger.LogDebug(ex, "Couldn't ask the server for the lyrics of song {SongId}.", song.Id);
                 return null;
             }
@@ -90,7 +86,6 @@ public class LrcService : ILrcService, IDisposable
             _songsWithoutServerLyrics.TryAdd(song.Id, 0);
         }
 
-        // Look online only if never checked before, unless the local file is missing or unsafe to reuse.
         if (!forceOnlineRefresh && song.LyricsLastCheckedUtc != null) return null;
         return await _onlineLookups.RunAsync(
             (enabledProviders, token) => FindOnlineAsync(song, forceOnlineRefresh, enabledProviders, token),
@@ -108,7 +103,6 @@ public class LrcService : ILrcService, IDisposable
             .ToList();
         if (lookups.Count == 0) return null;
 
-        // Provider order breaks ties; plain text must not hide another provider's timed lyrics.
         SongLyrics? selectedLyrics = null;
         bool isFinal;
         try
@@ -139,10 +133,8 @@ public class LrcService : ILrcService, IDisposable
             return selectedLyrics;
         }
 
-        // Conclusive only when every provider completed; failures retry on the next playback.
         if (isFinal)
         {
-            // Successful results replace it in CacheLyricsAsync.
             if (forceOnlineRefresh) song.LrcFilePath = null;
             song.LyricsLastCheckedUtc = DateTime.UtcNow;
             await UpdateSongAsync(song.Id, s =>
@@ -167,8 +159,6 @@ public class LrcService : ILrcService, IDisposable
         var removedPath = song.LrcFilePath!;
         if (_fileSystemService.FileExists(removedPath)) _fileSystemService.DeleteFile(removedPath);
 
-        // Saving the edit deleted the lyrics it replaced, so they're found again: in the file, or else looked up again.
-        // Other lyrics Nagi saved are unwanted, so only a file the user put beside the song takes their place.
         var isEdit = LrcCache.IsOverride(removedPath);
         var lrcPath = song.IsFromServer ? null
             : isEdit ? await _metadataService.GetLyricsPathAsync(song.FilePath).ConfigureAwait(false)

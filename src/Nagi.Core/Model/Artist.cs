@@ -12,41 +12,36 @@ public class Artist
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     public string Name { get; set; } = UnknownArtistName;
 
-    /// <summary>The first of its songs' and albums' sort tags, else the name's key; an import applies the tags.</summary>
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     public string SortName { get; set; } = string.Empty;
 
-    [MaxLength(50000)]
+    [StringLength(50000)]
     public string? Biography { get; set; }
 
-    /// <summary>Null for a biography found before sources were recorded.</summary>
-    [MaxLength(100)]
+    [StringLength(100)]
     public string? BiographySource { get; set; }
 
-    [MaxLength(1000)]
+    [StringLength(1000)]
     public string? LocalImageCachePath { get; set; }
 
-    /// <summary>Null if unchanged since this was recorded.</summary>
     public DateTime? ImageModifiedUtc { get; set; }
 
     [NotMapped]
     public string? ImageUri => ArtworkUri.Versioned(LocalImageCachePath, ImageModifiedUtc);
 
-    // Images are replaced in place, so the time versions ImageUri.
     public void SetImage(string? path)
     {
         LocalImageCachePath = path;
         ImageModifiedUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Null: still to check, or the last lookup failed.</summary>
     public DateTime? MetadataLastCheckedUtc { get; set; }
 
-    [MaxLength(100)]
+    [StringLength(100)]
     public string? MusicBrainzId { get; set; }
 
     public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();

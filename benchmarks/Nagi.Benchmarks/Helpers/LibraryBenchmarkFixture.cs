@@ -79,7 +79,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     public void Dispose()
     {
         _services.Dispose();
-        Directory.Delete(RootPath, recursive: true);
+        if (Directory.Exists(RootPath)) Directory.Delete(RootPath, recursive: true);
     }
 
     private sealed class MemorySettingsStore : ISettingsStore

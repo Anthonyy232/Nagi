@@ -6,12 +6,6 @@
                     xmlns:settings="using:Nagi.Presentation.Settings"
                     xmlns:uicontrols="using:Nagi.WinUI.Controls">
 
-    <!--
-        Setting cards shown on both the settings page and onboarding. A page shows one with a ContentControl
-        whose content is the card's view model; the page's implicit styles still apply to the card's controls.
-        A card names its control after its header, so the controls here need no accessible name of their own.
-    -->
-
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="ms-appx:///Styles/Converters.xaml" />
     </ResourceDictionary.MergedDictionaries>

@@ -9,7 +9,6 @@ internal static class RomanizationPackFiles
         InstalledRomanizationPack pack) =>
         provider.ParseRules(await fileSystem.ReadAllTextAsync(RulesPath(provider, pack)).ConfigureAwait(false));
 
-    /// <summary>Checks that the pack holds the provider's rules and that they reproduce the pack's own test cases.</summary>
     public static async Task<bool> ValidateAsync(IFileSystemService fileSystem, IRomanizationProvider provider,
         InstalledRomanizationPack pack, CancellationToken cancellationToken)
     {
@@ -19,8 +18,9 @@ internal static class RomanizationPackFiles
         var goldenPath = Path.Combine(pack.DirectoryPath, "tests", "golden.json");
         if (!fileSystem.FileExists(goldenPath)) return true;
 
-        var cases = JsonSerializer.Deserialize<List<RomanizationGoldenCase>>(
-            await fileSystem.ReadAllTextAsync(goldenPath).ConfigureAwait(false), RomanizationJson.Options) ?? [];
+        var cases = JsonSerializer.Deserialize(
+            await fileSystem.ReadAllTextAsync(goldenPath).ConfigureAwait(false),
+            RomanizationJsonContext.Default.ListRomanizationGoldenCase) ?? [];
         foreach (var testCase in cases)
         {
             cancellationToken.ThrowIfCancellationRequested();

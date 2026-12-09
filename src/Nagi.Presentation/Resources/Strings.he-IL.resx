@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>איפוס</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>שגיאה</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>לא ניתן להתחבר ל-Last.fm. אנא נסה שוב מאוחר יותר.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>אימות נכשל</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>לא ניתן לקבל סשן מ-Last.fm. אנא נסה להתחבר שוב.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>נתק Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>האם אתה בטוח שברצונך לנתק את חשבון Last.fm שלך? היסטוריית הסקרובלינג שלך תישמר ב-Last.fm, אך Nagi לא תוכל עוד לבצע סקרובלינג.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>ייצוא הושלם בהצלחה</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>תמונות אמנים באיכות גבוהה (דורש מזהה MusicBrainz מהתגיות שלך או מ-MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>ביוגרפיות אמנים ועטיפות אלבומים (חלופי)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>תמונות אמנים ועטיפות אלבומים, לפי שם</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>אינטגרציות</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>חבר את חשבון Last.fm שלך כדי לסקרוב רצועות ולהציג את השיר המתנגן כעת.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>התחבר</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>השלם</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>התנתק</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>אפשר דיווח השמעות</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>הוסף אוטומטית את הרצועות שאתה מאזין להן ב-Nagi לפרופיל Last.fm שלך.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>עדכן מצב "מתנגן עכשיו"</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>הצג את השיר המתנגן כעת בפרופיל ה-Last.fm שלך.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>שלח את ההאזנות שלך ל-ListenBrainz (אלטרנטיבה פתוחה ל-Last.fm).</value>
+    <value>שלח את ההאזנות שלך ל-ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>אסימון משתמש</value>

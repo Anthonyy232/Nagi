@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Nagi.Core.Lyrics.Romanization;
+using Nagi.Core.Tests.Utils;
 
 namespace Nagi.Core.Tests.Lyrics.Romanization;
 
@@ -12,9 +13,9 @@ internal static class RomanizationTestPacks
     public static InstalledRomanizationPack LoadSourcePack(string packId)
     {
         var packDirectory = Path.Combine(FindRepoRoot(), "tools", "romanization-packs", "src", packId);
-        var manifest = JsonSerializer.Deserialize<RomanizationPackManifest>(
+        var manifest = JsonSerializer.Deserialize(
             File.ReadAllText(Path.Combine(packDirectory, "manifest.json")),
-            RomanizationJson.Options)!;
+            RomanizationJsonContext.Default.RomanizationPackManifest)!;
 
         return new InstalledRomanizationPack
         {
@@ -83,7 +84,7 @@ internal static class RomanizationTestPacks
 
     public static void WriteJsonEntry(ZipArchive archive, string path, object value)
     {
-        WriteTextEntry(archive, path, JsonSerializer.Serialize(value, RomanizationJson.Options));
+        WriteTextEntry(archive, path, JsonSerializer.Serialize(value, TestJson.Reflection));
     }
 
     public static void WriteTextEntry(ZipArchive archive, string path, string value)

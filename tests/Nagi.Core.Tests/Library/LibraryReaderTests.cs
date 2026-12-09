@@ -38,7 +38,6 @@ public class LibraryReaderTests : IDisposable
         var song = new Song { Folder = folder, Album = new Album { Title = "Album" }, FilePath = @"C:\Music\song.flac", DirectoryPath = folder.Path };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            // A value other than the default for every column a test can set directly, so a column a row leaves out shows.
             foreach (var property in context.Model.FindEntityType(typeof(Song))!.GetProperties()
                          .Where(p => !p.IsKey() && !p.IsForeignKey() && p.PropertyInfo is { CanWrite: true }))
             {
@@ -228,7 +227,6 @@ public class LibraryReaderTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        // As a path arrives from the folder view, which need not match how the folder is stored.
         var page = await _libraryReader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, @"c:\music\Rock\"), null,
             SongSortOrder.TitleAsc, 1, 10);
 

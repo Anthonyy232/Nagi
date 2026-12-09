@@ -11,9 +11,6 @@ namespace Nagi.Core.Tests.Library;
 
 public class LibraryChangeEventTests : LibraryTestBase
 {
-    // What each kind touches decides who reloads: the folder watcher (roots), playlists (songs added or removed), song,
-    // album, artist and genre lists (songs), the folders page (folders), song lists again (favorites) and the
-    // player's history (listen history).
     [Theory]
     [InlineData(LibraryChangeKind.RootAdded, true, false, false, true, false, false)]
     [InlineData(LibraryChangeKind.RootRemoved, true, true, true, true, false, true)]
@@ -120,7 +117,6 @@ public class LibraryChangeEventTests : LibraryTestBase
 
         var changed = await _library.Folders.RescanFolderForMusicAsync(folder.Id, cancellationToken: cts.Token);
 
-        // What the scan wrote before it was cancelled stays in the library, so lists must hear about it.
         changed.Should().BeFalse();
         changes.Should().Equal(new LibraryChange(LibraryChangeKind.FolderRescanned, folder.Id));
     }
@@ -146,7 +142,6 @@ public class LibraryChangeEventTests : LibraryTestBase
 
         await _library.Folders.RefreshAllFoldersAsync();
 
-        // Not once per folder as well, which would reload every list again.
         changes.Should().Equal(new LibraryChange(LibraryChangeKind.LibraryRescanned));
     }
 

@@ -33,9 +33,6 @@ public partial class LibraryViewModel
         ? Strings.Generic_TrySearchingElse
         : ShowFavoritesOnly ? Strings.Listening_FavoritesEmptyDescription : Strings.LibraryPage_EmptyState_Subtitle;
 
-    /// <summary>
-    ///     Shows the whole library or only favorites, loading the songs on the first visit.
-    /// </summary>
     public async Task OpenAsync(bool favorites)
     {
         await SetLibraryViewAsync(favorites);

@@ -116,9 +116,8 @@ public class FileSystemService : IFileSystemService
 
         try { working = Path.GetFullPath(working); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        { /* Invalid path — fall back to canonical text-only normalization */ }
+        { }
 
-        // A mapped drive and its UNC share are one location.
         if (OperatingSystem.IsWindows()) working = ResolveMappedDriveToUnc(working);
 
         return PathCanonicalizer.Normalize(working);
@@ -136,7 +135,6 @@ public class FileSystemService : IFileSystemService
             var drive = new DriveInfo(root);
             return drive.DriveType == DriveType.Network;
         }
-        // A rooted path without a drive letter, such as \Music.
         catch (ArgumentException)
         {
             return false;
@@ -163,7 +161,7 @@ public class FileSystemService : IFileSystemService
     [SupportedOSPlatform("windows")]
     private static string ResolveMappedDriveToUnc(string path)
     {
-        if (path.Length < 2 || path[1] != ':') return path; // not drive-rooted
+        if (path.Length < 2 || path[1] != ':') return path;
 
         try
         {

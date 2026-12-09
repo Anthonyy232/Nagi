@@ -6,17 +6,12 @@ using Nagi.WinUI.Controls;
 
 namespace Nagi.WinUI.Helpers;
 
-/// <summary>
-///     Keeps the realized rows of a list, whose templates implement <see cref="INowPlayingRow" />, showing which song
-///     the player has.
-/// </summary>
 public sealed class NowPlayingIndicatorBinder : IDisposable
 {
     private readonly ListView _listView;
     private readonly PlayerViewModel _player;
     private readonly Func<object?, Guid?> _songIdExtractor;
 
-    /// <param name="songIdExtractor">Maps a row item to the Id of the song it shows, or null for rows that aren't songs.</param>
     public NowPlayingIndicatorBinder(ListView listView, PlayerViewModel player, Func<object?, Guid?> songIdExtractor)
     {
         _listView = listView;

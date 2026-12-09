@@ -33,7 +33,7 @@ public class ApiKeyMiddlewareTests
     public async Task Invoke_AllowsRequestsWithTheConfiguredKey()
     {
         var httpContext = new DefaultHttpContext();
-        httpContext.Request.Path = "/api/lastfm-key";
+        httpContext.Request.Path = "/api/fanarttv-key";
         httpContext.Request.Headers["X-API-KEY"] = "server-key";
         var functionContext = CreateFunctionContext(httpContext);
         var middleware = CreateMiddleware("server-key");

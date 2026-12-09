@@ -119,7 +119,6 @@ public partial class AlbumViewViewModel : DetailSongListViewModelBase<AlbumViewN
         }
         catch (OperationCanceledException)
         {
-            // Expected when user changes search or navigates away
         }
         catch (Exception ex)
         {
@@ -178,7 +177,6 @@ public partial class AlbumViewViewModel : DetailSongListViewModelBase<AlbumViewN
         }
     }
 
-    // Track numbers always show because they give an album its order.
     public override SongListColumns VisibleColumns =>
         (ChosenColumns & ~(SongListColumns.Artist | SongListColumns.Album | SongListColumns.Year)) | SongListColumns.TrackNumber;
 

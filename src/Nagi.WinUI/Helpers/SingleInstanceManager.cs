@@ -2,10 +2,11 @@ using System.IO.Pipes;
 using System.Text.Json;
 using Nagi.Presentation.Shell;
 using Serilog;
+using System.Text.Json.Serialization;
 
 namespace Nagi.WinUI.Helpers;
 
-internal sealed class SingleInstanceManager : IDisposable
+internal sealed partial class SingleInstanceManager : IDisposable
 {
     private readonly string _mutexName;
     private readonly string _pipeName;
@@ -46,7 +47,7 @@ internal sealed class SingleInstanceManager : IDisposable
             await using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out);
             await pipe.ConnectAsync(3000, cancellationToken);
             await JsonSerializer.SerializeAsync(pipe, new ActivationMessage { FilePath = filePath, Command = command },
-                cancellationToken: cancellationToken);
+                ActivationJson.Default.ActivationMessage, cancellationToken);
             return true;
         }
         catch (Exception ex)
@@ -56,7 +57,6 @@ internal sealed class SingleInstanceManager : IDisposable
         }
     }
 
-    // Start once the activation can be handled. Secondary instances wait in ConnectAsync until then.
     public void StartListening(Action<string?, LaunchCommand> onActivation)
     {
         _pipeServerCts = new CancellationTokenSource();
@@ -75,8 +75,8 @@ internal sealed class SingleInstanceManager : IDisposable
                 try
                 {
                     await pipe.WaitForConnectionAsync(cancellationToken);
-                    var message = await JsonSerializer.DeserializeAsync<ActivationMessage>(pipe,
-                        cancellationToken: cancellationToken);
+                    var message = await JsonSerializer.DeserializeAsync(pipe, ActivationJson.Default.ActivationMessage,
+                        cancellationToken);
                     if (message is not null) onActivation(message.FilePath, message.Command);
                 }
                 catch (Exception ex) when (ex is IOException or JsonException)
@@ -110,4 +110,7 @@ internal sealed class SingleInstanceManager : IDisposable
         public string? FilePath { get; set; }
         public LaunchCommand Command { get; set; }
     }
+
+    [JsonSerializable(typeof(ActivationMessage))]
+    private sealed partial class ActivationJson : JsonSerializerContext;
 }

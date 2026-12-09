@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>بازنشانی</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>خطا</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>امکان اتصال به Last.fm وجود نداشت. لطفاً بعداً دوباره تلاش کنید.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>احراز هویت ناموفق بود</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>امکان دریافت جلسه از Last.fm وجود نداشت. لطفاً دوباره تلاش کنید.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>قطع اتصال Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>آیا مطمئن هستید که می‌خواهید حساب Last.fm خود را قطع کنید؟ تاریخچه اسکرابل شما در Last.fm حفظ خواهد شد، اما Nagi دیگر قادر به اسکرابل نخواهد بود.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>برون‌بری موفق</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>تصاویر هنرمندان با کیفیت بالا (نیاز به شناسه MusicBrainz از برچسب‌های شما یا MusicBrainz دارد)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>بیوگرافی هنرمندان و کاور آلبوم‌ها (جایگزین)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>تصاویر هنرمندان و کاور آلبوم‌ها، با جستجو بر اساس نام</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>ادغام‌ها</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>حساب Last.fm خود را متصل کنید تا آهنگ‌ها را اسکرابل کرده و آهنگ در حال پخش شما را نمایش دهد.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>اتصال</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>تکمیل</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>قطع اتصال</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>فعال‌سازی ثبت پخش</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>آهنگ‌هایی را که در Nagi گوش می‌دهید، به طور خودکار به پروفایل Last.fm خود اضافه کنید.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>به‌روزرسانی در حال پخش</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>نمایش آهنگ در حال پخش در پروفایل Last.fm شما.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>شنیده‌های خود را به ListenBrainz ارسال کنید (یک جایگزین باز برای Last.fm).</value>
+    <value>شنیده‌های خود را به ListenBrainz ارسال کنید.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>توکن کاربر</value>

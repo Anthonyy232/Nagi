@@ -7,10 +7,6 @@ using Windows.UI.StartScreen;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-/// <summary>
-///     The tasks in the taskbar icon's right-click menu. Each relaunches the app with an argument, which a running
-///     instance receives through the single-instance pipe and hands to the <see cref="LaunchCoordinator" />.
-/// </summary>
 public sealed class JumpListService : IDisposable
 {
     private const string ShuffleAllArgument = "--shuffle-all";
@@ -39,9 +35,6 @@ public sealed class JumpListService : IDisposable
         return LaunchCommand.None;
     }
 
-    /// <summary>
-    ///     Writes the jump list once the launch has settled, and again whenever the mini player setting changes.
-    /// </summary>
     public void Start()
     {
         _settingsService.SettingChanged += OnSettingChanged;
@@ -50,13 +43,11 @@ public sealed class JumpListService : IDisposable
 
     public void Dispose() => _settingsService.SettingChanged -= OnSettingChanged;
 
-    // The mini player only exists while "Minimize to Mini-Player" is on, so its task follows the setting.
     private void OnSettingChanged(Setting setting)
     {
         if (setting == ShellSettings.MinimizeToMiniPlayer) _dispatcherQueue.TryEnqueue(() => _ = RegisterAsync());
     }
 
-    // Rewritten on every launch so that the labels follow the current app language.
     private async Task RegisterAsync()
     {
         try

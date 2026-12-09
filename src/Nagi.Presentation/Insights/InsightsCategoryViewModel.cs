@@ -9,10 +9,6 @@ namespace Nagi.Presentation.Insights;
 internal delegate Task<StatisticsPage<InsightsRankedItem>> RankingLoader(
     TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm, CancellationToken ct);
 
-/// <summary>
-///     One ranking on the Insights page (songs, artists, albums or genres): its sort metric, its top items and the
-///     way into its "See all" overlay.
-/// </summary>
 public sealed partial class InsightsCategoryViewModel
 {
     private readonly InsightsViewModel _owner;

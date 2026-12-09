@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.Lyrics.Romanization;
 
@@ -10,8 +11,10 @@ internal abstract class RomanizationProvider<TRules> : IRomanizationProvider whe
 
     public abstract bool Supports(string text);
 
+    protected abstract JsonTypeInfo<TRules> RulesJson { get; }
+
     public object ParseRules(string json) =>
-        JsonSerializer.Deserialize<TRules>(json, RomanizationJson.Options)
+        JsonSerializer.Deserialize(json, RulesJson)
         ?? throw new JsonException("Romanization rules must be a JSON object.");
 
     public string Romanize(string text, object rules) => Romanize(text, (TRules)rules);

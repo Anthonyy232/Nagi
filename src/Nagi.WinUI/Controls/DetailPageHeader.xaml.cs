@@ -3,9 +3,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Nagi.WinUI.Controls;
 
-/// <summary>
-///     The top of a page that shows one album, artist, playlist, genre or folder: its artwork beside a caption and its name.
-/// </summary>
 public sealed partial class DetailPageHeader : UserControl
 {
     public static readonly DependencyProperty ArtworkProperty = DependencyProperty.Register(
@@ -31,7 +28,6 @@ public sealed partial class DetailPageHeader : UserControl
         set => SetValue(ArtworkProperty, value);
     }
 
-    /// <summary>What kind of thing the page shows, such as "Album".</summary>
     public string Caption
     {
         get => (string)GetValue(CaptionProperty);
@@ -44,7 +40,6 @@ public sealed partial class DetailPageHeader : UserControl
         set => SetValue(TitleProperty, value);
     }
 
-    /// <summary>An optional line under the name.</summary>
     public UIElement? Details
     {
         get => (UIElement?)GetValue(DetailsProperty);

@@ -1,8 +1,5 @@
 namespace Nagi.Presentation.Player;
 
-/// <summary>
-///     The ids of the player buttons. The user's button layout is saved by id, so they never change.
-/// </summary>
 public static class PlayerButtonIds
 {
     public const string Shuffle = "Shuffle";
