@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Нулиране</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Грешка</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Не може да се свърже с Last.fm. Моля, опитайте отново по-късно.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Неуспешна автентикация</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Не можа да се получи сесия от Last.fm. Моля, опитайте да се свържете отново.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Изключване от Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Сигурни ли сте, че искате да изключите акаунта си в Last.fm? Историята ви на скроблинг ще бъде запазена в Last.fm, но Nagi вече няма да може да скроблва.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Успешен експорт</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Висококачествени изображения на изпълнители (изисква MusicBrainz ID от вашите тагове или от MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Биографии на изпълнители и обложки на албуми (резервен вариант)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Изображения на изпълнители и обложки на албуми, намерени по име</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Интеграции</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Свържете акаунта си в Last.fm, за да скроблвате песни и да показвате текущо възпроизвежданата песен.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Свържи</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Завърши</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Прекъсни връзката</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Включване на скроблинг</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Автоматично добавяйте песните, които слушате в Nagi, към профила си в Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Обновяване на „В момента свири“</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Показване на текущо възпроизвежданата песен в профила ви в Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Изпращайте слушанията си към ListenBrainz (отворена алтернатива на Last.fm).</value>
+    <value>Изпращайте слушанията си към ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Потребителски токен</value>

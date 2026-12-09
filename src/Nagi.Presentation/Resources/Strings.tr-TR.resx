@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Sıfırla</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Hata</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Last.fm'e bağlanılamadı. Lütfen daha sonra tekrar deneyin.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Kimlik Doğrulama Başarısız</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Last.fm'den oturum alınamadı. Lütfen tekrar bağlanmayı deneyin.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Last.fm Bağlantısını Kes</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Last.fm hesabınızın bağlantısını kesmek istediğinizden emin misiniz? Scrobble geçmişiniz Last.fm'de korunacak ancak Nagi artık scrobble yapamayacaktır.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Dışa Aktarma Başarılı</value>
   </data>
@@ -560,9 +542,6 @@ Kitaplığınızda bulunamayan şarkılar: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Yüksek kaliteli sanatçı görselleri (etiketlerinizden veya MusicBrainz'den bir MusicBrainz kimliği gerektirir)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Sanatçı biyografileri ve albüm kapakları (yedek)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Ada göre bulunan sanatçı görselleri ve albüm kapakları</value>
@@ -1441,38 +1420,14 @@ Devam etmek ister misiniz?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Entegrasyonlar</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Parçaları scrobble etmek ve o anda çalan şarkınızı göstermek için Last.fm hesabınızı bağlayın.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Bağlan</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Tamamla</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Bağlantıyı Kes</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Scrobble Yapmayı Etkinleştir</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Nagi'de dinlediğiniz parçaları Last.fm profilinize otomatik olarak ekleyin.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Şu An Çalınanı Güncelle</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Last.fm profilinizde o an çalınan şarkıyı gösterin.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Dinlemelerinizi ListenBrainz'e gönderin (Last.fm'e açık bir alternatif).</value>
+    <value>Dinlemelerinizi ListenBrainz'e gönderin.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Kullanıcı Anahtarı</value>

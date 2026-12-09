@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Herstel</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Fout</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Kon nie aan Last.fm koppel nie. Probeer asseblief later weer.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Verifikasie Misluk</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Kon nie 'n sessie van Last.fm kry nie. Probeer asseblief weer koppel.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Ontkoppel Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Is jy seker jy wil jou Last.fm-rekening ontkoppel? Jou scrobbel-geskiedenis sal op Last.fm bewaar word, maar Nagi sal nie meer kan scrobbel nie.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Uitvoer Suksesvol</value>
   </data>
@@ -560,9 +542,6 @@ Lêers wat nie ingevoer kon word nie: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Hoëgehalte kunstenaarprente (benodig 'n MusicBrainz-ID uit jou etikette of MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Kunstenaarbiografieë en albumomslae (terugval)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Kunstenaarprente en albumomslae, gevind volgens naam</value>
@@ -1441,38 +1420,14 @@ Wil jy voortgaan?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrasies</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Koppel jou Last.fm-rekening om snitte te scrobble en jou huidige liedjie te wys.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Koppel</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Voltooi</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Ontkoppel</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Aktiveer scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Voeg die snitte waarna jy op Nagi luister, outomaties by jou Last.fm-profiel.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Opdateer Speel tans</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Wys die liedjie wat tans speel op jou Last.fm-profiel.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Stuur jou luisterdata na ListenBrainz ('n oop alternatief vir Last.fm).</value>
+    <value>Stuur jou luisterdata na ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Gebruikertoken</value>

@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Reset</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Kesalahan</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Tidak dapat terhubung ke Last.fm. Silakan coba lagi nanti.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentikasi Gagal</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Tidak dapat mendapatkan sesi dari Last.fm. Silakan coba sambungkan lagi.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Putuskan Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Apakah Anda yakin ingin memutuskan akun Last.fm Anda? Riwayat scrobbling Anda akan tetap tersimpan di Last.fm, tetapi Nagi tidak akan lagi dapat melakukan scrobble.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Ekspor Berhasil</value>
   </data>
@@ -560,9 +542,6 @@ Berkas yang tidak dapat diimpor: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Gambar artis berkualitas tinggi (membutuhkan ID MusicBrainz dari tag Anda atau MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biografi artis dan sampul album (cadangan)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Gambar artis dan sampul album, dicari berdasarkan nama</value>
@@ -1441,38 +1420,14 @@ Apakah Anda ingin melanjutkan?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrasi</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Hubungkan akun Last.fm Anda untuk melakukan scrobble trek dan menampilkan lagu yang sedang Anda putar.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Hubungkan</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Selesai</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Putuskan Sambungan</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Aktifkan Scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Secara otomatis menambahkan trek yang Anda dengarkan di Nagi ke profil Last.fm Anda.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Perbarui Sedang Diputar</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Tampilkan lagu yang sedang diputar di profil Last.fm Anda.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Kirim data pendengaran Anda ke ListenBrainz (alternatif terbuka untuk Last.fm).</value>
+    <value>Kirim data pendengaran Anda ke ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Token Pengguna</value>

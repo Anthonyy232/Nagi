@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>রিসেট করুন</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>ত্রুটি</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Last.fm এর সাথে সংযোগ করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>প্রমাণীকরণ ব্যর্থ হয়েছে</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Last.fm থেকে একটি সেশন পাওয়া যায়নি। অনুগ্রহ করে আবার সংযোগ করার চেষ্টা করুন।</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Last.fm সংযোগ বিচ্ছিন্ন করুন</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>আপনি কি আপনার Last.fm অ্যাকাউন্ট সংযোগ বিচ্ছিন্ন করতে নিশ্চিত? আপনার স্ক্রোবলিং ইতিহাস Last.fm এ সংরক্ষিত থাকবে, তবে Nagi আর স্ক্রোবল করতে সক্ষম হবে না।</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>রপ্তানি সফল হয়েছে</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>উচ্চ-মানের শিল্পীর ছবি (আপনার ট্যাগ বা MusicBrainz থেকে একটি MusicBrainz আইডি প্রয়োজন)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>শিল্পীর জীবনী ও অ্যালবাম কভার (ফলব্যাক)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>শিল্পীর ছবি ও অ্যালবাম কভার, নাম দিয়ে খুঁজে পাওয়া</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>ইন্টিগ্রেশন</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>ট্র্যাক স্ক্রোবল করতে এবং আপনার বর্তমানে বাজানো গান দেখাতে আপনার Last.fm অ্যাকাউন্ট সংযুক্ত করুন।</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>সংযুক্ত করুন</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>সম্পূর্ণ</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>সংযোগ বিচ্ছিন্ন করুন</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>স্ক্রোবলিং সক্রিয় করুন</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Nagi-তে আপনি যে ট্র্যাকগুলি শোনেন তা স্বয়ংক্রিয়ভাবে আপনার Last.fm প্রোফাইলে যোগ করুন।</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>'এখন বাজছে' আপডেট করুন</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>আপনার Last.fm প্রোফাইলে বর্তমানে চলা গানটি দেখান।</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>আপনার শোনাগুলো ListenBrainz-এ জমা দিন (Last.fm এর একটি উন্মুক্ত বিকল্প)।</value>
+    <value>আপনার শোনাগুলো ListenBrainz-এ জমা দিন।</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>ব্যবহারকারী টোকেন</value>

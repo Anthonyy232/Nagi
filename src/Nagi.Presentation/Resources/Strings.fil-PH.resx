@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>I-reset</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Error</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Hindi makakonekta sa Last.fm. Pakisubukan muli mamaya.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Nabigo ang Authentication</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Hindi makakuha ng session mula sa Last.fm. Mangyaring subukang kumonekta muli.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Idiskonekta ang Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Sigurado ka bang gusto mong idiskonekta ang iyong Last.fm account? Mananatili ang iyong scrobbling history sa Last.fm, ngunit hindi na makakapag-scrobble ang Nagi.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Matagumpay na Export</value>
   </data>
@@ -560,9 +542,6 @@ Mga file na hindi ma-import: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Mataas na kalidad na mga larawan ng artista (nangangailangan ng MusicBrainz ID mula sa iyong mga tag o sa MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Mga biography ng artista at cover ng album (fallback)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Mga larawan ng artista at cover ng album, hinahanap ayon sa pangalan</value>
@@ -1441,38 +1420,14 @@ Gusto mo bang magpatuloy?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Mga Integrasyon</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Ikonekta ang iyong Last.fm account upang i-scrobble ang mga track at ipakita ang iyong kasalukuyang pinapatugtog na kanta.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Kumonekta</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Kumpleto</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Idiskonekta</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>I-enable ang Scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Awtomatikong idagdag ang mga track na pinapakinggan mo sa Nagi sa iyong Last.fm profile.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>I-update ang Kasalukuyang Pinatutugtog</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Ipakita ang kantang kasalukuyang pinatutugtog sa iyong profile sa Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Isumite ang iyong mga pinakinggan sa ListenBrainz (isang bukas na alternatibo sa Last.fm).</value>
+    <value>Isumite ang iyong mga pinakinggan sa ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Token ng User</value>

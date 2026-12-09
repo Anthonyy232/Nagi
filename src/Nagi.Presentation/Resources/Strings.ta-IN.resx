@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>மீட்டமை</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>பிழை</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Last.fm உடன் இணைக்க முடியவில்லை. தயவுசெய்து பின்னர் மீண்டும் முயற்சிக்கவும்.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>அங்கீகாரம் தோல்வியடைந்தது</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Last.fm இலிருந்து ஒரு அமர்வை பெற முடியவில்லை. தயவுசெய்து மீண்டும் இணைக்க முயற்சிக்கவும்.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Last.fm துண்டிப்பு</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>உங்கள் Last.fm கணக்கைத் துண்டிக்க விரும்புகிறீர்களா? உங்கள் ஸ்க்ரோப்ளிங் வரலாறு Last.fm இல் பாதுகாக்கப்படும், ஆனால் Nagi இனி ஸ்க்ரோபிள் செய்ய முடியாது.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>ஏற்றுமதி வெற்றிகரமாக முடிந்தது</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>உயர்தர கலைஞர் படங்கள் (உங்கள் குறிச்சொற்கள் அல்லது MusicBrainz இலிருந்து MusicBrainz ஐடி தேவை)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>கலைஞர் சுயசரிதைகள் மற்றும் ஆல்பம் அட்டைகள் (மாற்று வழி)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>கலைஞர் படங்கள் மற்றும் ஆல்பம் அட்டைகள், பெயரால் கண்டறியப்படும்</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>ஒருங்கிணைப்புகள்</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Last.fm இல் பாடல்களை ஸ்க்ரோபிள் செய்யவும், தற்போது இயங்கும் பாடலைக் காட்டவும் உங்கள் Last.fm கணக்கை இணைக்கவும்.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>இணை</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>முடிந்தது</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>துண்டி</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Scrobbling ஐ செயல்படுத்து</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Nagiயில் நீங்கள் கேட்கும் பாடல்களை தானாகவே உங்கள் Last.fm சுயவிவரத்தில் சேர்க்கவும்.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>தற்போது இயங்குவதைப் புதுப்பி</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>உங்கள் Last.fm சுயவிவரத்தில் தற்போது இயங்கும் பாடலைக் காட்டவும்.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>உங்கள் கேட்புகளை ListenBrainz-க்குச் சமர்ப்பிக்கவும் (Last.fm-க்கு ஒரு திறந்த மாற்று).</value>
+    <value>உங்கள் கேட்புகளை ListenBrainz-க்குச் சமர்ப்பிக்கவும்.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>பயனர் டோக்கன்</value>

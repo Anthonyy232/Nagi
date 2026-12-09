@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>إعادة ضبط</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>خطأ</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>تعذر الاتصال بـ Last.fm. الرجاء المحاولة مرة أخرى لاحقًا.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>فشل المصادقة</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>تعذر الحصول على جلسة من Last.fm. الرجاء محاولة الاتصال مرة أخرى.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>قطع اتصال Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>هل أنت متأكد أنك تريد قطع اتصال حسابك على Last.fm؟ ستظل سجلات التشغيل الخاصة بك محفوظة على Last.fm، لكن Nagi لن يتمكن من تسجيل الأغاني بعد الآن.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>تم التصدير بنجاح</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>صور فنانين عالية الجودة (تتطلب معرف MusicBrainz من وسوم ملفاتك أو من MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>سير الفنانين وأغلفة الألبومات (بديل)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>صور الفنانين وأغلفة الألبومات، بالبحث بالاسم</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>التكاملات</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>ربط حسابك على Last.fm لتسجيل الأغاني وعرض الأغنية التي يتم تشغيلها حاليًا.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>ربط</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>إكمال</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>قطع الاتصال</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>تفعيل Scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>إضافة الأغاني التي تستمع إليها في Nagi تلقائيًا إلى ملفك الشخصي على Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>تحديث الأغنية قيد التشغيل حاليًا</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>إظهار الأغنية قيد التشغيل حاليًا على ملفك الشخصي في Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>أرسل استماعاتك إلى ListenBrainz (بديل مفتوح لـ Last.fm).</value>
+    <value>أرسل استماعاتك إلى ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>رمز المستخدم</value>

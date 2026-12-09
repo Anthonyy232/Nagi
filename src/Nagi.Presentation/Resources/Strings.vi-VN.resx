@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Đặt lại</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Lỗi</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Không thể kết nối với Last.fm. Vui lòng thử lại sau.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Xác thực thất bại</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Không thể lấy phiên từ Last.fm. Vui lòng thử kết nối lại.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Ngắt kết nối Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Bạn có chắc chắn muốn ngắt kết nối tài khoản Last.fm của mình không? Lịch sử scrobbling của bạn sẽ được giữ lại trên Last.fm, nhưng Nagi sẽ không còn có thể scrobble nữa.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Xuất thành công</value>
   </data>
@@ -560,9 +542,6 @@ Các tệp không thể nhập: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Hình ảnh nghệ sĩ chất lượng cao (cần ID MusicBrainz từ thẻ của bạn hoặc MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Tiểu sử nghệ sĩ và ảnh bìa album (dự phòng)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Hình ảnh nghệ sĩ và ảnh bìa album, tìm theo tên</value>
@@ -1441,38 +1420,14 @@ Bạn có muốn tiếp tục không?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Tích hợp</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Kết nối tài khoản Last.fm của bạn để scrobble các bản nhạc và hiển thị bài hát đang phát của bạn.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Kết nối</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Hoàn tất</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Ngắt kết nối</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Bật Scrobble</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Tự động thêm các bản nhạc bạn nghe trên Nagi vào hồ sơ Last.fm của bạn.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Cập nhật Đang phát</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Hiển thị bài hát đang phát trên hồ sơ Last.fm của bạn.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Gửi lượt nghe của bạn tới ListenBrainz (một lựa chọn thay thế mã nguồn mở cho Last.fm).</value>
+    <value>Gửi lượt nghe của bạn tới ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Mã người dùng</value>

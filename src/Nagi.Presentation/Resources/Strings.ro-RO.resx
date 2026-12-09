@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Resetează</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Eroare</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Nu s-a putut conecta la Last.fm. Te rugăm să încerci din nou mai târziu.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Autentificare eșuată</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Nu s-a putut obține o sesiune de la Last.fm. Te rugăm să încerci să te conectezi din nou.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Deconectează Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Sigur vrei să îți deconectezi contul Last.fm? Istoricul tău de scrobbling va fi păstrat pe Last.fm, dar Nagi nu va mai putea scrobbla.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Export reușit</value>
   </data>
@@ -560,9 +542,6 @@ Fișiere care nu au putut fi importate: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Imagini de înaltă calitate ale artiștilor (necesită un ID MusicBrainz din etichetele tale sau de la MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Biografii ale artiștilor și coperte de album (alternativă)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Imagini ale artiștilor și coperte de album, găsite după nume</value>
@@ -1441,38 +1420,14 @@ Vrei să continui?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrări</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Conectează-ți contul Last.fm pentru a scrobbla piese și a afișa melodia curentă.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Conectează</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Finalizează</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Deconectare</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Activează scrobbling-ul</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Adaugă automat piesele pe care le asculți pe Nagi la profilul tău Last.fm.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Actualizează piesa în curs de redare</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Afișează piesa în curs de redare pe profilul tău Last.fm.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Trimite ascultările tale către ListenBrainz (o alternativă deschisă la Last.fm).</value>
+    <value>Trimite ascultările tale către ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Token utilizator</value>

@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Nulstil</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Fejl</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Kunne ikke oprette forbindelse til Last.fm. Prøv venligst igen senere.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Godkendelse mislykkedes</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Kunne ikke hente en session fra Last.fm. Prøv venligst at oprette forbindelse igen.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Frakobl Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Er du sikker på, at du vil frakoble din Last.fm-konto? Din scrobbling-historik vil blive bevaret på Last.fm, men Nagi vil ikke længere kunne scrobble.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Eksport lykkedes</value>
   </data>
@@ -560,9 +542,6 @@ Filer, der ikke kunne importeres: {0}.</value>
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Kunstnerbilleder i høj kvalitet (kræver et MusicBrainz-ID fra dine tags eller MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Kunstnerbiografier og albumcovers (fallback)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Kunstnerbilleder og albumcovers, fundet via navn</value>
@@ -1441,38 +1420,14 @@ Vil du fortsætte?</value>
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Integrationer</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Forbind din Last.fm-konto for at scrobble numre og vise din nuværende afspillende sang.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Forbind</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Fuldfør</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Frakobl</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Aktivér scrobbling</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Føj automatisk de numre, du lytter til på Nagi, til din Last.fm-profil.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Opdater Spiller nu</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Vis sangen, der afspilles i øjeblikket, på din Last.fm-profil.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Send dine afspilninger til ListenBrainz (et åbent alternativ til Last.fm).</value>
+    <value>Send dine afspilninger til ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Brugertoken</value>

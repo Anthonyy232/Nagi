@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>重設</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>錯誤</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>無法連線到 Last.fm。請稍後再試。</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>驗證失敗</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>無法從 Last.fm 取得工作階段。請嘗試重新連線。</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>中斷 Last.fm 連線</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>您確定要中斷 Last.fm 帳戶的連線嗎？您的歌曲記錄將保留在 Last.fm 上，但 Nagi 將無法再記錄歌曲。</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>匯出成功</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>高品質演出者圖片 (需要來自標籤或 MusicBrainz 的 MusicBrainz ID)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>演出者傳記和專輯封面 (備用)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>依名稱搜尋的演出者圖片和專輯封面</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>整合</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>連接您的 Last.fm 帳戶以記錄曲目並顯示您正在播放的歌曲。</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>連接</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>完成</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>中斷連線</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>啟用 Scrobble</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>自動將您在 Nagi 上收聽的曲目新增到您的 Last.fm 個人檔案。</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>更新正在播放狀態</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>在您的 Last.fm 個人檔案中顯示目前正在播放的歌曲。</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>將您的收聽記錄提交至 ListenBrainz（Last.fm 的開放替代方案）。</value>
+    <value>將您的收聽記錄提交至 ListenBrainz。</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>使用者權杖</value>

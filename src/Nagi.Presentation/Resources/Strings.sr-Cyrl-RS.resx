@@ -398,24 +398,6 @@
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Ресетуј</value>
   </data>
-  <data name="Settings_LastFm_AuthError_Title" xml:space="preserve">
-    <value>Грешка</value>
-  </data>
-  <data name="Settings_LastFm_AuthError_Message" xml:space="preserve">
-    <value>Није могуће повезати се на Last.fm. Молимо покушајте поново касније.</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Title" xml:space="preserve">
-    <value>Аутентификација није успела</value>
-  </data>
-  <data name="Settings_LastFm_FinalizeError_Message" xml:space="preserve">
-    <value>Није могуће добити сесију са Last.fm-а. Молимо покушајте поново да се повежете.</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Title" xml:space="preserve">
-    <value>Искључи Last.fm</value>
-  </data>
-  <data name="Settings_LastFm_Disconnect_Message" xml:space="preserve">
-    <value>Да ли сте сигурни да желите да искључите свој Last.fm налог? Ваша историја скробловања ће бити сачувана на Last.fm-у, али Nagi више неће моћи да скроблује.</value>
-  </data>
   <data name="Settings_Export_Success_Title" xml:space="preserve">
     <value>Извоз успешан</value>
   </data>
@@ -560,9 +542,6 @@
   </data>
   <data name="Settings_Provider_FanartTv_Desc" xml:space="preserve">
     <value>Слике извођача високог квалитета (потребан је MusicBrainz ID из ваших ознака или са сервиса MusicBrainz)</value>
-  </data>
-  <data name="Settings_Provider_LastFm_Desc" xml:space="preserve">
-    <value>Биографије извођача и омоти албума (алтернатива)</value>
   </data>
   <data name="Settings_Provider_Deezer_Desc" xml:space="preserve">
     <value>Слике извођача и омоти албума, пронађени по називу</value>
@@ -1441,38 +1420,14 @@
   <data name="SettingsPage_Section_Integrations" xml:space="preserve">
     <value>Интеграције</value>
   </data>
-  <data name="SettingsPage_LastFm_Header" xml:space="preserve">
-    <value>Last.fm</value>
-  </data>
-  <data name="SettingsPage_LastFm_Description" xml:space="preserve">
-    <value>Повежите свој Last.fm налог да бисте скробловали нумере и приказали песму коју тренутно слушате.</value>
-  </data>
-  <data name="SettingsPage_LastFm_Connect_Content" xml:space="preserve">
-    <value>Повежи</value>
-  </data>
-  <data name="SettingsPage_LastFm_Complete_Content" xml:space="preserve">
-    <value>Заврши</value>
-  </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Искључи</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Header" xml:space="preserve">
-    <value>Омогући скробловање</value>
-  </data>
-  <data name="SettingsPage_LastFm_Scrobbling_Description" xml:space="preserve">
-    <value>Аутоматски додајте нумере које слушате на Nagiју на ваш Last.fm профил.</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Header" xml:space="preserve">
-    <value>Ажурирај „Тренутно се пушта”</value>
-  </data>
-  <data name="SettingsPage_LastFm_NowPlaying_Description" xml:space="preserve">
-    <value>Прикажите песму која се тренутно пушта на вашем Last.fm профилу.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Description" xml:space="preserve">
-    <value>Пошаљите своја слушања на ListenBrainz (отворена алтернатива Last.fm-у).</value>
+    <value>Пошаљите своја слушања на ListenBrainz.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_TokenLabel" xml:space="preserve">
     <value>Кориснички токен</value>
