@@ -23,22 +23,6 @@ public class KeyProviderFunctions
         _logger = logger;
     }
 
-    [Function("GetLastFmKey")]
-    public IActionResult GetLastFmKey(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "lastfm-key")]
-        HttpRequest req)
-    {
-        return CreateKeyResponse("LastFm:ApiKey", "Last.fm API Key");
-    }
-
-    [Function("GetLastFmSecretKey")]
-    public IActionResult GetLastFmSecretKey(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "lastfm-secret-key")]
-        HttpRequest req)
-    {
-        return CreateKeyResponse("LastFm:SharedSecret", "Last.fm Shared Secret");
-    }
-
     [Function("GetFanartTvKey")]
     public IActionResult GetFanartTvKey(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "fanarttv-key")]
