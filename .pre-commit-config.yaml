@@ -32,5 +32,5 @@ repos:
       - id: commit-message
         name: commit message
         language: system
-        entry: sh .github/lint-commit-message.sh
+        entry: sh .githooks/commit-msg
         stages: [commit-msg]

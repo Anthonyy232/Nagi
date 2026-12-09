@@ -48,6 +48,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-commits reads the commits since the base.
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup-dotnet
 
@@ -55,6 +58,9 @@ jobs:
 
       - name: Build with warnings as errors
         run: dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
 
       # analyzers and code style are build warnings above; this checks layout, without loading projects
       - name: C# format
@@ -69,36 +75,6 @@ jobs:
         env:
           SKIP: dotnet-format,xaml-styler
         run: pipx run pre-commit==4.2.0 run --all-files --show-diff-on-failure
-
-  commits:
-    name: Lint commits
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      # The checkout is GitHub's merge commit, so the range ends at the head commit.
-      - name: Lint PR title, body and commit messages
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-          BASE: ${{ github.event.pull_request.base.ref }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          status=0
-          printf '%s\n\n%s\n' "$TITLE" "$BODY" > "$RUNNER_TEMP/message"
-          reason=$(sh .github/lint-commit-message.sh "$RUNNER_TEMP/message") || { echo "PR: $reason"; status=1; }
-          for commit in $(git rev-list "origin/$BASE..$HEAD"); do
-            # GitHub capitalises Dependabot's subjects.
-            [ "$(git log -1 --format=%an "$commit")" = 'dependabot[bot]' ] && continue
-            git log -1 --format=%B "$commit" > "$RUNNER_TEMP/message"
-            reason=$(sh .github/lint-commit-message.sh "$RUNNER_TEMP/message") || { echo "$commit: $reason"; status=1; }
-          done
-          exit $status
 
   test:
     name: Run Unit Tests

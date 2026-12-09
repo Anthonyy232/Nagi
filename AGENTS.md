@@ -22,3 +22,4 @@ Some tests need `ffmpeg` on `PATH`.
 ## Agents
 
 - Pushing, amending and force-pushing are allowed. Ask before publishing a release or submitting to a store.
+- The README is for users: update it only for a feature big enough that they would care.
