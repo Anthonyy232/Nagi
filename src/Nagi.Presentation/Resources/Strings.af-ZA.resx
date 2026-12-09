@@ -1067,7 +1067,7 @@ Wil jy voortgaan?</value>
     <value>Deel wat jy speel</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobble jou snitte na Last.fm en wys vir vriende waarna jy luister op Discord. ListenBrainz is beskikbaar in Instellings.</value>
+    <value>Wys vir vriende waarna jy luister op Discord, en scrobble jou snitte na ListenBrainz vanuit Instellings.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Jy is gereed</value>

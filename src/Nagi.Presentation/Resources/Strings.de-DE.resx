@@ -1067,7 +1067,7 @@ Möchten Sie fortfahren?</value>
     <value>Teilen Sie, was Sie gerade hören</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobbeln Sie Ihre Wiedergaben zu Last.fm und zeigen Sie Freunden auf Discord, was Sie gerade hören. ListenBrainz ist in den Einstellungen verfügbar.</value>
+    <value>Zeigen Sie Freunden auf Discord, was Sie gerade hören, und scrobbeln Sie Ihre Wiedergaben über die Einstellungen zu ListenBrainz.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Alles eingerichtet</value>

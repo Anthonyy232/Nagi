@@ -1067,7 +1067,7 @@ Devam etmek ister misiniz?</value>
     <value>Ne dinlediğinizi paylaşın</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Dinlediklerinizi Last.fm'e scrobble edin ve Discord'daki arkadaşlarınıza ne dinlediğinizi gösterin. ListenBrainz, Ayarlar'da mevcuttur.</value>
+    <value>Discord'daki arkadaşlarınıza ne dinlediğinizi gösterin ve Ayarlar'dan dinlediklerinizi ListenBrainz'e scrobble edin.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Her şey hazır</value>

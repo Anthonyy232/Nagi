@@ -1067,7 +1067,7 @@ Czy chcesz kontynuować?</value>
     <value>Dziel się tym, czego słuchasz</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobbluj odtworzenia do Last.fm i pokazuj znajomym na Discordzie, czego słuchasz. ListenBrainz jest dostępny w Ustawieniach.</value>
+    <value>Pokazuj znajomym na Discordzie, czego słuchasz, i scrobbluj odtworzenia do ListenBrainz z poziomu Ustawień.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Wszystko gotowe</value>

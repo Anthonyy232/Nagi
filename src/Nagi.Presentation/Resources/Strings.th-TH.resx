@@ -1067,7 +1067,7 @@
     <value>แชร์เพลงที่คุณกำลังฟัง</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>สคร็อบเบิลการเล่นของคุณไปยัง Last.fm และแสดงให้เพื่อนเห็นว่าคุณกำลังฟังอะไรบน Discord สามารถใช้งาน ListenBrainz ได้ในการตั้งค่า</value>
+    <value>แสดงให้เพื่อนเห็นว่าคุณกำลังฟังอะไรบน Discord และสคร็อบเบิลการเล่นของคุณไปยัง ListenBrainz ได้จากการตั้งค่า</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>คุณพร้อมใช้งานแล้ว</value>

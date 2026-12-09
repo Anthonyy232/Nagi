@@ -1067,7 +1067,7 @@ Esto analizará tu biblioteca de música y modificará directamente tus archivos
     <value>Comparte lo que estás escuchando</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Haz scrobble de tus reproducciones en Last.fm y muestra a tus amigos lo que escuchas en Discord. ListenBrainz está disponible en Configuración.</value>
+    <value>Muestra a tus amigos lo que escuchas en Discord y haz scrobble de tus reproducciones en ListenBrainz desde Configuración.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Todo está listo</value>

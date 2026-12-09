@@ -1067,7 +1067,7 @@ Je, unataka kuendelea?</value>
     <value>Shiriki unachocheza</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Scrobble nyimbo unazocheza kwenye Last.fm na uonyeshe marafiki unachomsikiliza kwenye Discord. ListenBrainz inapatikana kwenye Mipangilio.</value>
+    <value>Onyesha marafiki unachosikiliza kwenye Discord, na scrobble nyimbo unazocheza kwenye ListenBrainz kupitia Mipangilio.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Uko tayari</value>

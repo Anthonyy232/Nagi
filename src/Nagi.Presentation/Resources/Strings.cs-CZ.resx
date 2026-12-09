@@ -1067,7 +1067,7 @@ Chcete pokračovat?</value>
     <value>Sdílejte, co právě posloucháte</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Odesílejte přehrávané skladby na Last.fm a ukazujte přátelům na Discordu, co posloucháte. ListenBrainz je k dispozici v Nastavení.</value>
+    <value>Ukazujte přátelům na Discordu, co posloucháte, a odesílejte přehrávané skladby na ListenBrainz z Nastavení.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Vše je připraveno</value>

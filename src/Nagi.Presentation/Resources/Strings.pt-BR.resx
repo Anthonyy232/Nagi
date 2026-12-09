@@ -1067,7 +1067,7 @@ Deseja continuar?</value>
     <value>Compartilhe o que está ouvindo</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Faça scrobble das suas reproduções no Last.fm e mostre aos seus amigos o que você está ouvindo no Discord. O ListenBrainz está disponível nas Configurações.</value>
+    <value>Mostre aos seus amigos o que você está ouvindo no Discord e faça scrobble das suas reproduções no ListenBrainz pelas Configurações.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Tudo pronto</value>

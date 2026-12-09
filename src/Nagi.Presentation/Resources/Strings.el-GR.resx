@@ -1067,7 +1067,7 @@
     <value>Μοιραστείτε αυτό που ακούτε</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Κάντε scrobble τις αναπαραγωγές σας στο Last.fm και δείξτε στους φίλους σας τι ακούτε στο Discord. Το ListenBrainz είναι διαθέσιμο στις Ρυθμίσεις.</value>
+    <value>Δείξτε στους φίλους σας τι ακούτε στο Discord και κάντε scrobble τις αναπαραγωγές σας στο ListenBrainz από τις Ρυθμίσεις.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Είστε έτοιμοι</value>

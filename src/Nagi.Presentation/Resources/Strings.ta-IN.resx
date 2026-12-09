@@ -1067,7 +1067,7 @@
     <value>நீங்கள் கேட்பதைப் பகிரவும்</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>நீங்கள் கேட்பதை Last.fm-இல் ஸ்க்ரோபிள் செய்யவும், Discord-இல் நீங்கள் கேட்பதை நண்பர்களுக்குக் காட்டவும். ListenBrainz அமைப்புகளில் கிடைக்கிறது.</value>
+    <value>Discord-இல் நீங்கள் கேட்பதை நண்பர்களுக்குக் காட்டவும், அமைப்புகளிலிருந்து நீங்கள் கேட்பதை ListenBrainz-இல் ஸ்க்ரோபிள் செய்யவும்.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>அனைத்தும் தயார்</value>

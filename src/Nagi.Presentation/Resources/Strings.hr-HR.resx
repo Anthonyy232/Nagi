@@ -1067,7 +1067,7 @@ Ovo će analizirati vašu glazbenu biblioteku i izravno modificirati vaše audio
     <value>Podijelite što slušate</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Bilježite svoje reprodukcije na Last.fm-u i pokažite prijateljima što slušate na Discordu. ListenBrainz je dostupan u Postavkama.</value>
+    <value>Pokažite prijateljima što slušate na Discordu i bilježite svoje reprodukcije na ListenBrainzu iz Postavki.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Sve je spremno</value>

@@ -1067,7 +1067,7 @@ Chcete pokračovať?</value>
     <value>Zdieľajte, čo počúvate</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Odosielajte históriu prehrávania na Last.fm a ukážte priateľom na Discorde, čo práve počúvate. Služba ListenBrainz je k dispozícii v Nastaveniach.</value>
+    <value>Ukážte priateľom na Discorde, čo práve počúvate, a odosielajte históriu prehrávania do služby ListenBrainz z Nastavení.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Všetko je pripravené</value>

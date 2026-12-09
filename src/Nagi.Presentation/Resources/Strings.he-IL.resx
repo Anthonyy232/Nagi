@@ -1067,7 +1067,7 @@
     <value>שיתוף מה שמושמע כעת</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>דיווח השמעות ל-Last.fm והצגת מה שמושמע לחברים ב-Discord. ListenBrainz זמין בהגדרות.</value>
+    <value>הצגת מה שמושמע לחברים ב-Discord, ודיווח השמעות ל-ListenBrainz דרך ההגדרות.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>הכול מוכן</value>

@@ -1067,7 +1067,7 @@ Vols continuar?</value>
     <value>Comparteix el que estàs escoltant</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Envia les teves reproduccions a Last.fm i mostra als teus amics què escoltes a Discord. ListenBrainz està disponible a la configuració.</value>
+    <value>Mostra als teus amics què escoltes a Discord i envia les teves reproduccions a ListenBrainz des de la configuració.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Tot a punt</value>

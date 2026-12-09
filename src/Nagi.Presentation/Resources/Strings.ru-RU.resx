@@ -1067,7 +1067,7 @@
     <value>Делитесь тем, что слушаете</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Отправляйте скробблы на Last.fm и показывайте друзьям в Discord, что вы слушаете. ListenBrainz доступен в Настройках.</value>
+    <value>Показывайте друзьям в Discord, что вы слушаете, и отправляйте скробблы на ListenBrainz из Настроек.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>Всё готово</value>
