@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Settings;
 using Nagi.WinUI.Helpers;
 using Nagi.WinUI.Services.Implementations;
+using Serilog;
 using WinRT;
 
 namespace Nagi.WinUI;
@@ -41,6 +42,7 @@ public static class Program
             _ = new App(singleInstanceManager, filePath, command);
         });
 
+        Log.CloseAndFlush();
         return Environment.ExitCode;
     }
 

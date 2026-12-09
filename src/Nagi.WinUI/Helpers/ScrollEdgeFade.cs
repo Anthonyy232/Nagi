@@ -162,7 +162,6 @@ public static class ScrollEdgeFade
                     EdgeMask()
                 }
             };
-            // Source-atop adds grain without increasing the artwork's coverage or filling transparent pixels.
             var material = new CompositeEffect
             {
                 Mode = CanvasComposite.SourceAtop,
@@ -186,12 +185,12 @@ public static class ScrollEdgeFade
 
         private void Update()
         {
-            if (_viewer is null || _presenter is null || _root is null) return;
+            if (_viewer is null || _presenter is null || _root is null || _element.XamlRoot is not { } xamlRoot) return;
             var width = _presenter.ActualWidth;
             var height = _presenter.ActualHeight;
             var top = Math.Clamp(_viewer.VerticalOffset / FadeHeight, 0, 1);
             var bottom = Math.Clamp((_viewer.ScrollableHeight - _viewer.VerticalOffset) / FadeHeight, 0, 1);
-            var scale = _element.XamlRoot.RasterizationScale;
+            var scale = xamlRoot.RasterizationScale;
             var effectsAllowed = !SystemVisualSettings.HighContrast && SystemVisualSettings.TransparencyEffectsEnabled &&
                                  _effectFactory!.LoadStatus == CompositionEffectFactoryLoadStatus.Success;
             var state = (width, height, top, bottom, scale, effectsAllowed);

@@ -53,7 +53,6 @@ public partial class App : Application
                 .AddJsonFile("appsettings.json", optional: true)
                 .Build();
             Services = new ServiceCollection().AddNagiApp(configuration).BuildServiceProvider();
-            // Migrates while the window is created.
             var databaseReady = Task.Run(() => MusicDbContext.ApplyPendingMigrationsAsync(
                 Services.GetRequiredService<IDbContextFactory<MusicDbContext>>()));
             ViewModelPage.Initialize(Services.GetRequiredService<IServiceScopeFactory>());
@@ -91,7 +90,6 @@ public partial class App : Application
 
     private async void OnWindowClosed(object sender, WindowEventArgs args)
     {
-        // Keep the window until the services have stopped; the process exits afterwards.
         args.Handled = true;
         _window!.Closed -= OnWindowClosed;
         var services = Services!;
@@ -128,12 +126,14 @@ public partial class App : Application
     {
         try
         {
-            if (restart) Log.Information("Restarting the application.");
-            await Log.CloseAndFlushAsync();
+            if (restart)
+            {
+                Log.Information("Restarting the application.");
+                await Log.CloseAndFlushAsync();
+            }
         }
         finally
         {
-            // A restart that succeeds ends this process.
             if (restart) AppInstance.Restart("");
             // Not Environment.Exit: it unloads WinUI under this frame with the compositor still up, and a fault in
             // that teardown crashes the runtime's exception handling. Main returns once XAML has shut down.
@@ -157,7 +157,6 @@ public partial class App : Application
         }
         catch (Exception reportEx)
         {
-            // A failed reset, or a crash from building the window the report needs.
             Log.Error(reportEx, "Failed to report the crash");
         }
 
