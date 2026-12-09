@@ -28,7 +28,7 @@
     <PackageVersion Include="Serilog.Enrichers.Thread" Version="4.0.0" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Debug" Version="3.0.1" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="ModernLrc" Version="3.0.0" />
     <PackageVersion Include="z440.atl.core" Version="7.23.0" />
     <PackageVersion Include="MaterialColorUtilities" Version="0.3.0" />
