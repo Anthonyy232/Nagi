@@ -1,0 +1,24 @@
+name: Set up FFmpeg
+description: Installs a pinned FFmpeg build from GyanD/codexffmpeg and puts it on PATH.
+
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: '9.1'
+        ASSET: ffmpeg-9.1-full_build.7z
+        SHA256: 1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
+      run: |
+        $dir = Join-Path $env:RUNNER_TEMP ffmpeg
+        gh release download $env:TAG --repo GyanD/codexffmpeg --pattern $env:ASSET --dir $dir --clobber
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $archive = Join-Path $dir $env:ASSET
+        $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
+        if ($hash -ne $env:SHA256) { throw "$env:ASSET has SHA-256 $hash, expected $env:SHA256" }
+        7z x $archive "-o$dir" -y | Out-Null
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $bin = Join-Path $dir ([IO.Path]::GetFileNameWithoutExtension($env:ASSET)) bin
+        & (Join-Path $bin ffmpeg.exe) -hide_banner -version | Select-Object -First 1
+        $bin >> $env:GITHUB_PATH
