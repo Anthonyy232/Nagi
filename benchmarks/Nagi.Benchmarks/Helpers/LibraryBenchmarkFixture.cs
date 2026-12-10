@@ -22,6 +22,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     private readonly ServiceProvider _services;
 
     public string RootPath { get; } = Directory.CreateTempSubdirectory("NagiBenchmarks-").FullName;
+    public string DatabasePath => Path.Combine(RootPath, "test.db");
     public IDbContextFactory<MusicDbContext> ContextFactory { get; }
     public LibraryReader Reader { get; }
     public LibraryFolderService Folders { get; }
@@ -31,9 +32,8 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     {
         var services = new ServiceCollection();
 
-        var dbPath = Path.Combine(RootPath, "test.db");
         services.AddDbContextFactory<MusicDbContext>(options =>
-            options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString()));
+            options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()));
 
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<IPathConfiguration>(_ =>

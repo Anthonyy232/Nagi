@@ -8,7 +8,8 @@ on:
         required: true
         type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: release-${{ inputs.tag }}
@@ -21,6 +22,7 @@ jobs:
   sign-msix:
     name: Sign MSIX (SignPath)
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       id-token: write
       contents: read
@@ -74,6 +76,7 @@ jobs:
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: sign-msix
     permissions:
       contents: write

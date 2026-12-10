@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using Microsoft.Data.Sqlite;
 using Nagi.Benchmarks.Helpers;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
@@ -20,7 +21,7 @@ public class LibraryQueryBenchmarks : IDisposable
     public async Task Setup()
     {
         _fixture = new LibraryBenchmarkFixture();
-        await SeedLibraryAsync();
+        await LoadLibraryAsync();
         VerifyPage(await BrowseFirstPage(), SongCount);
         VerifyPage(await BrowseLastPage(), SongCount);
         VerifyPage(await SearchGuestArtist(), SongCount / 100);
@@ -57,6 +58,34 @@ public class LibraryQueryBenchmarks : IDisposable
             throw new InvalidOperationException($"Expected {expectedCount} matches, got {page.TotalCount} with {page.Items.Count()} rows.");
     }
 
+    private async Task LoadLibraryAsync()
+    {
+        var seed = Path.Combine(Path.GetTempPath(),
+            $"NagiBenchmarks-{SongCount}-{typeof(LibraryQueryBenchmarks).Assembly.ManifestModule.ModuleVersionId:N}-{typeof(Song).Assembly.ManifestModule.ModuleVersionId:N}.db");
+        if (File.Exists(seed))
+        {
+            Copy(seed, _fixture.DatabasePath);
+        }
+        else
+        {
+            await SeedLibraryAsync();
+            Copy(_fixture.DatabasePath, seed + ".tmp");
+            File.Move(seed + ".tmp", seed, overwrite: true);
+        }
+
+        await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
+        _smartPlaylistId = context.SmartPlaylists.Select(playlist => playlist.Id).Single();
+    }
+
+    private static void Copy(string source, string destination)
+    {
+        using var from = new SqliteConnection($"Data Source={source};Mode=ReadOnly;Pooling=False");
+        using var to = new SqliteConnection($"Data Source={destination};Pooling=False");
+        from.Open();
+        to.Open();
+        from.BackupDatabase(to);
+    }
+
     private async Task SeedLibraryAsync()
     {
         var folder = new Folder { Name = "Benchmark Library", Path = _fixture.RootPath };
@@ -74,7 +103,6 @@ public class LibraryQueryBenchmarks : IDisposable
                 new() { Field = SmartPlaylistField.PlayCount, Operator = SmartPlaylistOperator.GreaterThan, Value = "5", Order = 1 }
             ]
         };
-        _smartPlaylistId = playlist.Id;
 
         await using (var context = await _fixture.ContextFactory.CreateDbContextAsync())
         {
