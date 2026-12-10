@@ -10,7 +10,8 @@ on:
         required: true
         type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: store-${{ inputs.tag || github.event.release.tag_name }}
@@ -23,6 +24,7 @@ jobs:
   submit:
     name: Submit to Microsoft Store
     runs-on: windows-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
