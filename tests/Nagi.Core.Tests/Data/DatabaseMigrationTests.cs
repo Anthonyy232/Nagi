@@ -214,10 +214,10 @@ public class DatabaseMigrationTests
                 ({Guid.NewGuid()}, 'No image', 'No image', 'Bio', NULL, {checkedAt});
             """);
 
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync("20261024225010_RecheckIncompleteArtistMetadata");
 
-        (await context.Artists.ToDictionaryAsync(a => a.Name, a => a.MetadataLastCheckedUtc)).Should().Equal(
-            new Dictionary<string, DateTime?> { ["Complete"] = checkedAt, ["No bio"] = null, ["No image"] = null });
+        (await context.Database.SqlQueryRaw<string>("SELECT Name AS Value FROM Artists WHERE MetadataLastCheckedUtc IS NULL")
+            .ToListAsync()).Should().BeEquivalentTo("No bio", "No image");
     }
 
     [Fact]
@@ -299,6 +299,40 @@ public class DatabaseMigrationTests
 
         (await context.Database.SqlQueryRaw<string>("SELECT Biography AS Value FROM Artists WHERE Name = 'German'").SingleAsync())
             .Should().Be("Eine Band.\n\nFrom Wikipedia, under the CC BY-SA license.");
+    }
+
+    [Fact]
+    public async Task ClearLastFmBiographies_ClearsLastFmTextAndRechecksUnsourcedBiographies()
+    {
+        await using var context = new MusicDbContext(
+            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await context.Database.OpenConnectionAsync();
+        await context.GetService<IMigrator>().MigrateAsync("20261209164226_DropListenHistoryIsScrobbled");
+        var checkedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO Artists (Id, Name, SortName, Biography, BiographySource, MetadataLastCheckedUtc) VALUES
+                ({Guid.NewGuid()}, 'Last.fm', '', 'A band.', 'lastfm', {checkedAt}),
+                ({Guid.NewGuid()}, 'Placeholder', '', 'No biography available for this artist.', NULL, {checkedAt}),
+                ({Guid.NewGuid()}, 'Link only', '', '<a href="https://www.last.fm/music/X">Read more on Last.fm</a>', NULL, {checkedAt}),
+                ({Guid.NewGuid()}, 'Wikipedia', '', 'A band.', 'wikipedia', {checkedAt}),
+                ({Guid.NewGuid()}, 'TheAudioDB', '', 'A band.', 'theaudiodb', {checkedAt}),
+                ({Guid.NewGuid()}, 'Unsourced', '', 'A band.', NULL, {checkedAt}),
+                ({Guid.NewGuid()}, 'No bio', '', NULL, NULL, {checkedAt});
+            """);
+
+        await context.Database.MigrateAsync();
+
+        (await context.Artists.ToDictionaryAsync(a => a.Name, a => (a.Biography, a.BiographySource, a.MetadataLastCheckedUtc)))
+            .Should().Equal(new Dictionary<string, (string?, string?, DateTime?)>
+            {
+                ["Last.fm"] = (null, null, null),
+                ["Placeholder"] = (null, null, null),
+                ["Link only"] = (null, null, null),
+                ["Wikipedia"] = ("A band.", "wikipedia", checkedAt),
+                ["TheAudioDB"] = ("A band.", "theaudiodb", checkedAt),
+                ["Unsourced"] = ("A band.", null, null),
+                ["No bio"] = (null, null, checkedAt)
+            });
     }
 
     [Fact]
