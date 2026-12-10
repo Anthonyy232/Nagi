@@ -12,6 +12,7 @@ namespace Nagi.Core.Lyrics;
 public partial class NetEaseLyricsService : ILyricsProvider
 {
     private const string SearchUrl = "https://music.163.com/api/search/get";
+    private const string SongSearchType = "1";
     private const string LyricsUrl = "https://music.163.com/api/song/lyric";
 
     private readonly ProviderClient _client;
@@ -48,7 +49,7 @@ public partial class NetEaseLyricsService : ILyricsProvider
                     Content = new FormUrlEncodedContent(new Dictionary<string, string>
                     {
                         ["s"] = query,
-                        ["type"] = "1", // 1 = songs
+                        ["type"] = SongSearchType,
                         ["limit"] = "10",
                         ["offset"] = "0"
                     })

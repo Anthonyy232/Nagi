@@ -50,7 +50,7 @@ public sealed class ListeningService : IListeningService
             ListenTimestampUtc = UtcNow,
             ContextType = context.Type,
             ContextId = context.ContextId,
-            EndReason = PlaybackEndReason.PausedAndAbandoned // Default until finalized
+            EndReason = ListenRules.UnfinishedEndReason
         };
 
         dbContext.ListenHistory.Add(historyEntry);

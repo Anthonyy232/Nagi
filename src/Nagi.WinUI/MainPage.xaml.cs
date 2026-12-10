@@ -367,7 +367,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
         _smartPlaylistService.PlaylistsChanged -= OnSmartPlaylistsChanged;
         SystemVisualSettings.TransparencyEffectsEnabledChanged -= OnTransparencyEffectsChanged;
 
-        // Dispose the tray icon control to prevent "Exception Processing Message 0xc0000005" errors on exit.
         _trayIconViewModel.PropertyChanged -= OnTrayIconPropertyChanged;
         _trayIcon?.Dispose();
 

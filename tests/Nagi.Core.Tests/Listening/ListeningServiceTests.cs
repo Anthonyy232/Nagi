@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Library;
+using Nagi.Core.Listening;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Tests.Utils;
@@ -38,8 +39,31 @@ public class ListeningServiceTests : LibraryTestBase
         historyEntry.ContextId.Should().Be(playbackContext.ContextId);
         historyEntry.ListenTimestampUtc.Should().Be(_time.GetUtcNow().UtcDateTime);
         historyEntry.ListenDurationTicks.Should().Be(0);
-        historyEntry.EndReason.Should().Be(PlaybackEndReason.PausedAndAbandoned);
+        historyEntry.EndReason.Should().Be(ListenRules.UnfinishedEndReason);
         historyEntry.IsEligibleForScrobbling.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StartListenSessionAsync_NeverFinalized_ReadsBackAsAbandonedNotSkipped()
+    {
+        var folder = new Folder { Name = "Test Folder", Path = "C:\\Test" };
+        var song = new Song { Title = "Test Song", Folder = folder, FilePath = "C:\\Test\\song.mp3" };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Folders.Add(folder);
+            context.Songs.Add(song);
+            await context.SaveChangesAsync();
+        }
+
+        var sessionId = await _library.Listening.StartListenSessionAsync(song.Id, new PlaybackContext(PlaybackContextType.Library, null));
+        await _library.Listening.MarkListenAsEligibleForScrobblingAsync(sessionId!.Value);
+
+        await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
+        var listen = await assertContext.ListenHistory.SingleAsync(h => h.Id == sessionId);
+        listen.EndReason.Should().Be(PlaybackEndReason.PausedAndAbandoned);
+        ListenRules.CountsAsSkip(listen).Should().BeFalse();
+        ListenRules.CountsAsPlay.Compile()(listen).Should().BeTrue();
+        (await assertContext.Songs.SingleAsync(s => s.Id == song.Id)).SkipCount.Should().Be(0);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public partial class MusicBrainzService : IMusicBrainzService
         if (string.IsNullOrWhiteSpace(artistName))
             return Task.FromResult(ServiceResult<string>.FromSuccessNotFound());
 
-        return SearchAsync($"artist?query=artist:{Phrase(artistName)}", result => result.Artists,
+        return SearchAsync($"artist?query=artist:{UrlEncodedLuceneQuotedPhrase(artistName)}", result => result.Artists,
             minimumScore: 80, $"artist: {artistName}", cancellationToken);
     }
 
@@ -38,12 +38,11 @@ public partial class MusicBrainzService : IMusicBrainzService
             return Task.FromResult(ServiceResult<string>.FromSuccessNotFound());
 
         return SearchAsync(
-            $"release-group?query=releasegroup:{Phrase(albumTitle)}%20AND%20artist:{Phrase(artistName)}",
+            $"release-group?query=releasegroup:{UrlEncodedLuceneQuotedPhrase(albumTitle)}%20AND%20artist:{UrlEncodedLuceneQuotedPhrase(artistName)}",
             result => result.ReleaseGroups, minimumScore: 90, $"album: {albumTitle} by {artistName}", cancellationToken);
     }
 
-    // Escape Lucene's quoted-phrase syntax before URL encoding.
-    private static string Phrase(string value) =>
+    private static string UrlEncodedLuceneQuotedPhrase(string value) =>
         Uri.EscapeDataString($"\"{value.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"");
 
     private Task<ServiceResult<string>> SearchAsync(string pathAndQuery,
