@@ -1,12 +1,17 @@
 name: Set up .NET
 description: Installs the .NET SDK with the NuGet cache.
 
+inputs:
+  dotnet-version:
+    description: The SDK and runtime versions to install, one per line.
+    default: 11.0.x
+
 runs:
   using: composite
   steps:
     - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
-        dotnet-version: 11.0.x
+        dotnet-version: ${{ inputs.dotnet-version }}
         cache: true
         cache-dependency-path: |
           **/*.csproj

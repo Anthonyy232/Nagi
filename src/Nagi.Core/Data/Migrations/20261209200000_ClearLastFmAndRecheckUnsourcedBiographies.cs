@@ -4,13 +4,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Nagi.Core.Data.Migrations;
 
-/// <summary>
-///     Last.fm is no longer a source, so its biographies are cleared for a fresh lookup, and biographies stored before
-///     sources were recorded are looked up again so a sourced one can replace them.
-/// </summary>
-public partial class ClearLastFmBiographies : Migration
+public partial class ClearLastFmAndRecheckUnsourcedBiographies : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
@@ -28,7 +23,6 @@ public partial class ClearLastFmBiographies : Migration
             """);
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
     }

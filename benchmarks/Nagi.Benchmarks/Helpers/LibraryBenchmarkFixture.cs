@@ -22,7 +22,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     private readonly ServiceProvider _services;
 
     public string RootPath { get; } = Directory.CreateTempSubdirectory("NagiBenchmarks-").FullName;
-    public string DatabasePath => Path.Combine(RootPath, "test.db");
+    private string DatabasePath => Path.Combine(RootPath, "test.db");
     public IDbContextFactory<MusicDbContext> ContextFactory { get; }
     public LibraryReader Reader { get; }
     public LibraryFolderService Folders { get; }
@@ -68,18 +68,46 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         _services = services.BuildServiceProvider();
 
         ContextFactory = _services.GetRequiredService<IDbContextFactory<MusicDbContext>>();
-        using var context = ContextFactory.CreateDbContext();
-        context.Database.EnsureCreated();
-
         Reader = (LibraryReader)_services.GetRequiredService<ILibraryReader>();
         Folders = _services.GetRequiredService<LibraryFolderService>();
         SmartPlaylists = ActivatorUtilities.CreateInstance<SmartPlaylistService>(_services);
+    }
+
+    public void CreateDatabase()
+    {
+        using var context = ContextFactory.CreateDbContext();
+        context.Database.EnsureCreated();
+    }
+
+    public async Task CreateSeededDatabaseAsync(string seedName, Func<Task> seed)
+    {
+        var seedPath = Path.Combine(Path.GetTempPath(),
+            $"NagiBenchmarks-{seedName}-{typeof(LibraryBenchmarkFixture).Assembly.ManifestModule.ModuleVersionId:N}-{typeof(MusicDbContext).Assembly.ManifestModule.ModuleVersionId:N}.db");
+        if (File.Exists(seedPath))
+        {
+            Copy(seedPath, DatabasePath);
+            return;
+        }
+
+        CreateDatabase();
+        await seed();
+        Copy(DatabasePath, seedPath + ".tmp");
+        File.Move(seedPath + ".tmp", seedPath, overwrite: true);
     }
 
     public void Dispose()
     {
         _services.Dispose();
         if (Directory.Exists(RootPath)) Directory.Delete(RootPath, recursive: true);
+    }
+
+    private static void Copy(string source, string destination)
+    {
+        using var from = new SqliteConnection($"Data Source={source};Mode=ReadOnly;Pooling=False");
+        using var to = new SqliteConnection($"Data Source={destination};Pooling=False");
+        from.Open();
+        to.Open();
+        from.BackupDatabase(to);
     }
 
     private sealed class MemorySettingsStore : ISettingsStore
