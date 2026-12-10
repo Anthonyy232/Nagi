@@ -103,7 +103,6 @@ namespace Nagi.Core.Data.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-
             migrationBuilder.Sql(@"
                 INSERT INTO SongArtists (SongId, ArtistId, [Order])
                 SELECT Id, ArtistId, 0 FROM Songs WHERE ArtistId IS NOT NULL
@@ -134,7 +133,6 @@ namespace Nagi.Core.Data.Migrations
                 UPDATE Songs SET ArtistName = 'Unknown Artist', PrimaryArtistName = 'Unknown Artist' WHERE ArtistName = '' OR ArtistName IS NULL;
                 UPDATE Albums SET ArtistName = 'Unknown Artist', PrimaryArtistName = 'Unknown Artist' WHERE ArtistName = '' OR ArtistName IS NULL;
             ");
-
 
             migrationBuilder.DropIndex(
                 name: "IX_Songs_ArtistId",
