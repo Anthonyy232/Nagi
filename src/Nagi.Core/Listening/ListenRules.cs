@@ -5,6 +5,8 @@ namespace Nagi.Core.Listening;
 
 public static class ListenRules
 {
+    public const PlaybackEndReason UnfinishedEndReason = PlaybackEndReason.PausedAndAbandoned;
+
     public static bool IsEligible(TimeSpan duration, TimeSpan position) =>
         duration.TotalSeconds > 30 && (position.TotalSeconds >= duration.TotalSeconds / 2 || position.TotalMinutes >= 4);
 
