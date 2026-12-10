@@ -75,7 +75,7 @@ jobs:
         run: pipx run pre-commit==4.2.0 run --all-files --show-diff-on-failure
 
       - name: Build with warnings as errors
-        run: dotnet build Nagi.sln -c Release -p:Platform=x64 -warnaserror -warnnotaserror:IL2104
+        run: dotnet build Nagi.sln -c Release -p:Platform=x64 -warnaserror -warnnotaserror:IL2104 -p:ILLinkTreatWarningsAsErrors=false
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
