@@ -21,7 +21,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -31,12 +30,19 @@ jobs:
   library:
     name: Library
     runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-dotnet
 
       - uses: FedericoCarboni/setup-ffmpeg@37062fbf7149fc5578d6c57e08aed62458b375d6 # v3.1
+        with:
+          ffmpeg-version: 9.1.0
+          github-token: ${{ github.token }}
 
       - run: dotnet run -c Release --project benchmarks/Nagi.Benchmarks/Nagi.Benchmarks.csproj -- --filter *Library* --job Short --iterationCount 7 --warmupCount 2 --launchCount 1 --exporters json
 
