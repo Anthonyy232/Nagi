@@ -1,5 +1,4 @@
 using BenchmarkDotNet.Attributes;
-using Microsoft.Data.Sqlite;
 using Nagi.Benchmarks.Helpers;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
@@ -60,30 +59,9 @@ public class LibraryQueryBenchmarks : IDisposable
 
     private async Task LoadLibraryAsync()
     {
-        var seed = Path.Combine(Path.GetTempPath(),
-            $"NagiBenchmarks-{SongCount}-{typeof(LibraryQueryBenchmarks).Assembly.ManifestModule.ModuleVersionId:N}-{typeof(Song).Assembly.ManifestModule.ModuleVersionId:N}.db");
-        if (File.Exists(seed))
-        {
-            Copy(seed, _fixture.DatabasePath);
-        }
-        else
-        {
-            await SeedLibraryAsync();
-            Copy(_fixture.DatabasePath, seed + ".tmp");
-            File.Move(seed + ".tmp", seed, overwrite: true);
-        }
-
+        await _fixture.CreateSeededDatabaseAsync($"Query{SongCount}", SeedLibraryAsync);
         await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
         _smartPlaylistId = context.SmartPlaylists.Select(playlist => playlist.Id).Single();
-    }
-
-    private static void Copy(string source, string destination)
-    {
-        using var from = new SqliteConnection($"Data Source={source};Mode=ReadOnly;Pooling=False");
-        using var to = new SqliteConnection($"Data Source={destination};Pooling=False");
-        from.Open();
-        to.Open();
-        from.BackupDatabase(to);
     }
 
     private async Task SeedLibraryAsync()

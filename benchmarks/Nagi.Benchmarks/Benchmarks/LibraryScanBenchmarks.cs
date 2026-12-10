@@ -17,6 +17,7 @@ public class LibraryScanBenchmarks : IDisposable
     public async Task Setup()
     {
         _fixture = new LibraryBenchmarkFixture();
+        _fixture.CreateDatabase();
         SyntheticAudioGenerator.GenerateLibrary(_fixture.RootPath, SongCount);
         _folderId = (await _fixture.Folders.AddFolderAsync(_fixture.RootPath))!.Id;
         await _fixture.Folders.RescanFolderForMusicAsync(_folderId);
