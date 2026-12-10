@@ -7,8 +7,8 @@ A local-first music player for Windows: C#, .NET, WinUI 3, packaged as MSIX. Pub
 You need Visual Studio 2026 or later with the **.NET Desktop Development** and **Universal Windows Platform development** workloads, and the .NET 11 SDK. Open `Nagi.sln`, set the platform to `x64` or `ARM64`, and run **Nagi (Package)**. To build and test from a terminal:
 
 ```bash
-dotnet build Nagi.sln -c Release -p:Platform=x64
-dotnet test --solution Nagi.sln -c Release -p:Platform=x64 --no-build
+dotnet build Nagi.sln -c Debug -p:Platform=x64
+dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
 ```
 
 Some tests need `ffmpeg` on `PATH`.
