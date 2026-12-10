@@ -38,6 +38,7 @@ public class RepoConventionTests
         "archive.msdn.microsoft.com",
         "listenbrainz.readthedocs.io",
         "music.example.com",
+        "www.last.fm",
         "www.w3.org",
     ];
 
