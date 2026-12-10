@@ -302,7 +302,7 @@ public class DatabaseMigrationTests
     }
 
     [Fact]
-    public async Task ClearLastFmBiographies_ClearsLastFmTextAndRechecksUnsourcedBiographies()
+    public async Task ClearLastFmAndRecheckUnsourcedBiographies_ClearsLastFmTextAndRechecksUnsourcedBiographies()
     {
         await using var context = new MusicDbContext(
             new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);

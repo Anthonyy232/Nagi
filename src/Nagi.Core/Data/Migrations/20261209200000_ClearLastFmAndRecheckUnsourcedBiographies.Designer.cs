@@ -11,8 +11,8 @@ using Nagi.Core.Data;
 namespace Nagi.Core.Data.Migrations;
 
 [DbContext(typeof(MusicDbContext))]
-[Migration("20261209200000_ClearLastFmBiographies")]
-partial class ClearLastFmBiographies
+[Migration("20261209200000_ClearLastFmAndRecheckUnsourcedBiographies")]
+partial class ClearLastFmAndRecheckUnsourcedBiographies
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
