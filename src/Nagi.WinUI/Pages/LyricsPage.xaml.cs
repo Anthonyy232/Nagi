@@ -221,7 +221,7 @@ public sealed partial class LyricsPage : ViewModelPage
 
     private static void ApplyLineVisual(Grid grid, int index, int currentIndex, bool animate)
     {
-        var distance = currentIndex >= 0 ? Math.Abs(index - currentIndex) : int.MaxValue;
+        var distance = currentIndex >= 0 ? Math.Abs(index - currentIndex) : 0;
         var isActive = index == currentIndex;
         SetLayerOpacity(Layer(grid, BaseLayerName), (float)GetOpacityForDistance(distance), animate);
         SetLayerOpacity(Layer(grid, ActiveLayerName), isActive ? 1.0f : 0.0f, animate);
