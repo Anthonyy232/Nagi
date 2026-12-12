@@ -4,15 +4,10 @@
 
 namespace Nagi.Core.Data.Migrations
 {
-    /// <summary>
-    ///     Biographies from Wikipedia used to end with its license credit, in the UI language of the time. The source is
-    ///     recorded now and the artist view shows the credit in the current language, so the stored credit is removed.
-    /// </summary>
     public partial class RecordBiographySource : Migration
     {
         private const string EnglishCredit = "From Wikipedia, under the CC BY-SA license.";
 
-        // Every wording the credit had in any locale of a release that added it (2.6.0 and later).
         private static readonly string[] Credits =
         [
             "A Wikipédiából, CC BY-SA licenc alatt.",
@@ -88,7 +83,6 @@ namespace Nagi.Core.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Older versions show the biography as stored, so the credit goes back in the text.
             migrationBuilder.Sql($"UPDATE Artists SET Biography = Biography || {CreditSuffix(EnglishCredit)} WHERE BiographySource = 'wikipedia';");
 
             migrationBuilder.DropColumn(

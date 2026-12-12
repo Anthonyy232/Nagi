@@ -65,28 +65,8 @@ public abstract class LibraryTestBase : IDisposable
 
         _pipelines = TestProviderPipeline.Build(ProviderCatalog.ImageDownload.ProviderId);
 
-        _libraryReader = new LibraryReader(_dbHelper.ContextFactory, _fileSystem, _settingsService);
-
-        _library = new TestLibrary(
-            _dbHelper.ContextFactory,
-            _fileSystem,
-            _metadataService,
-            new ArtistMetadataService(
-                _musicBrainzService,
-                _fanartTvService,
-                _theAudioDbService,
-                _deezerService,
-                _wikipediaService,
-                _settingsService,
-                _artistMetadataLogger),
-            _albumCoverService,
-            _httpClientFactory,
-            _pathConfig,
-            _settingsService,
-            _replayGainService,
-            _imageProcessor,
-            _pipelines,
-            _time);
+        _library = CreateLibrary(_dbHelper);
+        _libraryReader = _library.Reader;
     }
 
     public void Dispose()
@@ -95,6 +75,12 @@ public abstract class LibraryTestBase : IDisposable
         _pipelines.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _dbHelper.Dispose();
         _httpMessageHandler.Dispose();
+    }
+
+    protected static SongFileMetadata Normalized(SongFileMetadata metadata)
+    {
+        metadata.NormalizeTags(string.Empty, string.Empty);
+        return metadata;
     }
 
     protected TestLibrary CreateLibrary(DbContextFactoryTestHelper database) =>

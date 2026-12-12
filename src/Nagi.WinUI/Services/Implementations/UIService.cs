@@ -215,7 +215,7 @@ public partial class UIService : IUIService, IDisposable
     {
         if (!TryGetXamlRoot(out var xamlRoot)) return false;
 
-        var dialog = new FFmpegSetupDialog(new FFmpegSetupViewModel(checkAction)) { XamlRoot = xamlRoot };
+        var dialog = new FFmpegSetupDialog(new FFmpegSetupViewModel(checkAction, _logger)) { XamlRoot = xamlRoot };
         return await ShowDialogAsync(dialog) == ContentDialogResult.Primary;
     }
 

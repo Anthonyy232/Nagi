@@ -148,7 +148,7 @@ public class LaunchCoordinatorTests : IDisposable
         _scrobblePlayback.Received().ScrobbleEligibilityReached += Arg.Any<Action>();
         await _playback.Received().InitializeAsync(true);
         await _autoLaunch.Received().IsEnabledAsync();
-        await Task.WhenAll(_watcherStarted.Task, _foldersRefreshed.Task);
+        await Task.WhenAll(_watcherStarted.Task, _foldersRefreshed.Task).WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class LaunchCoordinatorTests : IDisposable
 
         await _library.Reader.DidNotReceiveWithAnyArgs().HasAnyFolderAsync(default);
         playbackReady.SetResult();
-        await mainContentRequested.Task;
+        await mainContentRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
         _lifecycle.DidNotReceive().ShowMainShell();
         _theme.DidNotReceiveWithAnyArgs().SetTheme(default);
         _musicServers.DidNotReceive().StartPeriodicSync();

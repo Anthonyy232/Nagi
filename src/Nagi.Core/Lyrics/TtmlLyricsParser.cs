@@ -120,6 +120,6 @@ internal static class TtmlLyricsParser
             seconds = seconds * 60 + number;
         }
 
-        return TimeSpan.FromSeconds(seconds);
+        return seconds >= 0 && seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
     }
 }

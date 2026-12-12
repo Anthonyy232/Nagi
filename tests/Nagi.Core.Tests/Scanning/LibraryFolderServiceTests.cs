@@ -33,7 +33,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             .Returns(new FolderListing([(songPath, DateTime.UtcNow)], []));
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var metadata = new TaskCompletionSource<SongFileMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var songMetadata = new SongFileMetadata { FilePath = songPath, Title = "Song", Artists = ["Artist"] };
+        var songMetadata = Normalized(new() { FilePath = songPath, Title = "Song", Artists = ["Artist"] });
         _settingsService.Set(PlaybackSettings.VolumeNormalization, duringReplayGain);
         _replayGainService.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>?>(), Arg.Any<CancellationToken>()).Returns(async call =>
         {
@@ -92,7 +92,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             return replacementMetadata.Task;
         });
         _metadataService.ExtractMetadataAsync(secondPath, secondFolder.Path, true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata { FilePath = secondPath, Title = "Second" });
+            .Returns(Normalized(new() { FilePath = secondPath, Title = "Second" }));
         _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         var songCountsAtAnalysis = new List<int>();
         _replayGainService.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>?>(), Arg.Any<CancellationToken>())
@@ -105,10 +105,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var firstRefresh = _library.Folders.RefreshAllFoldersAsync();
         await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var replacementRefresh = _library.Folders.RefreshAllFoldersAsync();
-        firstMetadata.SetResult(new SongFileMetadata { FilePath = firstPath, Title = "First" });
+        firstMetadata.SetResult(Normalized(new() { FilePath = firstPath, Title = "First" }));
         (await firstRefresh.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeFalse();
         await replacementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        replacementMetadata.SetResult(new SongFileMetadata { FilePath = firstPath, Title = "First" });
+        replacementMetadata.SetResult(Normalized(new() { FilePath = firstPath, Title = "First" }));
 
         (await replacementRefresh.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
         songCountsAtAnalysis.Should().Equal(2);
@@ -187,13 +187,13 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.DirectoryExists(root.Path).Returns(true);
         _fileSystem.ListFolder(root.Path)
             .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
-        _metadataService.ExtractMetadataAsync(filePath, root.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        _metadataService.ExtractMetadataAsync(filePath, root.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = filePath,
             Title = "Song",
             Artists = ["Artist"],
             Album = "Album"
-        });
+        }));
 
         await _library.Folders.RescanFolderForMusicAsync(root.Id);
 
@@ -352,11 +352,11 @@ public class LibraryFolderServiceTests : LibraryTestBase
         ], []));
 
         _metadataService.ExtractMetadataAsync("C:\\Music\\Scan\\updated.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
-            { FilePath = "C:\\Music\\Scan\\updated.mp3", Title = "Updated Song", Artists = new List<string> { "Artist" } });
+            .Returns(Normalized(new()
+            { FilePath = "C:\\Music\\Scan\\updated.mp3", Title = "Updated Song", Artists = new List<string> { "Artist" } }));
         _metadataService.ExtractMetadataAsync("C:\\Music\\Scan\\new.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
-            { FilePath = "C:\\Music\\Scan\\new.mp3", Title = "New Song", Artists = new List<string> { "Artist" } });
+            .Returns(Normalized(new()
+            { FilePath = "C:\\Music\\Scan\\new.mp3", Title = "New Song", Artists = new List<string> { "Artist" } }));
 
         var result = await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
@@ -504,7 +504,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(songPath, lastWriteTime)], []));
         const string embeddedLyricsPath = @"C:\cache\lrc\embedded.lrc";
-        _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = songPath,
             FileModifiedDate = lastWriteTime,
@@ -512,7 +512,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             Artists = ["Artist"],
             AlbumArtists = ["Artist"],
             LrcFilePath = embeddedLyricsPath
-        });
+        }));
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
@@ -610,7 +610,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(songPath, lastWriteTime)], []));
         _fileSystem.FileExists(lrcPath).Returns(true);
-        _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = songPath,
             FileModifiedDate = lastWriteTime,
@@ -618,7 +618,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             Artists = ["Artist"],
             AlbumArtists = ["Artist"],
             LrcFilePath = readsThePathInOtherCase ? lrcPath.ToLowerInvariant() : null
-        });
+        }));
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
@@ -883,7 +883,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             .Returns(new FolderListing(retagged.Concat(bonus).Concat(online).Append(uncovered)
                 .Select(s => (s.FilePath, changed.Contains(s) ? timestamp.AddDays(1) : timestamp)).ToArray(), []));
         foreach (var song in changed)
-            _metadataService.ExtractMetadataAsync(song.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+            _metadataService.ExtractMetadataAsync(song.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
             {
                 FilePath = song.FilePath,
                 FileModifiedDate = timestamp.AddDays(1),
@@ -893,7 +893,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
                 Artists = ["Artist"],
                 AlbumArtists = ["Artist"],
                 CoverArtUri = online.Contains(song) ? null : newCover
-            });
+            }));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
@@ -1018,14 +1018,14 @@ public class LibraryFolderServiceTests : LibraryTestBase
             (@"C:\Music\unchanged.mp3", timestamp)
         ], []));
         foreach (var name in new[] { "first", "second" })
-            _metadataService.ExtractMetadataAsync($@"C:\Music\{name}.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+            _metadataService.ExtractMetadataAsync($@"C:\Music\{name}.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
             {
                 FilePath = $@"C:\Music\{name}.mp3",
                 FileModifiedDate = timestamp.AddDays(1),
                 Title = name,
                 Artists = ["Artist"],
                 CoverArtUri = newCover
-            });
+            }));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
@@ -1076,7 +1076,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         var collaboratorName = "Collaborator";
         _metadataService.ExtractMetadataAsync("C:\\Music\\Scan\\song.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
+            .Returns(Normalized(new()
             {
                 FilePath = "C:\\Music\\Scan\\song.mp3",
                 Title = "Test Song",
@@ -1084,7 +1084,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
                 Artists = new List<string> { "Main Artist", collaboratorName },
                 AlbumArtists = new List<string> { "Main Artist", collaboratorName },
                 FileModifiedDate = DateTime.UtcNow
-            });
+            }));
 
         var result = await _library.Folders.RescanFolderForMusicAsync(folderId);
 
@@ -1160,7 +1160,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(filePath, modified), ("cached-lyrics.lrc", modified)], []));
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, false, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
+            .Returns(Normalized(new()
             {
                 FilePath = filePath,
                 FileModifiedDate = modified,
@@ -1168,7 +1168,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
                 Artists = ["Artist"],
                 AlbumArtists = ["Artist"],
                 Genres = ["Electronic", "Techno"]
-            });
+            }));
 
         var result = await _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -1218,14 +1218,14 @@ public class LibraryFolderServiceTests : LibraryTestBase
         foreach (var (filePath, title, text) in files)
         {
             _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
-                .Returns(new SongFileMetadata
+                .Returns(Normalized(new()
                 {
                     FilePath = filePath,
                     FileModifiedDate = modified.AddHours(1),
                     Title = title,
                     Artists = ["Artist"],
                     Lyrics = text
-                });
+                }));
         }
 
         (await _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
@@ -1261,14 +1261,14 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(filePath, modified.AddHours(1))], []));
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
+            .Returns(Normalized(new()
             {
                 FilePath = filePath,
                 FileModifiedDate = modified.AddHours(1),
                 Title = "Song",
                 Artists = ["Artist"],
                 CoverArtUri = "new-cover.jpg"
-            });
+            }));
 
         (await _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
 
@@ -1310,7 +1310,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
         _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata { FilePath = filePath, Title = "Song", Artists = ["Artist"] });
+            .Returns(Normalized(new() { FilePath = filePath, Title = "Song", Artists = ["Artist"] }));
 
         var act = () => _library.Folders.ForceRescanMetadataAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -1334,22 +1334,22 @@ public class LibraryFolderServiceTests : LibraryTestBase
             .Returns(new FolderListing([("C:\\Music\\TrimTest\\song1.mp3", DateTime.UtcNow), ("C:\\Music\\TrimTest\\song2.mp3", DateTime.UtcNow)], []));
 
         _metadataService.ExtractMetadataAsync("C:\\Music\\TrimTest\\song1.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
+            .Returns(Normalized(new()
             {
                 FilePath = "C:\\Music\\TrimTest\\song1.mp3",
                 Title = "Song 1",
                 Artists = new List<string> { " Artist One " },
                 AlbumArtists = new List<string> { " Artist One " }
-            });
+            }));
 
         _metadataService.ExtractMetadataAsync("C:\\Music\\TrimTest\\song2.mp3", Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata
+            .Returns(Normalized(new()
             {
                 FilePath = "C:\\Music\\TrimTest\\song2.mp3",
                 Title = "Song 2",
                 Artists = new List<string> { "Artist One" },
                 AlbumArtists = new List<string> { "Artist One" }
-            });
+            }));
 
         var result = await _library.Folders.RescanFolderForMusicAsync(folderId);
 

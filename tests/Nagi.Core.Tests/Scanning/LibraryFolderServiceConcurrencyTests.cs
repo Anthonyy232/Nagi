@@ -13,6 +13,25 @@ namespace Nagi.Core.Tests.Scanning;
 public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDatabase: true)
 {
     [Fact]
+    public void ReplacingAScan_WhenCancellationStartsAnotherScan_LeavesTheNewestScanActive()
+    {
+        var gate = _library.WriteLock;
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        using var third = new CancellationTokenSource();
+        gate.ReplaceActiveScan(first, "first");
+        using var registration = first.Token.Register(() => gate.ReplaceActiveScan(third, "third"));
+
+        gate.ReplaceActiveScan(second, "second");
+        gate.ClearActiveScan(second);
+
+        second.IsCancellationRequested.Should().BeTrue();
+        third.IsCancellationRequested.Should().BeFalse();
+        gate.CancelActiveScan("folder removal");
+        third.IsCancellationRequested.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task RescanFolderForMusicAsync_WhenDatabaseWriteFails_DoesNotDeadlock()
     {
         var folder = new Folder { Id = Guid.NewGuid(), Path = "C:\\Music\\BrokenScan", Name = "BrokenScan" };
@@ -33,12 +52,12 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing(songFiles, []));
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path, true, Arg.Any<MediaFileFinder?>())
-            .Returns(call => new SongFileMetadata
+            .Returns(call => Normalized(new()
             {
                 FilePath = call.ArgAt<string>(0),
                 Title = "Song",
                 Artists = ["Artist"]
-            });
+            }));
 
         var result = await _library.Folders.RescanFolderForMusicAsync(folder.Id)
             .WaitAsync(TimeSpan.FromSeconds(5));
@@ -84,7 +103,7 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
                     await releaseSlowExtraction.Task;
                 else if (Interlocked.Increment(ref filesRead) == files.Count - 1)
                     onlySlowFileLeft.SetResult();
-                return new SongFileMetadata { FilePath = path, Title = Path.GetFileNameWithoutExtension(path) };
+                return Normalized(new() { FilePath = path, Title = Path.GetFileNameWithoutExtension(path) });
             });
 
         var scanTask = _library.Folders.RescanFolderForMusicAsync(folder.Id);
@@ -128,12 +147,12 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
             {
                 extractionStarted.TrySetResult();
                 await allowExtractionToFinish.Task;
-                return new SongFileMetadata
+                return Normalized(new()
                 {
                     FilePath = filePath,
                     Title = "Song",
                     Artists = new List<string> { "Artist" }
-                };
+                });
             });
 
         var refreshTask = _library.Folders.RefreshAllFoldersAsync();
@@ -176,12 +195,12 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
                 Interlocked.Increment(ref extractionCount);
                 extractionStarted.TrySetResult();
                 await allowExtractionToFinish.Task;
-                return new SongFileMetadata
+                return Normalized(new()
                 {
                     FilePath = filePath,
                     Title = "Song",
                     Artists = new List<string> { "Artist" }
-                };
+                });
             });
 
         var refreshTask = _library.Folders.RefreshAllFoldersAsync();
@@ -204,10 +223,8 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
     [Fact]
     public async Task RescanFolderForMusicAsync_SupersedingScansWaitForActiveWorkAndApplyOnlyLatest()
     {
-        using var database = new DbContextFactoryTestHelper(useFileDatabase: true);
-        using var library = CreateLibrary(database);
         var folder = new Folder { Id = Guid.NewGuid(), Path = "C:\\Music\\Concurrent", Name = "Concurrent" };
-        await using (var context = database.ContextFactory.CreateDbContext())
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.Add(folder);
             await context.SaveChangesAsync();
@@ -225,29 +242,29 @@ public class LibraryFolderServiceConcurrencyTests() : LibraryTestBase(useFileDat
             return metadata.Task;
         });
 
-        var first = library.Folders.RescanFolderForMusicAsync(folder.Id);
+        var first = _library.Folders.RescanFolderForMusicAsync(folder.Id);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        var second = library.Folders.RescanFolderForMusicAsync(folder.Id);
-        var third = library.Folders.RescanFolderForMusicAsync(folder.Id);
+        var second = _library.Folders.RescanFolderForMusicAsync(folder.Id);
+        var third = _library.Folders.RescanFolderForMusicAsync(folder.Id);
         try
         {
             third.IsCompleted.Should().BeFalse();
         }
         finally
         {
-            metadata.TrySetResult(new SongFileMetadata
+            metadata.TrySetResult(Normalized(new()
             {
                 FilePath = "C:\\Music\\Concurrent\\song1.mp3",
                 Title = "Concurrent Song",
                 Artists = new List<string> { "Artist" }
-            });
+            }));
         }
 
         (await Task.WhenAll(first, second, third).WaitAsync(TimeSpan.FromSeconds(5)))
             .Should().Equal(false, false, true);
         await _metadataService.Received(2).ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>());
 
-        await using (var assertContext = database.ContextFactory.CreateDbContext())
+        await using (var assertContext = _dbHelper.ContextFactory.CreateDbContext())
         {
             var songs = await assertContext.Songs.Where(s => s.FolderId == folder.Id).ToListAsync();
 

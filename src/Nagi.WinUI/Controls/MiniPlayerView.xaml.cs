@@ -89,11 +89,11 @@ public sealed partial class MiniPlayerView : UserControl
         var bounds = element.TransformToVisual(this).TransformBounds(
             new Rect(0, 0, element.ActualWidth, element.ActualHeight));
 
-        rects.Add(new RectInt32(
-            (int)Math.Floor(bounds.X * scale),
-            (int)Math.Floor(bounds.Y * scale),
-            (int)Math.Ceiling(bounds.Width * scale),
-            (int)Math.Ceiling(bounds.Height * scale)));
+        var left = (int)Math.Floor(bounds.Left * scale);
+        var top = (int)Math.Floor(bounds.Top * scale);
+        rects.Add(new RectInt32(left, top,
+            (int)Math.Ceiling(bounds.Right * scale) - left,
+            (int)Math.Ceiling(bounds.Bottom * scale) - top));
     }
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)

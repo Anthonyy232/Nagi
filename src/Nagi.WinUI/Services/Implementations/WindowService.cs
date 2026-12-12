@@ -123,7 +123,6 @@ public sealed class WindowService : IWindowService, IDisposable
     public void ShowMiniPlayer()
     {
         if (_miniPlayerWindow is not null) return;
-        _appWindow.IsShownInSwitchers = false;
 
         _dispatcherService.TryEnqueue(() =>
         {
@@ -135,13 +134,14 @@ public sealed class WindowService : IWindowService, IDisposable
                 _miniPlayerWindow.RestoreRequested += ShowAndActivate;
                 _miniPlayerWindow.Closed += OnMiniPlayerClosed;
                 _miniPlayerWindow.Activate();
+                _appWindow.IsShownInSwitchers = false;
 
                 UIStateChanged?.Invoke();
             }
             catch (Exception ex)
             {
                 _logger.LogCritical(ex, "Failed to show Mini Player.");
-                _miniPlayerWindow = null;
+                ShowAndActivate();
             }
         });
     }

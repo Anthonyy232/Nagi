@@ -23,12 +23,11 @@ public class LibraryResetTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var lookup = new ManualResetEventSlim();
+        var lookup = new TaskCompletionSource<ServiceResult<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _deezerService.GetArtistImageUrlAsync(artist.Name, Arg.Any<CancellationToken>()).Returns(_ =>
         {
             started.TrySetResult();
-            lookup.Wait(TimeSpan.FromSeconds(5));
-            return ServiceResult<string>.FromSuccessNotFound();
+            return lookup.Task;
         });
         var fetch = _library.Artwork.StartMetadataBackgroundFetchAsync();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -41,11 +40,14 @@ public class LibraryResetTests : LibraryTestBase
         });
 
         var writeLock = _library.WriteLock.WaitAsync(CancellationToken.None);
-        writeLock.IsCompletedSuccessfully.Should().BeTrue("the quiet step waits for the fetch before the write lock");
+        var lockAvailable = writeLock.IsCompletedSuccessfully;
+        var ranBeforeRelease = ranQuiet;
+        lookup.SetResult(ServiceResult<string>.FromSuccessNotFound());
+        await writeLock.WaitAsync(TimeSpan.FromSeconds(5));
         _library.WriteLock.Release();
-        ranQuiet.Should().BeFalse();
-        lookup.Set();
         await Task.WhenAll(fetch, quiet).WaitAsync(TimeSpan.FromSeconds(5));
+        lockAvailable.Should().BeTrue("the quiet step waits for the fetch before the write lock");
+        ranBeforeRelease.Should().BeFalse();
         ranQuiet.Should().BeTrue();
     }
 

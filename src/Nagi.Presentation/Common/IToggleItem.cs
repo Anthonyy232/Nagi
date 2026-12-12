@@ -14,7 +14,8 @@ public interface IToggleItem : INotifyPropertyChanged
 
     static List<T> MergeWithDefaults<T>(List<T> saved, List<T> defaults, Func<T, string> key) where T : IToggleItem
     {
-        var merged = saved.DistinctBy(key, StringComparer.OrdinalIgnoreCase)
+        var merged = saved.Where(item => item is not null)
+            .DistinctBy(key, StringComparer.OrdinalIgnoreCase)
             .Join(defaults, key, key, (configuration, definition) =>
             {
                 definition.IsEnabled = configuration.IsEnabled;

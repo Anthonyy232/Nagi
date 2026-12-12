@@ -10,7 +10,6 @@ public static class PathCanonicalizer
     {
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
 
-        // Unicode NFC — collapses multi-byte variants (e.g., é as NFD vs NFC).
         // NOCASE collation handles ASCII case but not Unicode equivalence.
         var normalized = path.Normalize(NormalizationForm.FormC);
         if (directorySeparator == '/') return NormalizeUnixPath(normalized);

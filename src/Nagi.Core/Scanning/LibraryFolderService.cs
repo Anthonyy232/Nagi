@@ -152,14 +152,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
     {
         using var operationCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _writeLock.ShutdownToken);
         var token = operationCts.Token;
-        if (kind != ScanKind.Background)
-        {
-            _writeLock.CancelActiveScan($"{kind} scan");
-            _writeLock.SetActiveScan(operationCts);
-        }
-
         try
         {
+            if (kind != ScanKind.Background) _writeLock.ReplaceActiveScan(operationCts, $"{kind} scan");
+
             bool changed;
             if (folderId is { } id)
             {
@@ -294,7 +290,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var mediaFiles = new MediaFileFinder(_fileSystem, _logger);
         var changes = await AnalyzeFolderChangesAsync(folderId, folder.Path, kind == ScanKind.Forced, mediaFiles, token)
             .ConfigureAwait(false);
-        if (changes.Added.Count > 0 || changes.Updated.Count > 0 || changes.Removed.Count > 0)
+        if (changes.ReadCount > 0 || changes.Removed.Count > 0)
             _logger.LogInformation("Changes detected: +{New} ~{Updated} -{Removed}",
                 changes.Added.Count, changes.Updated.Count, changes.Removed.Count);
         token.ThrowIfCancellationRequested();
@@ -306,9 +302,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var clearedArtistImages = await _libraryArtwork.ClearMissingArtistImagesAsync(folderId, token).ConfigureAwait(false);
 
-        var filesToRead = changes.Added.Concat(changes.Updated).ToList();
-        var import = filesToRead.Count > 0
-            ? await ImportFilesAsync(folderId, folder.Path, filesToRead, changes, mediaFiles, progress, token).ConfigureAwait(false)
+        var import = changes.ReadCount > 0
+            ? await ImportFilesAsync(folderId, folder.Path, changes, mediaFiles, progress, token).ConfigureAwait(false)
             : new FileImport(0, [], [], []);
         token.ThrowIfCancellationRequested();
         _importer.DeleteCachedLyrics(import.ReplacedLyrics);
@@ -408,8 +403,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return await context.Folders.OnDisk().AnyAsync(f => f.Id == folderId, cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed record FolderChanges(List<string> Added, List<string> Updated, HashSet<string> KeepMediaAssets,
-        List<string> Removed, int Untouched, int ExistingCount);
+    private sealed record FolderChanges(List<string> Added, HashSet<string> Updated, HashSet<string> KeepMediaAssets,
+        List<string> Removed, int Untouched, int ExistingCount)
+    {
+        public int ReadCount => Added.Count + Updated.Count;
+    }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<FolderChanges> AnalyzeFolderChangesAsync(Guid folderId, string folderPath, bool readAllFiles,
@@ -449,7 +447,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var dbFileMap = dbFiles.ToDictionary(s => s.FilePath, StringComparer.OrdinalIgnoreCase);
 
         var added = new List<string>();
-        var updated = new List<string>();
+        var updated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var keepMediaAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var untouched = 0;
         foreach (var (path, diskModTime) in diskFileMap)
@@ -485,8 +483,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private sealed record FileImport(int SongCount, HashSet<string> Directories, IReadOnlyCollection<string> ReplacedCovers,
         IReadOnlyCollection<string> ReplacedLyrics);
 
-    private async Task<FileImport> ImportFilesAsync(Guid folderId, string baseFolderPath, List<string> filesToProcess,
-        FolderChanges changes, MediaFileFinder mediaFiles, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+    private async Task<FileImport> ImportFilesAsync(Guid folderId, string baseFolderPath, FolderChanges changes,
+        MediaFileFinder mediaFiles, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         var channel = Channel.CreateBounded<SongFileMetadata>(new BoundedChannelOptions(2 * SongImport.BatchSize)
         {
@@ -497,14 +495,14 @@ public sealed class LibraryFolderService : ILibraryFolderService
         using var pipelineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var pipelineToken = pipelineCts.Token;
 
-        var totalFiles = filesToProcess.Count;
+        var totalFiles = changes.ReadCount;
         var processedCount = 0;
         const int progressReportingBatchSize = 25;
         var discoveredDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_PreparingScanCaches, Percentage = 0 });
 
-        await using var import = await _importer.BeginAsync(folderId, changes.Updated.ToHashSet(StringComparer.OrdinalIgnoreCase),
+        await using var import = await _importer.BeginAsync(folderId, changes.Updated.Contains,
             changes.KeepMediaAssets.Contains, cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_ReadingSongDetails, Percentage = 0 });
@@ -521,7 +519,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                     : Environment.ProcessorCount;
 
                 await Parallel.ForEachAsync(
-                    filesToProcess,
+                    changes.Added.Concat(changes.Updated),
                     new ParallelOptions
                     {
                         MaxDegreeOfParallelism = degreeOfParallelism,

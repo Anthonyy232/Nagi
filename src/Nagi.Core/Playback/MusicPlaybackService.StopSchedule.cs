@@ -2,7 +2,6 @@ namespace Nagi.Core.Playback;
 
 public partial class MusicPlaybackService
 {
-    private bool _finishCurrentTrack = true;
     private DateTimeOffset? _stopDeadline;
     private CancellationTokenSource? _stopTimerCts;
 
@@ -25,17 +24,16 @@ public partial class MusicPlaybackService
         _stopTimerCts = null;
         StopMode = mode;
         _stopDeadline = null;
-        _finishCurrentTrack = finishCurrentTrack;
         if (mode == PlaybackStopMode.Timer)
         {
             _stopDeadline = _timeProvider.GetUtcNow() + delay!.Value;
             _stopTimerCts = new CancellationTokenSource();
-            _ = StopWhenTimerRunsOutAsync(delay.Value, _stopTimerCts.Token);
+            _ = StopWhenTimerRunsOutAsync(delay.Value, finishCurrentTrack, _stopTimerCts.Token);
         }
         StopScheduleChanged?.Invoke();
     }
 
-    private async Task StopWhenTimerRunsOutAsync(TimeSpan delay, CancellationToken cancellation)
+    private async Task StopWhenTimerRunsOutAsync(TimeSpan delay, bool finishCurrentTrack, CancellationToken cancellation)
     {
         try
         {
@@ -46,7 +44,8 @@ public partial class MusicPlaybackService
             return;
         }
 
-        if (_finishCurrentTrack && CurrentTrack is not null && IsPlaying)
+        if (cancellation.IsCancellationRequested) return;
+        if (finishCurrentTrack && CurrentTrack is not null && IsPlaying)
             ScheduleStop(PlaybackStopMode.AfterTrack);
         else
             _ = RunInBackground(StopAsync, "Sleep timer stop");

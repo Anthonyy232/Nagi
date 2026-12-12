@@ -100,7 +100,6 @@ public sealed class LaunchCoordinator
 
         await StartServicesAsync(databaseReady, restoreSession: _queuedFiles.IsEmpty);
         if (_windowService.IsExiting) return;
-        _isReady = true;
 
         await ShowMainContentAsync();
         if (_windowService.IsExiting) return;
@@ -109,6 +108,7 @@ public sealed class LaunchCoordinator
 
         _ = PlayQueuedFilesAsync();
         _windowBehavior.ShowWhenLoaded(_isActivatedExternally);
+        _isReady = true;
         await RunPendingCommandAsync();
     }
 

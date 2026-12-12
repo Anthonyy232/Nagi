@@ -169,6 +169,7 @@ public class SmartPlaylistServiceTests : IDisposable
     public async Task SetSortOrderAsync_TellsPlaylistListsAboutTheNewModificationDate()
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Sorted" });
+        _time.Advance(TimeSpan.FromMinutes(1));
         var changed = false;
         PlaylistUpdatedEventArgs? update = null;
         _service.PlaylistsChanged += (_, _) => changed = true;
@@ -177,7 +178,10 @@ public class SmartPlaylistServiceTests : IDisposable
         (await _service.SetSortOrderAsync(playlist.Id, SongSortOrder.PlayCountDesc)).Should().BeTrue();
 
         changed.Should().BeTrue();
-        update!.DateModified.Should().Be((await _service.GetSmartPlaylistByIdAsync(playlist.Id))!.DateModified);
+        var stored = await _service.GetSmartPlaylistByIdAsync(playlist.Id);
+        stored!.SortOrder.Should().Be(SongSortOrder.PlayCountDesc);
+        stored.DateModified.Should().Be(_time.GetUtcNow().UtcDateTime);
+        update!.DateModified.Should().Be(stored.DateModified);
     }
 
     [Fact]
@@ -291,6 +295,7 @@ public class SmartPlaylistServiceTests : IDisposable
     [Theory]
     [InlineData(1, "Song One", "Song Three")]
     [InlineData(2, "Song Two")]
+    [InlineData(int.MaxValue)]
     public async Task GetMatchingSongsPagedAsync_ReturnsExpectedPage(int page, params string[] expectedTitles)
     {
         var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist { Name = "Paged Test" });

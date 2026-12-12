@@ -29,12 +29,14 @@ public partial class MusicPlaybackService
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             var order = await Task.Run(async () =>
             {
-                var candidates = (await _listening.GetMixCandidatesAsync(ids)).ToList();
+                var candidates = (await _listening.GetMixCandidatesAsync(ids, request)).ToList();
+                request.ThrowIfCancellationRequested();
                 candidates.AddRange(transient);
                 return PlaybackMixBuilder.Build(candidates, mode, now, duration, avoidRecentDays);
-            });
+            }, request);
+            if (request.IsCancellationRequested) return;
             isEmpty = order.Count == 0;
-            if (isEmpty || request.IsCancellationRequested) return;
+            if (isEmpty) return;
             await PlayInternalAsync(order, 0, true, context ?? _currentContext, request, order, mode);
             if (duration.HasValue && !request.IsCancellationRequested) ScheduleStop(PlaybackStopMode.EndOfQueue);
         });

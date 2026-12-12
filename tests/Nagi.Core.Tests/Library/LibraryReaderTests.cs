@@ -234,7 +234,6 @@ public class LibraryReaderTests : IDisposable
         page.Items.Select(song => song.Title).Should().Equal("In Rock");
     }
 
-    // An underscore is a wildcard in LIKE and the exclamation mark is the escape character, so both are escaped.
     [Theory]
     [InlineData("_", "under_score")]
     [InlineData("!", "Bang!")]

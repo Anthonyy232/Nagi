@@ -97,53 +97,21 @@ public sealed class LibraryFolderWatcher : IDisposable
 
     private WatchedFolder? TryWatch(Guid folderId, string path)
     {
+        var watched = new WatchedFolder(path,
+            _timeProvider.CreateTimer(_ => _ = RefreshAsync(folderId), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
         try
         {
-            var watcher = new FileSystemWatcher(path)
-            {
-                IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                InternalBufferSize = 64 * 1024
-            };
-            var watched = new WatchedFolder(watcher,
-                _timeProvider.CreateTimer(_ => _ = RefreshAsync(folderId), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
-
-            watcher.Created += (_, e) => OnFileSystemEvent(watched, e.FullPath, includeFolders: true);
-            watcher.Deleted += (_, e) => OnFileSystemEvent(watched, e.FullPath, includeFolders: true);
-            watcher.Changed += (_, e) => OnFileSystemEvent(watched, e.FullPath, includeFolders: false);
-            watcher.Renamed += (_, e) =>
-            {
-                OnFileSystemEvent(watched, e.OldFullPath, includeFolders: true);
-                OnFileSystemEvent(watched, e.FullPath, includeFolders: true);
-            };
-            // A buffer overflow means events were lost, so refresh to catch up.
-            watcher.Error += (_, e) =>
-            {
-                _logger.LogWarning(e.GetException(), "Watcher for library folder {FolderPath} reported an error.", path);
-                watched.ScheduleRefresh(QuietPeriod);
-            };
-
-            watcher.EnableRaisingEvents = true;
+            watched.Start((_, e) => _logger.LogWarning(e.GetException(),
+                "Watcher for library folder {FolderPath} reported an error.", path));
             _logger.LogDebug("Watching library folder {FolderPath} for changes.", path);
             return watched;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
+            watched.Dispose();
             _logger.LogWarning(ex, "Cannot watch library folder {FolderPath} for changes.", path);
             return null;
         }
-    }
-
-    private static void OnFileSystemEvent(WatchedFolder folder, string path, bool includeFolders)
-    {
-        if (CanChangeLibrary(path, includeFolders)) folder.ScheduleRefresh(QuietPeriod);
-    }
-
-    internal static bool CanChangeLibrary(string path, bool includeFolders)
-    {
-        var extension = Path.GetExtension(path);
-        // Folder events have no extension; a moved or deleted folder can take songs with it.
-        return FileExtensions.MusicFileExtensions.Contains(extension) || (includeFolders && extension.Length == 0);
     }
 
     private async Task RefreshAsync(Guid folderId)
@@ -165,13 +133,39 @@ public sealed class LibraryFolderWatcher : IDisposable
         }
     }
 
-    private sealed class WatchedFolder(FileSystemWatcher watcher, ITimer timer) : IDisposable
+    private sealed class WatchedFolder(string path, ITimer timer) : IDisposable
     {
-        public void ScheduleRefresh(TimeSpan quietPeriod)
+        private readonly FileSystemWatcher _files = new();
+        private readonly FileSystemWatcher _directories = new();
+
+        public void Start(ErrorEventHandler logError)
+        {
+            _files.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
+            foreach (var extension in FileExtensions.MusicFileExtensions) _files.Filters.Add("*" + extension);
+            _files.Changed += OnChange;
+            _directories.NotifyFilter = NotifyFilters.DirectoryName;
+
+            foreach (var watcher in new[] { _files, _directories })
+            {
+                watcher.Path = path;
+                watcher.IncludeSubdirectories = true;
+                watcher.InternalBufferSize = 64 * 1024;
+                watcher.Created += OnChange;
+                watcher.Deleted += OnChange;
+                watcher.Renamed += OnChange;
+                watcher.Error += logError;
+                watcher.Error += (_, _) => ScheduleRefresh();
+                watcher.EnableRaisingEvents = true;
+            }
+        }
+
+        private void OnChange(object sender, FileSystemEventArgs args) => ScheduleRefresh();
+
+        private void ScheduleRefresh()
         {
             try
             {
-                timer.Change(quietPeriod, Timeout.InfiniteTimeSpan);
+                timer.Change(QuietPeriod, Timeout.InfiniteTimeSpan);
             }
             catch (ObjectDisposedException)
             {
@@ -180,7 +174,8 @@ public sealed class LibraryFolderWatcher : IDisposable
 
         public void Dispose()
         {
-            watcher.Dispose();
+            _files.Dispose();
+            _directories.Dispose();
             timer.Dispose();
         }
     }

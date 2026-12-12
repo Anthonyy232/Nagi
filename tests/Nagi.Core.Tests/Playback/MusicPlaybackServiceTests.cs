@@ -586,6 +586,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task InitializeAsync_WhenCalledFirstTime_LoadsSettingsAndAppliesThem()
     {
+        _audioPlayer.When(player => player.SetVolumeAsync(0.75))
+            .Do(_ => _audioPlayer.VolumeChanged += Raise.Event<Action>());
         _settingsService.Set(PlaybackSettings.Volume, 0.75);
         _settingsService.Set(PlaybackSettings.IsMuted, true);
         _settingsService.Set(PlaybackSettings.IsShuffleEnabled, true);

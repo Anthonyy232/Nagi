@@ -135,7 +135,7 @@ jobs:
           if draft=$(gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>&1); then
             [ "$draft" = "true" ] || fail "Release $RELEASE_TAG is already published"
             gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json name,body --jq '.name, .body' | tr -d '\r' > release.md
-            sed -n 1p release.md | grep -qx "$name" || fail "the title is '$name'"
+            sed -n 1p release.md | grep -qxF "$name" || fail "the title is '$name'"
             sed -n 2p release.md | grep -qF "]($banner)" || fail "the notes open with the banner, $banner"
             grep -qxE '### (New|Improved|Fixed)' release.md || fail "the changes go under ### New, ### Improved or ### Fixed, one line each, written for users"
             if grep -E '^#{1,6} ' release.md | grep -qvxE '### (New|Improved|Fixed)'; then fail "the only headings are ### New, ### Improved and ### Fixed"; fi

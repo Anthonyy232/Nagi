@@ -13,8 +13,7 @@ public class StatisticsServiceTests : IDisposable
 
     public StatisticsServiceTests()
     {
-        // Search folds case with Nagi's Unicode lower(), which EF can't register on the already-open in-memory database.
-        _dbHelper = new DbContextFactoryTestHelper(useFileDatabase: true);
+        _dbHelper = new DbContextFactoryTestHelper();
         _statisticsService = new StatisticsService(_dbHelper.ContextFactory);
     }
 

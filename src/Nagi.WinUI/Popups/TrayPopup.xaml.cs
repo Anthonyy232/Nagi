@@ -24,6 +24,7 @@ public sealed partial class TrayPopup : Window
 
         ConfigureWindowAppearance();
 
+        AppWindow.Changed += OnAppWindowChanged;
         Activated += OnActivated;
         Closed += OnClosed;
         _themeService.ActualThemeChanged += ApplyTheme;
@@ -50,20 +51,27 @@ public sealed partial class TrayPopup : Window
         NativeMethods.SetForegroundWindow(WindowNative.GetWindowHandle(this));
     }
 
-    public async Task<double> ShowAndMeasureAsync(double targetWidthDips)
+    public async Task<double> ShowAndMeasureAsync(double targetWidthDips, CancellationToken token)
     {
         SetWindowOpacity(0);
         if (!OuterBorder.IsLoaded)
         {
             var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void OnLoaded(object sender, RoutedEventArgs args) => loaded.SetResult();
+            void OnLoaded(object sender, RoutedEventArgs args) => loaded.TrySetResult();
 
             OuterBorder.Loaded += OnLoaded;
-            AppWindow.Show();
-            await loaded.Task;
-            OuterBorder.Loaded -= OnLoaded;
+            try
+            {
+                AppWindow.Show();
+                await loaded.Task.WaitAsync(token);
+            }
+            finally
+            {
+                OuterBorder.Loaded -= OnLoaded;
+            }
         }
 
+        token.ThrowIfCancellationRequested();
         OuterBorder.Measure(new Size(targetWidthDips, double.PositiveInfinity));
         return OuterBorder.DesiredSize.Height;
     }
@@ -101,5 +109,14 @@ public sealed partial class TrayPopup : Window
         }
     }
 
-    private void OnClosed(object sender, WindowEventArgs args) => _themeService.ActualThemeChanged -= ApplyTheme;
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidVisibilityChange && !sender.IsVisible) Player.ShowPlayer();
+    }
+
+    private void OnClosed(object sender, WindowEventArgs args)
+    {
+        AppWindow.Changed -= OnAppWindowChanged;
+        _themeService.ActualThemeChanged -= ApplyTheme;
+    }
 }

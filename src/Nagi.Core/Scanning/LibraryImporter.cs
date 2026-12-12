@@ -7,7 +7,6 @@ using Nagi.Core.Lyrics;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
-using Nagi.Core.Settings;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Scanning;
@@ -19,7 +18,6 @@ public sealed class LibraryImporter
     private readonly IPathConfiguration _pathConfig;
     private readonly LibraryArtwork _artwork;
     private readonly LibraryNotifier _notifier;
-    private readonly SettingsService _settingsService;
     private readonly ILogger<LibraryImporter> _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -29,7 +27,6 @@ public sealed class LibraryImporter
         IPathConfiguration pathConfig,
         LibraryArtwork artwork,
         LibraryNotifier notifier,
-        SettingsService settingsService,
         ILogger<LibraryImporter> logger,
         TimeProvider? timeProvider = null)
     {
@@ -38,12 +35,11 @@ public sealed class LibraryImporter
         _pathConfig = pathConfig;
         _artwork = artwork;
         _notifier = notifier;
-        _settingsService = settingsService;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    internal async Task<SongImport> BeginAsync(Guid folderId, IReadOnlySet<string> existingPaths,
+    internal async Task<SongImport> BeginAsync(Guid folderId, Func<string, bool> alreadyExists,
         Func<string, bool> keepMediaAssets, CancellationToken cancellationToken)
     {
         var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -51,9 +47,7 @@ public sealed class LibraryImporter
         {
             context.ChangeTracker.AutoDetectChangesEnabled = false;
             var caches = await LoadCachesAsync(context, cancellationToken).ConfigureAwait(false);
-            return new SongImport(context, caches, folderId, existingPaths, keepMediaAssets,
-                _settingsService.Get(LibrarySettings.ArtistSplitCharacters), _settingsService.Get(LibrarySettings.GenreSplitCharacters),
-                _timeProvider);
+            return new SongImport(context, caches, folderId, alreadyExists, keepMediaAssets, _timeProvider);
         }
         catch
         {
@@ -106,7 +100,6 @@ public sealed class LibraryImporter
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-            // Disposing the uncommitted transaction rolls it back; a cancellation propagates to the scan that asked for it.
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogError(ex, "Folder removal for ID {FolderId} failed and was rolled back.", folderId);
@@ -290,10 +283,8 @@ internal sealed class SongImport(
     MusicDbContext context,
     ImportCaches caches,
     Guid folderId,
-    IReadOnlySet<string> existingPaths,
+    Func<string, bool> alreadyExists,
     Func<string, bool> keepMediaAssets,
-    string artistSplitCharacters,
-    string genreSplitCharacters,
     TimeProvider timeProvider) : IAsyncDisposable
 {
     public const int BatchSize = 200;
@@ -307,7 +298,7 @@ internal sealed class SongImport(
     public async Task WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
         Action<Song, TMetadata, bool>? apply = null) where TMetadata : SongFileMetadata
     {
-        var updatePaths = batch.Select(m => m.FilePath).Where(existingPaths.Contains).ToList();
+        var updatePaths = batch.Select(m => m.FilePath).Where(alreadyExists).ToList();
         var existingSongs = updatePaths.Count == 0
             ? new Dictionary<string, Song>(StringComparer.OrdinalIgnoreCase)
             : await context.Songs
@@ -318,7 +309,6 @@ internal sealed class SongImport(
                 .AsSplitQuery()
                 .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
-        foreach (var metadata in batch) metadata.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
         var resortedArtistIds = existingSongs.Values.SelectMany(s => s.SongArtists).Select(sa => sa.ArtistId).ToHashSet();
 
         var artistNames = batch.SelectMany(m => m.Artists.Concat(m.AlbumArtists))
@@ -388,7 +378,7 @@ internal sealed class SongImport(
     private Dictionary<string, Artist> ResolveArtists(IReadOnlyCollection<string> artistNames)
     {
         var artistLookup = new Dictionary<string, Artist>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in artistNames.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var name in artistNames)
         {
             if (caches.ArtistIds.TryGetValue(name, out var id))
             {
@@ -458,7 +448,7 @@ internal sealed class SongImport(
             .Select(entry => entry.Entity)
             .ToDictionary(genre => genre.Id);
 
-        foreach (var name in genreNames.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var name in genreNames)
         {
             Genre genre;
             if (caches.GenreIds.TryGetValue(name, out var id))
@@ -514,11 +504,7 @@ internal sealed class SongImport(
                 albumLookup.Add(albumKey, album);
                 album.TaggedSortTitle = SortKey(definition.Tags.AlbumSortTitle);
                 SyncAlbumArtists(album, definition.Tags, artistLookup);
-                if (album.Year is null && definition.Year.HasValue)
-                {
-                    album.Year = definition.Year;
-                    context.Entry(album).Property(a => a.Year).IsModified = true;
-                }
+                album.Year ??= definition.Year;
             }
         }
 
@@ -659,11 +645,7 @@ internal sealed class SongImport(
         }
 
         if (string.IsNullOrEmpty(album.CoverArtUri) && !string.IsNullOrEmpty(metadata.CoverArtUri))
-        {
             album.CoverArtUri = metadata.CoverArtUri;
-            // AutoDetectChangesEnabled=false: must explicitly mark the modified property.
-            context.Entry(album).Property(a => a.CoverArtUri).IsModified = true;
-        }
 
         return song;
     }

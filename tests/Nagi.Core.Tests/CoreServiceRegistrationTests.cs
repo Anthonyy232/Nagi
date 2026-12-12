@@ -49,7 +49,10 @@ public class CoreServiceRegistrationTests
     {
         await using var provider = BuildProvider();
 
-        provider.GetServices<IListenSubmitter>().Should().HaveCount(2);
+        var submitters = provider.GetServices<IListenSubmitter>().ToList();
+        submitters.Should().HaveCount(2);
+        submitters.Should().Contain(provider.GetRequiredService<ListenBrainzScrobblerService>());
+        submitters.Should().Contain(provider.GetRequiredService<MusicServerService>());
     }
 
     [Theory]

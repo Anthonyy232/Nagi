@@ -142,14 +142,21 @@ public class RecentHistoryViewModelTests
         var latest = new RecentListen(2, Guid.NewGuid(), "Found", "Artist", _time.GetUtcNow().UtcDateTime);
         listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns(_ => { oldEntered.TrySetResult(); return old.Task; });
         listening.GetRecentListensAsync("Found", 0, 100, Arg.Any<CancellationToken>()).Returns(new[] { latest });
-        using var viewModel = new RecentHistoryViewModel(library, listening, new ImmediateDispatcher(), NullLogger.Instance, _time);
+        var dispatcher = new QueuedDispatcher { Hold = false };
+        using var viewModel = new RecentHistoryViewModel(library, listening, dispatcher, NullLogger.Instance, _time);
         await viewModel.SearchAsync();
         await listening.DidNotReceive().GetRecentListensAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
 
+        dispatcher.Hold = true;
         viewModel.SetActive(true);
+        var initialSearch = await dispatcher.NextAsync();
+        dispatcher.Hold = false;
+        var initialLoad = initialSearch();
         await oldEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         viewModel.SearchTerm = "Found";
         await viewModel.SearchAsync();
+        old.SetResult([new RecentListen(1, Guid.NewGuid(), "Stale", "Artist", _time.GetUtcNow().UtcDateTime)]);
+        await initialLoad.WaitAsync(TimeSpan.FromSeconds(5));
         viewModel.SetActive(false);
 
         viewModel.Entries.OfType<RecentListenEntry>().Should().ContainSingle().Which.Listen.Should().Be(latest);

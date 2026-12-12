@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
 using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Settings;
@@ -11,7 +12,7 @@ public enum FFmpegSetupStatus
     StillNotDetected
 }
 
-public partial class FFmpegSetupViewModel(Func<Task<bool>> isInstalled) : ObservableObject
+public partial class FFmpegSetupViewModel(Func<Task<bool>> isInstalled, ILogger logger) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsChecking), nameof(IsDetected), nameof(IsMissing))]
@@ -34,7 +35,17 @@ public partial class FFmpegSetupViewModel(Func<Task<bool>> isInstalled) : Observ
     public async Task<bool> RecheckAsync()
     {
         Status = FFmpegSetupStatus.Checking;
-        Status = await isInstalled() ? FFmpegSetupStatus.Detected : FFmpegSetupStatus.StillNotDetected;
+        bool detected;
+        try
+        {
+            detected = await isInstalled();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to check FFmpeg availability");
+            detected = false;
+        }
+        Status = detected ? FFmpegSetupStatus.Detected : FFmpegSetupStatus.StillNotDetected;
         return Status == FFmpegSetupStatus.Detected;
     }
 }

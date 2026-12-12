@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Nagi.Core.Data.Migrations
 {
-    /// <summary>
-    ///     Lyrics read from tags used to keep the language prefix ATL puts on them, as in "eng||", and the lyrics page
-    ///     stripped it for display. The tag reader now strips it, so stored lyrics lose it too.
-    /// </summary>
     public partial class StripLyricsLanguagePrefix : Migration
     {
         /// <inheritdoc />
@@ -25,7 +21,6 @@ namespace Nagi.Core.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // The prefix only named the language and isn't needed to read the lyrics, so it isn't put back.
         }
     }
 }

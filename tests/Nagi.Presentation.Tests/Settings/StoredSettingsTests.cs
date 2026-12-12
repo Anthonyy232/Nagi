@@ -121,6 +121,7 @@ public class StoredSettingsTests
             ["NavigationItems"] = JsonSerializer.Serialize(new[]
             {
                 new NavigationItemSetting { Tag = "albums", DisplayName = "Old", IsEnabled = false },
+                null,
                 new NavigationItemSetting { Tag = "ALBUMS", IsEnabled = true },
                 new NavigationItemSetting { Tag = "Removed" },
                 new NavigationItemSetting { Tag = "Library", DisplayName = "Old", IsEnabled = true },

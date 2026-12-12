@@ -120,74 +120,78 @@
                         ThumbToolTipValueConverter="{StaticResource TimeSpanToTimeStringConverter}"
                         Value="{x:Bind ViewModel.CurrentPosition, Mode=TwoWay}" />
 
-                <StackPanel x:Name="MediaControlsPanel"
-                            HorizontalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="8">
-                    <Button x:Name="ShuffleButton"
-                            AutomationProperties.Name="{x:Bind ViewModel.ShuffleButtonToolTip, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.ToggleShuffleCommand, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.ShuffleButtonToolTip, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE8B1;" Opacity="{x:Bind ViewModel.IsShuffleEnabled, Mode=OneWay, Converter={StaticResource ToggleIconOpacityConverter}}" />
-                    </Button>
-                    <Button x:Name="PreviousButton"
-                            AutomationProperties.Name="{x:Bind resources:Strings.Player_PreviousButton_ToolTip}"
-                            Command="{x:Bind ViewModel.PreviousCommand, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind resources:Strings.Player_PreviousButton_ToolTip}">
-                        <FontIcon Glyph="&#xE892;" />
-                    </Button>
-                    <Button x:Name="PlayPauseButton"
-                            AutomationProperties.Name="{x:Bind ViewModel.PlayPauseButtonToolTip, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.PlayPauseCommand, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseButtonToolTip, Mode=OneWay}">
-                        <Grid>
-                            <FontIcon FontSize="24"
-                                      Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.PlayPauseIcon), Mode=OneWay}"
-                                      Visibility="{x:Bind ViewModel.IsOpening, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                            <ProgressRing Width="20"
-                                          Height="20"
-                                          IsActive="{x:Bind ViewModel.IsOpening, Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="NextButton"
-                            AutomationProperties.Name="{x:Bind resources:Strings.Player_NextButton_ToolTip}"
-                            Command="{x:Bind ViewModel.NextCommand, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind resources:Strings.Player_NextButton_ToolTip}">
-                        <FontIcon Glyph="&#xE893;" />
-                    </Button>
-                    <Button x:Name="RepeatButton"
-                            AutomationProperties.Name="{x:Bind ViewModel.RepeatButtonToolTip, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.CycleRepeatCommand, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.RepeatButtonToolTip, Mode=OneWay}">
-                        <FontIcon Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.RepeatIcon), Mode=OneWay}" />
-                    </Button>
-                    <Button x:Name="QueueButton"
-                            AutomationProperties.Name="{x:Bind resources:Strings.Player_QueueButton_ToolTip}"
-                            Click="QueueButton_Click"
-                            ToolTipService.ToolTip="{x:Bind resources:Strings.Player_QueueButton_ToolTip}">
-                        <FontIcon Glyph="&#xE90B;" />
-                    </Button>
-                    <Button x:Name="VolumeButton"
-                            AutomationProperties.Name="{x:Bind ViewModel.VolumeButtonToolTip, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
-                            PointerWheelChanged="VolumeButton_PointerWheelChanged"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.VolumeButtonToolTip, Mode=OneWay}">
-                        <Grid Width="20"
-                              Height="20"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center">
-                            <FontIcon x:Name="VolumeTrackIcon"
-                                      FontSize="20"
-                                      Foreground="{ThemeResource TextFillColorDisabledBrush}"
-                                      Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.VolumeIcon), Mode=OneWay}" />
-                            <FontIcon x:Name="VolumeLevelIcon"
-                                      Clip="{x:Bind ViewModel.CurrentVolume, Mode=OneWay, Converter={StaticResource VolumeToClipRectConverter}, ConverterParameter='20'}"
-                                      FontSize="20"
-                                      Foreground="{StaticResource AccentTextBrush}"
-                                      Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.VolumeIcon), Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
+                <Viewbox x:Name="MediaControlsHost"
+                         MaxHeight="40"
+                         HorizontalAlignment="Center">
+                    <StackPanel x:Name="MediaControlsPanel"
+                                HorizontalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="8">
+                        <Button x:Name="ShuffleButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.ShuffleButtonToolTip, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ToggleShuffleCommand, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.ShuffleButtonToolTip, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE8B1;" Opacity="{x:Bind ViewModel.IsShuffleEnabled, Mode=OneWay, Converter={StaticResource ToggleIconOpacityConverter}}" />
+                        </Button>
+                        <Button x:Name="PreviousButton"
+                                AutomationProperties.Name="{x:Bind resources:Strings.Player_PreviousButton_ToolTip}"
+                                Command="{x:Bind ViewModel.PreviousCommand, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind resources:Strings.Player_PreviousButton_ToolTip}">
+                            <FontIcon Glyph="&#xE892;" />
+                        </Button>
+                        <Button x:Name="PlayPauseButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.PlayPauseButtonToolTip, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.PlayPauseCommand, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseButtonToolTip, Mode=OneWay}">
+                            <Grid>
+                                <FontIcon FontSize="24"
+                                          Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.PlayPauseIcon), Mode=OneWay}"
+                                          Visibility="{x:Bind ViewModel.IsOpening, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                <ProgressRing Width="20"
+                                              Height="20"
+                                              IsActive="{x:Bind ViewModel.IsOpening, Mode=OneWay}" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="NextButton"
+                                AutomationProperties.Name="{x:Bind resources:Strings.Player_NextButton_ToolTip}"
+                                Command="{x:Bind ViewModel.NextCommand, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind resources:Strings.Player_NextButton_ToolTip}">
+                            <FontIcon Glyph="&#xE893;" />
+                        </Button>
+                        <Button x:Name="RepeatButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.RepeatButtonToolTip, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.CycleRepeatCommand, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.RepeatButtonToolTip, Mode=OneWay}">
+                            <FontIcon Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.RepeatIcon), Mode=OneWay}" />
+                        </Button>
+                        <Button x:Name="QueueButton"
+                                AutomationProperties.Name="{x:Bind resources:Strings.Player_QueueButton_ToolTip}"
+                                Click="QueueButton_Click"
+                                ToolTipService.ToolTip="{x:Bind resources:Strings.Player_QueueButton_ToolTip}">
+                            <FontIcon Glyph="&#xE90B;" />
+                        </Button>
+                        <Button x:Name="VolumeButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.VolumeButtonToolTip, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
+                                PointerWheelChanged="VolumeButton_PointerWheelChanged"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.VolumeButtonToolTip, Mode=OneWay}">
+                            <Grid Width="20"
+                                  Height="20"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center">
+                                <FontIcon x:Name="VolumeTrackIcon"
+                                          FontSize="20"
+                                          Foreground="{ThemeResource TextFillColorDisabledBrush}"
+                                          Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.VolumeIcon), Mode=OneWay}" />
+                                <FontIcon x:Name="VolumeLevelIcon"
+                                          Clip="{x:Bind ViewModel.CurrentVolume, Mode=OneWay, Converter={StaticResource VolumeToClipRectConverter}, ConverterParameter='20'}"
+                                          FontSize="20"
+                                          Foreground="{StaticResource AccentTextBrush}"
+                                          Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.VolumeIcon), Mode=OneWay}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Viewbox>
             </StackPanel>
         </Grid>
 

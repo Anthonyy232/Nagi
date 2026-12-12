@@ -19,8 +19,7 @@ public class TrayPopupService : ITrayPopupService, IDisposable
     private readonly ILogger<TrayPopupService> _logger;
     private readonly Func<TrayPopup> _createPopup;
 
-    private readonly TrayPopupAnimation _animation;
-    private bool _isAnimating;
+    private CancellationTokenSource? _transition;
     private bool _isDisposed;
     private long _lastDeactivatedTime;
     private TrayPopup? _popupWindow;
@@ -29,7 +28,6 @@ public class TrayPopupService : ITrayPopupService, IDisposable
         IDispatcherService dispatcherService, ILogger<TrayPopupService> logger)
     {
         _createPopup = createPopup;
-        _animation = new TrayPopupAnimation(logger);
         _dispatcherService = dispatcherService;
         _logger = logger;
     }
@@ -39,7 +37,7 @@ public class TrayPopupService : ITrayPopupService, IDisposable
         if (_isDisposed) return;
         _logger.LogDebug("Disposing TrayPopupService.");
 
-        _animation.Dispose();
+        CancelTransition();
 
         if (_popupWindow is not null)
         {
@@ -66,58 +64,71 @@ public class TrayPopupService : ITrayPopupService, IDisposable
             return;
         }
 
-        if (_isAnimating || Environment.TickCount64 - _lastDeactivatedTime < DEACTIVATION_DEBOUNCE_MS)
+        if (_transition is not null || Environment.TickCount64 - _lastDeactivatedTime < DEACTIVATION_DEBOUNCE_MS)
         {
             _logger.LogDebug("Popup toggle debounced (Animating: {IsAnimating}, Time since deactivation: {Time}ms)",
-                _isAnimating, Environment.TickCount64 - _lastDeactivatedTime);
+                _transition is not null, Environment.TickCount64 - _lastDeactivatedTime);
             return;
         }
 
         if (_popupWindow == null) CreateWindow();
 
-        if (_popupWindow!.AppWindow.IsVisible)
-            _ = HidePopupAsync();
-        else
-            _ = ShowPopupAsync();
-    }
-
-    public void HidePopup() => _ = HidePopupAsync();
-
-    private async Task HidePopupAsync()
-    {
-        if (_popupWindow == null || !_popupWindow.AppWindow.IsVisible) return;
-
-        _logger.LogDebug("Hiding tray popup.");
-        if (_isAnimating)
-        {
-            _animation.Cancel();
-            _popupWindow.AppWindow.Hide();
-            _popupWindow.SetWindowOpacity(255);
-            _isAnimating = false;
-            return;
-        }
-
-        _isAnimating = true;
-        await _animation.AnimateOutAsync(_popupWindow);
-        _isAnimating = false;
-    }
-
-    private async Task ShowPopupAsync()
-    {
-        _logger.LogDebug("Showing tray popup.");
-        _isAnimating = true;
         var popup = _popupWindow!;
+        _ = TransitionAsync(popup, !popup.AppWindow.IsVisible);
+    }
+
+    public void HidePopup()
+    {
+        if (_popupWindow is not { } popup) return;
+        if (_transition is not null)
+        {
+            CancelTransition();
+            popup.AppWindow.Hide();
+            popup.SetWindowOpacity(255);
+        }
+        else if (popup.AppWindow.IsVisible) _ = TransitionAsync(popup, false);
+    }
+
+    private void CancelTransition()
+    {
+        var transition = _transition;
+        _transition = null;
+        transition?.Cancel();
+    }
+
+    private async Task TransitionAsync(TrayPopup popup, bool show)
+    {
+        using var transition = new CancellationTokenSource();
+        _transition = transition;
+        try
+        {
+            RectInt32? bounds = show ? await MeasurePopupAsync(popup, transition.Token) : null;
+            await TrayPopupAnimation.AnimateAsync(popup, bounds, transition.Token);
+        }
+        catch (OperationCanceledException) when (transition.IsCancellationRequested)
+        {
+            _logger.LogDebug("Tray popup transition cancelled.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to change tray popup visibility.");
+            if (_transition == transition) popup.AppWindow.Hide();
+        }
+        finally
+        {
+            if (_transition == transition) _transition = null;
+        }
+    }
+
+    private async Task<RectInt32> MeasurePopupAsync(TrayPopup popup, CancellationToken token)
+    {
         popup.ShowPlayerView();
 
         var windowHandle = WindowNative.GetWindowHandle(popup);
         var scale = NativeMethods.GetDpiScale(windowHandle);
 
-        var contentHeight = await popup.ShowAndMeasureAsync(POPUP_WIDTH_DIPS);
-        if (_popupWindow != popup)
-        {
-            _isAnimating = false;
-            return;
-        }
+        var contentHeight = await popup.ShowAndMeasureAsync(POPUP_WIDTH_DIPS, token);
+        token.ThrowIfCancellationRequested();
 
         popup.AppWindow.ResizeClient(new SizeInt32(
             (int)Math.Ceiling(POPUP_WIDTH_DIPS * scale),
@@ -137,8 +148,7 @@ public class TrayPopupService : ITrayPopupService, IDisposable
         var finalRect = new RectInt32(finalX, finalY, finalWidth, finalHeight);
         _logger.LogDebug("Calculated popup position: {PopupRect}", finalRect);
 
-        await _animation.AnimateInAsync(popup, finalRect);
-        _isAnimating = false;
+        return finalRect;
     }
 
     private void CreateWindow()
@@ -153,7 +163,7 @@ public class TrayPopupService : ITrayPopupService, IDisposable
     {
         _lastDeactivatedTime = Environment.TickCount64;
         _logger.LogDebug("Popup deactivated. Hiding.");
-        _ = HidePopupAsync();
+        HidePopup();
     }
 
     private void OnPopupWindowClosed(object? sender, WindowEventArgs args)
@@ -163,6 +173,7 @@ public class TrayPopupService : ITrayPopupService, IDisposable
             _logger.LogDebug("Tray popup window closed. Cleaning up references.");
             popup.Deactivated -= OnPopupDeactivated;
             popup.Closed -= OnPopupWindowClosed;
+            CancelTransition();
             _popupWindow = null;
         }
     }

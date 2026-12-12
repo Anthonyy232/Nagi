@@ -11,15 +11,14 @@ public partial class LibraryReader
     public Task<PagedResult<Song>> GetSongsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder,
         int pageNumber, int pageSize, CancellationToken token = default)
     {
-        Paging.Sanitize(ref pageNumber, ref pageSize);
-        return ReadSongsAsync(scope, searchTerm, sortOrder, (pageNumber - 1) * pageSize, pageSize, pageNumber, token);
+        var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
+        return ReadSongsAsync(scope, searchTerm, sortOrder, start, pageSize, pageNumber, token);
     }
 
     public async Task<DirectoryPage> GetDirectoryPageAsync(SongScope.Directory directory, string? searchTerm,
         SongSortOrder sortOrder, int pageNumber, int pageSize, CancellationToken token = default)
     {
-        Paging.Sanitize(ref pageNumber, ref pageSize);
-        var start = (pageNumber - 1) * pageSize;
+        var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
 
         List<Folder> folders = [];
         var folderCount = 0;
@@ -66,7 +65,7 @@ public partial class LibraryReader
     public async Task<PagedResult<Artist>> GetArtistsAsync(string? searchTerm, ArtistSortOrder sortOrder, int pageNumber,
         int pageSize, CancellationToken token = default)
     {
-        Paging.Sanitize(ref pageNumber, ref pageSize);
+        var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var query = context.Artists.AsNoTracking();
         if (LikePatternHelper.SearchPattern(searchTerm) is { } term)
@@ -74,14 +73,14 @@ public partial class LibraryReader
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
         var items = await SortArtists(context, query, sortOrder)
-            .Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
+            .Skip(start).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
         return new PagedResult<Artist> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
 
     public async Task<PagedResult<Album>> GetAlbumsAsync(string? searchTerm, AlbumSortOrder sortOrder, int pageNumber,
         int pageSize, CancellationToken token = default)
     {
-        Paging.Sanitize(ref pageNumber, ref pageSize);
+        var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var query = context.Albums.AsNoTracking();
         if (LikePatternHelper.SearchPattern(searchTerm) is { } term)
@@ -91,7 +90,7 @@ public partial class LibraryReader
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
         var items = await SortAlbums(query.Include(al => al.AlbumArtists).ThenInclude(aa => aa.Artist), sortOrder)
-            .Skip((pageNumber - 1) * pageSize).Take(pageSize).AsSplitQuery().ToListAsync(token).ConfigureAwait(false);
+            .Skip(start).Take(pageSize).AsSplitQuery().ToListAsync(token).ConfigureAwait(false);
         return new PagedResult<Album> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
 

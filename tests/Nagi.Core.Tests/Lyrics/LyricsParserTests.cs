@@ -146,10 +146,13 @@ public class LyricsParserTests
             new LyricWord(TimeSpan.FromSeconds(67.5), " (oh)"));
     }
 
-    [Fact]
-    public void ParseTtml_WithoutTimes_GivesPlainLines()
+    [Theory]
+    [InlineData("12f")]
+    [InlineData("NaNs")]
+    [InlineData("99999999999999s")]
+    public void ParseTtml_WithoutValidTimes_GivesPlainLines(string begin)
     {
-        var result = LyricsParser.Parse("<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p>First</p><p begin=\"12f\">Second</p></div></body></tt>")!;
+        var result = LyricsParser.Parse($"<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p>First</p><p begin=\"{begin}\">Second</p></div></body></tt>")!;
 
         result.IsSynced.Should().BeFalse();
         result.Lines.Select(line => line.Text).Should().Equal("First", "Second");

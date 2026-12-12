@@ -4,9 +4,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Nagi.Core.Data.Migrations
 {
-    /// <summary>
-    ///     Enums move from their member numbers to their names.
-    /// </summary>
     public partial class StoreEnumsByName : Migration
     {
         /// <inheritdoc />

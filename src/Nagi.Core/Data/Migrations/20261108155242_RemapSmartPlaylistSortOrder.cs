@@ -4,10 +4,6 @@
 
 namespace Nagi.Core.Data.Migrations
 {
-    /// <summary>
-    ///     Smart playlists stored their sort as a copy of the song sort enum that listed artist before album and track
-    ///     number after date added. They now store the song sort itself, so the saved numbers move to its members.
-    /// </summary>
     public partial class RemapSmartPlaylistSortOrder : Migration
     {
         /// <inheritdoc />

@@ -10,7 +10,6 @@ namespace Nagi.Core.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // The next migration reintroduces Order as REAL. Keep values across the schema gap.
             migrationBuilder.Sql("""
                 CREATE TABLE __NagiPlaylistOrderBackup AS
                 SELECT PlaylistId, SongId, "Order" FROM PlaylistSongs;

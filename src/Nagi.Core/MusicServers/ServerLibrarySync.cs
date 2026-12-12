@@ -176,14 +176,13 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             song.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
         }
         var listed = songs.DistinctBy(song => song.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
-        var existingPaths = existing.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var toImport = listed.Where(song => !existing.TryGetValue(song.FilePath, out var stored) || stored.RemoteHash != song.ComputeHash())
             .ToList();
-        var added = toImport.Count(song => !existingPaths.Contains(song.FilePath));
+        var added = toImport.Count(song => !existing.ContainsKey(song.FilePath));
         if (toImport.Count > 0)
         {
-            await using var import = await _importer.BeginAsync(folderId, existingPaths, _ => true, cancellationToken)
+            await using var import = await _importer.BeginAsync(folderId, existing.ContainsKey, _ => true, cancellationToken)
                 .ConfigureAwait(false);
             var saved = 0;
             foreach (var batch in toImport.Chunk(SongImport.BatchSize))
@@ -196,7 +195,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         }
 
         var listedPaths = listed.Select(song => song.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var gone = existingPaths.Where(path => !listedPaths.Contains(path)).ToList();
+        var gone = existing.Keys.Where(path => !listedPaths.Contains(path)).ToList();
         var removed = 0;
         if (listed.Count == 0 && gone.Count > 0)
             _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",

@@ -33,7 +33,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         var services = new ServiceCollection();
 
         services.AddDbContextFactory<MusicDbContext>(options =>
-            options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()));
+            options.UseSqlite(ConnectionString(DatabasePath)));
 
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<IPathConfiguration>(_ =>
@@ -91,8 +91,16 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
 
         CreateDatabase();
         await seed();
-        Copy(DatabasePath, seedPath + ".tmp");
-        File.Move(seedPath + ".tmp", seedPath, overwrite: true);
+        var stagingPath = Path.Combine(RootPath, "seed.db");
+        Copy(DatabasePath, stagingPath);
+        try
+        {
+            File.Move(stagingPath, seedPath);
+        }
+        catch (IOException) when (File.Exists(seedPath))
+        {
+            File.Delete(stagingPath);
+        }
     }
 
     public void Dispose()
@@ -101,10 +109,13 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
         if (Directory.Exists(RootPath)) Directory.Delete(RootPath, recursive: true);
     }
 
+    private static string ConnectionString(string path, SqliteOpenMode mode = SqliteOpenMode.ReadWriteCreate) =>
+        new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false }.ToString();
+
     private static void Copy(string source, string destination)
     {
-        using var from = new SqliteConnection($"Data Source={source};Mode=ReadOnly;Pooling=False");
-        using var to = new SqliteConnection($"Data Source={destination};Pooling=False");
+        using var from = new SqliteConnection(ConnectionString(source, SqliteOpenMode.ReadOnly));
+        using var to = new SqliteConnection(ConnectionString(destination));
         from.Open();
         to.Open();
         from.BackupDatabase(to);

@@ -139,6 +139,31 @@ public class SettingsViewModelTests : IDisposable
         _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AudioOutput_FailureAfterDisposalDoesNotPublishAnError(bool refresh)
+    {
+        var enumeration = new TaskCompletionSource<IReadOnlyList<AudioOutputDeviceInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var selection = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var device = new AudioOutputDeviceInfo("dac", "DAC");
+        _audioPlayer.GetAudioOutputDevicesAsync().Returns(enumeration.Task);
+        _audioPlayer.SetAudioOutputDeviceAsync(device.Id).Returns(selection.Task);
+
+        var audio = _viewModel.Audio;
+        var operation = refresh
+            ? audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null)
+            : audio.SelectAudioOutputDeviceCommand.ExecuteAsync(device);
+        operation.IsCompleted.Should().BeFalse();
+        audio.Dispose();
+        if (refresh) enumeration.SetException(new InvalidOperationException());
+        else selection.SetException(new InvalidOperationException());
+        await operation;
+
+        audio.AudioOutputDeviceMessage.Should().BeEmpty();
+        audio.SelectedAudioOutputDevice.Should().BeNull();
+    }
+
     [Fact]
     public async Task AudioOutput_ChangedDeviceListKeepsSelectionInCurrentCollection()
     {

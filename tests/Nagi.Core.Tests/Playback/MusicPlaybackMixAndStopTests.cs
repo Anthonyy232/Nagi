@@ -8,18 +8,27 @@ namespace Nagi.Core.Tests.Playback;
 
 public partial class MusicPlaybackServiceTests
 {
-    [Fact]
-    public async Task SupersededMix_DoesNotReplaceTheQueueOrReportAnEmptySelection()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SupersededMix_DoesNotReplaceTheQueueOrReportAnEmptySelection(bool empty)
     {
         await _service.InitializeAsync();
         await _service.PlayAsync(Ids(_testSongs));
         var lookup = new TaskCompletionSource<IReadOnlyList<MixCandidate>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(lookup.Task);
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            started.SetResult(call.Arg<CancellationToken>());
+            return lookup.Task;
+        });
         var mixing = _service.PlayMixAsync(_testSongs.Select(s => s.Id), ShuffleMode.Unheard);
+        var request = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await _service.NextAsync();
-        lookup.SetResult(_testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1, 0, null)).ToArray());
+        lookup.SetResult(empty ? [] : _testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1, 0, null)).ToArray());
 
         (await mixing).Should().BeTrue();
+        request.IsCancellationRequested.Should().BeTrue();
         _service.PlayOrder.Should().Equal(_testSongs.Select(s => s.Id));
         _service.CurrentTrack.Should().BeSameAs(_testSongs[1]);
     }
@@ -128,6 +137,36 @@ public partial class MusicPlaybackServiceTests
         }
         _service.CurrentTrack.Should().BeNull();
         _service.StopMode.Should().Be(PlaybackStopMode.Off);
+    }
+
+    [Fact]
+    public async Task ExpiredTimer_WaitingForTheUiThread_DoesNotOverrideItsReplacement()
+    {
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        var ui = Substitute.For<SynchronizationContext>();
+        var posted = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ui.When(context => context.Post(Arg.Any<SendOrPostCallback>(), Arg.Any<object?>()))
+            .Do(call => posted.SetResult(() => call.ArgAt<SendOrPostCallback>(0)(call[1])));
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(ui);
+            _service.ScheduleStop(PlaybackStopMode.Timer, TimeSpan.FromMinutes(1), finishCurrentTrack: false);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var expire = await posted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _service.ScheduleStop(PlaybackStopMode.Timer, TimeSpan.FromMinutes(10));
+        expire();
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(_testSongs[0]);
+        _service.StopTimeRemaining.Should().Be(TimeSpan.FromMinutes(10));
     }
 
     [Theory]

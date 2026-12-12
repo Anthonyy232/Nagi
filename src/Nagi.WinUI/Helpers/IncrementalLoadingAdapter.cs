@@ -17,10 +17,28 @@ public sealed partial class IncrementalLoadingAdapter : IList, INotifyCollection
     {
         _items = (IList)source;
         _source = source;
-        ((INotifyCollectionChanged)source).CollectionChanged += (_, e) => CollectionChanged?.Invoke(this, e);
     }
 
-    public event NotifyCollectionChangedEventHandler? CollectionChanged;
+    private NotifyCollectionChangedEventHandler? _collectionChanged;
+
+    public event NotifyCollectionChangedEventHandler? CollectionChanged
+    {
+        add
+        {
+            if (_collectionChanged is null && value is not null)
+                ((INotifyCollectionChanged)_source).CollectionChanged += OnCollectionChanged;
+            _collectionChanged += value;
+        }
+        remove
+        {
+            _collectionChanged -= value;
+            if (_collectionChanged is null)
+                ((INotifyCollectionChanged)_source).CollectionChanged -= OnCollectionChanged;
+        }
+    }
+
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        _collectionChanged?.Invoke(this, e);
 
     public bool HasMoreItems => _source.HasMoreItems;
 

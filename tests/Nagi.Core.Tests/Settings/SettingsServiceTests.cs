@@ -52,7 +52,8 @@ public class SettingsServiceTests
     public void Providers_ReconcileSavedPriorityWithCurrentDefinitionsWithoutRewritingStorage()
     {
         const string saved = """
-            [{"Id":"NETEASE","DisplayName":"Old","Category":0,"IsEnabled":false,"Order":0},
+            [null,
+             {"Id":"NETEASE","DisplayName":"Old","Category":0,"IsEnabled":false,"Order":0},
              {"Id":"netease","DisplayName":"NetEase","Category":0,"IsEnabled":true,"Order":1},
              {"Id":"Removed","DisplayName":"Removed","Category":0,"IsEnabled":true,"Order":2}]
             """;
@@ -152,11 +153,14 @@ public class SettingsServiceTests
         settings.Get(PlaybackSettings.Equalizer).Should().BeNull();
     }
 
-    [Fact]
-    public void ListenBrainzEnabledSince_IsStoredAsUtcTicksWithZeroForUnset()
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public void ListenBrainzEnabledSince_InvalidTicksCanBeReplacedAndReset(long ticks)
     {
-        var values = new Dictionary<string, object>();
+        var values = new Dictionary<string, object> { ["ListenBrainzEnabledSinceUtcTicks"] = ticks };
         var settings = TestSettings.Create(values);
+        settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
         var timestamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
         settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, timestamp);
@@ -215,6 +219,9 @@ public class SettingsServiceTests
     [InlineData("{\"PlaybackVolume\":0.5}")]
     [InlineData("{\"PlaybackVolume\":{\"Type\":\"Double\",\"Value\":\"loud\"}}")]
     [InlineData("{\"When\":{\"Type\":\"DateTimeOffset\",\"Value\":\"2026-01-01\"}}")]
+    [InlineData("{\"PlaybackVolume\":null}")]
+    [InlineData("{\"PlaybackVolume\":{\"Type\":\"Double\",\"Value\":1e400}}")]
+    [InlineData("{\"AudioOutputDeviceId\":{\"Type\":\"String\",\"Value\":null}}")]
     public void Import_WithAnInvalidSnapshot_ThrowsAndKeepsCurrentSettings(string snapshot)
     {
         var values = new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 };

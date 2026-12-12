@@ -30,7 +30,7 @@ public class MultiArtistTests : LibraryTestBase
         _fileSystem.DirectoryExists(folderPath).Returns(true);
         _fileSystem.ListFolder(folderPath).Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
 
-        var metadata = new SongFileMetadata
+        var metadata = Normalized(new()
         {
             FilePath = filePath,
             Title = "Collaboration Song",
@@ -38,7 +38,7 @@ public class MultiArtistTests : LibraryTestBase
             AlbumArtists = hasAlbumArtists ? ["Primary Artist"] : [],
             Album = "Collab Album",
             Duration = TimeSpan.FromMinutes(3)
-        };
+        });
 
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>()).Returns(metadata);
 
@@ -82,20 +82,20 @@ public class MultiArtistTests : LibraryTestBase
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(pairedPath, DateTime.UtcNow), (unpairedPath, DateTime.UtcNow)], []));
-        _metadataService.ExtractMetadataAsync(pairedPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        _metadataService.ExtractMetadataAsync(pairedPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = pairedPath,
             Title = "Paired",
             Artists = ["Known", "Unidentified", "New"],
             MusicBrainzArtistIds = ["tag-known", "tag-unidentified", "tag-new"]
-        });
-        _metadataService.ExtractMetadataAsync(unpairedPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        }));
+        _metadataService.ExtractMetadataAsync(unpairedPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = unpairedPath,
             Title = "Unpaired",
             Artists = ["Duo A", "Duo B"],
             MusicBrainzArtistIds = ["tag-duo"]
-        });
+        }));
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
@@ -127,7 +127,7 @@ public class MultiArtistTests : LibraryTestBase
         foreach (var (tags, modified) in files)
         {
             tags.FileModifiedDate = modified;
-            _metadataService.ExtractMetadataAsync(tags.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(tags);
+            _metadataService.ExtractMetadataAsync(tags.FilePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(tags));
         }
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
     }
@@ -297,7 +297,7 @@ public class MultiArtistTests : LibraryTestBase
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(filePath, DateTime.UtcNow)], []));
-        _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(new SongFileMetadata
+        _metadataService.ExtractMetadataAsync(filePath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = filePath,
             Title = "New track",
@@ -306,7 +306,7 @@ public class MultiArtistTests : LibraryTestBase
             Artists = ["Primary"],
             AlbumArtists = ["Primary", "Guest"],
             CoverArtUri = @"C:\cache\new.jpg"
-        });
+        }));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
@@ -328,8 +328,8 @@ public class MultiArtistTests : LibraryTestBase
             context.Folders.Add(folder);
             await context.SaveChangesAsync();
         }
-        var first = new SongFileMetadata { FilePath = @"C:\Music\one.mp3", Title = "One", Album = "A|B", Artists = ["C"] };
-        var second = new SongFileMetadata { FilePath = @"C:\Music\two.mp3", Title = "Two", Album = "A", Artists = ["B|C"] };
+        var first = Normalized(new() { FilePath = @"C:\Music\one.mp3", Title = "One", Album = "A|B", Artists = ["C"] });
+        var second = Normalized(new() { FilePath = @"C:\Music\two.mp3", Title = "Two", Album = "A", Artists = ["B|C"] });
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(first.FilePath, DateTime.UtcNow), (second.FilePath, DateTime.UtcNow)], []));

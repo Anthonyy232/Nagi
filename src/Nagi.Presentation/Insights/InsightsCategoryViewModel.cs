@@ -40,12 +40,18 @@ public sealed partial class InsightsCategoryViewModel
 
     internal CancellationToken RestartReload()
     {
-        var newCts = new CancellationTokenSource();
-        var oldCts = Interlocked.Exchange(ref _reloadCts, newCts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
-        return newCts.Token;
+        var source = new CancellationTokenSource();
+        var token = source.Token;
+        ReplaceReload(source);
+        return token;
     }
 
-    internal void CancelReload() => Interlocked.Exchange(ref _reloadCts, null)?.Cancel();
+    internal void CancelReload() => ReplaceReload(null);
+
+    private void ReplaceReload(CancellationTokenSource? next)
+    {
+        var cts = Interlocked.Exchange(ref _reloadCts, next);
+        cts?.Cancel();
+        cts?.Dispose();
+    }
 }

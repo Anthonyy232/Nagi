@@ -11,6 +11,8 @@ public static class ScrobblingSettings
 
     public static readonly Setting<DateTime?> ListenBrainzEnabledSinceUtc = new("ListenBrainzEnabledSinceUtcTicks",
         () => null,
-        stored => stored is long ticks and not 0 ? new DateTime(ticks, DateTimeKind.Utc) : null,
+        stored => stored is long ticks && ticks > 0 && ticks <= DateTime.MaxValue.Ticks
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : null,
         timestamp => timestamp?.ToUniversalTime().Ticks ?? 0L);
 }

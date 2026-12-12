@@ -243,7 +243,6 @@ namespace Nagi.Core.Data.Migrations
                 nullable: false,
                 defaultValue: Guid.Empty);
 
-            // The old schema can retain only the primary artist.
             migrationBuilder.Sql($"""
                 INSERT INTO Artists (Id, Name)
                 SELECT '{Guid.NewGuid().ToString("D").ToUpperInvariant()}', 'Unknown Artist'

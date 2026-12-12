@@ -67,7 +67,6 @@ public partial class MusicPlaybackService
         UpdateMediaControlsTimeline(CurrentPosition);
     }
 
-    // The media controls send Play and Pause separately, so only toggle when the state differs.
     private void OnMediaControlsPlayPressed()
     {
         if (!IsPlaying) RunInBackground(PlayPauseAsync, "Media controls Play");

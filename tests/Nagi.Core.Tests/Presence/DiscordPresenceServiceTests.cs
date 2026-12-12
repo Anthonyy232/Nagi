@@ -53,6 +53,19 @@ public class DiscordPresenceServiceTests
     }
 
     [Fact]
+    public async Task ClearingTheTrack_ReplacesTheSongWithBrowsingActivity()
+    {
+        await using var discord = new FakeDiscord();
+        using var service = await StartPlayingAsync(discord);
+
+        _playback.CurrentTrack.Returns((Song?)null);
+        _playback.TrackChanged += Raise.Event<Action>();
+
+        var activity = JsonElement.Parse(await discord.ReadActivityAsync());
+        activity.GetProperty("details").GetString().Should().Be(Nagi.Core.Resources.Strings.Presence_BrowsingLibrary);
+    }
+
+    [Fact]
     public async Task Pausing_KeepsTheArtistOnTheStatus()
     {
         await using var discord = new FakeDiscord();

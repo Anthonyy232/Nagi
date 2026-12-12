@@ -247,6 +247,7 @@ public class DatabaseMigrationTests
                 .GenerateScript("20261128120000_BackfillSortKeys", "20261202085409_DropSongsLyricsColumn")
                 .Split("COMMIT;");
 
+        steps.Length.Should().BeGreaterThan(1, "the migration script must include a commit to simulate a crash");
         for (var committed = 1; committed < steps.Length; committed++)
         {
             await using var context = new MusicDbContext(

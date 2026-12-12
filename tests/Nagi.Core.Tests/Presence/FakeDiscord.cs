@@ -34,7 +34,7 @@ public sealed class FakeDiscord : IAsyncDisposable
         await stream.ReadExactlyAsync(header).AsTask().WaitAsync(Timeout);
         var body = new byte[BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4))];
         await stream.ReadExactlyAsync(body).AsTask().WaitAsync(Timeout);
-        return (BinaryPrimitives.ReadInt32LittleEndian(header), JsonDocument.Parse(body).RootElement);
+        return (BinaryPrimitives.ReadInt32LittleEndian(header), JsonElement.Parse(body));
     }
 
     public async Task<string> ReadActivityAsync()

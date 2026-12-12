@@ -20,7 +20,8 @@ public static class OnlineProviderSettings
 
         return Setting.Json(key, CoreJsonContext.Default.ListServiceProviderSetting, Defaults, saved =>
         {
-            var ranked = saved.DistinctBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
+            var ranked = saved.Where(p => p is not null)
+                .DistinctBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
                 .Join(defaultOrder, p => p.Id, id => id, (configuration, id) => configuration with { Id = id },
                     StringComparer.OrdinalIgnoreCase)
                 .ToList();

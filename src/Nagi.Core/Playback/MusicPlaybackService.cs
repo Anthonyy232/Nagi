@@ -133,9 +133,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         try
         {
+            var isMuted = _settingsService.Get(PlaybackSettings.IsMuted);
             await _audioPlayer.SetVolumeAsync(_settingsService.Get(PlaybackSettings.Volume));
             if (_isDisposed) return;
-            await _audioPlayer.SetMuteAsync(_settingsService.Get(PlaybackSettings.IsMuted));
+            await _audioPlayer.SetMuteAsync(isMuted);
         }
         catch (Exception ex)
         {
@@ -320,9 +321,9 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         await RunPlaybackRequest(async request =>
         {
             var songIds = await _libraryReader.GetSongIdsAsync(scope, null, PlayOrderOf(scope), request);
+            if (request.IsCancellationRequested) return;
             isEmpty = songIds.Count == 0;
-            if (!request.IsCancellationRequested)
-                await PlayInternalAsync(songIds, 0, startShuffled, PlaybackContext.Of(scope), request);
+            await PlayInternalAsync(songIds, 0, startShuffled, PlaybackContext.Of(scope), request);
         });
         return !isEmpty;
     }
@@ -340,9 +341,9 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         await RunPlaybackRequest(async request =>
         {
             var songIds = await _smartPlaylists.GetMatchingSongIdsAsync(smartPlaylistId, token: request);
+            if (request.IsCancellationRequested) return;
             isEmpty = songIds.Count == 0;
-            if (!request.IsCancellationRequested)
-                await PlayInternalAsync(songIds, 0, null, new PlaybackContext(PlaybackContextType.SmartPlaylist, smartPlaylistId), request);
+            await PlayInternalAsync(songIds, 0, null, new PlaybackContext(PlaybackContextType.SmartPlaylist, smartPlaylistId), request);
         });
         return !isEmpty;
     }

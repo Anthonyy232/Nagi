@@ -59,7 +59,6 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
 
-  <!-- Noun Labels -->
   <data name="Label_Artist" xml:space="preserve">
     <value>Artist</value>
   </data>
@@ -76,7 +75,6 @@
     <value>Folder</value>
   </data>
 
-  <!-- Format Patterns -->
   <data name="Format_Unknown" xml:space="preserve">
     <value>Unknown {0}</value>
   </data>
@@ -114,7 +112,6 @@
     <value>Found images for {0} artists.</value>
   </data>
 
-  <!-- Status & Success Messages -->
   <data name="Status_ScanCompleteUpToDate" xml:space="preserve">
     <value>Scan complete. Library is up to date.</value>
   </data>
@@ -146,12 +143,10 @@
     <value>Library refresh complete.</value>
   </data>
 
-  <!-- Error Mssages -->
   <data name="Error_PlaylistNameEmpty" xml:space="preserve">
     <value>Playlist name cannot be empty.</value>
   </data>
 
-  <!-- Static Strings -->
   <data name="UnknownFilename" xml:space="preserve">
     <value>unknown</value>
   </data>

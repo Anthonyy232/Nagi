@@ -408,6 +408,7 @@ public class LrcServiceTests : IDisposable
 
         await _lrcService.GetLyricsAsync(song);
 
+        _fileSystem.Received(1).MoveFile(Arg.Any<string>(), cachedPath, true);
         _fileSystem.DidNotReceive().DeleteFile(Arg.Any<string>());
     }
 

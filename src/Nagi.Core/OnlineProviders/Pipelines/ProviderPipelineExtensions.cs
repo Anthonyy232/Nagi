@@ -30,7 +30,6 @@ internal static class ProviderPipelineExtensions
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // HttpClient reports its own timeout as TaskCanceledException/OperationCanceledException.
-            // Only cancellation requested by our caller should escape this fallback boundary.
             logger.LogWarning(ex, "{ProviderId} timed out during {Operation}.",
                 providerId, operationDescription);
             return fallback;

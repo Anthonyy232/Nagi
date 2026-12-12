@@ -18,7 +18,7 @@ public class SupportPromptViewModelTests
 
     private SupportPromptViewModel LaunchUntilAsked()
     {
-        for (var launch = 1; launch < SupportPromptViewModel.LaunchesBeforeAsking; launch++)
+        for (var launch = 1; launch < 5; launch++)
             Launch().IsOpen.Should().BeFalse();
         return Launch();
     }

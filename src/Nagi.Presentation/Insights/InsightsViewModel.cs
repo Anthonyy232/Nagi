@@ -293,12 +293,10 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         }, _logger, _uiService);
     }
 
-    internal async Task OnMetricChangedAsync(InsightsCategoryViewModel category)
-    {
-        if (SeeAll.Category == category)
-            await SeeAll.OpenAsync(category);
-        await ReloadTopItemsAsync(category);
-    }
+    internal Task OnMetricChangedAsync(InsightsCategoryViewModel category) =>
+        SeeAll.Category == category
+            ? Task.WhenAll(SeeAll.OpenAsync(category), ReloadTopItemsAsync(category))
+            : ReloadTopItemsAsync(category);
 
     [RelayCommand]
     private void GoToArtist(TopArtistItem item) =>
@@ -333,6 +331,7 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         var cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();
         cts?.Dispose();
+        foreach (var category in Categories) category.CancelReload();
         SeeAll.Dispose();
     }
 

@@ -31,9 +31,12 @@ public sealed partial class InsightsSeeAllViewModel : PagedListViewModelBase<Ins
 
     internal Task OpenAsync(InsightsCategoryViewModel category)
     {
-        Category = category;
         CancelLoad();
+        Items.Clear();
+        TotalItemCount = 0;
+        TotalPages = 1;
         CurrentPage = 1;
+        Category = category;
         return LoadAsync(CancellationToken.None);
     }
 

@@ -52,7 +52,7 @@ public sealed partial class CompactPlayerView : UserControl
     }
 
     public FrameworkElement[] InteractiveElements =>
-        [MediaSeekerSlider, MediaControlsPanel, BackButton, QueueListView, Artists];
+        [MediaSeekerSlider, MediaControlsHost, BackButton, QueueListView, Artists];
 
     public event Action? ViewChanged;
 

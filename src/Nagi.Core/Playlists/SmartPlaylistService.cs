@@ -176,7 +176,7 @@ public class SmartPlaylistService : ISmartPlaylistService
 
     public async Task<PagedResult<Song>> GetMatchingSongsPagedAsync(Guid smartPlaylistId, int pageNumber, int pageSize, string? searchTerm = null, SongSortOrder? sortOrder = null, int? shuffleSeed = null, CancellationToken token = default)
     {
-        Paging.Sanitize(ref pageNumber, ref pageSize);
+        var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
 
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var smartPlaylist = await context.SmartPlaylists.AsNoTracking()
@@ -197,7 +197,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         if ((sortOrder ?? smartPlaylist.SortOrder) == SongSortOrder.Random)
         {
             var shuffledIds = await GetShuffledIdsAsync(context, smartPlaylist, searchTerm, shuffleSeed, token).ConfigureAwait(false);
-            var pageIds = shuffledIds.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+            var pageIds = shuffledIds.Skip(start).Take(pageSize).ToList();
             var songsById = await SongQuery.ExcludeHeavyFields(context, context.Songs.AsNoTracking().Where(s => pageIds.Contains(s.Id)))
                 .ToDictionaryAsync(s => s.Id, token).ConfigureAwait(false);
 
@@ -215,7 +215,7 @@ public class SmartPlaylistService : ISmartPlaylistService
         var totalCount = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, utcNow, searchTerm).CountAsync(token).ConfigureAwait(false);
 
         var pagedData = await query
-            .Skip((pageNumber - 1) * pageSize)
+            .Skip(start)
             .Take(pageSize)
             .ToListAsync(token).ConfigureAwait(false);
 

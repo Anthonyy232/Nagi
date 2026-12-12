@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Model;
+using Nagi.Core.Model;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -36,7 +36,6 @@ public class DiscordPresenceService : IDisposable
 
     private Timer? _debounceTimer;
     private bool _isStarted;
-    private Guid? _currentSongId;
     private long? _currentListenId;
     private long? _lastPositionCheck;
 
@@ -134,8 +133,8 @@ public class DiscordPresenceService : IDisposable
     {
         var song = _playbackService.CurrentTrack;
         var listenId = _playbackService.CurrentListenHistoryId;
-        if (song?.Id == _currentSongId && listenId == _currentListenId) return;
-        _currentSongId = song?.Id;
+        if (song?.Id == _currentSong?.Id && listenId == _currentListenId) return;
+        _currentSong = song;
         _currentListenId = listenId;
         _lastPositionCheck = null;
 
@@ -147,7 +146,6 @@ public class DiscordPresenceService : IDisposable
             return;
         }
 
-        _currentSong = song;
         _currentProgress = TimeSpan.Zero;
         _timestamps = BuildTimestamps(TimeSpan.Zero);
         RequestUpdate();
@@ -217,7 +215,7 @@ public class DiscordPresenceService : IDisposable
                 return;
             }
 
-            if (_currentSong == null)
+            if (_currentSong is not { } song)
             {
                 _ = client.SetActivityAsync(new DiscordActivity
                 {
@@ -227,9 +225,9 @@ public class DiscordPresenceService : IDisposable
                 return;
             }
 
-            var artist = _currentSong.ArtistName;
+            var artist = song.ArtistName;
             var progress = DurationFormatter.Format(_currentProgress);
-            var duration = DurationFormatter.Format(_currentSong.Duration);
+            var duration = DurationFormatter.Format(song.Duration);
             var stateText = (_isPlaying, string.IsNullOrWhiteSpace(artist)) switch
             {
                 (true, false) => string.Format(Resources.Strings.Presence_ByArtist, artist),
@@ -238,9 +236,9 @@ public class DiscordPresenceService : IDisposable
                 (false, true) => string.Format(Resources.Strings.Presence_PausedProgress, progress, duration)
             };
 
-            var details = Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), _currentSong) ?? _currentSong.Title;
+            var details = Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), song) ?? song.Title;
             // Discord's clock stops while paused, so the paused text keeps the progress.
-            if (_isPlaying) stateText = Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), _currentSong) ?? stateText;
+            if (_isPlaying) stateText = Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), song) ?? stateText;
 
             var activity = new DiscordActivity
             {
@@ -249,8 +247,8 @@ public class DiscordPresenceService : IDisposable
                 StatusDisplayType = DiscordStatusDisplay.Details,
                 Timestamps = _timestamps,
                 Assets = new DiscordAssets(
-                    _cover is { } cover && ReferenceEquals(cover.Song, _currentSong) ? cover.Url : "logo",
-                    (_currentSong.Album?.Title ?? Resources.Strings.Presence_AppName).Truncate(128),
+                    _cover is { } cover && ReferenceEquals(cover.Song, song) ? cover.Url : "logo",
+                    (song.Album?.Title ?? Resources.Strings.Presence_AppName).Truncate(128),
                     _isPlaying ? "play_icon" : "pause_icon",
                     _isPlaying ? Resources.Strings.Presence_Playing : Resources.Strings.Presence_Paused)
             };
@@ -277,7 +275,7 @@ public class DiscordPresenceService : IDisposable
 
     private void OnPositionChanged()
     {
-        if (_currentSongId is null || _playbackService.Duration <= TimeSpan.Zero) return;
+        if (_currentSong is null || _playbackService.Duration <= TimeSpan.Zero) return;
 
         var now = Stopwatch.GetTimestamp();
         if (_lastPositionCheck is { } lastCheck && Stopwatch.GetElapsedTime(lastCheck, now) < PositionCheckInterval) return;
@@ -289,8 +287,6 @@ public class DiscordPresenceService : IDisposable
 
         if (_isPlaying)
         {
-            // After a seek or a speed change the timestamps no longer match playback, so Discord's
-            // clock would stay wrong until the next pause or track change.
             if (IsOutOfSync(_timestamps, progress, _playbackService.PlaybackRate, DateTimeOffset.UtcNow))
             {
                 _timestamps = BuildTimestamps(progress);

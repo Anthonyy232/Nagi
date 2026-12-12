@@ -14,32 +14,21 @@ public class SearchableViewModelTests
     [InlineData(true)]
     public async Task ReplacingSearch_CancelsRunningQuery_AndResetCancelsReplacement(bool immediate)
     {
-        var viewModel = new SearchViewModel();
+        using var viewModel = new SearchViewModel();
         var firstSearch = viewModel.SearchAsync();
-        Task? replacement = null;
-        try
-        {
-            var firstToken = await viewModel.Searches.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
-            viewModel.SearchTerm = "replacement";
-            if (immediate)
-                replacement = viewModel.SearchAsync();
+        var firstToken = await viewModel.Searches.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.SearchTerm = "replacement";
+        var replacement = immediate ? viewModel.SearchAsync() : Task.CompletedTask;
 
-            var replacementToken = await viewModel.Searches.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
-            firstToken.IsCancellationRequested.Should().BeTrue();
-            replacementToken.IsCancellationRequested.Should().BeFalse();
+        var replacementToken = await viewModel.Searches.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        firstToken.IsCancellationRequested.Should().BeTrue();
+        replacementToken.IsCancellationRequested.Should().BeFalse();
 
-            viewModel.ResetState();
+        viewModel.ResetState();
 
-            replacementToken.IsCancellationRequested.Should().BeTrue();
-            viewModel.SearchTerm.Should().Be("replacement");
-        }
-        finally
-        {
-            viewModel.ResetState();
-            await firstSearch;
-            if (replacement != null)
-                await replacement;
-        }
+        replacementToken.IsCancellationRequested.Should().BeTrue();
+        viewModel.SearchTerm.Should().Be("replacement");
+        await Task.WhenAll(firstSearch, replacement).WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

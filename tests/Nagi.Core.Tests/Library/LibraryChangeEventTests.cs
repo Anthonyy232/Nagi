@@ -81,7 +81,7 @@ public class LibraryChangeEventTests : LibraryTestBase
             .Returns(new FolderListing([("C:\\Music\\ScanChanges\\new.mp3", DateTime.UtcNow)], []));
 
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" });
+            .Returns(Normalized(new() { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" }));
 
         LibraryChange? eventArgs = null;
         _library.Notifier.Changed += (s, e) => eventArgs = e;
@@ -110,7 +110,7 @@ public class LibraryChangeEventTests : LibraryTestBase
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>()).Returns(_ =>
         {
             cts.Cancel();
-            return Task.FromResult(new SongFileMetadata { FilePath = "C:\\Music\\Cancelled\\new.mp3", Title = "New Song" });
+            return Task.FromResult(Normalized(new() { FilePath = "C:\\Music\\Cancelled\\new.mp3", Title = "New Song" }));
         });
         var changes = new List<LibraryChange>();
         _library.Notifier.Changed += (_, e) => changes.Add(e);
@@ -135,7 +135,7 @@ public class LibraryChangeEventTests : LibraryTestBase
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([("C:\\Music\\ScanChanges\\new.mp3", DateTime.UtcNow)], []));
         _metadataService.ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" });
+            .Returns(Normalized(new() { FilePath = "C:\\Music\\ScanChanges\\new.mp3", Title = "New Song" }));
 
         var changes = new List<LibraryChange>();
         _library.Notifier.Changed += (_, e) => changes.Add(e);
@@ -166,12 +166,12 @@ public class LibraryChangeEventTests : LibraryTestBase
 
         using var cts = new CancellationTokenSource();
         _metadataService.ExtractMetadataAsync(firstFile, firstFolder.Path, true, Arg.Any<MediaFileFinder?>())
-            .Returns(new SongFileMetadata { FilePath = firstFile, Title = "First" });
+            .Returns(Normalized(new() { FilePath = firstFile, Title = "First" }));
         _metadataService.ExtractMetadataAsync(finalFile, finalFolder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(_ =>
             {
                 cts.Cancel();
-                return Task.FromResult(new SongFileMetadata { FilePath = finalFile, Title = "Final" });
+                return Task.FromResult(Normalized(new() { FilePath = finalFile, Title = "Final" }));
             });
 
         var changeTypes = new List<LibraryChangeKind>();

@@ -345,6 +345,26 @@ public class BackupRestoreServiceTests : IDisposable
         verify.ExecuteNonQuery().Should().Be(1);
     }
 
+    [Theory]
+    [InlineData("nagi.db")]
+    [InlineData("nagi.db-wal")]
+    [InlineData("nagi.db-shm")]
+    [InlineData("nagi.db-journal")]
+    public async Task RestoreFromBackupAsync_EmptyDatabaseOrOrphanJournal_PreservesLibrary(string name)
+    {
+        var zipPath = CreateTempZip(("settings.json", "backup settings"), (name, ""));
+        var destDir = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(destDir);
+        var database = Path.Combine(destDir, "nagi.db");
+        using (OpenTestDatabase(database, "Live library")) { }
+
+        var result = await _service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(database).Should().Be("Live library");
+        File.Exists(Path.Combine(destDir, "settings.json")).Should().BeFalse();
+    }
+
     [Fact]
     public async Task RestoreFromBackupAsync_WithSettingsOnly_PreservesDatabaseJournals()
     {

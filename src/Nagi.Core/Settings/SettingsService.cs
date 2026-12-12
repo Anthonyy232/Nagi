@@ -104,15 +104,22 @@ public sealed partial class SettingsService
         }
     }
 
-    private static object ToStoredValue(StoredSetting setting) => setting.Type switch
+    private static object ToStoredValue(StoredSetting? setting) => setting?.Type switch
     {
+        null => throw new JsonException("A setting is missing its type."),
         nameof(Boolean) => setting.Value.GetBoolean(),
         nameof(Int32) => setting.Value.GetInt32(),
         nameof(Int64) => setting.Value.GetInt64(),
-        nameof(Double) => setting.Value.GetDouble(),
-        nameof(String) => setting.Value.GetString()!,
+        nameof(Double) => ReadFiniteDouble(setting.Value),
+        nameof(String) => setting.Value.GetString() ?? throw new JsonException("A string setting cannot be null."),
         _ => throw new JsonException($"Unsupported setting type '{setting.Type}'.")
     };
+
+    private static double ReadFiniteDouble(JsonElement value)
+    {
+        var number = value.GetDouble();
+        return double.IsFinite(number) ? number : throw new JsonException("A numeric setting must be finite.");
+    }
 
     private static JsonElement? ToJsonElement(object value) => value switch
     {

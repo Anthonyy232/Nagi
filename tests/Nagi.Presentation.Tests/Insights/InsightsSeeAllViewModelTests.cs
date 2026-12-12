@@ -60,6 +60,22 @@ public class InsightsSeeAllViewModelTests
     }
 
     [Fact]
+    public async Task FailedReopen_ClearsThePreviousRankingAndPagination()
+    {
+        var statistics = new FakeStatistics();
+        var viewModel = CreateViewModel(statistics);
+        await viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
+        await viewModel.SeeAll.NextPageCommand.ExecuteAsync(null);
+        statistics.Songs = _ => Task.FromException<StatisticsPage<SongStats>>(new IOException("Page unavailable"));
+
+        await viewModel.Songs.OpenSeeAllCommand.ExecuteAsync(null);
+
+        viewModel.SeeAll.Items.Should().BeEmpty();
+        viewModel.SeeAll.CurrentPage.Should().Be(1);
+        viewModel.SeeAll.CanPaginate.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task FailedNextPage_KeepsTheShownPageAndAllowsRetry()
     {
         var statistics = new FakeStatistics();

@@ -132,8 +132,10 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
     {
         if (_isDisposed || !_rootFolderId.HasValue) return Task.CompletedTask;
 
-        DeselectAll();
+        base.ResetState();
         _currentDirectoryPath = path;
+        TotalItemCount = 0;
+        TotalPages = 1;
         Songs.Clear();
         FolderContents.Clear();
         UpdateBreadcrumbs();

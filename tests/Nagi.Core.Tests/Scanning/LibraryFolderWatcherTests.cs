@@ -50,25 +50,32 @@ public sealed class LibraryFolderWatcherTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"C:\Music\song.mp3", false, true)]
-    [InlineData(@"C:\Music\SONG.FLAC", true, true)]
-    [InlineData(@"C:\Music\notes.txt", true, false)]
-    [InlineData(@"C:\Music\Album", true, true)]
-    [InlineData(@"C:\Music\Album", false, false)]
-    public void OnlyAudioFilesAndMovedFolders_CanChangeTheLibrary(string path, bool includeFolders, bool expected)
+    [InlineData("Album")]
+    [InlineData("Artist.Vol1")]
+    public async Task DeletingASubfolder_RefreshesTheFolder(string name)
     {
-        LibraryFolderWatcher.CanChangeLibrary(path, includeFolders).Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task DeletingASubfolder_RefreshesTheFolder()
-    {
-        var album = Directory.CreateDirectory(Path.Combine(_root, "Album"));
+        var album = Directory.CreateDirectory(Path.Combine(_root, name));
         var folder = StartWatching(_root);
 
         album.Delete();
         await _time.Scheduled.WaitAsync(EventTimeout);
         _time.Advance(LibraryFolderWatcher.QuietPeriod);
+
+        await _folderService.Received(1).RefreshFolderInBackgroundAsync(folder.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("track.FLAC", "notes.txt")]
+    [InlineData("notes.txt", "track.FLAC")]
+    public async Task RenamingToOrFromAudio_RefreshesTheFolder(string before, string after)
+    {
+        var original = Path.Combine(_root, before);
+        await File.WriteAllTextAsync(original, "audio");
+        var folder = StartWatching(_root);
+
+        File.Move(original, Path.Combine(_root, after));
+        await _time.Scheduled.WaitAsync(EventTimeout);
+        await AdvanceUntilRefreshedAsync();
 
         await _folderService.Received(1).RefreshFolderInBackgroundAsync(folder.Id, Arg.Any<CancellationToken>());
     }

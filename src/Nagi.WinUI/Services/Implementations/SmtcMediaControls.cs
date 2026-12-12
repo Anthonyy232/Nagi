@@ -126,9 +126,10 @@ public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
 
     public async Task SetNowPlayingAsync(Song song)
     {
+        int version;
+        lock (_lifetimeLock) version = ++_displayVersion;
         var smtc = GetControls();
         if (_isDisposed || smtc is null) return;
-        var version = Interlocked.Increment(ref _displayVersion);
 
         try
         {
@@ -148,15 +149,18 @@ public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
                         song.AlbumArtUriFromTrack);
                 }
 
-            if (_isDisposed || version != Volatile.Read(ref _displayVersion)) return;
-            var updater = smtc.DisplayUpdater;
-            updater.Type = MediaPlaybackType.Music;
-            updater.MusicProperties.Title = song.Title;
-            updater.MusicProperties.Artist = song.ArtistName;
-            updater.MusicProperties.AlbumArtist = song.Album?.ArtistName ?? song.ArtistName;
-            updater.MusicProperties.AlbumTitle = song.Album?.Title ?? Album.UnknownAlbumName;
-            updater.Thumbnail = thumbnail;
-            updater.Update();
+            lock (_lifetimeLock)
+            {
+                if (_isDisposed || version != _displayVersion) return;
+                var updater = smtc.DisplayUpdater;
+                updater.Type = MediaPlaybackType.Music;
+                updater.MusicProperties.Title = song.Title;
+                updater.MusicProperties.Artist = song.ArtistName;
+                updater.MusicProperties.AlbumArtist = song.Album?.ArtistName ?? song.ArtistName;
+                updater.MusicProperties.AlbumTitle = song.Album?.Title ?? Album.UnknownAlbumName;
+                updater.Thumbnail = thumbnail;
+                updater.Update();
+            }
         }
         catch (Exception ex) when (ex.HResult == RO_E_CLOSED)
         {
@@ -167,14 +171,18 @@ public sealed class SmtcMediaControls : ISystemMediaControls, IDisposable
     public void Clear()
     {
         var smtc = GetControls();
-        if (_isDisposed || smtc is null) return;
-        Interlocked.Increment(ref _displayVersion);
+        if (smtc is null) return;
         try
         {
-            smtc.DisplayUpdater.ClearAll();
-            smtc.DisplayUpdater.Update();
-            smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties());
-            smtc.PlaybackStatus = MediaPlaybackStatus.Stopped;
+            lock (_lifetimeLock)
+            {
+                if (_isDisposed) return;
+                _displayVersion++;
+                smtc.DisplayUpdater.ClearAll();
+                smtc.DisplayUpdater.Update();
+                smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties());
+                smtc.PlaybackStatus = MediaPlaybackStatus.Stopped;
+            }
         }
         catch (Exception ex) when (ex.HResult == RO_E_CLOSED)
         {

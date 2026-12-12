@@ -82,6 +82,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
     public async Task SyncServerFolder_SongWithoutATitleAlbumOrArtist_GetsTheDefaultsTagsGet()
     {
         var folder = await AddServerAsync();
+        _settingsService.Set(LibrarySettings.ArtistSplitCharacters, " ");
         var song = ServerSong("s1", " ");
         song.Album = null;
         song.Artists = [];
@@ -248,13 +249,25 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var client = ServerWith(ServerSong("s1", "One", coverArtId: "al-1"));
         client.GetCoverArtAsync("al-1", Arg.Any<CancellationToken>()).Returns(new byte[] { 1, 2, 3 });
         bool? lockHeldDuringSave = null;
-        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns(_ =>
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns(_ => SaveCoverAsync());
+
+        async Task<(string?, string?, string?)> SaveCoverAsync()
         {
-            var probe = _library.WriteLock.WaitAsync(CancellationToken.None);
-            lockHeldDuringSave = !probe.IsCompleted;
-            probe.ContinueWith(_ => _library.WriteLock.Release(), TaskScheduler.Default);
+            using var cancellation = new CancellationTokenSource();
+            var probe = _library.WriteLock.WaitAsync(cancellation.Token);
+            cancellation.Cancel();
+            try
+            {
+                await probe;
+                _library.WriteLock.Release();
+                lockHeldDuringSave = false;
+            }
+            catch (OperationCanceledException)
+            {
+                lockHeldDuringSave = true;
+            }
             return (@"C:\cache\albumart\cover.jpg", "light", "dark");
-        });
+        }
 
         await _library.Servers.SyncAsync(folder.Id, client);
 
@@ -351,7 +364,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await _library.Servers.SyncAsync(folder.Id, client).WaitAsync(TimeSpan.FromSeconds(5));
 
-        asked.Should().BeLessThan(songs.Length);
+        asked.Should().BeInRange(1, songs.Length - 1);
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(songs.Length);
     }

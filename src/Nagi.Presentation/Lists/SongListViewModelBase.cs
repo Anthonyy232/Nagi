@@ -467,7 +467,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         SelectedItemsCountText = count > 0
             ? ResourceFormatter.Format(Strings.SongList_SelectedCount_Format, count)
             : string.Empty;
-        IsSingleSongSelected = count == 1;
+        IsSingleSongSelected = count == 1 && SelectedSongs.Count == 1;
         OnPropertyChanged(nameof(SelectedItemsCount));
         OnPropertyChanged(nameof(HasSelectedSongs));
         UpdateSelectionDependentCommands();

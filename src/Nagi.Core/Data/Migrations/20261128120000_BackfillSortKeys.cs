@@ -4,9 +4,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Nagi.Core.Data.Migrations;
 
-/// <summary>
-///     AddSortKeys and AddSortSong added the sort keys empty; rows saved before them get their keys here.
-/// </summary>
 public partial class BackfillSortKeys : Migration
 {
     /// <inheritdoc />

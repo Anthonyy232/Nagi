@@ -95,7 +95,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         LibVLCSharp.Core.Initialize();
 
         // LibVLC explicitly does not guarantee compatibility for constructor options.
-        // Keep only the two behaviors that currently lack a suitable public LibVLC API.
         var vlcOptions = new List<string> { "--no-video", "--no-volume-save" };
         if (useWasapiExclusive && OperatingSystem.IsWindows()) vlcOptions.Add("--wasapi-exclusive");
 
@@ -242,7 +241,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
                 // Native Ogg and Matroska demuxers integrate more safely with VLC's player clock.
                 // FFmpeg remains preferred for the other formats: it handles edge-case MP3s better than
                 // VLC's native elementary-stream demuxer, and reads MP4 over HTTP, where VLC's own stalls.
-                // A stream without an extension is left for VLC to recognize, so FFmpeg is never forced onto Ogg.
                 if (extension.Length > 0 && !UsesNativeDemuxer(extension))
                 {
                     _currentMedia.AddOption(":demux=avcodec");
@@ -292,15 +290,9 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         await EnsureInitializedAsync().ConfigureAwait(false);
         if (_isDisposed || _mediaPlayer is null) return;
 
-        var newPlayCts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
-        var fadeCt = newPlayCts.Token;
-        var oldPlayCts = Interlocked.Exchange(ref _fadeCts, newPlayCts);
-        oldPlayCts?.Cancel();
-        oldPlayCts?.Dispose();
         var fadeOnPlay = _settingsService.Get(PlaybackSettings.FadeOnPlayPause);
+        var fadeCt = ReplaceFade(fadeOnPlay);
         var startFadeIn = false;
-
-        _isPausing = false;
 
         _dispatcherService.TryEnqueue(() =>
         {
@@ -360,14 +352,10 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
     {
         if (_isDisposed || !_isInitialized || _mediaPlayer is null) return;
 
-        if (_settingsService.Get(PlaybackSettings.FadeOnPlayPause))
+        var fadeOnPause = _settingsService.Get(PlaybackSettings.FadeOnPlayPause);
+        var fadeCt = ReplaceFade(fadeOnPause);
+        if (fadeOnPause)
         {
-            var newPauseCts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
-            var fadeCt = newPauseCts.Token;
-            var oldPauseCts = Interlocked.Exchange(ref _fadeCts, newPauseCts);
-            oldPauseCts?.Cancel();
-            oldPauseCts?.Dispose();
-
             _isPausing = true;
 
             _ = FadeAndPauseAsync(_userVolume, fadeCt);

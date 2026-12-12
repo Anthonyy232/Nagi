@@ -21,17 +21,25 @@ public sealed class LibraryWriteLock : IDisposable
 
     public void Release() => _semaphore.Release();
 
-    public void SetActiveScan(CancellationTokenSource cts) => Volatile.Write(ref _activeScanCts, cts);
+    public void ReplaceActiveScan(CancellationTokenSource cts, string reason) =>
+        CancelScan(Interlocked.Exchange(ref _activeScanCts, cts), reason);
 
     public void ClearActiveScan(CancellationTokenSource cts) => Interlocked.CompareExchange(ref _activeScanCts, null, cts);
 
-    public void CancelActiveScan(string reason)
+    public void CancelActiveScan(string reason) => CancelScan(Volatile.Read(ref _activeScanCts), reason);
+
+    private void CancelScan(CancellationTokenSource? activeScan, string reason)
     {
-        var activeScan = Volatile.Read(ref _activeScanCts);
         if (activeScan is null || activeScan.IsCancellationRequested) return;
 
         _logger.LogInformation("Cancelling active library scan before {Reason}.", reason);
-        TryCancel(activeScan);
+        try
+        {
+            activeScan.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     public void Dispose()
@@ -39,16 +47,5 @@ public sealed class LibraryWriteLock : IDisposable
         if (Interlocked.Exchange(ref _disposeState, 1) != 0) return;
         // The semaphore has no wait handle, so it stays usable while cancelled operations unwind.
         _shutdownCts.Cancel();
-    }
-
-    private static void TryCancel(CancellationTokenSource cts)
-    {
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
     }
 }

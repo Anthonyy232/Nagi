@@ -111,13 +111,18 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     {
         _replayGainScanCts?.Cancel();
         _equalizer.SettingsChanged -= OnEqualizerSettingsChanged;
+        DisposeBands();
+        _preampDebouncer.Dispose();
+    }
+
+    private void DisposeBands()
+    {
         foreach (var bandVm in EqualizerBands)
         {
             bandVm.GainChanged -= OnBandGainChanged;
             bandVm.GainCommitted -= OnBandGainCommitted;
             bandVm.Dispose();
         }
-        _preampDebouncer.Dispose();
     }
 
     [RelayCommand]
@@ -128,8 +133,8 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         try
         {
             var devices = await _audioPlayer.GetAudioOutputDevicesAsync();
-            var savedId = _settingsService.Get(PlaybackSettings.AudioOutputDeviceId);
             if (_isDisposed || IsAudioOutputBusy) return;
+            var savedId = _settingsService.Get(PlaybackSettings.AudioOutputDeviceId);
             _isSynchronizingAudioOutputSelection = true;
             var defaultDevice = new AudioOutputDeviceInfo(string.Empty, Strings.SettingsPage_AudioOutput_Default);
             var refreshedDevices = new[] { defaultDevice }.Concat(devices).ToArray();
@@ -150,6 +155,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not refresh audio outputs.");
+            if (_isDisposed || IsAudioOutputBusy) return;
             AudioOutputDeviceMessage = Strings.SettingsPage_AudioOutput_Error;
         }
         finally
@@ -182,6 +188,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change or save audio output {DeviceId}.", device.Id);
+            if (_isDisposed) return;
             AudioOutputDeviceMessage = Strings.SettingsPage_AudioOutput_Error;
             OnPropertyChanged(nameof(SelectedAudioOutputDevice));
         }
@@ -217,12 +224,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         EqualizerPreamp = eqSettings.Preamp;
 
-        foreach (var bandVm in EqualizerBands)
-        {
-            bandVm.GainChanged -= OnBandGainChanged;
-            bandVm.GainCommitted -= OnBandGainCommitted;
-            bandVm.Dispose();
-        }
+        DisposeBands();
         EqualizerBands.Clear();
 
         foreach (var bandInfo in _equalizer.Bands)

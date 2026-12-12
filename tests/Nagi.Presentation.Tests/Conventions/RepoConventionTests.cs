@@ -10,7 +10,7 @@ public class RepoConventionTests
 {
     private static readonly string Root = FindRoot();
 
-    private static readonly HashSet<string> SkippedDirectories = ["bin", "obj", "TestResults", "node_modules"];
+    private static readonly HashSet<string> SkippedDirectories = ["bin", "obj", "TestResults", "node_modules", "BenchmarkDotNet.Artifacts"];
 
     private static readonly Regex UiText = new(
         @"(?<=\s)(Text|Content|Header|PlaceholderText|Title|Label|Description|ToolTipService\.ToolTip|AutomationProperties\.Name)=""([^""{][^""]*)""");

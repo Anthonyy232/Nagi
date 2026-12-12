@@ -156,7 +156,6 @@ internal static class SmartPlaylistQueryBuilder
     {
         if (!SmartPlaylistRuleValue.TryParseNumber(rule.Value, out var value)) return null;
 
-        // A range translates to SQL better than Math.Abs.
         const double epsilon = 0.5;
 
         return rule.Operator switch

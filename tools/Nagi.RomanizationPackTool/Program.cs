@@ -133,8 +133,13 @@ static void GenerateSigningKey(string keyDirectory)
     var privateKeyPath = Path.Combine(keyDirectory, "catalog-private-key.pem");
     var publicKeyPath = Path.Combine(keyDirectory, "catalog-public-key.pem");
 
-    File.WriteAllText(privateKeyPath, ecdsa.ExportPkcs8PrivateKeyPem());
-    File.WriteAllText(publicKeyPath, ecdsa.ExportSubjectPublicKeyInfoPem());
+    if (File.Exists(publicKeyPath))
+        throw new IOException($"A public key already exists at {publicKeyPath}. Choose a new key directory.");
+
+    using (var privateKey = new StreamWriter(File.Open(privateKeyPath, FileMode.CreateNew, FileAccess.Write)))
+        privateKey.Write(ecdsa.ExportPkcs8PrivateKeyPem());
+    using (var publicKey = new StreamWriter(File.Open(publicKeyPath, FileMode.CreateNew, FileAccess.Write)))
+        publicKey.Write(ecdsa.ExportSubjectPublicKeyInfoPem());
 
     Console.WriteLine($"Wrote private key -> {privateKeyPath}");
     Console.WriteLine($"Wrote public key -> {publicKeyPath}");

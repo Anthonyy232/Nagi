@@ -138,7 +138,7 @@ public class AtlMetadataServiceTests : IDisposable
     [InlineData("MusicBrainz/{0} Id")]
     public async Task ExtractMetadataAsync_ReadsMusicBrainzIdsWhateverTheTagSpelling(string keyFormat)
     {
-        const string first = "11111111-1111-1111-1111-111111111111";
+        const string first = "abcdef01-2345-6789-abcd-ef0123456789";
         const string second = "22222222-2222-2222-2222-222222222222";
         string Key(string label) => string.Format(keyFormat, label, label.Replace(" ", "").ToUpperInvariant());
         var filePath = CreateTestAudioFile("musicbrainz.mp3", track =>

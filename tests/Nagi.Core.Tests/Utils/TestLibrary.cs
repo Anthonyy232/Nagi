@@ -40,7 +40,7 @@ public sealed class TestLibrary : IDisposable
         Artwork = new ArtworkService(contextFactory, fileSystem, pathConfig, imageProcessor, artistMetadataService,
             albumCoverService, settingsService, httpClientFactory, pipelines, libraryArtwork, Notifier, WriteLock,
             NullLogger<ArtworkService>.Instance);
-        Importer = new LibraryImporter(contextFactory, fileSystem, pathConfig, libraryArtwork, Notifier, settingsService,
+        Importer = new LibraryImporter(contextFactory, fileSystem, pathConfig, libraryArtwork, Notifier,
             NullLogger<LibraryImporter>.Instance, time);
         Folders = new LibraryFolderService(contextFactory, fileSystem, metadataService, imageProcessor, pathConfig, replayGainService,
             settingsService, Importer, Artwork, libraryArtwork, Notifier, WriteLock, NullLogger<LibraryFolderService>.Instance, time);

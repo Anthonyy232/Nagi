@@ -169,13 +169,18 @@ public sealed partial class LibVlcAudioPlayerService
         }
     }
 
-    private void CancelFade()
+    private void CancelFade() => ReplaceFade(false);
+
+    private CancellationToken ReplaceFade(bool enabled)
     {
-        var cts = Interlocked.Exchange(ref _fadeCts, null);
+        var next = enabled ? CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token) : null;
+        var token = next?.Token ?? CancellationToken.None;
+        var cts = Interlocked.Exchange(ref _fadeCts, next);
         cts?.Cancel();
         cts?.Dispose();
         _isFading = false;
         _isPausing = false;
+        return token;
     }
 
     private void ApplyCombinedPreamp()
@@ -188,7 +193,6 @@ public sealed partial class LibVlcAudioPlayerService
     }
 
     // LibVLC's Windows output cubes its volume into the audio-session volume, the one the Windows mixer shows.
-    // Nagi's volume is that session volume, so both show the same level.
     private static int ToVlcVolume(double volume) => (int)Math.Round(Math.Cbrt(volume) * 100);
 
     private static double FromVlcVolume(int vlcVolume) => Math.Pow(vlcVolume / 100.0, 3);

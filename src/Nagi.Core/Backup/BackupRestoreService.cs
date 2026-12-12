@@ -153,7 +153,12 @@ public class BackupRestoreService : IBackupRestoreService
                 var restoredCount = 0;
                 var incomingDatabase = Path.Combine(incomingPath, DatabaseFileName);
                 var existingDatabase = Path.Combine(destPath, DatabaseFileName);
-                if (File.Exists(incomingDatabase))
+                var hasDatabase = File.Exists(incomingDatabase);
+                if (!hasDatabase && (Directory.Exists(incomingDatabase) ||
+                    SqliteSidecarSuffixes.Any(suffix => EntryExists(incomingDatabase + suffix))))
+                    return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
+
+                if (hasDatabase)
                 {
                     using var database = new SqliteConnection(new SqliteConnectionStringBuilder
                     {
@@ -166,6 +171,9 @@ public class BackupRestoreService : IBackupRestoreService
                     check.CommandText = "PRAGMA quick_check;";
                     if (check.ExecuteScalar() is not "ok")
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
+                    check.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'Songs';";
+                    if (check.ExecuteScalar() is null)
+                        return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
                 RestoreResult? failure = null;
@@ -185,7 +193,7 @@ public class BackupRestoreService : IBackupRestoreService
                     // On Windows, deny database reads/writes during replacement and rollback,
                     // while allowing our own renames. An active SQLite connection makes this
                     // fail before any live files are changed.
-                    using var incomingDatabaseLock = File.Exists(incomingDatabase)
+                    using var incomingDatabaseLock = hasDatabase
                         ? new FileStream(incomingDatabase, FileMode.Open, FileAccess.Read, FileShare.Delete)
                         : null;
                     using var existingDatabaseLock = incomingDatabaseLock is not null && File.Exists(existingDatabase)

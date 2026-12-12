@@ -76,6 +76,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
     private readonly ISmartPlaylistService _smartPlaylistService;
     private readonly IMusicNavigationService _musicNavigationService;
     private IReadOnlyList<SmartPlaylist> _pinnedPlaylists = [];
+    private int _pinnedPlaylistsLoadVersion;
 
 
     private bool _isPointerOverPlayer;
@@ -283,11 +284,12 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
 
     private async void LoadPinnedPlaylists()
     {
+        var version = ++_pinnedPlaylistsLoadVersion;
         try
         {
             // SQLite executes queries synchronously, so keep this one off the UI thread.
             var playlists = await Task.Run(_smartPlaylistService.GetPinnedSmartPlaylistsAsync);
-            if (_isUnloaded) return;
+            if (_isUnloaded || version != _pinnedPlaylistsLoadVersion) return;
             _pinnedPlaylists = playlists;
             PopulateNavigation();
         }
@@ -474,8 +476,6 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
     private void VolumeSliderContainer_PointerWheelChanged(object sender, PointerRoutedEventArgs e) =>
         PlayerInputHelper.StepVolumeWithWheel(sender, e, ViewModel);
 
-    // Registered with handledEventsToo, so the mouse back button and click-away work even where a child control
-    // handled the press.
     private void OnGlobalPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(sender as UIElement);

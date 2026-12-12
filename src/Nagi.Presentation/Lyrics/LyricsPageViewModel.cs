@@ -37,8 +37,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private long _optimisticSetTimestamp;
     private long _positionTimestamp;
     private IReadOnlyList<LyricLine>? _syncedLines;
-    private Song? _currentSong;
-    private bool _canRemoveLyrics;
 
     internal Task PendingLoad { get; private set; } = Task.CompletedTask;
     internal Task PendingPrefetch { get; private set; } = Task.CompletedTask;
@@ -102,7 +100,11 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowNoLyricsMessage))]
     public partial bool IsLoading { get; set; }
 
-    [ObservableProperty] public partial bool CanEditLyrics { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditLyrics))]
+    private partial Song? EditableSong { get; set; }
+
+    public bool CanEditLyrics => EditableSong is not null;
     [ObservableProperty] public partial string EditableLyrics { get; set; } = string.Empty;
 
     public bool ShowNoLyricsMessage => !HasLyrics && !HasUnsyncedLyrics && !IsLoading;
@@ -174,17 +176,26 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task EditLyricsAsync()
     {
-        if (_currentSong?.Id is not { } songId) return;
+        if (EditableSong is not { } displayedSong) return;
 
-        var edit = await _uiService.ShowLyricsEditorAsync(EditableLyrics, _canRemoveLyrics);
+        var edit = await _uiService.ShowLyricsEditorAsync(EditableLyrics, _lrcService.HasCachedLyrics(displayedSong));
         if (edit is null) return;
 
         try
         {
+            var song = EditableSong?.Id == displayedSong.Id
+                ? EditableSong
+                : await _libraryReader.GetSongByIdAsync(displayedSong.Id);
+            if (song is null) return;
+
             if (edit.Action == LyricsEditAction.Save)
-                await SaveLyricsAsync(songId, edit.Lyrics.ReplaceLineEndings());
-            else
-                await RemoveLyricsAsync(songId);
+            {
+                if (string.IsNullOrWhiteSpace(edit.Lyrics)) return;
+                await _lrcService.SaveLyricsAsync(song, edit.Lyrics.ReplaceLineEndings());
+            }
+            else if (!await _lrcService.RemoveCachedLyricsAsync(song)) return;
+
+            if (_playbackService.CurrentTrack?.Id == song.Id) await UpdateForTrack(song);
         }
         catch (Exception ex)
         {
@@ -192,27 +203,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             await _uiService.ShowMessageDialogAsync(Strings.LyricsPage_EditLyrics_Error_Title,
                 Strings.LyricsPage_EditLyrics_Error_Message);
         }
-    }
-
-    private async Task SaveLyricsAsync(Guid songId, string lyrics)
-    {
-        var song = _currentSong?.Id == songId
-            ? _currentSong
-            : await _libraryReader.GetSongByIdAsync(songId);
-        if (song is null || string.IsNullOrWhiteSpace(lyrics)) return;
-
-        await _lrcService.SaveLyricsAsync(song, lyrics);
-        if (_currentSong?.Id == song.Id) await UpdateForTrack(song);
-    }
-
-    private async Task RemoveLyricsAsync(Guid songId)
-    {
-        var song = _currentSong?.Id == songId
-            ? _currentSong
-            : await _libraryReader.GetSongByIdAsync(songId);
-        if (song is null || !await _lrcService.RemoveCachedLyricsAsync(song)) return;
-
-        if (_currentSong?.Id == song.Id) await UpdateForTrack(song);
     }
 
     partial void OnCurrentLineChanged(LyricLine? value) =>
@@ -264,7 +254,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         lock (_lyricsFetchLock)
         {
             if (_isDisposed) return;
-            _currentSong = song;
             _lyricsFetchCts?.Cancel();
             _lyricsFetchCts?.Dispose();
             _lyricsFetchCts = new CancellationTokenSource();
@@ -284,8 +273,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             CurrentPosition = TimeSpan.Zero;
             HasLyrics = false;
             HasUnsyncedLyrics = false;
-            CanEditLyrics = false;
-            _canRemoveLyrics = song is not null && _lrcService.HasCachedLyrics(song);
+            EditableSong = null;
             EditableLyrics = string.Empty;
 
             if (song is null)
@@ -308,13 +296,10 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
         _logger.LogDebug("Updating lyrics for track '{SongTitle}' ({SongId})", song.Title, song.Id);
 
+        var fullSong = song;
         try
         {
-            var fullSong = await _libraryReader.GetSongByIdAsync(song.Id).WaitAsync(cancellationToken) ?? song;
-            lock (_lyricsFetchLock)
-            {
-                if (ReferenceEquals(_currentSong, song)) _currentSong = fullSong;
-            }
+            fullSong = await _libraryReader.GetSongByIdAsync(song.Id).WaitAsync(cancellationToken) ?? song;
 
             var lyrics = await _lrcService.GetLyricsAsync(fullSong, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -328,8 +313,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             {
                 if (cancellationToken.IsCancellationRequested || _isDisposed) return;
                 EditableLyrics = lyrics?.RawLyrics ?? string.Empty;
-                CanEditLyrics = true;
-                _canRemoveLyrics = _lrcService.HasCachedLyrics(fullSong);
+                EditableSong = fullSong;
                 IsLoading = false;
                 if (lyrics is { IsSynced: true })
                 {
@@ -346,7 +330,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
                 }
             });
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             _logger.LogDebug("Lyrics fetch for '{SongTitle}' was cancelled", song.Title);
         }
@@ -356,7 +340,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             _dispatcherService.TryEnqueue(() =>
             {
                 if (cancellationToken.IsCancellationRequested || _isDisposed) return;
-                CanEditLyrics = true;
+                EditableSong = fullSong;
                 IsLoading = false;
             });
         }

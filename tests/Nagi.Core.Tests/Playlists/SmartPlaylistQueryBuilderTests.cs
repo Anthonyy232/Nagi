@@ -408,16 +408,15 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             },
             new SmartPlaylistRule
             {
-                Field = SmartPlaylistField.Artist,
-                Operator = SmartPlaylistOperator.Is,
-                Value = "The Beatles"
+                Field = SmartPlaylistField.PlayCount,
+                Operator = SmartPlaylistOperator.GreaterThan,
+                Value = "75"
             });
 
         using var context = _dbHelper.ContextFactory.CreateDbContext();
         var results = SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).ToList();
 
-        results.Should().HaveCount(2);
-        results.Should().OnlyContain(s => s.IsLoved && s.ArtistName == "The Beatles");
+        results.Should().ContainSingle().Which.Id.Should().Be(_song1.Id);
     }
 
     [Fact]
@@ -743,14 +742,12 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [Fact]
     public void BuildQuery_TextRules_FoldAccentedCapitals()
     {
-        // The in-memory database is opened before EF can register Nagi's SQLite functions, so use a file.
-        using var fileDb = new DbContextFactoryTestHelper(useFileDatabase: true);
         var artist = new Artist { Name = "Édith Piaf" };
-        var song = new Song { Title = "Énorme", Folder = new Folder { Name = "Music", Path = "C:\\Music" }, FilePath = "C:\\Music\\a.mp3" };
+        var song = new Song { Title = "Énorme", FolderId = _folder.Id, FilePath = "C:\\Music\\a.mp3" };
         song.SongArtists.Add(new SongArtist { Artist = artist, Order = 0 });
         song.Genres.Add(new Genre { Name = "Électro" });
         song.SyncDenormalizedFields();
-        using (var seed = fileDb.ContextFactory.CreateDbContext())
+        using (var seed = _dbHelper.ContextFactory.CreateDbContext())
         {
             seed.Songs.Add(song);
             seed.SaveChanges();
@@ -759,7 +756,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             new SmartPlaylistRule { Field = SmartPlaylistField.Artist, Operator = SmartPlaylistOperator.Is, Value = "ÉDITH PIAF" },
             new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.StartsWith, Value = "éNO" },
             new SmartPlaylistRule { Field = SmartPlaylistField.Genre, Operator = SmartPlaylistOperator.Is, Value = "éLECTRO" });
-        using var context = fileDb.ContextFactory.CreateDbContext();
+        using var context = _dbHelper.ContextFactory.CreateDbContext();
 
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(s => s.Title).ToList().Should().Equal("Énorme");
     }
