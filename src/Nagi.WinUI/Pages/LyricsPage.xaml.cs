@@ -34,8 +34,6 @@ public sealed partial class LyricsPage : ViewModelPage
     private readonly DispatcherQueueTimer _nextWordTimer;
     private bool _isUnloaded;
 
-    private bool _isInitialScroll = true;
-
     private int _lastActiveOverlayIndex = -1;
 
     public LyricsPage()
@@ -51,7 +49,7 @@ public sealed partial class LyricsPage : ViewModelPage
         _nextWordTimer.Tick += (_, _) => UpdateSungWords();
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-        ViewModel.LyricsReplaced += OnLyricsReplaced;
+        ViewModel.LyricsScrollRequested += OnLyricsScrollRequested;
         Unloaded += OnPageUnloaded;
     }
 
@@ -71,17 +69,7 @@ public sealed partial class LyricsPage : ViewModelPage
         }
         UpdateCurrentLineProgress();
 
-        if (ViewModel.CurrentLine != null)
-        {
-            _isInitialScroll = true;
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (_isUnloaded) return;
-                ApplyAllLineVisuals();
-                ScrollToCurrentLine(disableAnimation: true);
-                UpdateSungWords();
-            });
-        }
+        if (ViewModel.HasLyrics) OnLyricsScrollRequested(disableAnimation: true);
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
@@ -90,7 +78,7 @@ public sealed partial class LyricsPage : ViewModelPage
         SystemVisualSettings.AnimationsEnabledChanged -= OnAnimationsEnabledChanged;
         Player.PropertyChanged -= OnPlayerPropertyChanged;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        ViewModel.LyricsReplaced -= OnLyricsReplaced;
+        ViewModel.LyricsScrollRequested -= OnLyricsScrollRequested;
         Unloaded -= OnPageUnloaded;
         _progressBarStoryboard.Stop();
         _nextWordTimer.Stop();
@@ -107,27 +95,6 @@ public sealed partial class LyricsPage : ViewModelPage
     {
         switch (e.PropertyName)
         {
-            case nameof(ViewModel.CurrentLine):
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    if (_isUnloaded) return;
-
-                    if (_isInitialScroll)
-                    {
-                        _isInitialScroll = false;
-                        ApplyAllLineVisuals();
-                        ScrollToCurrentLine(disableAnimation: true);
-                    }
-                    else
-                    {
-                        AnimateLineTransition();
-                        ScrollToCurrentLine(disableAnimation: false);
-                    }
-
-                    UpdateCurrentLineProgress();
-                });
-                break;
-
             case nameof(ViewModel.ShowNoLyricsMessage):
                 UpdateFullScreenState();
                 break;
@@ -156,12 +123,15 @@ public sealed partial class LyricsPage : ViewModelPage
         !Player.IsFullScreen ? "Windowed" : ViewModel.ShowNoLyricsMessage ? "FullScreenWithoutLyrics" : "FullScreen",
         false);
 
-    private void OnLyricsReplaced()
+    private void OnLyricsScrollRequested(bool disableAnimation)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            _isInitialScroll = true;
-            _lastActiveOverlayIndex = -1;
+            if (_isUnloaded || !ViewModel.HasLyrics) return;
+            if (disableAnimation) ApplyAllLineVisuals();
+            else AnimateLineTransition();
+            ScrollToCurrentLine(disableAnimation);
+            UpdateCurrentLineProgress();
         });
     }
 
@@ -188,7 +158,11 @@ public sealed partial class LyricsPage : ViewModelPage
     private void ScrollToCurrentLine(bool disableAnimation)
     {
         var lineIndex = ViewModel.CurrentLineIndex;
-        if (lineIndex < 0) return;
+        if (lineIndex < 0)
+        {
+            LyricsScrollViewer.ChangeView(null, 0, null, disableAnimation: true);
+            return;
+        }
 
         var element = LyricsRepeater.TryGetElement(lineIndex);
         if (element == null) return;

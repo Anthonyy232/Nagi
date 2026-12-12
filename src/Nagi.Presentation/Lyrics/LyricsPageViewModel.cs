@@ -87,7 +87,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
     public int CurrentLineIndex { get; private set; } = -1;
 
-    public event Action? LyricsReplaced;
+    public event Action<bool>? LyricsScrollRequested;
 
     [ObservableProperty] public partial TimeSpan SongDuration { get; set; }
 
@@ -165,9 +165,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         if (targetTime < TimeSpan.Zero) targetTime = TimeSpan.Zero;
 
         _logger.LogDebug("Seeking lyrics to line with start time {StartTime}", line.StartTime);
-        _optimisticallySetLine = line;
-        _optimisticSetTimestamp = Stopwatch.GetTimestamp();
-        UpdateCurrentLineFromPosition(targetTime);
+        UpdateCurrentLineFromPosition(targetTime, seekTarget: line);
 
         try { await _playbackService.SeekAsync(targetTime); }
         catch (Exception ex) { _logger.LogError(ex, "Failed to seek to lyric line"); }
@@ -213,7 +211,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         UpdateCurrentLineFromPosition(_playbackService.CurrentPosition);
     }
 
-    private void UpdateCurrentLineFromPosition(TimeSpan position)
+    private void UpdateCurrentLineFromPosition(TimeSpan position, bool lyricsReplaced = false, LyricLine? seekTarget = null)
     {
         var syncedLines = _syncedLines;
         if (syncedLines is null || !HasLyrics) return;
@@ -222,29 +220,28 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         {
             if (_isDisposed || !ReferenceEquals(syncedLines, _syncedLines)) return;
             _positionTimestamp = Stopwatch.GetTimestamp();
-            CurrentPosition = position;
             var newCurrentLine = LyricsParser.GetCurrentLine(syncedLines, position, ref _lrcSearchHint);
+            var returnedToIntro = newCurrentLine is null && syncedLines.Count > 0 && CurrentPosition >= syncedLines[0].StartTime;
+            var restarted = position < CurrentPosition && (position == TimeSpan.Zero || returnedToIntro);
+            CurrentPosition = position;
 
-            if (_optimisticallySetLine != null)
+            if (seekTarget is not null)
             {
-                if (Stopwatch.GetElapsedTime(_optimisticSetTimestamp) < OptimisticUpdateGracePeriod)
-                {
-                    if (ReferenceEquals(newCurrentLine, _optimisticallySetLine))
-                    {
-                        _optimisticallySetLine = null;
-                    }
-                    else
-                    {
-                        newCurrentLine = _optimisticallySetLine;
-                    }
-                }
-                else
-                {
-                    _optimisticallySetLine = null;
-                }
+                _optimisticallySetLine = ReferenceEquals(seekTarget, newCurrentLine) ? null : seekTarget;
+                _optimisticSetTimestamp = _positionTimestamp;
+            }
+            else if (_optimisticallySetLine is not null &&
+                     (restarted || ReferenceEquals(newCurrentLine, _optimisticallySetLine) ||
+                      Stopwatch.GetElapsedTime(_optimisticSetTimestamp) >= OptimisticUpdateGracePeriod))
+            {
+                _optimisticallySetLine = null;
             }
 
-            CurrentLine = newCurrentLine;
+            var previousIndex = CurrentLineIndex;
+            CurrentLine = _optimisticallySetLine ?? newCurrentLine;
+            var reset = lyricsReplaced || restarted;
+            if (reset || previousIndex != CurrentLineIndex)
+                LyricsScrollRequested?.Invoke(reset || previousIndex < 0 || CurrentLineIndex < 0);
         });
     }
 
@@ -320,8 +317,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
                     _syncedLines = displayLines;
                     LyricLines.ReplaceRange(displayLines);
                     HasLyrics = true;
-                    LyricsReplaced?.Invoke();
-                    UpdateCurrentLineFromPosition(_playbackService.CurrentPosition);
+                    UpdateCurrentLineFromPosition(_playbackService.CurrentPosition, lyricsReplaced: true);
                 }
                 else
                 {
