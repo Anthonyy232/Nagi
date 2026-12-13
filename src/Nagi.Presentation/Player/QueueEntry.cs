@@ -15,7 +15,7 @@ public sealed class QueueEntry(Song song, int position) : ObservableObject
     }
     public string Title => Song.Title;
     public string ArtistName => Song.ArtistName;
-    public string GenreText { get; } = string.Join(", ", song.Genres.Select(g => g.Name).OrderBy(name => name));
+    public string GenreText { get; } = string.Join(", ", song.Genres.Select(g => g.Name).Order());
     public TimeSpan Duration => Song.Duration;
     public override string ToString() => $"{Title} — {ArtistName}";
 }

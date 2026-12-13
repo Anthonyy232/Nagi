@@ -159,6 +159,29 @@ public class FolderSongListViewModelTests
             NullLogger<FolderSongListViewModel>.Instance);
 
     [Fact]
+    public async Task ResolveSelection_OverlappingFoldersAppendOnlyNewSongsInOrder()
+    {
+        var library = new LibraryFakes();
+        var root = ConfigureRoot(library);
+        var first = new Folder { Name = "First", Path = @"C:\Music\First" };
+        var second = new Folder { Name = "Second", Path = @"C:\Music\Second" };
+        var direct = new Song { Title = "Direct" };
+        library.Reader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, root.Path), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
+            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new DirectoryPage { Items = [direct], TotalCount = 1 });
+        var shared = Guid.NewGuid();
+        var last = Guid.NewGuid();
+        library.Reader.GetSongIdsAsync(new SongScope.DirectoryTree(root.Id, first.Path), null, Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { shared, direct.Id, shared });
+        library.Reader.GetSongIdsAsync(new SongScope.DirectoryTree(root.Id, second.Path), null, Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { shared, last });
+        using var viewModel = new SelectionFolderList(library);
+        await viewModel.OpenAsync(new FolderSongViewNavigationParameter { Title = root.Name, FolderId = root.Id });
+        viewModel.OnSongsSelectionChanged([FolderContentItem.FromSong(direct), FolderContentItem.FromFolder(first), FolderContentItem.FromFolder(second)]);
+
+        (await viewModel.ResolveSelectionAsync()).Should().Equal(direct.Id, shared, last);
+    }
+
+    [Fact]
     public async Task ResolveSelection_WhenFolderSelectionChangesDuringQuery_ExpandsOriginalFolder()
     {
         var library = new LibraryFakes();

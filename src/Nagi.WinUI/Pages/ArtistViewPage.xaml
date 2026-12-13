@@ -4,7 +4,6 @@
                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                     xmlns:lists="using:Nagi.Presentation.Lists"
                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                    xmlns:model="using:Nagi.Core.Model"
                     xmlns:pages="using:Nagi.WinUI.Pages"
                     xmlns:resources="using:Nagi.Presentation.Resources"
                     xmlns:uicontrols="using:Nagi.WinUI.Controls"
@@ -188,14 +187,9 @@
             <Border x:Name="ColumnHeaderHost" Padding="{StaticResource PageContentPadding}" />
             <ListView x:Name="SongsListView"
                       Grid.Row="1"
+                      ItemTemplate="{StaticResource SongRowTemplate}"
                       ItemsSource="{x:Bind ViewModel.Songs, Mode=OneWay}"
-                      Style="{StaticResource SongListViewStyle}">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="model:Song">
-                        <uicontrols:SongRow Song="{x:Bind}" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+                      Style="{StaticResource SongListViewStyle}" />
         </Grid>
 
         <uicontrols:PaginationControl Grid.Row="2" ViewModel="{x:Bind ViewModel}" />

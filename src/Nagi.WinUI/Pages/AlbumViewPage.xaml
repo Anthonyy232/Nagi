@@ -96,15 +96,10 @@
 
             <ListView x:Name="SongsListView"
                       Grid.Row="1"
+                      ItemTemplate="{StaticResource SongRowTemplate}"
                       ItemsSource="{x:Bind ViewModel.Songs, Mode=OneWay}"
                       Style="{StaticResource SongListViewStyle}"
-                      Visibility="{x:Bind ViewModel.IsGroupedByDisc, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="model:Song">
-                        <uicontrols:SongRow Song="{x:Bind}" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+                      Visibility="{x:Bind ViewModel.IsGroupedByDisc, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
         </Grid>
 
         <uicontrols:PaginationControl Grid.Row="2" ViewModel="{x:Bind ViewModel}" />

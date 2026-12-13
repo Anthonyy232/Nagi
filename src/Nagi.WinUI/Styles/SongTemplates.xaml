@@ -1,0 +1,10 @@
+<ResourceDictionary x:Class="Nagi.WinUI.Styles.SongTemplates"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Nagi.WinUI.Controls"
+                    xmlns:model="using:Nagi.Core.Model">
+
+    <DataTemplate x:Key="SongRowTemplate" x:DataType="model:Song">
+        <controls:SongRow Song="{x:Bind}" />
+    </DataTemplate>
+</ResourceDictionary>

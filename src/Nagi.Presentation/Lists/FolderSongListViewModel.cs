@@ -206,12 +206,16 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
         var folderPaths = _selectedFolders.Select(folder => folder.Path).ToList();
         var ids = await base.GetCurrentSelectionIdsAsync();
 
+        if (folderPaths.Count == 0) return ids;
+
+        var seen = ids.ToHashSet();
         foreach (var folderPath in folderPaths)
         {
             var folderSongs = await _libraryReader.GetSongIdsAsync(
                 new SongScope.DirectoryTree(rootFolderId, folderPath), null, SongSortOrder.TitleAsc, CancellationToken.None);
-            ids.AddRange(folderSongs.Except(ids));
             if (!IsSongContextCurrent(generation)) return [];
+            foreach (var id in folderSongs)
+                if (seen.Add(id)) ids.Add(id);
         }
 
         return ids;

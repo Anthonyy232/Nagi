@@ -12,13 +12,7 @@
                       NavigationCacheMode="Enabled"
                       mc:Ignorable="d">
 
-    <Grid Padding="{StaticResource PageContainerPaddingVertical}">
-
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <Grid Padding="{StaticResource PageContainerPaddingVertical}" RowDefinitions="Auto,*,Auto">
 
         <uicontrols:CollectionPageHeader Title="{x:Bind resources:Strings.AlbumPage_Title}"
                                          Grid.Row="0"

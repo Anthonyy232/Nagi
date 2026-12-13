@@ -81,31 +81,15 @@ public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDis
     }
 
     [RelayCommand]
-    private async Task InstallRomanizationPackAsync(RomanizationPackViewModel? pack)
-    {
-        if (pack is null) return;
-
-        pack.IsBusy = true;
-        RomanizationPacksStatus = null;
-        try
-        {
-            var result = await _romanizationPackManager.InstallPackAsync(pack.Id);
-            if (!result.Succeeded)
-            {
-                RomanizationPacksStatus = Strings.SettingsPage_RomanizationPacks_InstallFailed;
-                return;
-            }
-
-            await LoadRomanizationPacksAsync(forceRefresh: false);
-        }
-        finally
-        {
-            pack.IsBusy = false;
-        }
-    }
+    private Task InstallRomanizationPackAsync(RomanizationPackViewModel? pack) =>
+        UpdatePackAsync(pack, _romanizationPackManager.InstallPackAsync, Strings.SettingsPage_RomanizationPacks_InstallFailed);
 
     [RelayCommand]
-    private async Task RemoveRomanizationPackAsync(RomanizationPackViewModel? pack)
+    private Task RemoveRomanizationPackAsync(RomanizationPackViewModel? pack) =>
+        UpdatePackAsync(pack, _romanizationPackManager.RemovePackAsync, Strings.SettingsPage_RomanizationPacks_RemoveFailed);
+
+    private async Task UpdatePackAsync(RomanizationPackViewModel? pack,
+        Func<string, CancellationToken, Task<RomanizationPackOperationResult>> operation, string failureMessage)
     {
         if (pack is null) return;
 
@@ -113,14 +97,9 @@ public partial class RomanizationPacksSettingsViewModel : ObservableObject, IDis
         RomanizationPacksStatus = null;
         try
         {
-            var result = await _romanizationPackManager.RemovePackAsync(pack.Id);
-            if (!result.Succeeded)
-            {
-                RomanizationPacksStatus = Strings.SettingsPage_RomanizationPacks_RemoveFailed;
-                return;
-            }
-
-            await LoadRomanizationPacksAsync(forceRefresh: false);
+            var result = await operation(pack.Id, CancellationToken.None);
+            if (result.Succeeded) await LoadRomanizationPacksAsync();
+            else RomanizationPacksStatus = failureMessage;
         }
         finally
         {

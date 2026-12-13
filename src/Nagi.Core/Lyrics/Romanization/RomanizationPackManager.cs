@@ -70,7 +70,7 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
             .Select(p => new RomanizationPackView
             {
                 CatalogEntry = p,
-                InstalledPack = installedById.TryGetValue(p.Id, out var installedPack) ? installedPack : null
+                InstalledPack = installedById.GetValueOrDefault(p.Id)
             })
             .OrderBy(p => p.CatalogEntry.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

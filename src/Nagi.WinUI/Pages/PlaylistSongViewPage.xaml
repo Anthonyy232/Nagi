@@ -3,7 +3,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                    xmlns:model="using:Nagi.Core.Model"
                     xmlns:pages="using:Nagi.WinUI.Pages"
                     xmlns:resources="using:Nagi.Presentation.Resources"
                     xmlns:uicontrols="using:Nagi.WinUI.Controls"
@@ -43,14 +42,9 @@
                       CanDragItems="{x:Bind ViewModel.IsReorderingEnabled, Mode=OneWay}"
                       CanReorderItems="{x:Bind ViewModel.IsReorderingEnabled, Mode=OneWay}"
                       DragItemsCompleted="SongsListView_DragItemsCompleted"
+                      ItemTemplate="{StaticResource SongRowTemplate}"
                       ItemsSource="{x:Bind ViewModel.Songs, Mode=OneWay}"
-                      Style="{StaticResource SongListViewStyle}">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="model:Song">
-                        <uicontrols:SongRow Song="{x:Bind}" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+                      Style="{StaticResource SongListViewStyle}" />
         </Grid>
         <uicontrols:EmptyState Title="{x:Bind resources:Strings.PlaylistSongViewPage_EmptyState_Title, Mode=OneTime}"
                                Grid.Row="1"
