@@ -58,7 +58,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <!-- Noun Labels -->
   <data name="Label_Artist" xml:space="preserve">
     <value>ศิลปิน</value>
   </data>
@@ -74,7 +73,6 @@
   <data name="Label_Folder" xml:space="preserve">
     <value>โฟลเดอร์</value>
   </data>
-  <!-- Format Patterns -->
   <data name="Format_Unknown" xml:space="preserve">
     <value>{0} ไม่ทราบ</value>
   </data>
@@ -111,7 +109,6 @@
   <data name="Format_ScanFoundArtistImages_Plural" xml:space="preserve">
     <value>พบรูปภาพสำหรับศิลปิน {0} ราย</value>
   </data>
-  <!-- Status & Success Messages -->
   <data name="Status_ScanCompleteUpToDate" xml:space="preserve">
     <value>สแกนเสร็จสมบูรณ์ คลังเพลงเป็นปัจจุบันแล้ว</value>
   </data>
@@ -142,11 +139,9 @@
   <data name="Status_LibraryRefreshComplete" xml:space="preserve">
     <value>รีเฟรชคลังเพลงเสร็จสมบูรณ์</value>
   </data>
-  <!-- Error Mssages -->
   <data name="Error_PlaylistNameEmpty" xml:space="preserve">
     <value>ชื่อเพลย์ลิสต์ต้องไม่ว่างเปล่า</value>
   </data>
-  <!-- Static Strings -->
   <data name="UnknownFilename" xml:space="preserve">
     <value>ไม่ทราบ</value>
   </data>
