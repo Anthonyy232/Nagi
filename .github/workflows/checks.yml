@@ -72,7 +72,7 @@ jobs:
       - name: Pre-commit hooks
         env:
           SKIP: dotnet-format,xaml-styler
-        run: pipx run pre-commit==4.2.0 run --all-files --show-diff-on-failure
+        run: pipx run pre-commit==4.7.0 run --all-files --show-diff-on-failure
 
       - name: Build with warnings as errors
         run: dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror
@@ -352,7 +352,7 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'

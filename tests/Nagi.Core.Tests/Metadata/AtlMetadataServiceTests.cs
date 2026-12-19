@@ -80,7 +80,7 @@ public class AtlMetadataServiceTests : IDisposable
     private static void WriteTaggedFile(string path, byte[] audio, Action<Track> setup)
     {
         using var input = new MemoryStream(audio, writable: false);
-        var track = new Track(input, Path.GetExtension(path));
+        var track = new Track(input, Path.GetExtension(path), new ReadWriteOptions { DisplayValueSeparator = Separate });
         setup(track);
         using var output = new MemoryStream();
         track.SaveTo(output).Should().BeTrue();
@@ -164,6 +164,16 @@ public class AtlMetadataServiceTests : IDisposable
         result.MusicBrainzReleaseGroupId.Should().Be("55555555-5555-5555-5555-555555555555");
         result.MusicBrainzArtistIds.Should().Equal(first, second);
         result.MusicBrainzAlbumArtistIds.Should().Equal(first);
+    }
+
+    [Fact]
+    public async Task ExtractMetadataAsync_ReadsTheNativeContentGroup()
+    {
+        var path = CreateTestAudioFile("group.mp3", track => track.Group = "Suite");
+
+        var result = await _metadataService.ExtractMetadataAsync(path);
+
+        result.Grouping.Should().Be("Suite");
     }
 
     [Fact]
@@ -431,15 +441,12 @@ public class AtlMetadataServiceTests : IDisposable
     [Theory]
     [InlineData(".Mp3")]
     [InlineData(".FLAC")]
-    public async Task ExtractMetadataAsync_OnlySkipsASecondTagReadWhenTheHeaderRulesOutArtwork(string extension)
+    public async Task ExtractMetadataAsync_ReadsFilesWithAndWithoutEmbeddedArtwork(string extension)
     {
         var path = Path.Combine(_tempDirectory, "No title" + extension);
         await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.25",
             "-metadata", "artist=Test Artist", path);
         _fileSystem.GetFileInfo(path).Returns(_ => new FileInfo(path));
-
-        using (var input = File.OpenRead(path))
-            EmbeddedArtwork.CanSkipPictureRead(new Track(input, extension), input).Should().BeTrue();
 
         var withoutArt = await _metadataService.ExtractMetadataAsync(path);
         withoutArt.Failure.Should().BeNull();
@@ -455,8 +462,6 @@ public class AtlMetadataServiceTests : IDisposable
         WriteTaggedFile(path, await File.ReadAllBytesAsync(path), track =>
             track.EmbeddedPictures.Add(PictureInfo.fromBinaryData(bytes)));
 
-        using (var input = File.OpenRead(path))
-            EmbeddedArtwork.CanSkipPictureRead(new Track(input, extension), input).Should().BeFalse();
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Is<byte[]>(data => data.SequenceEqual(bytes)))
             .Returns(("embedded.jpg", "light", "dark"));
 
@@ -465,16 +470,26 @@ public class AtlMetadataServiceTests : IDisposable
         withArt.CoverArtUri.Should().Be("embedded.jpg");
     }
 
+    private const string FlacCoverPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
     [Theory]
-    [InlineData("CoVeRaRt", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")]
+    [InlineData("CoVeRaRt", FlacCoverPng)]
     [InlineData("METADATA_BLOCK_PICTURE", "AAAAAwAAAAlpbWFnZS9wbmcAAAAAAAAAAQAAAAEAAAAQAAAAAAAAAESJUE5HDQoaCgAAAA1JSERSAAAAAQAAAAEIBAAAALUcDAIAAAALSURBVHjaY2T4DwABBQEBJxjjZgAAAABJRU5ErkJggg==")]
-    public async Task FlacPictureComments_RequireTheFullMetadataReader(string field, string picture)
+    public async Task FlacPictureComments_OnlyDecodeMetadataBlockPictures(string field, string picture)
     {
         var path = Path.Combine(_tempDirectory, "comment.flac");
         await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.25",
             "-metadata", $"{field}={picture}", path);
-        using var input = File.OpenRead(path);
-        EmbeddedArtwork.CanSkipPictureRead(new Track(input, ".flac"), input).Should().BeFalse();
+        _fileSystem.GetFileInfo(path).Returns(new FileInfo(path));
+        var expected = field == "METADATA_BLOCK_PICTURE" ? Convert.FromBase64String(FlacCoverPng) : null;
+
+        var result = await _metadataService.ExtractMetadataAsync(path);
+
+        result.Failure.Should().BeNull();
+        if (expected is null)
+            await _imageProcessor.DidNotReceive().SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>());
+        else
+            await _imageProcessor.Received(1).SaveCoverArtAndExtractColorsAsync(Arg.Is<byte[]>(data => data.SequenceEqual(expected)));
     }
 
     [Fact]

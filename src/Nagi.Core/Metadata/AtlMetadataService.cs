@@ -21,13 +21,15 @@ public partial class AtlMetadataService : IMetadataService
     private readonly IPathConfiguration _pathConfig;
     private readonly SettingsService _settingsService;
 
-    static AtlMetadataService()
+    static AtlMetadataService() => ATL.Settings.FileBufferSize = 1024;
+
+    private static ReadWriteOptions TagOptions(bool loadPictures = false) => new()
     {
-        ATL.Settings.DisplayValueSeparator = AtlMultiValueSeparator;
+        DisplayValueSeparator = AtlMultiValueSeparator,
         // ATL splits ID3v2.3 artists on '/' by default, which divides "AC/DC".
-        ATL.Settings.ID3v2_separatev2v3Values = false;
-        ATL.Settings.FileBufferSize = 1024;
-    }
+        ID3v2_separatev2v3Values = false,
+        LoadPicturesOnDemand = !loadPictures
+    };
 
     public AtlMetadataService(IImageProcessor imageProcessor, IFileSystemService fileSystem,
         IPathConfiguration pathConfig, ILogger<AtlMetadataService> logger, SettingsService settingsService)
@@ -63,7 +65,7 @@ public partial class AtlMetadataService : IMetadataService
             metadata.Title = Path.GetFileNameWithoutExtension(filePath);
 
             mediaFiles = assets == MediaAssets.None ? null : mediaFiles ?? new MediaFileFinder(_fileSystem, _logger);
-            var (track, coverPath, picture) = await Task.Run(() =>
+            var (track, coverPath) = await Task.Run(() =>
                     ReadTrack(filePath, baseFolderPath, assets == MediaAssets.All ? mediaFiles : null))
                 .WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
 
@@ -93,7 +95,7 @@ public partial class AtlMetadataService : IMetadataService
                     try
                     {
                         (metadata.CoverArtUri, metadata.LightSwatchId, metadata.DarkSwatchId) =
-                            await ProcessAlbumArtAsync(track, coverPath, picture, mediaFiles)
+                            await ProcessAlbumArtAsync(track, coverPath, mediaFiles)
                                 .WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
                     }
                     catch (TimeoutException)
@@ -165,10 +167,11 @@ public partial class AtlMetadataService : IMetadataService
 
         PopulateMusicBrainzIds(metadata, track);
 
-        if (track.AdditionalFields.TryGetValue("GRP1", out var grouping) ||
+        metadata.Grouping = Text(track.Group);
+        if (metadata.Grouping is null && (track.AdditionalFields.TryGetValue("GRP1", out var grouping) ||
             track.AdditionalFields.TryGetValue("CONTENTGROUP", out grouping) ||
             track.AdditionalFields.TryGetValue("GROUPING", out grouping) ||
-            track.AdditionalFields.TryGetValue("TIT1", out grouping))
+            track.AdditionalFields.TryGetValue("TIT1", out grouping)))
             metadata.Grouping = Text(grouping);
 
         metadata.ReplayGainTrackGain = ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackGainKey));
@@ -232,50 +235,30 @@ public partial class AtlMetadataService : IMetadataService
         : MultiValues(tag) is { Count: > 0 } values ? string.Join("; ", values) : null;
 
     private async Task<(string? Uri, string? Light, string? Dark)> ProcessAlbumArtAsync(
-        Track track, string? coverArtPath, byte[]? picture, MediaFileFinder mediaFiles)
+        Track track, string? coverArtPath, MediaFileFinder mediaFiles)
     {
         if (coverArtPath is not null)
         {
             var directoryArt = await mediaFiles.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
             if (directoryArt.Uri != null) return directoryArt;
-            picture = FirstPicture(track);
         }
 
+        var picture = track.EmbeddedPictures.FirstOrDefault()?.PictureData;
         return picture is { Length: > 0 }
             ? await _imageProcessor.SaveCoverArtAndExtractColorsAsync(picture).ConfigureAwait(false)
             : default;
     }
 
-    private static byte[]? FirstPicture(Track track) => track.EmbeddedPictures?.FirstOrDefault()?.PictureData;
-
     // Readable is a property of the format, not the file; ATL reports a damaged file as an unknown format.
     private static bool IsReadable(Track track) =>
         track.AudioFormat.Readable && track.AudioFormat.MainID != Format.UNKNOWN_FORMAT.MainID;
 
-    private static (Track Track, string? CoverPath, byte[]? Picture) ReadTrack(
+    private static (Track Track, string? CoverPath) ReadTrack(
         string filePath, string? baseFolderPath, MediaFileFinder? artwork)
     {
-        if (artwork is null) return (new Track(filePath), null, null);
-        if (artwork.FindCoverArt(filePath, baseFolderPath) is { } coverPath)
-            return (new Track(filePath), coverPath, null);
-
-        var extension = Path.GetExtension(filePath);
-        if (extension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".flac", StringComparison.OrdinalIgnoreCase))
-        {
-            using var input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 2048);
-            var track = new Track(input, extension);
-            if (IsReadable(track))
-            {
-                if (string.IsNullOrEmpty(track.Title) && ATL.Settings.UseFileNameWhenNoTitle)
-                    track.Title = Path.GetFileNameWithoutExtension(filePath);
-                var picture = EmbeddedArtwork.CanSkipPictureRead(track, input) ? null : FirstPicture(track);
-                return (track, null, picture);
-            }
-        }
-
-        var fromPath = new Track(filePath);
-        return (fromPath, null, IsReadable(fromPath) ? FirstPicture(fromPath) : null);
+        var coverPath = artwork?.FindCoverArt(filePath, baseFolderPath);
+        var options = TagOptions(loadPictures: artwork is not null && coverPath is null);
+        return (new Track(filePath, options), coverPath);
     }
 
     private async Task<string?> GetLrcPathAsync(string audioFilePath, DateTime audioFileLastWriteTime, string? artist, string? album, string? title, Track track,
@@ -329,7 +312,7 @@ public partial class AtlMetadataService : IMetadataService
     {
         try
         {
-            var track = new Track(filePath);
+            var track = new Track(filePath, TagOptions());
             track.AdditionalFields[ReplayGainTrackGainKey] = FormattableString.Invariant($"{gainDb:F2} dB");
             track.AdditionalFields[ReplayGainTrackPeakKey] = FormattableString.Invariant($"{peak:F6}");
             if (!track.Save()) _logger.LogError("Failed to save ReplayGain tags to file: {FilePath}", filePath);

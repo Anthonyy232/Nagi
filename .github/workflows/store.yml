@@ -70,7 +70,7 @@ jobs:
       - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
         if: steps.gate.outputs.submit
         with:
-          version: v0.4.4
+          version: v0.4.5
 
       - name: Configure Store credentials
         if: steps.gate.outputs.submit
