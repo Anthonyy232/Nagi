@@ -39,6 +39,23 @@ public class PlaybackMixBuilderTests
     }
 
     [Fact]
+    public void TimedVariety_SpacesArtistsUsingOnlyTracksThatFitTheMix()
+    {
+        MixCandidate[] songs = [
+            new(Guid.NewGuid(), "A", 1),
+            new(Guid.NewGuid(), "A", 1),
+            new(Guid.NewGuid(), "B", 1),
+            new(Guid.NewGuid(), "B", 0),
+            new(Guid.NewGuid(), "B", 4)
+        ];
+
+        var order = PlaybackMixBuilder.Build(songs, ShuffleMode.MoreVariety, TimeSpan.FromTicks(3), new Random(0));
+
+        order.Should().BeEquivalentTo(songs.Take(3).Select(song => song.Id));
+        order[1].Should().Be(songs[2].Id);
+    }
+
+    [Fact]
     public void TimedMix_SkipsUnknownAndOversizedTracksAndUsesWholeSongsWithinBudget()
     {
         MixCandidate[] songs = [

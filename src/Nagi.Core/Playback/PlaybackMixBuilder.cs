@@ -12,25 +12,26 @@ internal static class PlaybackMixBuilder
         var seen = new HashSet<Guid>(capacity);
         var eligible = mode == ShuffleMode.Random ? new List<MixCandidate>(capacity) : null;
         var artists = new Dictionary<string, List<MixCandidate>>(StringComparer.OrdinalIgnoreCase);
+        var remaining = duration?.Ticks;
         var shortest = long.MaxValue;
         foreach (var candidate in candidates)
         {
+            if (remaining.HasValue && (candidate.DurationTicks <= 0 || candidate.DurationTicks > remaining.Value)) continue;
             if (!seen.Add(candidate.Id)) continue;
             if (eligible is not null)
                 eligible.Add(candidate);
             else
                 (CollectionsMarshal.GetValueRefOrAddDefault(artists, candidate.Artist, out _) ??= []).Add(candidate);
-            if (candidate.DurationTicks > 0) shortest = Math.Min(shortest, candidate.DurationTicks);
+            shortest = Math.Min(shortest, candidate.DurationTicks);
         }
-        if (duration?.Ticks < shortest) return [];
+        if (seen.Count == 0) return [];
         if (eligible is not null) random.Shuffle(CollectionsMarshal.AsSpan(eligible));
         var result = new List<Guid>(duration.HasValue ? 0 : seen.Count);
-        var remaining = duration?.Ticks;
         foreach (var candidate in eligible ?? SpaceArtists(artists.Values, random))
         {
             if (remaining.HasValue)
             {
-                if (candidate.DurationTicks <= 0 || candidate.DurationTicks > remaining.Value) continue;
+                if (candidate.DurationTicks > remaining.Value) continue;
                 remaining -= candidate.DurationTicks;
             }
             result.Add(candidate.Id);
