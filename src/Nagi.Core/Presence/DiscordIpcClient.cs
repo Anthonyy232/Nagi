@@ -32,6 +32,8 @@ public sealed partial class DiscordIpcClient : IDisposable
         _pipeNames = pipeNames ?? DefaultPipeNames;
     }
 
+    internal bool IsReady => _readyStream is not null;
+
     public event Action? Ready;
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));

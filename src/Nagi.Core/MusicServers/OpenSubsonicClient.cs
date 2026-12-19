@@ -52,7 +52,6 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             userName = (await client.SendAsync("tokenInfo", [], CancellationToken.None).ConfigureAwait(false)).TokenInfo?.Username
                        ?? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{server.BaseUrl} didn't name the API key's user.");
 
-        // Every request carries the password or API key itself, so that is what is kept.
         return new ServerSignIn(ServerName(ToDisplayName(response.Type), server.BaseUrl), userName, null, secret);
     }
 
@@ -159,7 +158,6 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
 
     public async Task<string?> GetLyricsAsync(string songId, CancellationToken cancellationToken)
     {
-        // Servers return a set per language and timing; timed lyrics follow along with the song.
         var sets = (await SendAsync("getLyricsBySongId", [("id", songId)], cancellationToken).ConfigureAwait(false))
             .LyricsList?.StructuredLyrics;
         var lyrics = sets?.FirstOrDefault(set => set.Synced) ?? sets?.FirstOrDefault();
@@ -187,7 +185,6 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
                 .ConfigureAwait(false);
     }
 
-    // Every request carries the password or API key itself, so there's no session to end.
     public Task SignOutAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private Task<SubsonicResponse> SendAsync(string endpoint, IEnumerable<(string Name, string Value)> parameters,

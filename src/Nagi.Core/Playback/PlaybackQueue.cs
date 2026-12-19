@@ -51,6 +51,22 @@ internal sealed class PlaybackQueue
         TrimIfSparse();
     }
 
+    public Guid? Restore(PlaybackState state, IReadOnlySet<Guid> libraryIds, bool shuffle)
+    {
+        var saved = state.PlaybackQueueTrackIds;
+        var order = saved.Count == libraryIds.Count ? saved : saved.Where(libraryIds.Contains).ToList();
+        List<Guid>? shuffled = null;
+        if (shuffle && state.ShuffledQueueTrackIds is { Count: > 0 } previous)
+        {
+            var remaining = previous.Count == libraryIds.Count ? previous : previous.Where(libraryIds.Contains).ToList();
+            if (remaining.Count == libraryIds.Count && libraryIds.SetEquals(remaining)) shuffled = remaining;
+        }
+        Replace(order, shuffle, startId: null, shuffled);
+        if (state.PositionId is not { } position || !Contains(position)) return null;
+        CurrentId = position;
+        return position;
+    }
+
     public void SetShuffled(bool shuffle)
     {
         _shuffled = shuffle ? CreateShuffledOrder(_order) : null;

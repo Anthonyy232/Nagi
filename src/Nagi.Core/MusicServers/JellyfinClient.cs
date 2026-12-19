@@ -81,7 +81,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
                     $"&sortBy=SortName&startIndex={start.ToString(CultureInfo.InvariantCulture)}" +
                     $"&limit={PageSize.ToString(CultureInfo.InvariantCulture)}&enableTotalRecordCount=false",
                     (response, token) => updated.ReadAsync(key, response, cached, JellyfinJson.Default.ItemsResult,
-                        (message, ct) => ReadApiAsync(message, JellyfinJson.Default.ItemsResult, _baseUrl, ct), token),
+                        (message, ct) => ReadRequiredEndpointAsync(message, JellyfinJson.Default.ItemsResult, _baseUrl, ct), token),
                     cancellationToken, cached?.Tag).ConfigureAwait(false);
 
                 yield return page.Items.Select(ToMetadata).ToList();
@@ -201,7 +201,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         }, cancellationToken);
 
     private Task<T> SendAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken) =>
-        SendCoreAsync(HttpMethod.Get, pathAndQuery, (response, token) => ReadApiAsync(response, answer, _baseUrl, token),
+        SendCoreAsync(HttpMethod.Get, pathAndQuery, (response, token) => ReadRequiredEndpointAsync(response, answer, _baseUrl, token),
             cancellationToken);
 
     private Task<T?> GetOptionalAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken)
@@ -216,11 +216,10 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("MediaBrowser", AuthorizationParameters(identity));
         return MusicServerHttp.SendAsync(httpClient, request, baseUrl,
-            (response, token) => ReadApiAsync(response, answer, baseUrl, token), CancellationToken.None);
+            (response, token) => ReadRequiredEndpointAsync(response, answer, baseUrl, token), CancellationToken.None);
     }
 
-    // An API every Jellyfin server has answers 404 only when the address isn't a Jellyfin server.
-    private static Task<T> ReadApiAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
+    private static Task<T> ReadRequiredEndpointAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
         CancellationToken cancellationToken) =>
         response.StatusCode == HttpStatusCode.NotFound
             ? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{baseUrl} has no Jellyfin API.")

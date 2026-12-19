@@ -32,7 +32,6 @@ public class DiscordPresenceService : IDisposable
     private readonly ConcurrentDictionary<Guid, string?> _coverUrls = new();
     private volatile SongCover? _cover;
     private volatile bool _isPlaying;
-    private volatile bool _isReady;
 
     private Timer? _debounceTimer;
     private bool _isStarted;
@@ -97,7 +96,6 @@ public class DiscordPresenceService : IDisposable
         {
             if (!_isStarted || _client != null) return;
             _logger.LogDebug("Starting the Discord client.");
-            _isReady = false;
             var client = _createClient(_discordAppId);
             _playbackService.TrackChanged += OnTrackChanged;
             _playbackService.PlaybackStateChanged += OnPlaybackStateChanged;
@@ -105,24 +103,15 @@ public class DiscordPresenceService : IDisposable
             OnTrackChanged();
             OnPlaybackStateChanged();
             _client = client;
-            client.Ready += () => _ = OnReadyAsync(client);
+            client.Ready += () => OnReady(client);
             client.Start();
         }
     }
 
-    private async Task OnReadyAsync(DiscordIpcClient client)
+    private void OnReady(DiscordIpcClient client)
     {
-        _logger.LogInformation("Discord Rich Presence is Ready. Waiting for warm-up...");
-
-        await Task.Delay(2000).ConfigureAwait(false);
-        lock (_clientLock)
-        {
-            if (!ReferenceEquals(_client, client)) return;
-            _isReady = true;
-            _logger.LogInformation("Discord warm-up complete. Syncing state.");
-            RequestUpdate();
-        }
-
+        if (!ReferenceEquals(_client, client)) return;
+        RequestUpdate();
         if (_currentSong is { } song) _ = ShowAlbumCoverAsync(song);
     }
 
@@ -147,7 +136,7 @@ public class DiscordPresenceService : IDisposable
         _timestamps = BuildTimestamps(TimeSpan.Zero);
         RequestUpdate();
 
-        if (_isReady) _ = ShowAlbumCoverAsync(song);
+        if (_client is { IsReady: true }) _ = ShowAlbumCoverAsync(song);
     }
 
     private async Task ShowAlbumCoverAsync(Song song)
@@ -193,7 +182,7 @@ public class DiscordPresenceService : IDisposable
     {
         lock (_clientLock)
         {
-            if (_client == null) return;
+            if (_client is not { IsReady: true }) return;
             _debounceTimer ??= new Timer(_ => UpdatePresenceInternal(), null, Timeout.Infinite, Timeout.Infinite);
             _debounceTimer.Change(500, Timeout.Infinite);
         }
@@ -204,7 +193,7 @@ public class DiscordPresenceService : IDisposable
         try
         {
             var client = _client;
-            if (client == null || !_isReady) return;
+            if (client is not { IsReady: true }) return;
 
             if (!_isPlaying && _settingsService.Get(PresenceSettings.DiscordHideWhenPaused))
             {
@@ -326,7 +315,6 @@ public class DiscordPresenceService : IDisposable
             _currentSong = null;
             _currentListenId = null;
             _cover = null;
-            _isReady = false;
             _debounceTimer?.Dispose();
             _debounceTimer = null;
             client = _client;

@@ -41,20 +41,8 @@ public partial class MusicPlaybackService
                 savedIds.Count - libraryIds.Count);
 
         if (libraryIds.Count == 0) return false;
-        var restoredIds = savedIds.Count == libraryIds.Count ? savedIds : savedIds.Where(libraryIds.Contains).ToList();
         SetShuffleMode(Enum.IsDefined(state.ShuffleMode) ? state.ShuffleMode : ShuffleMode.Random, IsShuffleEnabled);
-
-        List<Guid>? shuffledOrder = null;
-        if (shuffle && state.ShuffledQueueTrackIds is { Count: > 0 } savedShuffle)
-        {
-            var candidates = savedShuffle.Count == libraryIds.Count ? savedShuffle : savedShuffle.Where(libraryIds.Contains).ToList();
-            if (candidates.Count == libraryIds.Count && libraryIds.SetEquals(candidates)) shuffledOrder = candidates;
-        }
-        _queue.Replace(restoredIds, shuffle, startId: null, shuffledOrder);
-
-        if (state.PositionId is not { } positionId || !_queue.Contains(positionId)) return true;
-        _queue.SetCurrent(positionId);
-        if (!state.IsLoaded) return true;
+        if (_queue.Restore(state, libraryIds, shuffle) is not { } positionId || !state.IsLoaded) return true;
 
         var song = await Task.Run(() => _libraryReader.GetSongByIdAsync(positionId));
         if (_isDisposed) return false;

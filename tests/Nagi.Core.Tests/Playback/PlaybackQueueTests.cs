@@ -15,6 +15,24 @@ public class PlaybackQueueTests
         return queue;
     }
 
+    [Fact]
+    public void Restore_PreservesTheCursorInsideTheSurvivingShuffle()
+    {
+        var queue = new PlaybackQueue();
+        var state = new PlaybackState
+        {
+            PlaybackQueueTrackIds = [A, B, C, D],
+            ShuffledQueueTrackIds = [C, B, A, D],
+            PositionId = A
+        };
+
+        queue.Restore(state, new HashSet<Guid> { A, C, D }, shuffle: true).Should().Be(A);
+
+        queue.Order.Should().Equal(A, C, D);
+        queue.PlayOrder.Should().Equal(C, A, D);
+        queue.CurrentPosition.Should().Be(1);
+    }
+
     [Theory]
     [InlineData(0, 2, new[] { 1, 0, 2, 3 })]
     [InlineData(3, 0, new[] { 3, 0, 1, 2 })]
