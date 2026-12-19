@@ -6,8 +6,6 @@ $shots = "$out\shots"
 $ev = "$out\evidence"
 New-Item -ItemType Directory -Force $shots, $ev | Out-Null
 $fam = (Get-AppxPackage 48743Nagi.Nagi).PackageFamilyName
-$appData = "$env:LOCALAPPDATA\Packages\$fam\LocalState"
-. C:\Harness\db.ps1
 
 function Result([string] $Id, [string] $Status, [string] $Text) {
     "$Status $Id $Text" | Tee-Object -FilePath "$out\results.txt" -Append

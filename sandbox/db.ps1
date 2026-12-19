@@ -1,5 +1,9 @@
 # Reads and writes Nagi's database through the SQLite that ships with Windows (winsqlite3.dll). Dot-source it.
-if (-not $NagiDatabase) { $NagiDatabase = "$env:LOCALAPPDATA\Packages\$((Get-AppxPackage 48743Nagi.Nagi).PackageFamilyName)\LocalState\nagi.db" }
+if (-not $NagiDatabase) {
+    $family = (Get-AppxPackage 48743Nagi.Nagi).PackageFamilyName
+    $NagiDatabase = "$env:LOCALAPPDATA\Packages\$family\LocalState\Nagi3\nagi.db"
+}
+$NagiLogs = Join-Path (Split-Path -Parent $NagiDatabase) 'Logs'
 
 if (-not ('Sqlite' -as [type])) { Add-Type @'
 using System; using System.Runtime.InteropServices;
