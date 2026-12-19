@@ -103,5 +103,9 @@
   "v2.9.0": {
     "headline": "Volume that *matches* Windows",
     "scene": "player"
+  },
+  "v3.0.0": {
+    "headline": "A fresh start for *your library*",
+    "scene": "mark"
   }
 }
