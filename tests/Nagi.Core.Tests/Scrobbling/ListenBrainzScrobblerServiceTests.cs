@@ -112,14 +112,14 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         req.Headers.Authorization.Parameter.Should().Be(Token);
 
         _capturedRequestBody.Should().NotBeNull();
-        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection);
-        body.Should().NotBeNull();
-        body!.ListenType.Should().Be("single");
-        body.Payload.Should().HaveCount(1);
-        body.Payload[0].ListenedAt.Should().Be(1776859200L);
-        body.Payload[0].TrackMetadata.ArtistName.Should().Be("Test Artist");
-        body.Payload[0].TrackMetadata.TrackName.Should().Be("Test Title");
-        body.Payload[0].TrackMetadata.ReleaseName.Should().Be("Test Album");
+        var body = JsonElement.Parse(_capturedRequestBody!);
+        body.GetProperty("listen_type").GetString().Should().Be("single");
+        var listen = body.GetProperty("payload").EnumerateArray().Single();
+        listen.GetProperty("listened_at").GetInt64().Should().Be(1776859200L);
+        var metadata = listen.GetProperty("track_metadata");
+        metadata.GetProperty("artist_name").GetString().Should().Be("Test Artist");
+        metadata.GetProperty("track_name").GetString().Should().Be("Test Title");
+        metadata.GetProperty("release_name").GetString().Should().Be("Test Album");
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
         _httpMessageHandler.Requests.Should().BeEmpty();
         _logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
-            .Select(call => (LogLevel)call.GetArguments()[0]!).Should().OnlyContain(level => level < LogLevel.Warning);
+            .Select(call => (LogLevel)call.GetArguments()[0]!).Should().NotContain(level => level >= LogLevel.Warning);
     }
 
     [Fact]

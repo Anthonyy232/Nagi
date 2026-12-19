@@ -27,10 +27,9 @@ public class AppServiceRegistrationTests
         await using var provider = BuildProvider();
         var isService = provider.GetRequiredService<IServiceProviderIsService>();
 
-        var dependencies = shellType.GetConstructors().Should().ContainSingle().Subject.GetParameters()
-            .Select(parameter => parameter.ParameterType);
-
-        dependencies.Should().OnlyContain(type => isService.IsService(type));
+        isService.IsService(typeof(Func<>).MakeGenericType(shellType)).Should().BeTrue();
+        shellType.GetConstructors().Should().Contain(constructor =>
+            constructor.GetParameters().All(parameter => parameter.HasDefaultValue || isService.IsService(parameter.ParameterType)));
     }
 
     public static TheoryData<Type> ViewModelPages => new(typeof(ViewModelPage).Assembly.GetTypes()

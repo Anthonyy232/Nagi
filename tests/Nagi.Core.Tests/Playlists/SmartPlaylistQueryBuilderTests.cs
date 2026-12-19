@@ -613,7 +613,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [Fact]
     public void BuildQuery_FileModifiedDateGreaterThan_ReturnsMatchingSongs()
     {
-        var targetDate = Now.AddDays(-50).ToString("yyyy-MM-dd");
+        var targetDate = Now.AddDays(-50).Date.ToString("O", CultureInfo.InvariantCulture);
         var playlist = CreatePlaylist(new SmartPlaylistRule
         {
             Field = SmartPlaylistField.FileModifiedDate,

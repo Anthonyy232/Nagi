@@ -23,6 +23,7 @@
     "The initial probes and the targeted repeats ran at different points during optimization. Timings can vary with cache state and scheduling. The BenchmarkDotNet comparison below runs the full suite against the final build."
   ],
   "caveats": [
+    "Historical results include an in-place upgrade experiment and incremental index migrations. The final Nagi 3 profile starts with a separate database, settings and credentials. The previous profile stays on disk. These results predate that change and ATL 8.1.",
     "These are individual workloads. They do not measure a single application-wide multiplier. Decode, audio output and rendering still require work. No live accounts, personal libraries or remote internet servers were used for performance measurements.",
     "The measured build read 2.x queue arrays and wrote compact GUIDs for lists of at least 1,024 tracks. Nagi 3.0 starts with an empty queue after a 2.x upgrade and saves both orders as Base64-encoded GUIDs at every size. Playlists and listening history live in the library database.",
     "Closing Up Next retains at most the first 128 loaded entries. A deep scroll position may reset on reopening. This does not shorten the playback queue.",

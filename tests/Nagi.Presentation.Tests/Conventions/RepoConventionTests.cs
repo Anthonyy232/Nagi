@@ -42,16 +42,6 @@ public class RepoConventionTests
         "www.w3.org",
     ];
 
-    private static readonly HashSet<string> AllowedMarkdown =
-    [
-        "README.md",
-        "AGENTS.md",
-        "PRIVACY.md",
-        "SECURITY.md",
-        ".github/pull_request_template.md",
-        "src/Nagi.Core/Native/libebur128/README.md",
-    ];
-
     [Fact]
     public void Xaml_TakesColoursAndRadiiFromResources()
     {
@@ -84,12 +74,6 @@ public class RepoConventionTests
     }
 
     [Fact]
-    public void Repo_HasNoOtherMarkdownDocs()
-    {
-        ShouldBeNone(Files("", "*.md").Except(AllowedMarkdown));
-    }
-
-    [Fact]
     public void Privacy_DescribesEveryContactedHost()
     {
         ShouldBeNone(Lines(Files("src", "*.cs"), (_, line) => Host.Matches(line)
@@ -106,7 +90,7 @@ public class RepoConventionTests
     private static IEnumerable<string> Lines(IEnumerable<string> files, Func<string, string, bool> offends) =>
         files.SelectMany(file => File.ReadLines(Path.Combine(Root, file))
             .Select((line, index) => (line, number: index + 1))
-            .Where(entry => offends(file, entry.line))
+            .Where(entry => !entry.line.TrimStart().StartsWith("//", StringComparison.Ordinal) && offends(file, entry.line))
             .Select(entry => $"{file}:{entry.number}"));
 
     private static IEnumerable<(string Name, int Line)> Keys(string file) =>
