@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Nagi.Core.Data;
+using Nagi.Core.Platform;
 using Nagi.Presentation.Logging;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Helpers;
@@ -45,7 +46,7 @@ public partial class App : Application
 
     private IServiceProvider BuildServices()
     {
-        var paths = PackagedAppData.CreatePathConfiguration();
+        var paths = PathConfiguration.ForLocalFolder(Windows.Storage.ApplicationData.Current.LocalFolder.Path);
         _logsDirectory = paths.LogsDirectory;
         AppLogging.Configure(_logsDirectory);
 

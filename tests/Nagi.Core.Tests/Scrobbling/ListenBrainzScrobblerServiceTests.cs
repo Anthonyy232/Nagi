@@ -460,7 +460,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     private void SetToken(string? token) =>
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(token is null ? null : ("token", token));
+        _credentials.RetrieveCredential("ListenBrainz").Returns(token is null ? null : ("token", token));
 
     private void SetupHttpResponse(HttpStatusCode statusCode, string body)
     {

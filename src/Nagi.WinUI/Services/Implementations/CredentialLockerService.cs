@@ -6,25 +6,22 @@ namespace Nagi.WinUI.Services.Implementations;
 
 public class CredentialLockerService : ICredentialLockerService
 {
+    private const string Prefix = PathConfiguration.ProfileName + "/";
     private const int ELEMENT_NOT_FOUND_HRESULT = unchecked((int)0x80070490);
     private readonly ILogger<CredentialLockerService> _logger;
 
     private readonly PasswordVault _vault = new();
 
-    public CredentialLockerService(ILogger<CredentialLockerService> logger)
-    {
-        _logger = logger;
-        RemoveCredential("Nagi/LastFm");
-    }
+    public CredentialLockerService(ILogger<CredentialLockerService> logger) => _logger = logger;
 
     public bool SaveCredential(string resource, string userName, string password)
     {
         try
         {
-            var credential = new PasswordCredential(resource, userName, password);
+            var credential = new PasswordCredential(Prefix + resource, userName, password);
             _vault.Add(credential);
 
-            foreach (var previous in _vault.FindAllByResource(resource))
+            foreach (var previous in _vault.FindAllByResource(Prefix + resource))
                 if (previous.UserName != userName) _vault.Remove(previous);
 
             _logger.LogDebug("Saved credential for resource {Resource}", resource);
@@ -41,7 +38,7 @@ public class CredentialLockerService : ICredentialLockerService
     {
         try
         {
-            var credential = _vault.FindAllByResource(resource) is [var found, ..] ? found : null;
+            var credential = _vault.FindAllByResource(Prefix + resource) is [var found, ..] ? found : null;
 
             if (credential != null)
             {
@@ -65,11 +62,24 @@ public class CredentialLockerService : ICredentialLockerService
         }
     }
 
+    public void ClearProfile()
+    {
+        try
+        {
+            foreach (var credential in _vault.RetrieveAll())
+                if (credential.Resource.StartsWith(Prefix, StringComparison.Ordinal)) _vault.Remove(credential);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not clear saved sign-ins for the current profile.");
+        }
+    }
+
     public void RemoveCredential(string resource)
     {
         try
         {
-            var credentials = _vault.FindAllByResource(resource);
+            var credentials = _vault.FindAllByResource(Prefix + resource);
 
             foreach (var credential in credentials) _vault.Remove(credential);
             _logger.LogDebug("Removed {Count} credential(s) for resource {Resource}", credentials.Count, resource);

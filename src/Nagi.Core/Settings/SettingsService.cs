@@ -2,13 +2,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
-using Nagi.Core.Playback;
 
 namespace Nagi.Core.Settings;
 
 public sealed partial class SettingsService
 {
-    private const string LibVlcVolumeKey = "AppVolume";
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
     private readonly ISettingsStore _store;
@@ -18,8 +16,6 @@ public sealed partial class SettingsService
         _store = store;
         _settings = settings.ToList();
         _logger = logger;
-        _store.Values.Remove("LastFmAuthToken");
-        UpgradeLibVlcVolume(_store.Values);
     }
 
     public event Action<Setting>? SettingChanged;
@@ -76,16 +72,15 @@ public sealed partial class SettingsService
         return JsonSerializer.Serialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting);
     }
 
-    public void Import(string snapshot)
+    internal Action PrepareImport(string snapshot)
     {
         var values = new Dictionary<string, object>();
         try
         {
             var entries = JsonElement.Parse(snapshot);
-            foreach (var key in _settings.Select(setting => setting.Key).Append(LibVlcVolumeKey))
+            foreach (var key in _settings.Select(setting => setting.Key))
                 if (entries.TryGetProperty(key, out var entry))
                     values.Add(key, ToStoredValue(entry.Deserialize(SettingsJson.Default.StoredSetting)));
-            UpgradeLibVlcVolume(values);
             if (values.Count == 0 && entries.GetPropertyCount() > 0)
                 throw new JsonException("The settings snapshot has no recognized settings.");
         }
@@ -94,17 +89,12 @@ public sealed partial class SettingsService
             throw new JsonException("The settings snapshot has a value of the wrong type.", ex);
         }
 
-        _store.Values.Clear();
-        foreach (var (key, value) in values) _store.Values[key] = value;
-        _logger.LogInformation("Imported {Count} settings.", values.Count);
-    }
-
-    private static void UpgradeLibVlcVolume(IDictionary<string, object> values)
-    {
-        if (!values.TryGetValue(LibVlcVolumeKey, out var stored)) return;
-        if (stored is double level && double.IsFinite(level))
-            values.TryAdd(PlaybackSettings.Volume.Key, Math.Pow(Math.Clamp(level, 0, 1), 3));
-        values.Remove(LibVlcVolumeKey);
+        return () =>
+        {
+            _store.Values.Clear();
+            foreach (var (key, value) in values) _store.Values[key] = value;
+            _logger.LogInformation("Imported {Count} settings.", values.Count);
+        };
     }
 
     private object? ReadStoredValue(Setting setting) =>

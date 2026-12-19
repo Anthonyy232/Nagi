@@ -36,7 +36,7 @@ public class ListenBrainzAccountTests
 
         _account.Disconnect();
 
-        _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
+        _credentials.Received(1).RemoveCredential("ListenBrainz");
         _settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeFalse();
         _settings.Get(ScrobblingSettings.ListenBrainzNowPlaying).Should().BeFalse();
         _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();

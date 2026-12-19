@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Nagi.Core.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
@@ -12,6 +13,7 @@ namespace Nagi.Core.Backup;
 public class BackupRestoreService : IBackupRestoreService
 {
     private static readonly string[] SqliteSidecarSuffixes = ["-wal", "-shm", "-journal"];
+    private const string ArchiveRoot = PathConfiguration.ProfileName + "/";
     private const string SettingsFileName = "settings.json";
 
     private readonly IPathConfiguration _pathConfiguration;
@@ -85,7 +87,8 @@ public class BackupRestoreService : IBackupRestoreService
     {
         try
         {
-            if (!await ValidateBackupAsync(backupFilePath).ConfigureAwait(false))
+            await using var archive = await ZipFile.OpenAsync(backupFilePath, ZipArchiveMode.Read).ConfigureAwait(false);
+            if (!IsCurrentBackup(archive))
             {
                 return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
             }
@@ -99,21 +102,21 @@ public class BackupRestoreService : IBackupRestoreService
             var transactionPath = Path.Combine(
                 destinationParent,
                 $".{destinationDirectory.Name}.restore-{Guid.NewGuid():N}");
-            var incomingPath = Path.Combine(transactionPath, "incoming");
+            var stagingPath = Path.Combine(transactionPath, "incoming");
+            var incomingPath = Path.Combine(stagingPath, PathConfiguration.ProfileName);
             var rollbackPath = Path.Combine(transactionPath, "rollback");
             var preserveTransaction = false;
 
             try
             {
-                Directory.CreateDirectory(incomingPath);
                 Directory.CreateDirectory(rollbackPath);
-                await ZipFile.ExtractToDirectoryAsync(backupFilePath, incomingPath).ConfigureAwait(false);
+                await archive.ExtractToDirectoryAsync(stagingPath).ConfigureAwait(false);
 
                 var incomingSettings = Path.Combine(incomingPath, SettingsFileName);
-                string? settingsSnapshot = null;
+                Action? importSettings = null;
                 if (File.Exists(incomingSettings))
                 {
-                    settingsSnapshot = await File.ReadAllTextAsync(incomingSettings).ConfigureAwait(false);
+                    importSettings = _settingsService.PrepareImport(await File.ReadAllTextAsync(incomingSettings).ConfigureAwait(false));
                     File.Delete(incomingSettings);
                 }
 
@@ -139,8 +142,8 @@ public class BackupRestoreService : IBackupRestoreService
                     check.CommandText = "PRAGMA quick_check;";
                     if (check.ExecuteScalar() is not "ok")
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
-                    check.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'Songs';";
-                    if (check.ExecuteScalar() is null)
+                    using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options);
+                    if (!context.Database.GetAppliedMigrations().SequenceEqual(context.Database.GetMigrations()))
                         return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
@@ -225,17 +228,10 @@ public class BackupRestoreService : IBackupRestoreService
                 }).ConfigureAwait(false);
                 if (failure is not null) return failure;
 
-                if (settingsSnapshot is not null)
+                if (importSettings is not null)
                 {
-                    try
-                    {
-                        _settingsService.Import(settingsSnapshot);
-                        restoredCount++;
-                    }
-                    catch (JsonException ex)
-                    {
-                        _logger.LogWarning(ex, "Skipped settings in an unsupported format; the library was restored.");
-                    }
+                    importSettings();
+                    restoredCount++;
                 }
 
                 _logger.LogInformation("Restore completed successfully. {Count} items restored.", restoredCount);
@@ -319,27 +315,21 @@ public class BackupRestoreService : IBackupRestoreService
 
     private sealed record RestoreJournalEntry(string DestinationPath, string? OriginalPath);
 
-    public Task<bool> ValidateBackupAsync(string backupFilePath)
+    private bool IsCurrentBackup(ZipArchive archive) =>
+        archive.GetEntry(ArchiveRoot + DatabaseFileName) is not null || archive.GetEntry(ArchiveRoot + SettingsFileName) is not null;
+
+    public async Task<bool> ValidateBackupAsync(string backupFilePath)
     {
-        return Task.Run(() =>
+        try
         {
-            try
-            {
-                if (!File.Exists(backupFilePath)) return false;
-
-                using var archive = ZipFile.OpenRead(backupFilePath);
-
-                var hasDb = archive.Entries.Any(e => e.FullName.Equals(DatabaseFileName, StringComparison.OrdinalIgnoreCase));
-                var hasSettings = archive.Entries.Any(e => e.FullName.Equals(SettingsFileName, StringComparison.OrdinalIgnoreCase));
-
-                return hasDb || hasSettings;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Backup validation failed for {Path}", backupFilePath);
-                return false;
-            }
-        });
+            await using var archive = await ZipFile.OpenAsync(backupFilePath, ZipArchiveMode.Read).ConfigureAwait(false);
+            return IsCurrentBackup(archive);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Backup validation failed for {Path}", backupFilePath);
+            return false;
+        }
     }
 
     private async Task WriteArchiveAsync(string archivePath)
@@ -361,13 +351,13 @@ public class BackupRestoreService : IBackupRestoreService
                 {
                     if (!Directory.Exists(folder)) continue;
                     var directory = new DirectoryInfo(folder);
-                    await AddDirectoryAsync(archive, directory, directory.Name, archivePath).ConfigureAwait(false);
+                    await AddDirectoryAsync(archive, directory, ArchiveRoot + directory.Name, archivePath).ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
 
             if (File.Exists(snapshot))
-                await archive.CreateEntryFromFileAsync(snapshot, DatabaseFileName).ConfigureAwait(false);
-            await using var settings = await archive.CreateEntry(SettingsFileName).OpenAsync().ConfigureAwait(false);
+                await archive.CreateEntryFromFileAsync(snapshot, ArchiveRoot + DatabaseFileName).ConfigureAwait(false);
+            await using var settings = await archive.CreateEntry(ArchiveRoot + SettingsFileName).OpenAsync().ConfigureAwait(false);
             await settings.WriteAsync(System.Text.Encoding.UTF8.GetBytes(_settingsService.Export())).ConfigureAwait(false);
         }
         finally

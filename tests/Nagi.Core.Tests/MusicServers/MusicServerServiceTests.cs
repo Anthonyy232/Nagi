@@ -58,7 +58,7 @@ public class MusicServerServiceTests : IDisposable
 
         var folder = await _service.AddAsync(MusicServerKind.Jellyfin, "https://jellyfin.example.com", "alex", "secret");
 
-        _credentials.Received(1).SaveCredential($"Nagi/MusicServer/{folder.Id:N}", "alex", "token-1");
+        _credentials.Received(1).SaveCredential($"MusicServer/{folder.Id:N}", "alex", "token-1");
         await _serverLibrary.Received(1).AddAsync(Arg.Is<MusicServer>(s => s.UserId == "user-1"), "Living Room");
     }
 
@@ -124,7 +124,7 @@ public class MusicServerServiceTests : IDisposable
 
         await _service.SignInAsync(server.FolderId, "new-password");
 
-        _credentials.Received(1).SaveCredential($"Nagi/MusicServer/{server.FolderId:N}", "alex", "token-2");
+        _credentials.Received(1).SaveCredential($"MusicServer/{server.FolderId:N}", "alex", "token-2");
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "token-2"));
         (await _service.GetStreamUriAsync(song))!.Query.Should().Contain("ApiKey=token-2");
     }
@@ -153,7 +153,7 @@ public class MusicServerServiceTests : IDisposable
 
         await _service.RemoveAsync(server.FolderId);
 
-        _credentials.Received(1).RemoveCredential($"Nagi/MusicServer/{server.FolderId:N}");
+        _credentials.Received(1).RemoveCredential($"MusicServer/{server.FolderId:N}");
     }
 
     [Fact]

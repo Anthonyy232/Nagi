@@ -357,10 +357,9 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     }
 
     [Theory]
-    [InlineData("en-US", "180.5")]
-    [InlineData("de-DE", "180.5")]
-    [InlineData("de-DE", "180,5")]
-    public void BuildQuery_DurationDecimals_AcceptsStoredAndLegacyLocalValues(string culture, string value)
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    public void BuildQuery_DurationDecimals_UseInvariantStorageAcrossCultures(string culture)
     {
         var originalCulture = CultureInfo.CurrentCulture;
         try
@@ -370,7 +369,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             {
                 Field = SmartPlaylistField.Duration,
                 Operator = SmartPlaylistOperator.LessThan,
-                Value = value
+                Value = "180.5"
             });
             using var context = _dbHelper.ContextFactory.CreateDbContext();
 

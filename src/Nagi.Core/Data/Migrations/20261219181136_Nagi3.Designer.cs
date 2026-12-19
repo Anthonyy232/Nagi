@@ -11,14 +11,14 @@ using Nagi.Core.Data;
 namespace Nagi.Core.Data.Migrations;
 
 [DbContext(typeof(MusicDbContext))]
-[Migration("20261209164226_DropListenHistoryIsScrobbled")]
-partial class DropListenHistoryIsScrobbled
+[Migration("20261219181136_Nagi3")]
+partial class _20261219181136_Nagi3
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("GenreSong", b =>
             {
@@ -118,8 +118,6 @@ partial class DropListenHistoryIsScrobbled
                 b.HasKey("AlbumId", "ArtistId");
 
                 b.HasIndex("ArtistId");
-
-                b.HasIndex("AlbumId", "Order");
 
                 b.ToTable("AlbumArtists");
             });
@@ -285,11 +283,17 @@ partial class DropListenHistoryIsScrobbled
 
                 b.HasIndex("ListenTimestampUtc");
 
-                b.HasIndex("SongId");
+                b.HasIndex("ContextType", "ContextId", "IsEligibleForScrobbling", "EndReason")
+                    .HasDatabaseName("IX_ListenHistory_ContextStats");
 
-                b.HasIndex("ContextType", "ContextId");
+                b.HasIndex("SongId", "IsEligibleForScrobbling", "EndReason", "ListenDurationTicks")
+                    .HasDatabaseName("IX_ListenHistory_SongStats");
 
-                b.HasIndex("ListenTimestampUtc", "SongId");
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingListenBrainz")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
+
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingServer")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
 
                 b.ToTable("ListenHistory");
             });
@@ -668,40 +672,49 @@ partial class DropListenHistoryIsScrobbled
 
                 b.HasKey("Id");
 
-                b.HasIndex("AlbumId");
-
-                b.HasIndex("ArtistName");
-
                 b.HasIndex("DateAddedToLibrary");
 
-                b.HasIndex("DirectoryPath");
+                b.HasIndex("DurationTicks");
+
+                b.HasIndex("FileCreatedDate");
+
+                b.HasIndex("FileModifiedDate");
 
                 b.HasIndex("FilePath")
                     .IsUnique();
 
-                b.HasIndex("FolderId");
+                b.HasIndex("FolderId")
+                    .HasDatabaseName("IX_Songs_PendingFavorites")
+                    .HasFilter("\"IsLovedSyncPending\"");
 
-                b.HasIndex("IsLoved");
-
-                b.HasIndex("LastPlayedDate");
-
-                b.HasIndex("PlayCount");
+                b.HasIndex("Id")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Songs_ServerSongs")
+                    .HasFilter("\"RemoteId\" IS NOT NULL");
 
                 b.HasIndex("PrimaryArtistName");
 
                 b.HasIndex("PrimaryArtistSortName");
 
-                b.HasIndex("TotalListenTimeTicks");
-
                 b.HasIndex("Year");
+
+                b.HasIndex("Bpm", "PrimaryArtistSortName");
 
                 b.HasIndex("FolderId", "DirectoryPath");
 
+                b.HasIndex("LastPlayedDate", "PrimaryArtistSortName");
+
+                b.HasIndex("PlayCount", "IsLoved")
+                    .HasFilter("\"IsLoved\"");
+
+                b.HasIndex("PlayCount", "PrimaryArtistSortName");
+
                 b.HasIndex("AlbumId", "DiscNumber", "TrackNumber");
 
-                b.HasIndex("SortTitle", "PrimaryArtistSortName", "Id");
+                b.HasIndex("Title", "PrimaryArtistName", "Id", "DurationTicks");
 
-                b.HasIndex("Title", "PrimaryArtistName", "Id");
+                b.HasIndex("SortTitle", "PrimaryArtistSortName", "Id", "Title", "ArtistName", "Year", "AlbumId")
+                    .HasDatabaseName("IX_Songs_TitleSearch");
 
                 b.ToTable("Songs");
             });
@@ -724,8 +737,6 @@ partial class DropListenHistoryIsScrobbled
                 b.HasKey("SongId", "ArtistId");
 
                 b.HasIndex("ArtistId");
-
-                b.HasIndex("SongId", "Order");
 
                 b.ToTable("SongArtists");
             });

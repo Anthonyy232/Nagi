@@ -15,7 +15,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213071442_OptimizeLibraryAndHistoryIndexes";
+    public override string LastMigrationId => "20261219181136_Nagi3";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -244,6 +244,244 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Genres");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.ListenHistory", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("ContextId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ContextType")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EndReason")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsEligibleForScrobbling")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsSubmittedToListenBrainz")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsSubmittedToServer")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("ListenDurationTicks")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("ListenTimestampUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SongId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ListenTimestampUtc");
+
+                b.HasIndex("ContextType", "ContextId", "IsEligibleForScrobbling", "EndReason")
+                    .HasDatabaseName("IX_ListenHistory_ContextStats");
+
+                b.HasIndex("SongId", "IsEligibleForScrobbling", "EndReason", "ListenDurationTicks")
+                    .HasDatabaseName("IX_ListenHistory_SongStats");
+
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingListenBrainz")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
+
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingServer")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
+
+                b.ToTable("ListenHistory");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.MusicServer", b =>
+            {
+                b.Property<Guid>("FolderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BaseUrl")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<bool>("UsesApiKey")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("FolderId");
+
+                b.ToTable("MusicServers");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CoverImageUri")
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DateCreated")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DateModified")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(5000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<string>("RemoteId")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ServerFolderId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasFilter("\"ServerFolderId\" IS NULL");
+
+                b.HasIndex("ServerFolderId", "RemoteId")
+                    .IsUnique();
+
+                b.ToTable("Playlists");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.PlaylistSong", b =>
+            {
+                b.Property<Guid>("PlaylistId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SongId")
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Order")
+                    .HasColumnType("REAL");
+
+                b.HasKey("PlaylistId", "SongId");
+
+                b.HasIndex("SongId");
+
+                b.HasIndex("PlaylistId", "Order");
+
+                b.ToTable("PlaylistSongs");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CoverImageUri")
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DateCreated")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DateModified")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(5000)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsPinned")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("MatchAllRules")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<string>("SortOrder")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SortTag")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("SmartPlaylists");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylistRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Field")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Operator")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Order")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("SecondValue")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SmartPlaylistId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TagName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SmartPlaylistId", "Order");
+
+                b.ToTable("SmartPlaylistRules");
             });
 
         modelBuilder.Entity("Nagi.Core.Model.Song", b =>
@@ -505,244 +743,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SongArtists");
             });
 
-        modelBuilder.Entity("Nagi.Core.Model.ListenHistory", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER");
-
-                b.Property<Guid?>("ContextId")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("ContextType")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("EndReason")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<bool>("IsEligibleForScrobbling")
-                    .HasColumnType("INTEGER");
-
-                b.Property<bool>("IsSubmittedToListenBrainz")
-                    .HasColumnType("INTEGER");
-
-                b.Property<bool>("IsSubmittedToServer")
-                    .HasColumnType("INTEGER");
-
-                b.Property<long>("ListenDurationTicks")
-                    .HasColumnType("INTEGER");
-
-                b.Property<DateTime>("ListenTimestampUtc")
-                    .HasColumnType("TEXT");
-
-                b.Property<Guid>("SongId")
-                    .HasColumnType("TEXT");
-
-                b.HasKey("Id");
-
-                b.HasIndex("ListenTimestampUtc");
-
-                b.HasIndex("ContextType", "ContextId", "IsEligibleForScrobbling", "EndReason")
-                    .HasDatabaseName("IX_ListenHistory_ContextStats");
-
-                b.HasIndex("SongId", "IsEligibleForScrobbling", "EndReason", "ListenDurationTicks")
-                    .HasDatabaseName("IX_ListenHistory_SongStats");
-
-                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingListenBrainz")
-                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
-
-                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingServer")
-                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
-
-                b.ToTable("ListenHistory");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.MusicServer", b =>
-            {
-                b.Property<Guid>("FolderId")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("BaseUrl")
-                    .IsRequired()
-                    .HasMaxLength(1000)
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("UserId")
-                    .HasMaxLength(100)
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("UserName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
-
-                b.Property<bool>("UsesApiKey")
-                    .HasColumnType("INTEGER");
-
-                b.HasKey("FolderId");
-
-                b.ToTable("MusicServers");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("CoverImageUri")
-                    .HasMaxLength(2000)
-                    .HasColumnType("TEXT");
-
-                b.Property<DateTime>("DateCreated")
-                    .HasColumnType("TEXT");
-
-                b.Property<DateTime>("DateModified")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Description")
-                    .HasMaxLength(5000)
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(500)
-                    .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
-
-                b.Property<string>("RemoteId")
-                    .HasMaxLength(200)
-                    .HasColumnType("TEXT");
-
-                b.Property<Guid?>("ServerFolderId")
-                    .HasColumnType("TEXT");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Name")
-                    .IsUnique()
-                    .HasFilter("\"ServerFolderId\" IS NULL");
-
-                b.HasIndex("ServerFolderId", "RemoteId")
-                    .IsUnique();
-
-                b.ToTable("Playlists");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.PlaylistSong", b =>
-            {
-                b.Property<Guid>("PlaylistId")
-                    .HasColumnType("TEXT");
-
-                b.Property<Guid>("SongId")
-                    .HasColumnType("TEXT");
-
-                b.Property<double>("Order")
-                    .HasColumnType("REAL");
-
-                b.HasKey("PlaylistId", "SongId");
-
-                b.HasIndex("SongId");
-
-                b.HasIndex("PlaylistId", "Order");
-
-                b.ToTable("PlaylistSongs");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("CoverImageUri")
-                    .HasMaxLength(2000)
-                    .HasColumnType("TEXT");
-
-                b.Property<DateTime>("DateCreated")
-                    .HasColumnType("TEXT");
-
-                b.Property<DateTime>("DateModified")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Description")
-                    .HasMaxLength(5000)
-                    .HasColumnType("TEXT");
-
-                b.Property<bool>("IsPinned")
-                    .HasColumnType("INTEGER");
-
-                b.Property<bool>("MatchAllRules")
-                    .HasColumnType("INTEGER");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(500)
-                    .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
-
-                b.Property<string>("SortOrder")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("SortTag")
-                    .HasMaxLength(200)
-                    .HasColumnType("TEXT");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Name")
-                    .IsUnique();
-
-                b.ToTable("SmartPlaylists");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylistRule", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Field")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Operator")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<int>("Order")
-                    .HasColumnType("INTEGER");
-
-                b.Property<string>("SecondValue")
-                    .HasMaxLength(1000)
-                    .HasColumnType("TEXT");
-
-                b.Property<Guid>("SmartPlaylistId")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("TagName")
-                    .HasMaxLength(200)
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Value")
-                    .HasMaxLength(1000)
-                    .HasColumnType("TEXT");
-
-                b.HasKey("Id");
-
-                b.HasIndex("SmartPlaylistId", "Order");
-
-                b.ToTable("SmartPlaylistRules");
-            });
-
         modelBuilder.Entity("GenreSong", b =>
             {
                 b.HasOne("Nagi.Core.Model.Genre", null)
@@ -794,42 +794,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
 
                 b.Navigation("ParentFolder");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.Song", b =>
-            {
-                b.HasOne("Nagi.Core.Model.Album", "Album")
-                    .WithMany("Songs")
-                    .HasForeignKey("AlbumId");
-
-                b.HasOne("Nagi.Core.Model.Folder", "Folder")
-                    .WithMany("Songs")
-                    .HasForeignKey("FolderId")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-
-                b.Navigation("Album");
-
-                b.Navigation("Folder");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.SongArtist", b =>
-            {
-                b.HasOne("Nagi.Core.Model.Artist", "Artist")
-                    .WithMany("SongArtists")
-                    .HasForeignKey("ArtistId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.HasOne("Nagi.Core.Model.Song", "Song")
-                    .WithMany("SongArtists")
-                    .HasForeignKey("SongId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Artist");
-
-                b.Navigation("Song");
             });
 
         modelBuilder.Entity("Nagi.Core.Model.ListenHistory", b =>
@@ -894,6 +858,42 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SmartPlaylist");
             });
 
+        modelBuilder.Entity("Nagi.Core.Model.Song", b =>
+            {
+                b.HasOne("Nagi.Core.Model.Album", "Album")
+                    .WithMany("Songs")
+                    .HasForeignKey("AlbumId");
+
+                b.HasOne("Nagi.Core.Model.Folder", "Folder")
+                    .WithMany("Songs")
+                    .HasForeignKey("FolderId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.Navigation("Album");
+
+                b.Navigation("Folder");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.SongArtist", b =>
+            {
+                b.HasOne("Nagi.Core.Model.Artist", "Artist")
+                    .WithMany("SongArtists")
+                    .HasForeignKey("ArtistId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Nagi.Core.Model.Song", "Song")
+                    .WithMany("SongArtists")
+                    .HasForeignKey("SongId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Artist");
+
+                b.Navigation("Song");
+            });
+
         modelBuilder.Entity("Nagi.Core.Model.Album", b =>
             {
                 b.Navigation("AlbumArtists");
@@ -917,6 +917,16 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SubFolders");
             });
 
+        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
+            {
+                b.Navigation("PlaylistSongs");
+            });
+
+        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
+            {
+                b.Navigation("Rules");
+            });
+
         modelBuilder.Entity("Nagi.Core.Model.Song", b =>
             {
                 b.Navigation("EmbeddedLyrics");
@@ -926,16 +936,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("PlaylistSongs");
 
                 b.Navigation("SongArtists");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.Playlist", b =>
-            {
-                b.Navigation("PlaylistSongs");
-            });
-
-        modelBuilder.Entity("Nagi.Core.Model.SmartPlaylist", b =>
-            {
-                b.Navigation("Rules");
             });
 #pragma warning restore 612, 618
     }

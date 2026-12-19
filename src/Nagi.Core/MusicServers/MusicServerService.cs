@@ -14,7 +14,7 @@ namespace Nagi.Core.MusicServers;
 public sealed class MusicServerService : IMusicServerService, IListenSubmitter, IDisposable
 {
     internal const string HttpClientName = "MusicServer";
-    private const string CredentialResourcePrefix = "Nagi/MusicServer/";
+    private const string CredentialResourcePrefix = "MusicServer/";
     private static readonly TimeSpan PeriodicSyncInterval = TimeSpan.FromMinutes(30);
 
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;

@@ -6,7 +6,7 @@ namespace Nagi.WinUI.Services.Implementations;
 
 public class StartupTaskAutoLaunchService(ILogger<StartupTaskAutoLaunchService> logger) : IAutoLaunchService
 {
-    private const string StartupTaskId = "NagiAutolaunchStartup";
+    private const string StartupTaskId = PathConfiguration.ProfileName + "AutolaunchStartup";
     private const int NoMutableDirectoryHResult = unchecked((int)0x80073D5B);
 
     public async Task<bool> IsEnabledAsync()

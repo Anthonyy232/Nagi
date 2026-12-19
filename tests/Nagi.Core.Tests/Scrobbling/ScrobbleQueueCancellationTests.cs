@@ -22,7 +22,7 @@ public class ScrobbleQueueCancellationTests
         await using var pipeline = TestProviderPipeline.Build(ServiceProviderIds.ListenBrainz);
         using var cancellation = new CancellationTokenSource();
         var credentials = Substitute.For<ICredentialLockerService>();
-        credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "token"));
+        credentials.RetrieveCredential("ListenBrainz").Returns(("token", "token"));
         var settings = TestSettings.Create();
         var account = TestSettings.ListenBrainzAccount(settings, credentials);
         settings.Set(ScrobblingSettings.ListenBrainzScrobbling, true);

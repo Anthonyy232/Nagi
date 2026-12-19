@@ -14,50 +14,6 @@ namespace Nagi.Core.Tests.Settings;
 public class SettingsServiceTests
 {
     [Fact]
-    public void OpeningSettings_MovesLibVlcVolumeToTheMixerScaleOnce()
-    {
-        var values = new Dictionary<string, object> { ["AppVolume"] = 0.5 };
-
-        var settings = TestSettings.Create(values);
-
-        settings.Get(PlaybackSettings.Volume).Should().Be(0.125);
-        values.Should().NotContainKey("AppVolume");
-        settings.Set(PlaybackSettings.Volume, 0.25);
-        TestSettings.Create(values).Get(PlaybackSettings.Volume).Should().Be(0.25);
-    }
-
-    [Fact]
-    public void OpeningSettings_KeepsTheCurrentVolumeAndRemovesAnAbandonedSignInToken()
-    {
-        var values = new Dictionary<string, object>
-        {
-            ["PlaybackVolume"] = 0.1,
-            ["AppVolume"] = 1.0,
-            ["LastFmAuthToken"] = "temporary"
-        };
-
-        var settings = TestSettings.Create(values);
-
-        settings.Get(PlaybackSettings.Volume).Should().Be(0.1);
-        values.Keys.Should().Equal("PlaybackVolume");
-    }
-
-    [Fact]
-    public void Import_ConvertsLibVlcVolumeWithoutSavingTheOldKey()
-    {
-        var values = new Dictionary<string, object>();
-        var settings = TestSettings.Create(values);
-
-        settings.Import("""
-            {"AppVolume":{"Type":"Double","Value":0.5},"AppMuteState":{"Type":"Boolean","Value":true}}
-            """);
-
-        settings.Get(PlaybackSettings.Volume).Should().Be(0.125);
-        settings.Get(PlaybackSettings.IsMuted).Should().BeTrue();
-        values.Keys.Should().BeEquivalentTo("PlaybackVolume", "AppMuteState");
-    }
-
-    [Fact]
     public void Set_NotifiesOnlyWhenTheEffectiveValueChanges()
     {
         var settings = TestSettings.Create();
@@ -250,7 +206,7 @@ public class SettingsServiceTests
         var snapshot = TestSettings.Create(new Dictionary<string, object>(exported) { ["Unknown"] = 10 }).Export();
         var restored = new Dictionary<string, object> { ["Stale"] = "removed" };
 
-        TestSettings.Create(restored).Import(snapshot);
+        TestSettings.Create(restored).PrepareImport(snapshot).Invoke();
 
         snapshot.Should().NotContain("Unknown");
         restored.Should().Equal(exported);
@@ -270,7 +226,7 @@ public class SettingsServiceTests
         var restored = new Dictionary<string, object>();
         var settings = TestSettings.Create(restored);
 
-        settings.Import(snapshot);
+        settings.PrepareImport(snapshot).Invoke();
 
         settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeTrue();
         restored.Keys.Should().Equal("ListenBrainzScrobblingEnabled");
@@ -289,7 +245,7 @@ public class SettingsServiceTests
     {
         var values = new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 };
 
-        TestSettings.Create(values).Invoking(settings => settings.Import(snapshot)).Should().Throw<JsonException>();
+        TestSettings.Create(values).Invoking(settings => settings.PrepareImport(snapshot).Invoke()).Should().Throw<JsonException>();
 
         values.Should().Equal(new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 });
     }

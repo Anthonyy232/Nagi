@@ -16,8 +16,10 @@ public static class SmartPlaylistRuleValue
     public static string? ToStoredValue(SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string? value) =>
         FormatOf(field, ruleOperator) switch
         {
-            Format.Number when TryParseNumber(value, out var number) => number.ToString("R", CultureInfo.InvariantCulture),
-            Format.Date when TryParseDate(value, out var date) => date.ToString("O", CultureInfo.InvariantCulture),
+            Format.Number when double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var number) && double.IsFinite(number) =>
+                number.ToString("R", CultureInfo.InvariantCulture),
+            Format.Date when DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.RoundtripKind, out var date) =>
+                NormalizeDate(date).ToString("O", CultureInfo.InvariantCulture),
             _ => TextNormalizer.Normalize(value)
         };
 
@@ -31,17 +33,16 @@ public static class SmartPlaylistRuleValue
         };
 
     public static bool TryParseNumber(string? value, out double number) =>
-        (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number) ||
-         double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out number)) && double.IsFinite(number);
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
 
     public static bool TryParseDate(string? value, out DateTime date)
     {
-        var parsed = DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out date) ||
-                     DateTime.TryParse(value, CultureInfo.CurrentCulture,
-                         DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.RoundtripKind, out date);
-        if (parsed && date.Kind == DateTimeKind.Local) date = date.ToUniversalTime();
-        return parsed;
+        if (!DateTime.TryParseExact(value, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out date)) return false;
+        date = NormalizeDate(date);
+        return true;
     }
+
+    private static DateTime NormalizeDate(DateTime date) => date.Kind == DateTimeKind.Local ? date.ToUniversalTime() : date;
 
     private static Format FormatOf(SmartPlaylistField field, SmartPlaylistOperator ruleOperator) =>
         SmartPlaylistFields.KindOf(field) switch

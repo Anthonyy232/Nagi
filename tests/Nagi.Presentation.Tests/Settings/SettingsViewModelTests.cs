@@ -241,7 +241,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Accounts_SignedOutElsewhere_ShowAsDisconnected()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "lb-token"));
+        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "lb-token"));
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeTrue();
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
@@ -269,7 +269,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_ATokenThatFailsTheTest_LeavesTheSavedAccountConnected()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
+        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "saved"));
         await _viewModel.LoadSettingsAsync();
         _listenBrainz.ValidateTokenAsync("mistyped", string.Empty).Returns(new ValidateTokenResult(false, null, "Invalid token"));
         _viewModel.Scrobbling.ListenBrainzUserToken = "mistyped";
@@ -297,7 +297,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_Disconnect_TurnsScrobblingAndNowPlayingOff()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
+        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "saved"));
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzScrobblingEnabled = true;
         _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled = true;
@@ -306,7 +306,7 @@ public class SettingsViewModelTests : IDisposable
 
         await _viewModel.Scrobbling.DisconnectListenBrainzCommand.ExecuteAsync(null);
 
-        _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
+        _credentials.Received(1).RemoveCredential("ListenBrainz");
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzScrobblingEnabled.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled.Should().BeFalse();
