@@ -56,6 +56,18 @@ public class PlaybackMixBuilderTests
     }
 
     [Fact]
+    public void TimedVariety_SkippedTracksDoNotSeparateRepeatedArtists()
+    {
+        var songs = new[] { "A", "A", "A", "B", "B", "C" }.Select(artist =>
+            new MixCandidate(Guid.NewGuid(), artist, TimeSpan.FromMinutes(artist == "B" ? 3 : 1).Ticks))
+            .ToDictionary(song => song.Id);
+
+        var order = PlaybackMixBuilder.Build(songs.Values, ShuffleMode.MoreVariety, TimeSpan.FromMinutes(3), new Random(2));
+
+        order.Select(id => songs[id].Artist).Should().Equal("A", "C", "A");
+    }
+
+    [Fact]
     public void TimedMix_SkipsUnknownAndOversizedTracksAndUsesWholeSongsWithinBudget()
     {
         MixCandidate[] songs = [

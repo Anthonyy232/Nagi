@@ -624,6 +624,81 @@ public class BackupRestoreServiceTests : IDisposable
         _settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
     }
 
+    [Theory]
+    [InlineData("DROP TABLE Songs")]
+    [InlineData("ALTER TABLE Songs RENAME COLUMN Title TO MissingTitle")]
+    public async Task Restore_WithCurrentMigrationsButMissingSchema_PreservesLibrary(string sql)
+    {
+        var path = Path.Combine(CreateTempDir(), "nagi.db");
+        using (var database = OpenTestDatabase(path, "Backup"))
+        using (var command = database.CreateCommand())
+        {
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+        var zipPath = CreateTempZip(("settings.json", SnapshotWithVolume(0.5)));
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+            archive.CreateEntryFromFile(path, "Nagi3/nagi.db");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+
+        var result = await _service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        _settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
+        await _playback.DidNotReceive().ClearQueueAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_WhenSettingsWriteFails_RollsBackFilesAndSettings(bool failRollback)
+    {
+        var root = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(Directory.CreateDirectory(Path.Combine(root, "profile")).FullName);
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+        var incoming = TestSettings.Create();
+        incoming.Set(PlaybackSettings.Volume, 0.5);
+        incoming.Set(PlaybackSettings.IsMuted, true);
+        var zipPath = CreateDatabaseBackup("Backup", ("settings.json", incoming.Export()), ("new.txt", "new"));
+        var values = new FailingSettings(failRollback) { ["PlaybackVolume"] = 0.8, ["Unknown"] = 12 };
+        var service = new BackupRestoreService(_pathConfig, TestSettings.Create(values), _playback, _libraryReset,
+            _dispatcher, Substitute.For<ILogger<BackupRestoreService>>());
+
+        var result = await service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        File.Exists(Path.Combine(_pathConfig.AppDataRoot, "new.txt")).Should().BeFalse();
+        if (failRollback)
+        {
+            var recovery = Directory.GetDirectories(root, ".profile.restore-*").Single();
+            result.ErrorMessage.Should().Contain(recovery);
+            File.ReadAllText(Path.Combine(recovery, "rollback", "settings.json")).Should().Be(SnapshotWithVolume(0.8));
+        }
+        else
+        {
+            values.Should().Equal(new Dictionary<string, object> { ["PlaybackVolume"] = 0.8, ["Unknown"] = 12 });
+            Directory.GetDirectories(root, ".profile.restore-*").Should().BeEmpty();
+        }
+    }
+
+    private sealed class FailingSettings(bool failRollback) : Dictionary<string, object>, IDictionary<string, object>
+    {
+        private int _writes;
+
+        object IDictionary<string, object>.this[string key]
+        {
+            get => this[key];
+            set
+            {
+                if (++_writes == 2 || (failRollback && _writes > 2)) throw new IOException();
+                this[key] = value;
+            }
+        }
+    }
+
     private static string SnapshotWithVolume(double volume)
     {
         var settings = TestSettings.Create();

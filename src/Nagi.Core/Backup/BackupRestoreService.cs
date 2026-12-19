@@ -143,7 +143,8 @@ public class BackupRestoreService : IBackupRestoreService
                     if (check.ExecuteScalar() is not "ok")
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
                     using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options);
-                    if (!context.Database.GetAppliedMigrations().SequenceEqual(context.Database.GetMigrations()))
+                    if (!context.Database.GetAppliedMigrations().SequenceEqual(context.Database.GetMigrations()) ||
+                        !HasRequiredSchema(context, database))
                         return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
@@ -171,6 +172,7 @@ public class BackupRestoreService : IBackupRestoreService
                         ? new FileStream(existingDatabase, FileMode.Open, FileAccess.Read, FileShare.Delete)
                         : null;
 
+                    Action? rollbackSettings = null;
                     try
                     {
                         if (incomingDatabaseLock is not null)
@@ -205,10 +207,19 @@ public class BackupRestoreService : IBackupRestoreService
                             MoveEntry(incomingItem, destinationItem);
                             restoredCount++;
                         }
+
+                        if (importSettings is not null)
+                        {
+                            var priorSettings = _settingsService.PrepareRollback();
+                            File.WriteAllText(Path.Combine(rollbackPath, SettingsFileName), priorSettings.Snapshot);
+                            rollbackSettings = priorSettings.Restore;
+                            importSettings();
+                            restoredCount++;
+                        }
                     }
                     catch (Exception restoreException)
                     {
-                        var rollbackErrors = RollbackRestore(journal);
+                        var rollbackErrors = RollbackRestore(journal, rollbackSettings);
                         if (rollbackErrors.Count > 0)
                         {
                             preserveTransaction = true;
@@ -227,12 +238,6 @@ public class BackupRestoreService : IBackupRestoreService
                     }
                 }).ConfigureAwait(false);
                 if (failure is not null) return failure;
-
-                if (importSettings is not null)
-                {
-                    importSettings();
-                    restoredCount++;
-                }
 
                 _logger.LogInformation("Restore completed successfully. {Count} items restored.", restoredCount);
                 return new RestoreResult(true);
@@ -259,9 +264,37 @@ public class BackupRestoreService : IBackupRestoreService
         }
     }
 
-    private List<Exception> RollbackRestore(List<RestoreJournalEntry> journal)
+    private static bool HasRequiredSchema(MusicDbContext context, SqliteConnection database)
+    {
+        using var command = database.CreateCommand();
+        command.CommandText = """
+            SELECT c.name FROM sqlite_schema AS t, pragma_table_info(t.name) AS c
+            WHERE t.type = 'table' AND t.name = $table COLLATE NOCASE
+            """;
+        var name = command.Parameters.Add("$table", SqliteType.Text);
+        foreach (var table in context.Model.GetRelationalModel().Tables)
+        {
+            name.Value = table.Name;
+            using var reader = command.ExecuteReader();
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read()) columns.Add(reader.GetString(0));
+            if (!table.Columns.All(column => columns.Contains(column.Name))) return false;
+        }
+        return true;
+    }
+
+    private List<Exception> RollbackRestore(List<RestoreJournalEntry> journal, Action? rollbackSettings)
     {
         var errors = new List<Exception>();
+        try
+        {
+            rollbackSettings?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            errors.Add(ex);
+            _logger.LogError(ex, "Failed to roll back settings.");
+        }
 
         foreach (var entry in journal.AsEnumerable().Reverse())
         {

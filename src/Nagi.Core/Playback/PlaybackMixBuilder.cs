@@ -25,37 +25,50 @@ internal static class PlaybackMixBuilder
             shortest = Math.Min(shortest, candidate.DurationTicks);
         }
         if (seen.Count == 0) return [];
-        if (eligible is not null) random.Shuffle(CollectionsMarshal.AsSpan(eligible));
         var result = new List<Guid>(duration.HasValue ? 0 : seen.Count);
-        foreach (var candidate in eligible ?? SpaceArtists(artists.Values, random))
+        if (eligible is not null)
         {
-            if (remaining.HasValue)
+            random.Shuffle(CollectionsMarshal.AsSpan(eligible));
+            foreach (var candidate in eligible)
             {
-                if (candidate.DurationTicks > remaining.Value) continue;
-                remaining -= candidate.DurationTicks;
+                TryAppend(candidate);
+                if (remaining < shortest) break;
             }
-            result.Add(candidate.Id);
-            if (remaining < shortest) break;
+            return result;
         }
-        return result;
-    }
 
-    private static IEnumerable<MixCandidate> SpaceArtists(IEnumerable<List<MixCandidate>> artists, Random random)
-    {
-        var shuffled = artists.ToArray();
+        var shuffled = artists.Values.ToArray();
         random.Shuffle(shuffled);
         var groups = new PriorityQueue<List<MixCandidate>, int>(shuffled.Length);
         foreach (var tracks in shuffled) groups.Enqueue(tracks, -tracks.Count);
 
         List<MixCandidate>? previous = null;
-        while (groups.Count > 0)
+        while (groups.TryPeek(out var tracks, out _))
         {
-            previous = previous is { Count: > 0 }
-                ? groups.DequeueEnqueue(previous, -previous.Count)
-                : groups.Dequeue();
-            yield return TakeRandom(previous);
+            var requeue = tracks;
+            if (TryAppend(TakeRandom(tracks)))
+            {
+                if (remaining < shortest) return result;
+                requeue = previous;
+                previous = tracks;
+            }
+            if (requeue is { Count: > 0 }) groups.DequeueEnqueue(requeue, -requeue.Count);
+            else groups.Dequeue();
         }
-        while (previous is { Count: > 0 }) yield return TakeRandom(previous);
+        while (previous is { Count: > 0 })
+        {
+            TryAppend(TakeRandom(previous));
+            if (remaining < shortest) break;
+        }
+        return result;
+
+        bool TryAppend(MixCandidate candidate)
+        {
+            if (candidate.DurationTicks > remaining) return false;
+            remaining -= candidate.DurationTicks;
+            result.Add(candidate.Id);
+            return true;
+        }
 
         MixCandidate TakeRandom(List<MixCandidate> tracks)
         {

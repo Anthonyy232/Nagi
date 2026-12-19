@@ -56,11 +56,13 @@ public sealed partial class SettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
-    public string Export()
+    public string Export() => Export(_store.Values);
+
+    private string Export(IDictionary<string, object> values)
     {
         var snapshot = new Dictionary<string, StoredSetting>();
         foreach (var setting in _settings)
-            if (_store.Values.TryGetValue(setting.Key, out var value))
+            if (values.TryGetValue(setting.Key, out var value))
             {
                 if (ToJsonElement(value) is { } element)
                     snapshot[setting.Key] = new StoredSetting(value.GetType().Name, element);
@@ -91,10 +93,21 @@ public sealed partial class SettingsService
 
         return () =>
         {
-            _store.Values.Clear();
-            foreach (var (key, value) in values) _store.Values[key] = value;
+            ReplaceValues(values);
             _logger.LogInformation("Imported {Count} settings.", values.Count);
         };
+    }
+
+    internal (string Snapshot, Action Restore) PrepareRollback()
+    {
+        var previous = new Dictionary<string, object>(_store.Values);
+        return (Export(previous), () => ReplaceValues(previous));
+    }
+
+    private void ReplaceValues(Dictionary<string, object> values)
+    {
+        _store.Values.Clear();
+        foreach (var (key, value) in values) _store.Values[key] = value;
     }
 
     private object? ReadStoredValue(Setting setting) =>
