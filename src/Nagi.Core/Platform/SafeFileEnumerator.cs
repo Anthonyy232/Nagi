@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace Nagi.Core.Platform;
 
 internal static class SafeFileEnumerator
@@ -24,46 +26,35 @@ internal static class SafeFileEnumerator
         var unlistedDirectories = new List<string>();
         if (string.IsNullOrWhiteSpace(rootPath)) return new FolderListing(files, unlistedDirectories);
 
-        var pending = new Stack<DirectoryInfo>();
-        pending.Push(new DirectoryInfo(rootPath));
+        var pending = new Stack<string>();
+        pending.Push(Path.GetFullPath(rootPath));
+        var options = new EnumerationOptions { BufferSize = 16 * 1024, AttributesToSkip = 0, IgnoreInaccessible = false };
 
-        while (pending.Count > 0)
+        while (pending.TryPop(out var directory))
         {
-            var directory = pending.Pop();
-            foreach (var entry in EnumerateSafely(directory, unlistedDirectories))
+            try
             {
-                if (entry is DirectoryInfo child)
+                var entries = new FileSystemEnumerable<(string Path, bool Directory, DateTime Modified)>(directory,
+                    static (ref FileSystemEntry entry) => (entry.ToFullPath(), entry.IsDirectory, entry.LastWriteTimeUtc.UtcDateTime),
+                    options)
                 {
-                    if (!IsExcludedDirectory(child)) pending.Push(child);
-                    continue;
-                }
-
-                try
+                    ShouldIncludePredicate = static (ref FileSystemEntry entry) => !entry.IsDirectory ||
+                        (!IsExcludedAttributes(entry.Attributes) && !entry.FileName.StartsWith("$") &&
+                         !ExcludedDirectoryNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(entry.FileName))
+                };
+                foreach (var entry in entries)
                 {
-                    files.Add((entry.FullName, entry.LastWriteTimeUtc));
+                    if (entry.Directory) pending.Push(entry.Path);
+                    else files.Add((entry.Path, entry.Modified));
                 }
-                catch (Exception ex) when (IsRecoverableFileSystemException(ex))
-                {
-                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+                unlistedDirectories.Add(directory);
             }
         }
 
         return new FolderListing(files, unlistedDirectories);
-    }
-
-    internal static bool IsExcludedDirectory(DirectoryInfo directory)
-    {
-        if (ExcludedDirectoryNames.Contains(directory.Name)) return true;
-        if (directory.Name.StartsWith('$')) return true;
-
-        try
-        {
-            return IsExcludedAttributes(directory.Attributes);
-        }
-        catch (Exception ex) when (IsRecoverableFileSystemException(ex))
-        {
-            return true;
-        }
     }
 
     internal static bool IsExcludedAttributes(FileAttributes attributes)
@@ -73,43 +64,4 @@ internal static class SafeFileEnumerator
         return (attributes & (FileAttributes.Hidden | FileAttributes.System))
                == (FileAttributes.Hidden | FileAttributes.System);
     }
-
-    private static IEnumerable<FileSystemInfo> EnumerateSafely(DirectoryInfo directory, ICollection<string> unlistedDirectories)
-    {
-        IEnumerator<FileSystemInfo> enumerator;
-        try
-        {
-            enumerator = directory.EnumerateFileSystemInfos().GetEnumerator();
-        }
-        catch (Exception ex) when (IsRecoverableFileSystemException(ex))
-        {
-            unlistedDirectories.Add(directory.FullName);
-            yield break;
-        }
-
-        using (enumerator)
-        {
-            while (true)
-            {
-                bool hasNext;
-                try
-                {
-                    hasNext = enumerator.MoveNext();
-                }
-                catch (Exception ex) when (IsRecoverableFileSystemException(ex))
-                {
-                    unlistedDirectories.Add(directory.FullName);
-                    yield break;
-                }
-
-                if (!hasNext) yield break;
-                yield return enumerator.Current;
-            }
-        }
-    }
-
-    private static bool IsRecoverableFileSystemException(Exception exception) =>
-        exception is UnauthorizedAccessException
-            or IOException
-            or System.Security.SecurityException;
 }

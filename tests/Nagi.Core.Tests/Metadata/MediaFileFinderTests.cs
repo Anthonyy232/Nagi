@@ -11,6 +11,25 @@ namespace Nagi.Core.Tests.Metadata;
 
 public class MediaFileFinderTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ListCachedLyrics_IncompleteListingStillChecksFilesIndividually(bool unreadable)
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        const string lyrics = @"C:\Lyrics\song.lrc";
+        if (unreadable)
+            fileSystem.EnumerateFiles(@"C:\Lyrics", "*.lrc").Throws(new UnauthorizedAccessException());
+        else
+            fileSystem.EnumerateFiles(@"C:\Lyrics", "*.lrc").Returns([@"C:\Lyrics\other.lrc", lyrics]);
+        fileSystem.FileExists(lyrics).Returns(true);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+
+        finder.ListCachedLyrics(@"C:\Lyrics", 1);
+
+        finder.CachedLyricsExist(lyrics).Should().BeTrue();
+    }
+
     [Fact]
     public void FindCoverArt_TakesTheNearestVisibleCoverAboveTheSongButNoneAboveTheLibraryFolder()
     {
@@ -42,14 +61,52 @@ public class MediaFileFinderTests
     }
 
     [Fact]
+    public void AddListings_AudioOnlyWalkSkipsMediaLookupsInsideTheRootOnly()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.GetFiles(@"C:\Music2", "*.*").Returns([@"C:\Music2\song.lrc", @"C:\Music2\folder.jpg"]);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+        finder.AddListings(@"C:\Music\", Listing([@"C:\Music\song.mp3", @"C:\Music\back.jpg"], []));
+
+        finder.MayHaveCoverArt.Should().BeFalse();
+        finder.MayHaveLyrics.Should().BeFalse();
+        finder.MayHaveArtistImages.Should().BeFalse();
+        finder.FindSidecarLyrics(@"C:\Music\song.mp3").Should().BeNull();
+        finder.FindCoverArt(@"C:\Music\song.mp3", @"C:\Music").Should().BeNull();
+        finder.FindSidecarLyrics(@"C:\Music2\song.mp3").Should().Be(@"C:\Music2\song.lrc");
+        finder.FindCoverArt(@"C:\Music2\song.mp3", @"C:\Music2").Should().Be(@"C:\Music2\folder.jpg");
+        fileSystem.Received(1).GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public void AddListings_PreservesSidecarPriorityAndKeepsArtistImagesSeparateFromCovers()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+        finder.AddListings(@"C:\Music", Listing(
+            [@"C:\Music\artist.PNG", @"C:\Music\song.txt", @"C:\Music\song.TTML", @"C:\Music\Song.Lrc"], []));
+
+        finder.MayHaveCoverArt.Should().BeFalse();
+        finder.MayHaveLyrics.Should().BeTrue();
+        finder.MayHaveArtistImages.Should().BeTrue();
+        finder.FindSidecarLyrics("C:/MUSIC/song.mp3").Should().Be(@"C:\Music\Song.Lrc");
+        finder.FindSidecarLyrics(@"C:\Music\song.mp3").Should().Be(@"C:\Music\Song.Lrc");
+        finder.FindArtistImage(@"C:\Music").Should().Be(@"C:\Music\artist.PNG");
+        fileSystem.DidNotReceive().GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
     public void AddListings_ListsADirectoryTheWalkListedOnlyInPart()
     {
         var fileSystem = Substitute.For<IFileSystemService>();
         fileSystem.GetFiles(@"C:\Music\Album", "*.*").Returns([@"C:\Music\Album\song.mp3", @"C:\Music\Album\song.lrc"]);
         var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
 
-        finder.AddListings(@"C:\Music\", Listing([@"C:\Music\Album\song.mp3"], [@"C:\Music\Album"]));
+        finder.AddListings(@"C:\Music\", Listing([@"C:\Music\Album\song.mp3"], [@"C:\Music\Album\"]));
 
+        finder.MayHaveCoverArt.Should().BeTrue();
+        finder.MayHaveLyrics.Should().BeTrue();
+        finder.MayHaveArtistImages.Should().BeTrue();
         finder.FindSidecarLyrics(@"C:\Music\Album\song.mp3").Should().Be(@"C:\Music\Album\song.lrc");
     }
 

@@ -15,4 +15,4 @@ public static class PlaybackLimits
     public const int DefaultAvoidRecentDays = 1;
 }
 
-public sealed record MixCandidate(Guid Id, string Artist, long DurationTicks, int PlayCount, DateTime? LastPlayedDate);
+public sealed record MixCandidate(Guid Id, string Artist, long DurationTicks);

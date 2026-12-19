@@ -26,7 +26,7 @@ public partial class AtlMetadataService : IMetadataService
         ATL.Settings.DisplayValueSeparator = AtlMultiValueSeparator;
         // ATL splits ID3v2.3 artists on '/' by default, which divides "AC/DC".
         ATL.Settings.ID3v2_separatev2v3Values = false;
-        ATL.Settings.FileBufferSize = 8 * 1024;
+        ATL.Settings.FileBufferSize = 1024;
     }
 
     public AtlMetadataService(IImageProcessor imageProcessor, IFileSystemService fileSystem,
@@ -39,10 +39,18 @@ public partial class AtlMetadataService : IMetadataService
         _settingsService = settingsService;
     }
 
-    public async Task<SongFileMetadata> ExtractMetadataAsync(string filePath, string? baseFolderPath = null,
-        bool includeMediaAssets = true, MediaFileFinder? mediaFiles = null)
+    private enum MediaAssets { None, Lyrics, All }
+
+    public Task<SongFileMetadata> ExtractMetadataAsync(string filePath, string? baseFolderPath = null,
+        bool includeMediaAssets = true, MediaFileFinder? mediaFiles = null) =>
+        ReadMetadataAsync(filePath, baseFolderPath, mediaFiles, includeMediaAssets ? MediaAssets.All : MediaAssets.None);
+
+    public async Task<string?> GetLyricsPathAsync(string filePath) =>
+        (await ReadMetadataAsync(filePath, null, null, MediaAssets.Lyrics).ConfigureAwait(false)).LrcFilePath;
+
+    private async Task<SongFileMetadata> ReadMetadataAsync(string filePath, string? baseFolderPath, MediaFileFinder? mediaFiles,
+        MediaAssets assets)
     {
-        mediaFiles ??= new MediaFileFinder(_fileSystem, _logger);
         var metadata = new SongFileMetadata { FilePath = filePath };
         var splitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
@@ -54,10 +62,12 @@ public partial class AtlMetadataService : IMetadataService
             metadata.FileModifiedDate = fileInfo.LastWriteTimeUtc;
             metadata.Title = Path.GetFileNameWithoutExtension(filePath);
 
-            var track = await ReadTrackAsync(filePath).ConfigureAwait(false);
+            mediaFiles = assets == MediaAssets.None ? null : mediaFiles ?? new MediaFileFinder(_fileSystem, _logger);
+            var (track, coverPath, picture) = await Task.Run(() =>
+                    ReadTrack(filePath, baseFolderPath, assets == MediaAssets.All ? mediaFiles : null))
+                .WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
 
-            // Readable is a property of the format, not the file; ATL reports a damaged file as an unknown format.
-            if (!track.AudioFormat.Readable || track.AudioFormat.MainID == Format.UNKNOWN_FORMAT.MainID)
+            if (!IsReadable(track))
             {
                 metadata.Failure = ExtractionFailure.UnsupportedFormat;
             }
@@ -65,7 +75,7 @@ public partial class AtlMetadataService : IMetadataService
             {
                 PopulateMetadataFromTrack(metadata, track, splitCharacters, genreSplitCharacters);
 
-                if (includeMediaAssets)
+                if (mediaFiles is not null)
                 {
                     try
                     {
@@ -79,10 +89,11 @@ public partial class AtlMetadataService : IMetadataService
                         _logger.LogWarning("LRC extraction timed out for file: {FilePath}", filePath);
                     }
 
+                    if (assets == MediaAssets.Lyrics) return metadata;
                     try
                     {
                         (metadata.CoverArtUri, metadata.LightSwatchId, metadata.DarkSwatchId) =
-                            await ProcessAlbumArtAsync(filePath, track, baseFolderPath, mediaFiles)
+                            await ProcessAlbumArtAsync(track, coverPath, picture, mediaFiles)
                                 .WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
                     }
                     catch (TimeoutException)
@@ -125,8 +136,8 @@ public partial class AtlMetadataService : IMetadataService
         metadata.AlbumArtists = MultiValues(track.AlbumArtist);
         metadata.Album = Text(track.Album);
         metadata.Genres = MultiValues(track.Genre);
-        metadata.ArtistSortNames = [.. MultiValues(track.SortArtist)];
-        metadata.AlbumArtistSortNames = [.. MultiValues(track.SortAlbumArtist)];
+        metadata.ArtistSortNames = MultiValues(track.SortArtist);
+        metadata.AlbumArtistSortNames = MultiValues(track.SortAlbumArtist);
         metadata.SortTitle = Text(track.SortTitle);
         metadata.AlbumSortTitle = Text(track.SortAlbum);
         metadata.NormalizeTags(splitCharacters, genreSplitCharacters);
@@ -163,11 +174,13 @@ public partial class AtlMetadataService : IMetadataService
         metadata.ReplayGainTrackGain = ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackGainKey));
         metadata.ReplayGainTrackPeak = ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackPeakKey));
 
+        Dictionary<string, string>? tags = null;
         foreach (var (key, value) in track.AdditionalFields)
         {
             if (SongTags.NormalizeName(key) is { } name && Text(value) is { } text)
-                metadata.Tags.TryAdd(name, text.Length > SongTags.MaxValueLength ? text[..SongTags.MaxValueLength] : text);
+                (tags ??= []).TryAdd(name, text.Length > SongTags.MaxValueLength ? text[..SongTags.MaxValueLength] : text);
         }
+        if (tags is not null) metadata.Tags = tags;
     }
 
     private static void PopulateMusicBrainzIds(SongFileMetadata metadata, Track track)
@@ -206,59 +219,80 @@ public partial class AtlMetadataService : IMetadataService
         MusicBrainzIdRegex().Matches(value).Select(match => match.Value.ToLowerInvariant()).ToList();
 
     // ATL's separator, or null characters ATL leaves in ID3v2.3 frames. Split characters only divide a single value.
-    private static List<string> MultiValues(string? tag) =>
-        tag?.Split([AtlMultiValueSeparator, '\0']).Select(TextNormalizer.Normalize).OfType<string>().ToList() ?? [];
+    private static IReadOnlyList<string> MultiValues(string? tag)
+    {
+        if (string.IsNullOrEmpty(tag)) return [];
+        if (tag.AsSpan().IndexOfAny(AtlMultiValueSeparator, '\0') < 0)
+            return TextNormalizer.Normalize(tag) is { } value ? [value] : [];
+        return tag.Split([AtlMultiValueSeparator, '\0']).Select(TextNormalizer.Normalize).OfType<string>().ToList();
+    }
 
-    private static string? Text(string? tag) => MultiValues(tag) is { Count: > 0 } values ? string.Join("; ", values) : null;
+    private static string? Text(string? tag) =>
+        tag.AsSpan().IndexOfAny(AtlMultiValueSeparator, '\0') < 0 ? TextNormalizer.Normalize(tag)
+        : MultiValues(tag) is { Count: > 0 } values ? string.Join("; ", values) : null;
 
     private async Task<(string? Uri, string? Light, string? Dark)> ProcessAlbumArtAsync(
-        string filePath, Track track, string? baseFolderPath, MediaFileFinder mediaFiles)
+        Track track, string? coverArtPath, byte[]? picture, MediaFileFinder mediaFiles)
     {
-        if (mediaFiles.FindCoverArt(filePath, baseFolderPath) is { } coverArtPath)
+        if (coverArtPath is not null)
         {
             var directoryArt = await mediaFiles.SaveCoverArtAsync(coverArtPath, _imageProcessor).ConfigureAwait(false);
             if (directoryArt.Uri != null) return directoryArt;
+            picture = FirstPicture(track);
         }
 
-        var picture = track.EmbeddedPictures?.FirstOrDefault();
-        return picture?.PictureData is { Length: > 0 } pictureData
-            ? await _imageProcessor.SaveCoverArtAndExtractColorsAsync(pictureData).ConfigureAwait(false)
+        return picture is { Length: > 0 }
+            ? await _imageProcessor.SaveCoverArtAndExtractColorsAsync(picture).ConfigureAwait(false)
             : default;
     }
 
-    public async Task<string?> GetLyricsPathAsync(string filePath)
+    private static byte[]? FirstPicture(Track track) => track.EmbeddedPictures?.FirstOrDefault()?.PictureData;
+
+    // Readable is a property of the format, not the file; ATL reports a damaged file as an unknown format.
+    private static bool IsReadable(Track track) =>
+        track.AudioFormat.Readable && track.AudioFormat.MainID != Format.UNKNOWN_FORMAT.MainID;
+
+    private static (Track Track, string? CoverPath, byte[]? Picture) ReadTrack(
+        string filePath, string? baseFolderPath, MediaFileFinder? artwork)
     {
-        var metadata = await ExtractMetadataAsync(filePath, includeMediaAssets: false).ConfigureAwait(false);
-        if (metadata.Failure is not null) return null;
+        if (artwork is null) return (new Track(filePath), null, null);
+        if (artwork.FindCoverArt(filePath, baseFolderPath) is { } coverPath)
+            return (new Track(filePath), coverPath, null);
 
-        try
+        var extension = Path.GetExtension(filePath);
+        if (extension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".flac", StringComparison.OrdinalIgnoreCase))
         {
-            var track = await ReadTrackAsync(filePath).ConfigureAwait(false);
-            return await GetLrcPathAsync(filePath, metadata.FileModifiedDate!.Value, metadata.Artists[0], metadata.Album,
-                metadata.Title, track, new MediaFileFinder(_fileSystem, _logger)).ConfigureAwait(false);
+            using var input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 2048);
+            var track = new Track(input, extension);
+            if (IsReadable(track))
+            {
+                if (string.IsNullOrEmpty(track.Title) && ATL.Settings.UseFileNameWhenNoTitle)
+                    track.Title = Path.GetFileNameWithoutExtension(filePath);
+                var picture = EmbeddedArtwork.CanSkipPictureRead(track, input) ? null : FirstPicture(track);
+                return (track, null, picture);
+            }
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to read the lyrics of {FilePath}.", filePath);
-            return null;
-        }
+
+        var fromPath = new Track(filePath);
+        return (fromPath, null, IsReadable(fromPath) ? FirstPicture(fromPath) : null);
     }
-
-    // ATL parsing is synchronous, so the timeout is enforced while awaiting it.
-    private static Task<Track> ReadTrackAsync(string filePath) =>
-        Task.Run(() => new Track(filePath)).WaitAsync(TimeSpan.FromSeconds(30));
 
     private async Task<string?> GetLrcPathAsync(string audioFilePath, DateTime audioFileLastWriteTime, string? artist, string? album, string? title, Track track,
         MediaFileFinder mediaFiles)
     {
-        var overridePath = LrcCache.OverridePath(_pathConfig.LrcCachePath, audioFilePath);
-        if (_fileSystem.FileExists(overridePath)) return overridePath;
+        if (!mediaFiles.MayHaveCachedLyrics && track.Lyrics?.FirstOrDefault()?.SynchronizedLyrics is not { Count: > 0 })
+            return mediaFiles.FindSidecarLyrics(audioFilePath);
+
+        var cache = new LrcCache(_pathConfig.LrcCachePath, audioFilePath);
+        var overridePath = cache.OverridePath;
+        if (mediaFiles.CachedLyricsExist(overridePath)) return overridePath;
 
         if (mediaFiles.FindSidecarLyrics(audioFilePath) is { } sidecarPath) return sidecarPath;
 
-        var cachedLrcPath = LrcCache.CachedPath(_pathConfig.LrcCachePath, audioFilePath, artist, album, title);
+        var cachedLrcPath = cache.CachedPath(artist, album, title);
 
-        if (_fileSystem.FileExists(cachedLrcPath))
+        if (mediaFiles.CachedLyricsExist(cachedLrcPath))
         {
             var cacheLastWriteTime = _fileSystem.GetLastWriteTimeUtc(cachedLrcPath);
             if (cacheLastWriteTime >= audioFileLastWriteTime) return cachedLrcPath;
@@ -308,8 +342,10 @@ public partial class AtlMetadataService : IMetadataService
 
     private static string? GetAdditionalField(Track track, string key)
     {
-        var storedKey = track.AdditionalFields.Keys.FirstOrDefault(k => k.Equals(key, StringComparison.OrdinalIgnoreCase));
-        return storedKey is null ? null : track.AdditionalFields[storedKey];
+        foreach (var (storedKey, value) in track.AdditionalFields)
+            if (storedKey.Equals(key, StringComparison.OrdinalIgnoreCase)) return value;
+
+        return null;
     }
 
     private static double? ParseReplayGainValue(string? value)

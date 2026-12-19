@@ -11,7 +11,9 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
 {
     private readonly ILogger<ProviderPipelineProvider> _logger;
     private readonly TimeProvider _timeProvider;
-    private readonly Dictionary<string, ProviderEntry> _providers;
+    private readonly Dictionary<string, Lazy<ProviderEntry>> _providers;
+    private readonly Lock _initialization = new();
+    private bool _disposed;
     // TokenBucketRateLimiter owns a background replenishment timer; we must dispose every
     // instance we created or the timers leak past the singleton's lifetime.
     private readonly List<TokenBucketRateLimiter> _rateLimiters = new();
@@ -23,11 +25,18 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
     {
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _providers = policies.ToDictionary(p => p.ProviderId, BuildEntry, StringComparer.Ordinal);
+        _providers = policies.ToDictionary(p => p.ProviderId,
+            p => new Lazy<ProviderEntry>(() => BuildEntry(p)), StringComparer.Ordinal);
     }
 
     public async ValueTask DisposeAsync()
     {
+        lock (_initialization)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
+
         foreach (var limiter in _rateLimiters)
         {
             await limiter.DisposeAsync().ConfigureAwait(false);
@@ -40,9 +49,16 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
         Func<CancellationToken, ValueTask<HttpResponseMessage>> httpCall,
         CancellationToken cancellationToken = default)
     {
-        if (!_providers.TryGetValue(providerId, out var entry))
+        if (!_providers.TryGetValue(providerId, out var provider))
             throw new InvalidOperationException(
                 $"Provider '{providerId}' is not registered with the pipeline provider.");
+
+        ProviderEntry entry;
+        lock (_initialization)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            entry = provider.Value;
+        }
 
         return entry.ChannelPipeline.ExecuteAsync(
             static (state, ct) => state.CircuitBreakerPipeline.ExecuteAsync(state.httpCall, ct),
@@ -51,8 +67,8 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
     }
 
     public bool IsCircuitOpen(string providerId)
-        => _providers.TryGetValue(providerId, out var entry)
-           && entry.CircuitBreakerStateProvider.CircuitState
+        => _providers.TryGetValue(providerId, out var provider) && provider.IsValueCreated
+           && provider.Value.CircuitBreakerStateProvider.CircuitState
                is CircuitState.Open or CircuitState.Isolated;
 
     private ProviderEntry BuildEntry(ProviderPolicy policy)

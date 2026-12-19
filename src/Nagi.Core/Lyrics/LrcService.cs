@@ -107,7 +107,7 @@ public class LrcService : ILrcService, IDisposable
         bool isFinal;
         try
         {
-            isFinal = await ProviderPriority.TakeInOrderAsync(lookups, rawLyrics =>
+            isFinal = await ProviderPriority.TakeInOrderAsync(lookups.Select(lookup => lookup.WaitAsync(token)), rawLyrics =>
             {
                 if (LyricsParser.Parse(rawLyrics) is not { } lyrics) return false;
                 if (!lyrics.IsSynced)
@@ -224,10 +224,10 @@ public class LrcService : ILrcService, IDisposable
     private async Task WriteLyricsCacheAsync(Song song, string lrcContent, bool isOverride)
     {
         var cacheRoot = _pathConfig.LrcCachePath;
-        var identity = LrcCache.Identity(song);
+        var cache = new LrcCache(cacheRoot, LrcCache.Identity(song));
         var cachedLrcPath = isOverride
-            ? LrcCache.OverridePath(cacheRoot, identity)
-            : LrcCache.CachedPath(cacheRoot, identity, song.PrimaryArtistName, song.Album?.Title, song.Title);
+            ? cache.OverridePath
+            : cache.CachedPath(song.PrimaryArtistName, song.Album?.Title, song.Title);
         var previousPath = song.LrcFilePath;
 
         await LyricsStorageHelper.SaveAsync(_fileSystemService, cachedLrcPath, lrcContent).ConfigureAwait(false);

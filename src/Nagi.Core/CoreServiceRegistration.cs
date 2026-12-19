@@ -32,13 +32,19 @@ public static class CoreServiceRegistration
         .. Setting.DeclaredIn(typeof(PresenceSettings)), .. Setting.DeclaredIn(typeof(ScrobblingSettings))
     ];
 
+    internal static IServiceCollection AddMusicDatabase(this IServiceCollection services, Func<IServiceProvider, string> connectionString) =>
+        services.AddPooledDbContextFactory<MusicDbContext>((provider, options) =>
+        {
+            options.UseSqlite(connectionString(provider));
+            MusicDbContext.Configure(options);
+        }, poolSize: 8);
+
     public static IServiceCollection AddNagiCore(this IServiceCollection services)
     {
-        services.AddDbContextFactory<MusicDbContext>((serviceProvider, options) =>
+        services.AddMusicDatabase(provider => new SqliteConnectionStringBuilder
         {
-            var pathConfig = serviceProvider.GetRequiredService<IPathConfiguration>();
-            options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = pathConfig.DatabasePath }.ToString());
-        });
+            DataSource = provider.GetRequiredService<IPathConfiguration>().DatabasePath
+        }.ToString());
 
         services.AddSingleton<SettingsService>();
         services.AddSettings(Settings);
@@ -144,6 +150,7 @@ public static class CoreServiceRegistration
     // Clients live as long as the app, so pooled connections are recycled to pick up DNS changes.
     private static SocketsHttpHandler CreateHandler() => new()
     {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Brotli,
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         ConnectTimeout = TimeSpan.FromSeconds(10)
     };

@@ -16,7 +16,9 @@ public class TransientTrackCacheTests
         cache.GetOrAdd(kept);
         cache.GetOrAdd(dropped);
 
-        cache.RetainOnly(new HashSet<Guid> { kept.Id });
+        var queue = new PlaybackQueue();
+        queue.Add([kept.Id]);
+        cache.RetainOnly(queue);
 
         cache.TryGetByPath(@"c:\music\KEPT.mp3", out var found).Should().BeTrue();
         found.Should().BeSameAs(kept);

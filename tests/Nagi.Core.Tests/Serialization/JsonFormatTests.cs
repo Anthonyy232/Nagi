@@ -145,9 +145,6 @@ public class JsonFormatTests
         ["song tags"] = (
             () => SongTags.Serialize(Tags)!,
             () => JsonSerializer.Serialize<IReadOnlyDictionary<string, string>>(Tags, TestJson.Reflection)),
-        ["server song hash"] = (
-            () => Song.ComputeHash(),
-            () => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Song, TestJson.Reflection)))),
         ["playback state"] = (
             () => JsonSerializer.Serialize(State, CoreJsonContext.Default.PlaybackState),
             () => JsonSerializer.Serialize(State, TestJson.Reflection)),
@@ -208,8 +205,8 @@ public class JsonFormatTests
     private const string SavedSongTags = """{"MOOD":"Calm","LABEL":"\u00DCn\u00EFc \"q\" \u0022x\u0022","EMPTY":""}""";
 
     private const string SavedPlaybackState = """
-        {"PlaybackQueueTrackIds":["0f8fad5b-d9cb-469f-a165-70867728950e","7c9e6679-7425-40de-944b-e07fc1f90ae7"],
-         "ShuffledQueueTrackIds":[],"ShuffleMode":"Rediscover","PositionId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","IsLoaded":true}
+        {"PlaybackQueueTrackIds":"W62PD8vZn0ahZXCGdyiVDnlmnnwldN5AlEvgf8H5Cuc=",
+         "ShuffledQueueTrackIds":"","ShuffleMode":"Rediscover","PositionId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","IsLoaded":true}
         """;
 
     private const string SavedEqualizer = """{"Preamp":10,"BandGains":[1.5,-3.2000000476837158,0,20]}""";
@@ -233,6 +230,17 @@ public class JsonFormatTests
     public static TheoryData<string> WrittenShapeNames => NamesOf(WrittenShapes.Keys);
 
     public static TheoryData<string> ReadShapeNames => NamesOf(ReadShapes.Keys);
+
+    [Fact]
+    public void ServerSongHash_MatchesSerializedMetadataAcrossRepeatedUses()
+    {
+        using var hasher = new ServerSongMetadata.Hasher();
+        var expected = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Song, TestJson.Reflection)));
+
+        hasher.Compute(Song).Should().Be(expected);
+        hasher.Matches(new ServerSongMetadata { RemoteId = "another" }, expected).Should().BeFalse();
+        hasher.Matches(Song, expected).Should().BeTrue();
+    }
 
     [Theory]
     [MemberData(nameof(WrittenShapeNames))]

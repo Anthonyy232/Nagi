@@ -9,7 +9,7 @@ public class Artist
     public static string ArtistSeparator => Resources.Strings.ArtistSeparator;
 
     [Key]
-    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid Id { get; set; } = Guid.CreateVersion7();
 
     [Required]
     [StringLength(500)]
@@ -44,9 +44,9 @@ public class Artist
     [StringLength(100)]
     public string? MusicBrainzId { get; set; }
 
-    public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();
+    public virtual ICollection<SongArtist> SongArtists { get => field ??= []; set; }
 
-    public virtual ICollection<AlbumArtist> AlbumArtists { get; set; } = new List<AlbumArtist>();
+    public virtual ICollection<AlbumArtist> AlbumArtists { get => field ??= []; set; }
 
     public const int MaxCreditLength = 2000;
 
@@ -71,4 +71,12 @@ public class Artist
     {
         return Name;
     }
+}
+
+internal interface IArtistCredit
+{
+    Guid ArtistId { get; }
+    Artist Artist { get; set; }
+    int Order { get; set; }
+    string? SortName { get; set; }
 }

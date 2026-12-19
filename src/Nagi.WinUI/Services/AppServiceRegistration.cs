@@ -11,7 +11,6 @@ using Nagi.Presentation.Shell;
 using Nagi.Presentation.Theme;
 using Nagi.Presentation;
 using Nagi.WinUI.Controls;
-using Nagi.WinUI.Helpers;
 using Nagi.WinUI.Pages;
 using Nagi.WinUI.Popups;
 using Nagi.WinUI.Services.Implementations;
@@ -21,10 +20,12 @@ namespace Nagi.WinUI.Services;
 
 public static class AppServiceRegistration
 {
-    public static IServiceCollection AddNagiApp(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddNagiApp(this IServiceCollection services, IConfiguration configuration,
+        IPathConfiguration paths)
     {
         services.AddLogging(loggingBuilder => loggingBuilder.AddSerilog());
         services.AddSingleton(configuration);
+        services.AddSingleton(paths);
         services.AddNagiCore();
         services.AddNagiPresentation();
         AddPlatformServices(services);
@@ -34,7 +35,6 @@ public static class AppServiceRegistration
 
     private static void AddPlatformServices(IServiceCollection services)
     {
-        services.AddSingleton<IPathConfiguration>(_ => PackagedAppData.CreatePathConfiguration());
         services.AddSingleton<ISettingsStore, ApplicationDataSettingsStore>();
         services.AddSingleton<ICredentialLockerService, CredentialLockerService>();
         services.AddSingleton<IAutoLaunchService, StartupTaskAutoLaunchService>();

@@ -188,6 +188,8 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.Title, SmartPlaylistOperator.EndsWith, "Moon", null, "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.Is, "The Beatles", null, "Come Together", "Something", "Let It Be")]
     [InlineData(SmartPlaylistField.Album, SmartPlaylistOperator.Contains, "Road", null, "Come Together", "Something")]
+    [InlineData(SmartPlaylistField.Album, SmartPlaylistOperator.IsNot, "Abbey Road", null,
+        "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Contains, "az", null, "Fly Me to the Moon")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.Equals, "100", null, "Come Together")]
     [InlineData(SmartPlaylistField.PlayCount, SmartPlaylistOperator.GreaterThan, "50", null, "Come Together", "Another Brick in the Wall")]
@@ -268,6 +270,10 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     }
 
     [Theory]
+    [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Contains, "",
+        "Come Together", "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon", "Duet")]
+    [InlineData(SmartPlaylistField.Artist, SmartPlaylistOperator.Contains, "",
+        "Come Together", "Something", "Another Brick in the Wall", "Let It Be", "Duet")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.Is, "jazz", "Fly Me to the Moon", "Duet")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.IsNot, "Rock", "Let It Be", "Fly Me to the Moon", "Untagged")]
     [InlineData(SmartPlaylistField.Genre, SmartPlaylistOperator.DoesNotContain, "oc", "Let It Be", "Fly Me to the Moon", "Untagged")]
@@ -282,7 +288,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.Contains, "", "Come Together")]
     [InlineData(SmartPlaylistField.Comment, SmartPlaylistOperator.DoesNotContain, "",
         "Something", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon", "Untagged", "Duet")]
-    public void BuildQuery_TextRules_HandleMissingAndSeveralValues(
+    public async Task BuildQuery_TextRules_HandleMissingAndSeveralValues(
         SmartPlaylistField field, SmartPlaylistOperator ruleOperator, string value, params string[] expectedTitles)
     {
         using (var seed = _dbHelper.ContextFactory.CreateDbContext())
@@ -301,6 +307,16 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
 
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false).Select(song => song.Title).ToList()
             .Should().BeEquivalentTo(expectedTitles);
+        (await SmartPlaylistQueryBuilder.CountAsync(context, playlist, Now)).Should().Be(expectedTitles.Length);
+
+        playlist.Rules =
+        [
+            .. playlist.Rules,
+            new() { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.Contains, Value = "" }
+        ];
+        SmartPlaylistQueryBuilder.BuildCountQuery(context, playlist, Now).Select(song => song.Title).ToList()
+            .Should().BeEquivalentTo(expectedTitles);
+        (await SmartPlaylistQueryBuilder.CountAsync(context, playlist, Now)).Should().Be(expectedTitles.Length);
     }
 
     [Fact]
@@ -488,6 +504,13 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
             .Should().Equal("Under_score");
         SmartPlaylistQueryBuilder.BuildQuery(context, playlist, Now, false, searchTerm: "!").Select(song => song.Title)
             .Should().Equal("Bang! Now");
+
+        var rules = CreatePlaylist(false,
+            new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.StartsWith, Value = "100%" },
+            new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.EndsWith, Value = "_score" },
+            new SmartPlaylistRule { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.Contains, Value = "!" });
+        SmartPlaylistQueryBuilder.BuildQuery(context, rules, Now, false).Select(song => song.Title)
+            .Should().BeEquivalentTo("100% Real", "Under_score", "Bang! Now");
     }
 
     [Fact]
@@ -764,6 +787,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     [Fact]
     public void EveryOperatorTheEditorOffers_BuildsAFilter()
     {
+        using var context = _dbHelper.ContextFactory.CreateDbContext();
         foreach (var field in Enum.GetValues<SmartPlaylistField>())
         {
             var kind = SmartPlaylistFields.KindOf(field);
@@ -781,7 +805,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
                 };
                 var rule = new SmartPlaylistRule { Field = field, TagName = "MOOD", Operator = ruleOperator, Value = value, SecondValue = secondValue };
 
-                SmartPlaylistQueryBuilder.BuildRulePredicate(rule, Now).Should().NotBeNull($"{field} offers {ruleOperator}");
+                SmartPlaylistQueryBuilder.BuildRulePredicate(context, rule, Now).Should().NotBeNull($"{field} offers {ruleOperator}");
             }
         }
     }

@@ -65,12 +65,7 @@ public class DiscordPresenceService : IDisposable
     {
         if (_isStarted) return;
         _isStarted = true;
-        _playbackService.TrackChanged += OnTrackChanged;
-        _playbackService.PlaybackStateChanged += OnPlaybackStateChanged;
-        _playbackService.PositionChanged += OnPositionChanged;
         _settingsService.SettingChanged += OnSettingChanged;
-        OnTrackChanged();
-        OnPlaybackStateChanged();
         if (_settingsService.Get(PresenceSettings.DiscordRichPresence)) Connect();
     }
 
@@ -78,9 +73,6 @@ public class DiscordPresenceService : IDisposable
     {
         if (!_isStarted) return;
         _isStarted = false;
-        _playbackService.TrackChanged -= OnTrackChanged;
-        _playbackService.PlaybackStateChanged -= OnPlaybackStateChanged;
-        _playbackService.PositionChanged -= OnPositionChanged;
         _settingsService.SettingChanged -= OnSettingChanged;
         Disconnect();
     }
@@ -103,10 +95,15 @@ public class DiscordPresenceService : IDisposable
 
         lock (_clientLock)
         {
-            if (_client != null) return;
+            if (!_isStarted || _client != null) return;
             _logger.LogDebug("Starting the Discord client.");
             _isReady = false;
             var client = _createClient(_discordAppId);
+            _playbackService.TrackChanged += OnTrackChanged;
+            _playbackService.PlaybackStateChanged += OnPlaybackStateChanged;
+            _playbackService.PositionChanged += OnPositionChanged;
+            OnTrackChanged();
+            OnPlaybackStateChanged();
             _client = client;
             client.Ready += () => _ = OnReadyAsync(client);
             client.Start();
@@ -275,11 +272,12 @@ public class DiscordPresenceService : IDisposable
 
     private void OnPositionChanged()
     {
-        if (_currentSong is null || _playbackService.Duration <= TimeSpan.Zero) return;
+        if (_currentSong is null) return;
 
         var now = Stopwatch.GetTimestamp();
         if (_lastPositionCheck is { } lastCheck && Stopwatch.GetElapsedTime(lastCheck, now) < PositionCheckInterval) return;
         _lastPositionCheck = now;
+        if (_playbackService.Duration <= TimeSpan.Zero) return;
 
         var progress = _playbackService.CurrentPosition;
         var previousProgress = _currentProgress;
@@ -318,9 +316,16 @@ public class DiscordPresenceService : IDisposable
 
     private void Disconnect()
     {
-        DiscordIpcClient? client;
+        DiscordIpcClient client;
         lock (_clientLock)
         {
+            if (_client == null) return;
+            _playbackService.TrackChanged -= OnTrackChanged;
+            _playbackService.PlaybackStateChanged -= OnPlaybackStateChanged;
+            _playbackService.PositionChanged -= OnPositionChanged;
+            _currentSong = null;
+            _currentListenId = null;
+            _cover = null;
             _isReady = false;
             _debounceTimer?.Dispose();
             _debounceTimer = null;
@@ -328,7 +333,6 @@ public class DiscordPresenceService : IDisposable
             _client = null;
         }
 
-        if (client == null) return;
         _logger.LogDebug("Stopping the Discord client.");
         client.Dispose();
     }

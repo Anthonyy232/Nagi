@@ -88,8 +88,16 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     public bool IsPlaying => _audioPlayer.IsPlaying;
     public bool IsOpening => _audioPlayer.IsOpening;
     public TimeSpan CurrentPosition => CurrentTrack is null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
-    public TimeSpan Duration => CurrentTrack is null ? TimeSpan.Zero
-        : _audioPlayer.Duration > TimeSpan.Zero ? _audioPlayer.Duration : CurrentTrack.Duration;
+    public TimeSpan Duration
+    {
+        get
+        {
+            if (CurrentTrack is not { } track) return TimeSpan.Zero;
+            var duration = _audioPlayer.Duration;
+            return duration > TimeSpan.Zero ? duration : track.Duration;
+        }
+    }
+
     public double Volume => _audioPlayer.Volume;
     public bool IsMuted => _audioPlayer.IsMuted;
     public IReadOnlyList<Guid> PlayOrder => _queue.PlayOrder;
@@ -122,14 +130,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         _logger.LogDebug("Initializing MusicPlaybackService...");
 
-        var savedState = await _playbackStateStore.LoadAsync();
+        var savedState = restoreLastSession && _settingsService.Get(PlaybackSettings.RestorePlaybackState)
+            ? await _playbackStateStore.LoadAsync()
+            : null;
         if (_isDisposed) return;
-
-        if (_settingsService.Get(PlaybackSettings.VolumeOnLibVlcScale) is { } libVlcVolume)
-        {
-            _settingsService.Set(PlaybackSettings.Volume, PlaybackSettings.MixerVolumeFromLibVlcScale(libVlcVolume));
-            _settingsService.Set(PlaybackSettings.VolumeOnLibVlcScale, null);
-        }
 
         try
         {
@@ -148,7 +152,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         CurrentRepeatMode = _settingsService.Get(PlaybackSettings.RepeatMode);
 
         var restoredSuccessfully = false;
-        if (restoreLastSession && _settingsService.Get(PlaybackSettings.RestorePlaybackState) && savedState != null)
+        if (savedState != null && _settingsService.Get(PlaybackSettings.RestorePlaybackState))
         {
             try
             {
@@ -187,21 +191,19 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayInternalAsync(IEnumerable<Guid> songIds, int startIndex, bool? startShuffled, PlaybackContext? context, CancellationToken request, IReadOnlyList<Guid>? shuffleOrder = null, ShuffleMode mode = ShuffleMode.Random)
     {
-        var requestedIds = songIds.ToList();
+        var requestedIds = songIds as IReadOnlyList<Guid> ?? songIds.ToList();
         var requestedStartId = startIndex >= 0 && startIndex < requestedIds.Count ? requestedIds[startIndex] : Guid.Empty;
-        var idList = requestedIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        if (idList.Count == 0) return;
-        startIndex = requestedStartId == Guid.Empty ? 0 : idList.IndexOf(requestedStartId);
+        var queue = new PlaybackQueue();
+        queue.Replace(requestedIds, startShuffled ?? IsShuffleEnabled, startShuffled == true ? null : requestedStartId, shuffleOrder);
+        if (queue.CurrentId is not { } currentId) return;
         CancelQueueEdits();
 
         _logger.LogDebug(
             "Playing a new queue of {SongCount} songs. Start index: {StartIndex}, Shuffled: {IsShuffled}",
-            idList.Count, startIndex, startShuffled);
+            queue.Count, queue.CurrentPosition, startShuffled);
 
-        var queue = new PlaybackQueue();
-        queue.Replace(idList, startShuffled ?? IsShuffleEnabled, startShuffled == true ? null : idList[startIndex], shuffleOrder);
         var replacement = new QueueReplacement(queue, context ?? new PlaybackContext(PlaybackContextType.Library, null), mode);
-        await PlayQueueItemInternalAsync(queue.CurrentId!.Value, request, replacement);
+        await PlayQueueItemInternalAsync(currentId, request, replacement);
     }
 
     private sealed record QueueReplacement(PlaybackQueue Queue, PlaybackContext Context, ShuffleMode Mode);
@@ -312,7 +314,9 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (CurrentTrack == null) return;
         var request = _requestCts.Token;
         await _audioPlayer.SeekAsync(position);
-        if (!request.IsCancellationRequested) UpdateMediaControlsTimeline(position);
+        if (request.IsCancellationRequested) return;
+        UpdateMediaControlsTimeline(position);
+        if (!IsPlaying) PositionChanged?.Invoke();
     }
 
     public async Task<bool> PlayScopeAsync(SongScope scope, bool? startShuffled = null)

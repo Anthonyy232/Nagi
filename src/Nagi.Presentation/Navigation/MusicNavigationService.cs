@@ -61,6 +61,7 @@ public class MusicNavigationService(
 
     private async Task<Guid?> ResolveArtistIdAsync(ArtistNavigationRequest request)
     {
+        if (request.ArtistId is { } artistId) return artistId;
         if (request.Song is { } song)
         {
             var artists = song.GetCreditedArtists();

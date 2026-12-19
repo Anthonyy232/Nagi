@@ -2,7 +2,10 @@ using System.IO.Compression;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Backup;
+using Nagi.Core.Data;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
@@ -165,6 +168,29 @@ public class BackupRestoreServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateBackupAsync_WritesNestedCacheFilesAndEmptyFoldersWithoutIncludingThePendingArchive()
+    {
+        var source = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(source);
+        var cache = Directory.CreateDirectory(Path.Combine(source, "AlbumArt"));
+        var nested = cache.CreateSubdirectory("nested");
+        cache.CreateSubdirectory("empty");
+        byte[] cover = [0, 1, 2, 255];
+        await File.WriteAllBytesAsync(Path.Combine(nested.FullName, "cover.jpg"), cover);
+
+        var result = await _service.CreateBackupAsync(cache.FullName);
+
+        result.Success.Should().BeTrue();
+        using var archive = ZipFile.OpenRead(result.BackupFilePath!);
+        archive.Entries.Select(entry => entry.FullName).Should().BeEquivalentTo(
+            "AlbumArt/nested/cover.jpg", "AlbumArt/empty/", "settings.json");
+        using var stream = archive.GetEntry("AlbumArt/nested/cover.jpg")!.Open();
+        var restored = new byte[cover.Length];
+        await stream.ReadExactlyAsync(restored);
+        restored.Should().Equal(cover);
+    }
+
+    [Fact]
     public async Task CreateBackupAsync_IncludesOnlyTheAppsOwnData()
     {
         var sourceDir = CreateTempDir();
@@ -266,6 +292,33 @@ public class BackupRestoreServiceTests : IDisposable
         result.Success.Should().BeTrue();
         clearedWhileQuiet.Should().BeTrue();
         titleWhenQuietEnded.Should().Be("Backup track");
+    }
+
+    [Fact]
+    public async Task RestoreFromBackupAsync_ReusedContextReadsTheReplacementDatabase()
+    {
+        var zipPath = CreateDatabaseBackup("Restored track");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Old track")) { }
+        var connection = new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath }.ToString();
+        using var services = new ServiceCollection().AddMusicDatabase(_ => connection).BuildServiceProvider();
+        var factory = services.GetRequiredService<IDbContextFactory<MusicDbContext>>();
+        try
+        {
+            await using (var before = factory.CreateDbContext())
+                (await before.Songs.Select(song => song.Title).SingleAsync()).Should().Be("Old track");
+
+            var result = await _service.RestoreFromBackupAsync(zipPath);
+
+            result.Success.Should().BeTrue();
+            await using var after = factory.CreateDbContext();
+            (await after.Songs.Select(song => song.Title).SingleAsync()).Should().Be("Restored track");
+        }
+        finally
+        {
+            using var database = new SqliteConnection(connection);
+            SqliteConnection.ClearPool(database);
+        }
     }
 
     [Fact]

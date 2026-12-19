@@ -14,6 +14,7 @@ public class CredentialLockerService : ICredentialLockerService
     public CredentialLockerService(ILogger<CredentialLockerService> logger)
     {
         _logger = logger;
+        RemoveCredential("Nagi/LastFm");
     }
 
     public bool SaveCredential(string resource, string userName, string password)

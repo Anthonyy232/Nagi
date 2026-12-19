@@ -29,24 +29,30 @@ public sealed partial class LyricsPage : ViewModelPage
     private const string ActiveLayerName = "ActiveLayer";
     private const string HoverBackgroundName = "HoverBackground";
     private readonly Storyboard _progressBarStoryboard = new();
-    private readonly DoubleAnimation _progressBarAnimation = new() { To = 100, EnableDependentAnimation = true };
+    private readonly DoubleAnimation _progressBarAnimation = new() { To = 1 };
     private readonly SolidColorBrush _unsungWordBrush = new(Colors.Transparent);
     private readonly DispatcherQueueTimer _nextWordTimer;
+    private readonly DispatcherQueueTimer _alignAfterJump;
     private bool _isUnloaded;
 
     private int _lastActiveOverlayIndex = -1;
+    private int _alignmentAttempt;
 
     public LyricsPage()
     {
         ViewModel = GetViewModel<LyricsPageViewModel>();
         Player = GetViewModel<PlayerViewModel>();
         InitializeComponent();
-        Storyboard.SetTarget(_progressBarAnimation, LyricsProgressBar);
-        Storyboard.SetTargetProperty(_progressBarAnimation, nameof(ProgressBar.Value));
+        Storyboard.SetTarget(_progressBarAnimation, LineProgressScale);
+        Storyboard.SetTargetProperty(_progressBarAnimation, nameof(ScaleTransform.ScaleX));
         _progressBarStoryboard.Children.Add(_progressBarAnimation);
         _nextWordTimer = DispatcherQueue.CreateTimer();
         _nextWordTimer.IsRepeating = false;
-        _nextWordTimer.Tick += (_, _) => UpdateSungWords();
+        _nextWordTimer.Tick += OnNextWordTimerTick;
+        _alignAfterJump = DispatcherQueue.CreateTimer();
+        _alignAfterJump.Interval = TimeSpan.FromMilliseconds(60);
+        _alignAfterJump.IsRepeating = false;
+        _alignAfterJump.Tick += OnAlignmentTimerTick;
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.LyricsScrollRequested += OnLyricsScrollRequested;
@@ -80,8 +86,20 @@ public sealed partial class LyricsPage : ViewModelPage
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.LyricsScrollRequested -= OnLyricsScrollRequested;
         Unloaded -= OnPageUnloaded;
+        Bindings.StopTracking();
         _progressBarStoryboard.Stop();
+        _nextWordTimer.Tick -= OnNextWordTimerTick;
+        _alignAfterJump.Tick -= OnAlignmentTimerTick;
         _nextWordTimer.Stop();
+        _alignAfterJump.Stop();
+    }
+
+    private void OnNextWordTimerTick(DispatcherQueueTimer sender, object args) => UpdateSungWords();
+
+    private void OnAlignmentTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        if (!IsLoaded || !ViewModel.IsFollowingPosition) return;
+        ScrollToCurrentLine(disableAnimation: true, attempt: _alignmentAttempt);
     }
 
     private void OnAnimationsEnabledChanged(bool isEnabled)
@@ -97,6 +115,15 @@ public sealed partial class LyricsPage : ViewModelPage
         {
             case nameof(ViewModel.ShowNoLyricsMessage):
                 UpdateFullScreenState();
+                break;
+
+            case nameof(ViewModel.IsFollowingPosition):
+                if (!ViewModel.IsFollowingPosition)
+                {
+                    _progressBarStoryboard.Stop();
+                    _nextWordTimer.Stop();
+                    _alignAfterJump.Stop();
+                }
                 break;
 
             case nameof(ViewModel.IsPlaying):
@@ -125,10 +152,15 @@ public sealed partial class LyricsPage : ViewModelPage
 
     private void OnLyricsScrollRequested(bool disableAnimation)
     {
-        DispatcherQueue.TryEnqueue(() =>
+        if (!IsLoaded) return;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (_isUnloaded || !ViewModel.HasLyrics) return;
-            if (disableAnimation) ApplyAllLineVisuals();
+            if (!IsLoaded || !ViewModel.IsFollowingPosition) return;
+            if (disableAnimation)
+            {
+                LyricsScrollViewer.UpdateLayout();
+                ApplyAllLineVisuals();
+            }
             else AnimateLineTransition();
             ScrollToCurrentLine(disableAnimation);
             UpdateCurrentLineProgress();
@@ -140,23 +172,22 @@ public sealed partial class LyricsPage : ViewModelPage
         if (args.Element is not Grid grid) return;
 
         ApplyLineVisual(grid, args.Index, ViewModel.CurrentLineIndex, false);
+        if (args.Index == ViewModel.CurrentLineIndex && ViewModel.CurrentLine is { Words.Count: > 0 })
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, UpdateSungWords);
     }
 
     private void LyricsRepeater_ElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
         if (args.Element is not Grid grid) return;
 
-        var visual = ElementCompositionPreview.GetElementVisual(grid);
-        visual.StopAnimation("Scale");
-        visual.Scale = new Vector3(1.0f, 1.0f, 1.0f);
-
-        SetLayerOpacity(Layer(grid, BaseLayerName), 1.0f, false);
-        SetLayerOpacity(Layer(grid, ActiveLayerName), 0.0f, false);
+        var text = (TextBlock)Layer(grid, ActiveLayerName).Children[0];
+        if (text.Inlines.Count > 1) text.Inlines.Clear();
         SetHoverVisible(grid, false);
     }
 
-    private void ScrollToCurrentLine(bool disableAnimation)
+    private void ScrollToCurrentLine(bool disableAnimation, int attempt = 0)
     {
+        _alignAfterJump.Stop();
         var lineIndex = ViewModel.CurrentLineIndex;
         if (lineIndex < 0)
         {
@@ -164,17 +195,40 @@ public sealed partial class LyricsPage : ViewModelPage
             return;
         }
 
+        if (LyricsRepeater.ItemsSourceView is not { } source || lineIndex >= source.Count) return;
         var element = LyricsRepeater.TryGetElement(lineIndex);
-        if (element == null) return;
+        if (element is null)
+        {
+            element = LyricsRepeater.GetOrCreateElement(lineIndex);
+            LyricsRepeater.UpdateLayout();
+            element.StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = false,
+                VerticalAlignmentRatio = ScrollIntoViewRatio,
+                VerticalOffset = element.ActualSize.Y * ScrollIntoViewRatio
+            });
+        }
+        else
+        {
+            var target = Math.Clamp(GetLineOffset(element), 0, LyricsScrollViewer.ScrollableHeight);
+            if (Math.Abs(target - LyricsScrollViewer.VerticalOffset) <= 1) return;
 
-        var transform = element.TransformToVisual(LyricsRepeater);
-        var position = transform.TransformPoint(new Windows.Foundation.Point(0, 0));
-        var targetOffset = position.Y;
+            LyricsScrollViewer.ChangeView(null, target, null, disableAnimation || !SystemVisualSettings.AnimationsEnabled);
+            if (attempt == 0) return;
+        }
 
-        var maxOffset = LyricsScrollViewer.ScrollableHeight;
-        targetOffset = Math.Clamp(targetOffset, 0, maxOffset);
+        if (attempt < 5)
+        {
+            _alignmentAttempt = attempt + 1;
+            _alignAfterJump.Start();
+        }
+    }
 
-        LyricsScrollViewer.ChangeView(null, targetOffset, null, disableAnimation || !SystemVisualSettings.AnimationsEnabled);
+    private double GetLineOffset(UIElement line)
+    {
+        var middle = line.ActualSize.Y / 2;
+        var offset = line.TransformToVisual(LyricsRepeater).TransformPoint(new(0, middle)).Y - middle;
+        return offset < 0 ? line.ActualOffset.Y : offset;
     }
 
     private void LyricsScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -182,6 +236,15 @@ public sealed partial class LyricsPage : ViewModelPage
         var viewportHeight = e.NewSize.Height;
         TopSpacer.Height = viewportHeight * ScrollIntoViewRatio;
         BottomSpacer.Height = viewportHeight * (1.0 - ScrollIntoViewRatio);
+
+        if (e.PreviousSize.Height <= 0 || ViewModel.CurrentLineIndex < 0 ||
+            LyricsRepeater.TryGetElement(ViewModel.CurrentLineIndex) is not { } line) return;
+
+        if (Math.Abs(GetLineOffset(line) - LyricsScrollViewer.VerticalOffset) < line.ActualSize.Y / 2)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (IsLoaded && ViewModel.IsFollowingPosition) ScrollToCurrentLine(disableAnimation: true);
+            });
     }
 
     private void AnimateLineTransition()
@@ -214,9 +277,14 @@ public sealed partial class LyricsPage : ViewModelPage
 
     private void UpdateLinesInRange(int minIndex, int maxIndex, int currentIndex, bool animate)
     {
-        for (var i = minIndex; i <= maxIndex; i++)
-            if (LyricsRepeater.TryGetElement(i) is Grid grid)
-                ApplyLineVisual(grid, i, currentIndex, animate);
+        var count = VisualTreeHelper.GetChildrenCount(LyricsRepeater);
+        for (var i = 0; i < count; i++)
+        {
+            if (VisualTreeHelper.GetChild(LyricsRepeater, i) is not Grid grid) continue;
+            var index = LyricsRepeater.GetElementIndex(grid);
+            if (index >= minIndex && index <= maxIndex)
+                ApplyLineVisual(grid, index, currentIndex, animate);
+        }
     }
 
     private static void ApplyLineVisual(Grid grid, int index, int currentIndex, bool animate)
@@ -232,7 +300,6 @@ public sealed partial class LyricsPage : ViewModelPage
         {
             var visual = ElementCompositionPreview.GetElementVisual(grid);
             visual.StopAnimation("Scale");
-            visual.CenterPoint = new Vector3((float)grid.ActualWidth / 2, (float)grid.ActualHeight / 2, 0);
             visual.Scale = new Vector3(scale, scale, 1);
         }
     }
@@ -250,6 +317,12 @@ public sealed partial class LyricsPage : ViewModelPage
     private static double GetOpacityForDistance(int distance)
     {
         return Math.Max(0.05, Math.Pow(0.55, distance));
+    }
+
+    private void LyricItem_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual((UIElement)sender);
+        visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
     }
 
     private void LyricItem_PointerEntered(object sender, PointerRoutedEventArgs e) => SetHoverVisible(sender, true);
@@ -274,22 +347,23 @@ public sealed partial class LyricsPage : ViewModelPage
 
     private void UpdateCurrentLineProgress()
     {
+        if (!ViewModel.IsFollowingPosition) return;
         UpdateSungWords();
         _progressBarStoryboard.Stop();
 
         var (fraction, remaining) = ViewModel.GetCurrentLineProgress();
         LyricsProgressBar.Value = fraction * 100;
-        if (remaining <= TimeSpan.Zero || !SystemVisualSettings.AnimationsEnabled) return;
+        LineProgressScale.ScaleX = fraction;
+        if (!ViewModel.IsPlaying || remaining <= TimeSpan.Zero || !SystemVisualSettings.AnimationsEnabled) return;
 
         _progressBarAnimation.Duration = remaining;
         _progressBarStoryboard.Begin();
-        if (!ViewModel.IsPlaying) _progressBarStoryboard.Pause();
     }
 
     private void UpdateSungWords()
     {
         _nextWordTimer.Stop();
-        if (ViewModel.CurrentLine is not { Words.Count: > 0 } line ||
+        if (!IsLoaded || !ViewModel.IsFollowingPosition || ViewModel.CurrentLine is not { Words.Count: > 0 } line ||
             LyricsRepeater.TryGetElement(ViewModel.CurrentLineIndex) is not Grid grid) return;
 
         var (sungLength, nextWordIn) = ViewModel.GetCurrentLineSungText();

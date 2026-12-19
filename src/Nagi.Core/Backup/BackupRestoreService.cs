@@ -43,68 +43,36 @@ public class BackupRestoreService : IBackupRestoreService
     {
         try
         {
-            var stagingPath = Directory.CreateTempSubdirectory("NagiBackupStaging_").FullName;
-
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
+            var pendingArchivePath = Path.Combine(destinationFolderPath, $".Nagi_Backup_{Guid.NewGuid():N}.tmp");
             try
             {
-                await _libraryReset.RunWhileQuietAsync("backup", async () =>
+                await WriteArchiveAsync(Path.GetFullPath(pendingArchivePath)).ConfigureAwait(false);
+                for (var suffix = 2; ; suffix++)
                 {
-                    var databasePath = _pathConfiguration.DatabasePath;
-                    if (File.Exists(databasePath))
+                    try
                     {
-                        // SQLite takes a consistent snapshot, including committed WAL data.
-                        // A checkpoint followed by a file copy can lose writes or race a writer.
-                        var target = Path.Combine(stagingPath, DatabaseFileName);
-                        await Task.Run(() => BackupDatabase(databasePath, target)).ConfigureAwait(false);
+                        File.Move(pendingArchivePath, zipFilePath);
+                        break;
                     }
-
-                    foreach (var folder in _pathConfiguration.LibraryCacheFolders.Append(_pathConfiguration.RomanizationPacksPath))
-                        if (Directory.Exists(folder))
-                            await CopyDirectoryAsync(folder, Path.Combine(stagingPath, Path.GetFileName(folder))).ConfigureAwait(false);
-                }).ConfigureAwait(false);
-
-                await File.WriteAllTextAsync(Path.Combine(stagingPath, SettingsFileName),
-                    _settingsService.Export()).ConfigureAwait(false);
-
-                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
-                var pendingArchivePath = Path.Combine(destinationFolderPath, $".Nagi_Backup_{Guid.NewGuid():N}.tmp");
-                try
-                {
-                    await ZipFile.CreateFromDirectoryAsync(stagingPath, pendingArchivePath).ConfigureAwait(false);
-                    for (var suffix = 2; ; suffix++)
+                    catch (IOException) when (File.Exists(zipFilePath))
                     {
-                        try
-                        {
-                            File.Move(pendingArchivePath, zipFilePath);
-                            break;
-                        }
-                        catch (IOException) when (File.Exists(zipFilePath))
-                        {
-                            zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp} ({suffix}).zip");
-                        }
+                        zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp} ({suffix}).zip");
                     }
                 }
-                finally
-                {
-                    if (File.Exists(pendingArchivePath)) File.Delete(pendingArchivePath);
-                }
-
-                var fileInfo = new FileInfo(zipFilePath);
-                var sizeMb = fileInfo.Length / (1024.0 * 1024.0);
-
-                _logger.LogInformation("Backup created successfully at {Path}. Size: {Size} MB", zipFilePath, sizeMb);
-
-                return new BackupResult(true, zipFilePath, sizeMb);
             }
             finally
             {
-
-                if (Directory.Exists(stagingPath))
-                {
-                    Directory.Delete(stagingPath, true);
-                }
+                if (File.Exists(pendingArchivePath)) File.Delete(pendingArchivePath);
             }
+
+            var fileInfo = new FileInfo(zipFilePath);
+            var sizeMb = fileInfo.Length / (1024.0 * 1024.0);
+
+            _logger.LogInformation("Backup created successfully at {Path}. Size: {Size} MB", zipFilePath, sizeMb);
+
+            return new BackupResult(true, zipFilePath, sizeMb);
         }
         catch (Exception ex)
         {
@@ -374,29 +342,60 @@ public class BackupRestoreService : IBackupRestoreService
         });
     }
 
-    private static async Task CopyFileAsync(string source, string dest)
+    private async Task WriteArchiveAsync(string archivePath)
     {
-        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var destStream = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None);
-        await sourceStream.CopyToAsync(destStream).ConfigureAwait(false);
+        var staging = Directory.CreateTempSubdirectory("NagiBackupStaging_");
+        try
+        {
+            await using var archive = await ZipFile.OpenAsync(archivePath, ZipArchiveMode.Create).ConfigureAwait(false);
+            var snapshot = Path.Combine(staging.FullName, DatabaseFileName);
+            await _libraryReset.RunWhileQuietAsync("backup", async () =>
+            {
+                var databasePath = _pathConfiguration.DatabasePath;
+                // SQLite takes a consistent snapshot, including committed WAL data.
+                // A checkpoint followed by a file copy can lose writes or race a writer.
+                if (File.Exists(databasePath))
+                    await Task.Run(() => BackupDatabase(databasePath, snapshot)).ConfigureAwait(false);
+
+                foreach (var folder in _pathConfiguration.LibraryCacheFolders.Append(_pathConfiguration.RomanizationPacksPath))
+                {
+                    if (!Directory.Exists(folder)) continue;
+                    var directory = new DirectoryInfo(folder);
+                    await AddDirectoryAsync(archive, directory, directory.Name, archivePath).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+
+            if (File.Exists(snapshot))
+                await archive.CreateEntryFromFileAsync(snapshot, DatabaseFileName).ConfigureAwait(false);
+            await using var settings = await archive.CreateEntry(SettingsFileName).OpenAsync().ConfigureAwait(false);
+            await settings.WriteAsync(System.Text.Encoding.UTF8.GetBytes(_settingsService.Export())).ConfigureAwait(false);
+        }
+        finally
+        {
+            staging.Delete(true);
+        }
     }
 
-    private static async Task CopyDirectoryAsync(string sourceDir, string destinationDir)
+    private static async Task AddDirectoryAsync(ZipArchive archive, DirectoryInfo directory, string prefix, string archivePath)
     {
-        var dir = new DirectoryInfo(sourceDir);
-        Directory.CreateDirectory(destinationDir);
-
-        foreach (var file in dir.EnumerateFiles())
+        var empty = true;
+        foreach (var item in directory.EnumerateFileSystemInfos())
         {
-            string targetFilePath = Path.Combine(destinationDir, file.Name);
-            await CopyFileAsync(file.FullName, targetFilePath).ConfigureAwait(false);
-        }
+            if (string.Equals(item.FullName, archivePath, StringComparison.OrdinalIgnoreCase)) continue;
+            empty = false;
+            var name = $"{prefix}/{item.Name}";
+            if (item is DirectoryInfo child)
+            {
+                await AddDirectoryAsync(archive, child, name, archivePath).ConfigureAwait(false);
+                continue;
+            }
 
-        foreach (var subDir in dir.EnumerateDirectories())
-        {
-            string newDestinationDir = Path.Combine(destinationDir, subDir.Name);
-            await CopyDirectoryAsync(subDir.FullName, newDestinationDir).ConfigureAwait(false);
+            await using var source = new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
+                4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var target = await archive.CreateEntry(name).OpenAsync().ConfigureAwait(false);
+            await source.CopyToAsync(target).ConfigureAwait(false);
         }
+        if (empty) archive.CreateEntry($"{prefix}/");
     }
 
     private static void BackupDatabase(string sourcePath, string destinationPath)

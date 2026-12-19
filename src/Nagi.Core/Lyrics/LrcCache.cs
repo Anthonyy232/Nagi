@@ -5,12 +5,15 @@ using Nagi.Core.Platform;
 
 namespace Nagi.Core.Lyrics;
 
-internal static class LrcCache
+internal readonly struct LrcCache(string cacheRoot, string audioIdentity)
 {
+    private const string OverrideSuffix = ".override.lrc";
+    private readonly string _hash = IdentityHash(audioIdentity);
+
     public static string Identity(Song song) =>
         string.IsNullOrWhiteSpace(song.FilePath) ? song.Id.ToString("N") : song.FilePath;
 
-    public static string CachedPath(string cacheRoot, string audioIdentity, string? artist, string? album, string? title)
+    public string CachedPath(string? artist, string? album, string? title)
     {
         var sanitizedArtist = FileNameHelper.SanitizeFileName(artist ?? string.Empty, Artist.UnknownArtistName);
         var sanitizedAlbum = FileNameHelper.SanitizeFileName(album ?? string.Empty, Album.UnknownAlbumName);
@@ -21,13 +24,10 @@ internal static class LrcCache
         if (descriptivePrefix.Length > maxPrefixLength)
             descriptivePrefix = descriptivePrefix[..maxPrefixLength].TrimEnd();
 
-        return Path.Combine(cacheRoot, $"{descriptivePrefix} - {IdentityHash(audioIdentity)}.lrc");
+        return Path.Combine(cacheRoot, $"{descriptivePrefix} - {_hash}.lrc");
     }
 
-    private const string OverrideSuffix = ".override.lrc";
-
-    public static string OverridePath(string cacheRoot, string audioIdentity) =>
-        Path.Combine(cacheRoot, IdentityHash(audioIdentity) + OverrideSuffix);
+    public string OverridePath => Path.Combine(cacheRoot, _hash + OverrideSuffix);
 
     public static bool IsOverride(string path) => path.EndsWith(OverrideSuffix, StringComparison.OrdinalIgnoreCase);
 
@@ -52,7 +52,11 @@ internal static class LrcCache
     private static string IdentityHash(string audioIdentity)
     {
         var normalizedIdentity = PathCanonicalizer.Normalize(audioIdentity).ToUpperInvariant();
-        var identityHash = SHA256.HashData(Encoding.UTF8.GetBytes(normalizedIdentity));
-        return Convert.ToHexString(identityHash.AsSpan(0, 12));
+        var size = Encoding.UTF8.GetByteCount(normalizedIdentity);
+        Span<byte> bytes = size <= 512 ? stackalloc byte[size] : new byte[size];
+        Encoding.UTF8.GetBytes(normalizedIdentity, bytes);
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(bytes, hash);
+        return Convert.ToHexString(hash[..12]);
     }
 }

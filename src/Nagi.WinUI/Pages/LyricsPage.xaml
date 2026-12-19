@@ -2,7 +2,6 @@
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-                     xmlns:helpers="using:Nagi.WinUI.Helpers"
                      xmlns:lyrics="using:Nagi.Core.Lyrics"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      xmlns:pages="using:Nagi.WinUI.Pages"
@@ -88,13 +87,22 @@
                 </Button>
             </Grid>
 
-            <ProgressBar x:Name="LyricsProgressBar"
-                         Grid.Row="1"
-                         MaxWidth="600"
-                         Margin="{StaticResource PageHeaderMarginIndented}"
-                         Maximum="100"
-                         Style="{StaticResource LyricsProgressBarStyle}"
-                         Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay}" />
+            <Grid Grid.Row="1"
+                  MaxWidth="600"
+                  Margin="{StaticResource PageHeaderMarginIndented}"
+                  Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay}">
+                <ProgressBar x:Name="LyricsProgressBar"
+                             Foreground="Transparent"
+                             Maximum="100"
+                             Style="{StaticResource LyricsProgressBarStyle}" />
+                <Border Background="{ThemeResource ProgressBarForeground}"
+                        CornerRadius="{StaticResource ProgressBarCornerRadius}"
+                        IsHitTestVisible="False">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="LineProgressScale" ScaleX="0" />
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
 
             <ScrollViewer x:Name="LyricsScrollViewer"
                           Grid.Row="2"
@@ -109,9 +117,6 @@
                                    ElementClearing="LyricsRepeater_ElementClearing"
                                    ElementPrepared="LyricsRepeater_ElementPrepared"
                                    ItemsSource="{x:Bind ViewModel.LyricLines, Mode=OneWay}">
-                        <ItemsRepeater.Layout>
-                            <helpers:NonVirtualizingStackLayout />
-                        </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="lyrics:LyricLine">
                                 <Grid Padding="32,28"
@@ -119,6 +124,7 @@
                                       CornerRadius="{ThemeResource ControlCornerRadius}"
                                       PointerEntered="LyricItem_PointerEntered"
                                       PointerExited="LyricItem_PointerExited"
+                                      SizeChanged="LyricItem_SizeChanged"
                                       Tag="{x:Bind}"
                                       Tapped="LyricItem_Tapped">
                                     <StackPanel x:Name="BaseLayer" Spacing="8">

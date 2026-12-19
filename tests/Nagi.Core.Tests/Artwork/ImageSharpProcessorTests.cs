@@ -21,6 +21,7 @@ public class ImageSharpProcessorTests
     {
         var pathConfig = Substitute.For<IPathConfiguration>();
         _fileSystem = Substitute.For<IFileSystemService>();
+        _fileSystem.CreateFile(Arg.Any<string>()).Returns(_ => new MemoryStream());
         var logger = Substitute.For<ILogger<ImageSharpProcessor>>();
 
         pathConfig.AlbumArtCachePath.Returns(AlbumArtPath);
@@ -42,7 +43,25 @@ public class ImageSharpProcessorTests
         uri.Should().Be(cachedPath);
         lightSwatch.Should().Be("abcdef");
         darkSwatch.Should().Be("123456");
-        await _fileSystem.DidNotReceive().WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>());
+        _fileSystem.DidNotReceive().CreateFile(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task SaveCoverArtAndExtractColorsAsync_ConcurrentCopiesShareOneLookupAndWrite()
+    {
+        var picture = CreateTestImageBytes();
+        var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _fileSystem.CreateFile(Arg.Any<string>()).Returns(_ => new PendingOutput(written.Task));
+
+        var first = _imageProcessor.SaveCoverArtAndExtractColorsAsync(picture);
+        var second = _imageProcessor.SaveCoverArtAndExtractColorsAsync(picture.ToArray());
+        written.SetResult();
+
+        var saved = await first;
+        saved.uri.Should().NotBeNull();
+        (await second).Should().Be(saved);
+        _fileSystem.Received(1).GetFiles(AlbumArtPath, Arg.Any<string>());
+        _fileSystem.Received(1).CreateFile(Arg.Any<string>());
     }
 
     [Fact]
@@ -67,7 +86,7 @@ public class ImageSharpProcessorTests
 
         results.Select(result => result.uri).Should().OnlyContain(uri => uri != null)
             .And.OnlyHaveUniqueItems();
-        await _fileSystem.Received(4).WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>());
+        _fileSystem.Received(4).CreateFile(Arg.Any<string>());
     }
 
     [Fact]
@@ -81,6 +100,20 @@ public class ImageSharpProcessorTests
         uri.Should().BeNull();
         lightSwatch.Should().BeNull();
         darkSwatch.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SaveCoverArtAndExtractColorsAsync_WhenTheStreamIsFull_DiscardsOnlyTheTemporaryFile()
+    {
+        _fileSystem.CreateFile(Arg.Any<string>()).Returns(_ => new MemoryStream(new byte[4]));
+        _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+
+        var result = await _imageProcessor.SaveCoverArtAndExtractColorsAsync(CreateTestImageBytes(60, 60));
+
+        result.Should().Be((null, null, null));
+        _fileSystem.DidNotReceive().MoveFile(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>());
+        _fileSystem.Received(1).DeleteFile(Arg.Is<string>(path => path.EndsWith(".tmp")));
+        _fileSystem.DidNotReceive().DeleteFile(Arg.Is<string>(path => !path.EndsWith(".tmp")));
     }
 
     [Fact]
@@ -111,17 +144,12 @@ public class ImageSharpProcessorTests
     public async Task SaveCoverArtAndExtractColorsAsync_PreservesRedAndBlueChannels()
     {
         var pictureData = CreateTestImageBytes(20, 10);
-        byte[]? savedImage = null;
-        _fileSystem.WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>())
-            .Returns(call =>
-            {
-                savedImage = call.ArgAt<byte[]>(1);
-                return Task.CompletedTask;
-            });
+        using var savedImage = new MemoryStream();
+        _fileSystem.CreateFile(Arg.Any<string>()).Returns(savedImage);
 
         var (_, light, dark) = await _imageProcessor.SaveCoverArtAndExtractColorsAsync(pictureData);
 
-        using var image = Image.Load<Rgba32>(savedImage!);
+        using var image = Image.Load<Rgba32>(savedImage.ToArray());
         image[0, 0].R.Should().BeGreaterThan(240);
         image[0, 0].B.Should().BeLessThan(15);
         var palette = MaterialColorUtilities.Palettes.CorePalette.ContentOf(0xFFFF0000);
@@ -132,17 +160,12 @@ public class ImageSharpProcessorTests
     [Fact]
     public async Task SaveCoverArtAndExtractColorsAsync_WithPng_SavesLossyJpegRatherThanSourceQuality()
     {
-        byte[]? savedImage = null;
-        _fileSystem.WriteAllBytesAsync(Arg.Any<string>(), Arg.Any<byte[]>())
-            .Returns(call =>
-            {
-                savedImage = call.ArgAt<byte[]>(1);
-                return Task.CompletedTask;
-            });
+        using var savedImage = new MemoryStream();
+        _fileSystem.CreateFile(Arg.Any<string>()).Returns(savedImage);
 
         await _imageProcessor.SaveCoverArtAndExtractColorsAsync(CreateTestImageBytes(800, 800));
 
-        var jpeg = Image.Identify(savedImage!).Metadata.GetJpegMetadata();
+        var jpeg = Image.Identify(savedImage.ToArray()).Metadata.GetJpegMetadata();
         jpeg.Quality.Should().BeLessThan(100);
         jpeg.ColorType.Should().NotBe(JpegColorType.Rgb);
     }
@@ -168,6 +191,15 @@ public class ImageSharpProcessorTests
         using var image = Image.Load<Rgba32>(result);
         image.Width.Should().Be(600);
         image.Height.Should().Be(300);
+    }
+
+    private sealed class PendingOutput(Task completed) : MemoryStream
+    {
+        public override async ValueTask DisposeAsync()
+        {
+            await completed;
+            await base.DisposeAsync();
+        }
     }
 
     private static byte[] CreateTestImageBytes()

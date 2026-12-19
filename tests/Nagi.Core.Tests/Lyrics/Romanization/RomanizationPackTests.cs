@@ -334,6 +334,22 @@ public sealed class RomanizationPackTests : IDisposable
     }
 
     [Fact]
+    public void JapaneseProvider_NormalizesSequencesOnceAndKeepsUnmappedText()
+    {
+        var provider = new JapaneseRomanizationProvider();
+        var rules = provider.ParseRules("""
+            {
+                "sequences": { "き": "ki", "きゃ": "kya", "きゃく": "kyaku" },
+                "characters": { "か": "ka", "カ": "other", "ヱ": "we" }
+            }
+            """);
+
+        var result = provider.Romanize("ッキャク キャ ッカーー ヱ Ω🌙 キ", rules);
+
+        result.Should().Be("kkyaku kya kkaaa we Ω🌙 ki");
+    }
+
+    [Fact]
     public void DistCatalog_IsSignedAndMatchesGeneratedPackHashes()
     {
         var distDirectory = Path.Combine(FindRepoRoot(), "tools", "romanization-packs", "dist");

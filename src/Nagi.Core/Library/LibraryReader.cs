@@ -1,9 +1,11 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 
 namespace Nagi.Core.Library;
 
@@ -41,7 +43,8 @@ public partial class LibraryReader : ILibraryReader
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         return await context.Folders.AsNoTracking()
             .Where(f => f.ParentFolderId == null)
-            .Select(f => new FolderSummary(f, f.Songs.Count, f.MusicServer != null))
+            .Select(f => new FolderSummary(f, context.Folders.Count() == 1 ? context.Songs.Count() : f.Songs.Count,
+                f.MusicServer != null))
             .ToListAsync(token).ConfigureAwait(false);
     }
 
@@ -71,54 +74,127 @@ public partial class LibraryReader : ILibraryReader
             .FirstOrDefaultAsync(s => s.Id == songId).ConfigureAwait(false);
     }
 
-    public async Task<Song?> GetSongByFilePathAsync(string filePath)
+    public async Task<IReadOnlyList<Guid?>> GetSongIdsByFilePathsAsync(IReadOnlyList<string> paths, CancellationToken token = default)
     {
-        if (string.IsNullOrWhiteSpace(filePath)) return null;
-        await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        return await context.Songs.AsNoTracking()
-            .Include(s => s.Album)
-            .Include(s => s.Folder)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(s => s.FilePath == filePath).ConfigureAwait(false);
+        if (paths.Count == 0) return [];
+        await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+        var json = JsonSerializer.SerializeToUtf8Bytes(paths, CoreJsonContext.Default.IReadOnlyListString);
+        return await context.Database.SqlQuery<Guid?>($"""
+            SELECT s.Id AS Value
+            FROM json_each(CAST({json} AS TEXT)) AS path
+            LEFT JOIN Songs AS s ON s.FilePath = path.value
+            ORDER BY path.key
+            """).ToListAsync(token).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlySet<Guid>> GetExistingSongIdsAsync(IEnumerable<Guid> songIds)
     {
-        var ids = songIds.ToArray();
+        var ids = songIds.ToHashSet();
+        if (ids.Count == 0) return ids;
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        return await context.Songs.Where(s => ids.Contains(s.Id)).Select(s => s.Id)
-            .ToHashSetAsync().ConfigureAwait(false);
+        if (await SongQuery.PreferScanAsync(context, ids.Count).ConfigureAwait(false))
+        {
+            await context.Database.OpenConnectionAsync().ConfigureAwait(false);
+            await using var command = context.Songs.Select(s => s.Id).CreateDbCommand();
+            await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync().ConfigureAwait(false);
+            ids.IntersectWith(ReadIds(reader));
+            return ids;
+        }
+
+        var json = JsonSerializer.SerializeToUtf8Bytes(ids, CoreJsonContext.Default.HashSetGuid);
+        var missing = context.Database.SqlQuery<Guid>($"""
+            SELECT item.value AS Value
+            FROM json_each(CAST({json} AS TEXT)) AS item
+            WHERE NOT EXISTS (SELECT 1 FROM Songs WHERE Id = upper(item.value))
+            """);
+        await foreach (var id in missing.AsAsyncEnumerable().ConfigureAwait(false)) ids.Remove(id);
+        return ids;
+
+        static IEnumerable<Guid> ReadIds(SqliteDataReader reader)
+        {
+            while (reader.Read()) yield return reader.ReadGuid(0);
+        }
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     public async Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
-        var ids = songIds.ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        var ids = songIds.ToHashSet();
+        var songs = new Dictionary<Guid, Song>(ids.Count);
+        if (ids.Count == 0) return songs;
+
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await context.Songs.AsNoTracking().Where(s => ids.Contains(s.Id))
-            .Select(s => new Song
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = ((SqliteConnection)context.Database.GetDbConnection()).CreateCommand();
+        command.CommandText = """
+            SELECT s.Id, s.Title, s.ArtistName, s.DurationTicks
+            FROM json_each(CAST($ids AS TEXT)) q JOIN Songs s ON s.Id = upper(q.value);
+
+            SELECT l.SongsId, g.Id, g.Name
+            FROM json_each(CAST($ids AS TEXT)) q JOIN GenreSong l ON l.SongsId = upper(q.value)
+            JOIN Genres g ON g.Id = l.GenresId;
+
+            SELECT l.SongId, l."Order", a.Id, a.Name
+            FROM json_each(CAST($ids AS TEXT)) q JOIN SongArtists l ON l.SongId = upper(q.value)
+            JOIN Artists a ON a.Id = l.ArtistId;
+            """;
+        command.Parameters.AddWithValue("$ids", JsonSerializer.SerializeToUtf8Bytes(ids, CoreJsonContext.Default.HashSetGuid));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.ReadGuid(0);
+            songs.Add(id, new Song
             {
-                Id = s.Id,
-                Title = s.Title,
-                ArtistName = s.ArtistName,
-                DurationTicks = s.DurationTicks,
-                Genres = s.Genres,
-                SongArtists = s.SongArtists.Select(sa => new SongArtist
+                Id = id,
+                Title = reader.GetString(1),
+                ArtistName = reader.GetString(2),
+                DurationTicks = reader.GetInt64(3)
+            });
+        }
+
+        await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            if (songs.TryGetValue(reader.ReadGuid(0), out var song))
+                song.Genres.Add(new Genre { Id = reader.ReadGuid(1), Name = reader.GetString(2) });
+
+        await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            if (songs.TryGetValue(reader.ReadGuid(0), out var song))
+                song.SongArtists.Add(new SongArtist
                 {
-                    Order = sa.Order,
-                    Artist = new Artist { Id = sa.Artist.Id, Name = sa.Artist.Name }
-                }).ToList()
-            }).AsSplitQuery().ToDictionaryAsync(s => s.Id, cancellationToken).ConfigureAwait(false);
+                    Order = reader.GetInt32(1),
+                    Artist = new Artist { Id = reader.ReadGuid(2), Name = reader.GetString(3) }
+                });
+        return songs;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     public async Task<TimeSpan> GetSongsDurationAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
-        var ids = songIds.ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        var ids = songIds.ToHashSet();
+        if (ids.Count == 0) return TimeSpan.Zero;
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return TimeSpan.FromTicks(await context.Songs.Where(s => ids.Contains(s.Id))
-            .SumAsync(s => s.DurationTicks, cancellationToken).ConfigureAwait(false));
+        if (await SongQuery.PreferScanAsync(context, ids.Count, cancellationToken).ConfigureAwait(false))
+        {
+            await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await using var command = context.Songs.Select(s => new { s.Id, s.DurationTicks }).CreateDbCommand();
+            await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            long total = 0;
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                if (ids.Contains(reader.ReadGuid(0))) total = checked(total + reader.GetInt64(1));
+            return TimeSpan.FromTicks(total);
+        }
+
+        var json = JsonSerializer.SerializeToUtf8Bytes(ids, CoreJsonContext.Default.HashSetGuid);
+        var ticks = await context.Database.SqlQuery<long>($"""
+            SELECT coalesce(sum(s.DurationTicks), 0) AS Value
+            FROM json_each(CAST({json} AS TEXT)) AS item
+            JOIN Songs AS s ON s.Id = upper(item.value)
+            """).SingleAsync(cancellationToken).ConfigureAwait(false);
+        return TimeSpan.FromTicks(ticks);
     }
 
     public async Task<Artist?> GetArtistByNameAsync(string name)

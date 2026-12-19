@@ -8,6 +8,7 @@ public interface IFileSystemService
     IEnumerable<string> EnumerateDirectories(string path);
     void MoveDirectory(string sourceDirName, string destDirName);
     FolderListing ListFolder(string path);
+    IEnumerable<string> EnumerateFiles(string path, string searchPattern);
     string[] GetFiles(string path, string searchPattern);
     Task WriteAllBytesAsync(string path, byte[] bytes);
     Task WriteAllTextAsync(string path, string contents);

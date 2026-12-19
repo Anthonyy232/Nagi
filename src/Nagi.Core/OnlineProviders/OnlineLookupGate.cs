@@ -39,6 +39,10 @@ internal sealed class OnlineLookupGate : IDisposable
         {
             return null;
         }
+        finally
+        {
+            await linked.CancelAsync().ConfigureAwait(false);
+        }
     }
 
     public void Dispose()

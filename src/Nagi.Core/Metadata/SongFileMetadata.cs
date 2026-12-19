@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
@@ -8,15 +9,15 @@ public class SongFileMetadata
 {
     public string FilePath { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
-    public List<string> Artists { get; set; } = new();
+    public IReadOnlyList<string> Artists { get; set; } = [];
     public string? Album { get; set; } = string.Empty;
-    public List<string> AlbumArtists { get; set; } = new();
+    public IReadOnlyList<string> AlbumArtists { get; set; } = [];
     public TimeSpan Duration { get; set; }
     public string? CoverArtUri { get; set; }
     public string? LightSwatchId { get; set; }
     public string? DarkSwatchId { get; set; }
     public int? Year { get; set; }
-    public List<string> Genres { get; set; } = new();
+    public IReadOnlyList<string> Genres { get; set; } = [];
     public int? TrackNumber { get; set; }
     public int? TrackCount { get; set; }
     public int? DiscNumber { get; set; }
@@ -41,15 +42,15 @@ public class SongFileMetadata
     public string? MusicBrainzReleaseId { get; set; }
     public string? MusicBrainzReleaseGroupId { get; set; }
 
-    public Dictionary<string, string> Tags { get; set; } = new();
+    public IReadOnlyDictionary<string, string> Tags { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
-    public List<string> MusicBrainzArtistIds { get; set; } = new();
+    public IReadOnlyList<string> MusicBrainzArtistIds { get; set; } = [];
 
-    public List<string> MusicBrainzAlbumArtistIds { get; set; } = new();
+    public IReadOnlyList<string> MusicBrainzAlbumArtistIds { get; set; } = [];
 
-    public List<string?> ArtistSortNames { get; set; } = new();
+    public IReadOnlyList<string?> ArtistSortNames { get; set; } = [];
 
-    public List<string?> AlbumArtistSortNames { get; set; } = new();
+    public IReadOnlyList<string?> AlbumArtistSortNames { get; set; } = [];
 
     public string? SortTitle { get; set; }
     public string? AlbumSortTitle { get; set; }
@@ -62,21 +63,28 @@ public class SongFileMetadata
         if (Artists.Count == 0) Artists = [Artist.UnknownArtistName];
         AlbumArtists = SplitNames(AlbumArtists, artistSplitCharacters);
         AlbumArtistSortNames = AlbumArtists.Count == 0 ? [] : PairSortNames(AlbumArtistSortNames, AlbumArtists.Count);
-        if (AlbumArtists.Count == 0) AlbumArtists = [.. Artists];
+        if (AlbumArtists.Count == 0) AlbumArtists = Artists;
         Album = TextNormalizer.Normalize(Album) ?? Model.Album.UnknownAlbumName;
         Genres = SplitNames(Genres, genreSplitCharacters);
     }
 
-    private static List<string> SplitNames(IEnumerable<string> names, string splitCharacters) =>
-        // Split with no separators would split on whitespace.
-        names.SelectMany(name => splitCharacters.Length > 0 ? name.Split([.. splitCharacters]) : [name])
-            .Select(TextNormalizer.Normalize)
-            .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+    private static IReadOnlyList<string> SplitNames(IReadOnlyList<string> names, string splitCharacters)
+    {
+        if (names.Count == 0) return names;
+        if (names.Count == 1 && names[0].AsSpan().IndexOfAny(splitCharacters) < 0)
+        {
+            var name = TextNormalizer.Normalize(names[0]);
+            if (name is null) return [];
+            return name == names[0] ? names : [name];
+        }
 
-    private static List<string?> PairSortNames(List<string?> sortNames, int artistCount) =>
-        sortNames.Count == artistCount ? sortNames
+        var separators = splitCharacters.ToCharArray();
+        var parts = separators.Length == 0 ? names : names.SelectMany(name => name.Split(separators));
+        return parts.Select(TextNormalizer.Normalize).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static IReadOnlyList<string?> PairSortNames(IReadOnlyList<string?> sortNames, int artistCount) =>
+        sortNames.Count == 0 || sortNames.Count == artistCount ? sortNames
         : sortNames.Count == 1 ? [sortNames[0], .. Enumerable.Repeat<string?>(null, artistCount - 1)]
         : [];
 }

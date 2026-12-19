@@ -65,7 +65,7 @@ public class StoredSettingsTests
         settings.Set(setting, setting.Default);
 
     [Fact]
-    public void Settings_WriteTheEncodingsEarlierVersionsRead()
+    public void Settings_StoreEnumNamesFlagsWindowSizeAndNormalizedIntensity()
     {
         var values = new Dictionary<string, object>();
         var settings = TestSettings.Create(values);
@@ -89,7 +89,7 @@ public class StoredSettingsTests
     [InlineData("8021944B", 128)]
     [InlineData("#21944b", 255)]
     [InlineData("21944b", 255)]
-    public void AccentColor_LoadsLegacyHexAndRoundTripsAlpha(string hex, byte alpha)
+    public void AccentColor_ReadsRgbAndArgbHexAndRoundTripsAlpha(string hex, byte alpha)
     {
         var values = new Dictionary<string, object> { ["AccentColor"] = hex };
         var settings = TestSettings.Create(values);
@@ -170,16 +170,19 @@ public class StoredSettingsTests
     }
 
     [Fact]
-    public void PaneState_ReadsLegacyStringsAndWritesNativeBooleans()
+    public void PaneState_StoresAnOptionalBoolean()
     {
         var values = new Dictionary<string, object> { ["LastPaneOpen"] = "false" };
         var settings = TestSettings.Create(values);
 
+        settings.Get(NavigationSettings.LastPaneOpen).Should().BeNull();
+        settings.Set(NavigationSettings.LastPaneOpen, false);
         settings.Get(NavigationSettings.LastPaneOpen).Should().BeFalse();
         settings.Set(NavigationSettings.LastPaneOpen, true);
         values["LastPaneOpen"].Should().BeOfType<bool>().Which.Should().BeTrue();
         settings.Get(NavigationSettings.LastPaneOpen).Should().BeTrue();
-        values.Clear();
+        settings.Set(NavigationSettings.LastPaneOpen, null);
+        values.Should().NotContainKey("LastPaneOpen");
         settings.Get(NavigationSettings.LastPaneOpen).Should().BeNull();
     }
 }

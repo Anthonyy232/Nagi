@@ -12,6 +12,26 @@ namespace Nagi.Presentation.Tests.Player;
 public class PlaybackQueueCollectionTests
 {
     [Fact]
+    public async Task Refresh_RepeatedNotificationsForTheSameSnapshotShareThePendingLoad()
+    {
+        var song = new Song();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>([song.Id]));
+        var pending = new TaskCompletionSource<IReadOnlyDictionary<Guid, Song>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetActive(true);
+        queue.Refresh();
+
+        var loading = queue.LoadMoreItemsAsync();
+        pending.SetResult(new Dictionary<Guid, Song> { [song.Id] = song });
+        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+
+        queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { song.Id, song.Title });
+        await playback.Received(1).GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void SkipAndPrevious_RemoveAndInsertRowsWithoutReplacingRemainingSongs()
     {
         var songs = Enumerable.Range(0, 4).Select(index => new Song { Title = $"Song {index}" }).ToArray();
@@ -38,6 +58,86 @@ public class PlaybackQueueCollectionTests
         changes.Should().Equal(NotifyCollectionChangedAction.Add);
         queue[0].Id.Should().Be(songs[0].Id);
         queue.Skip(1).Should().Equal(originalRows.Skip(1));
+    }
+
+    [Fact]
+    public async Task Refresh_ReusesDurationForReordersButRecalculatesForSameLengthReplacements()
+    {
+        var songs = Enumerable.Range(0, 6).Select(_ => new Song()).ToArray();
+        var ids = songs.Select(song => song.Id).ToArray();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(ids[..5]);
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(songs.ToDictionary(song => song.Id));
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetShowTotalDuration(true);
+        queue.SetActive(true);
+
+        playback.UpcomingQueue.Returns(new[] { ids[0], ids[2], ids[1], ids[3], ids[4] });
+        queue.Refresh();
+        queue.Refresh();
+        await playback.Received(1).GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+
+        playback.UpcomingQueue.Returns(new[] { ids[0], ids[2], ids[5], ids[3], ids[4] });
+        queue.Refresh();
+        await playback.Received(2).GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        queue.Select(entry => entry.Id).Should().Equal(playback.UpcomingQueue);
+    }
+
+    [Fact]
+    public async Task Refresh_AdvancingAndRemovingVisibleSongsSubtractsTheirDurationsUntilMetadataChanges()
+    {
+        var songs = Enumerable.Range(1, 5).Select(i => new Song { Duration = TimeSpan.FromMinutes(i) }).ToArray();
+        var ids = songs.Select(s => s.Id).ToArray();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(ids);
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(songs.ToDictionary(s => s.Id));
+        playback.GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(11));
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetShowTotalDuration(true);
+        queue.SetActive(true);
+
+        playback.UpcomingQueue.Returns(ids[2..]);
+        queue.Refresh();
+        queue.TotalDurationText.Should().Be("12:00");
+        playback.UpcomingQueue.Returns(new[] { ids[2], ids[4] });
+        queue.Refresh();
+        queue.TotalDurationText.Should().Be("8:00");
+        playback.UpcomingQueue.Returns(new[] { ids[4], ids[2] });
+        queue.Refresh();
+        queue.TotalDurationText.Should().Be("8:00");
+        await playback.Received(1).GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+
+        queue.Refresh(reloadMetadata: true);
+        queue.TotalDurationText.Should().Be("11:00");
+    }
+
+    [Fact]
+    public async Task Refresh_DoesNotSubtractUnloadedSongsOrReuseAPendingTotalAfterASkip()
+    {
+        var songs = Enumerable.Range(0, 130).Select(_ => new Song { Duration = TimeSpan.FromSeconds(1) }).ToArray();
+        var ids = songs.Select(s => s.Id).ToArray();
+        var pending = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(ids);
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(songs.ToDictionary(s => s.Id));
+        playback.GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(pending.Task, Task.FromResult(TimeSpan.FromSeconds(129)), Task.FromResult(TimeSpan.FromSeconds(128)));
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetShowTotalDuration(true);
+        queue.SetActive(true);
+
+        playback.UpcomingQueue.Returns(ids[1..]);
+        queue.Refresh();
+        pending.SetResult(TimeSpan.FromSeconds(130));
+        queue.TotalDurationText.Should().Be("2:09");
+        playback.UpcomingQueue.Returns(ids[1..^1]);
+        queue.Refresh();
+        queue.TotalDurationText.Should().Be("2:08");
+        await playback.Received(3).GetQueueDurationAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -104,7 +204,7 @@ public class PlaybackQueueCollectionTests
 
         queue.IsLoading.Should().BeFalse();
         queue.ShowEmptyState.Should().BeFalse();
-        queue.Should().ContainSingle().Which.Song.Should().BeSameAs(song);
+        queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { song.Id, song.Title });
     }
 
     [Fact]
@@ -128,7 +228,7 @@ public class PlaybackQueueCollectionTests
         queue.Refresh(reloadMetadata: true);
 
         queue.HasLoadError.Should().BeFalse();
-        queue.Should().ContainSingle().Which.Song.Should().BeSameAs(song);
+        queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { song.Id, song.Title });
     }
 
     [Fact]
@@ -151,7 +251,7 @@ public class PlaybackQueueCollectionTests
         oldResult.SetResult(new Dictionary<Guid, Song> { [oldSong.Id] = oldSong });
         await oldLoad.WaitAsync(TimeSpan.FromSeconds(10));
 
-        queue.Should().ContainSingle().Which.Song.Should().BeSameAs(newSong);
+        queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { newSong.Id, newSong.Title });
         queue.IsLoading.Should().BeFalse();
         queue.HasLoadError.Should().BeFalse();
     }
@@ -213,8 +313,103 @@ public class PlaybackQueueCollectionTests
         queue.SetActive(false);
         queue.Refresh(reloadMetadata: true);
         queue.SetActive(true);
-        queue.Should().ContainSingle().Which.Song.Should().BeSameAs(updated);
+        queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { updated.Id, updated.Title });
         await playback.Received(2).GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HiddenQueue_KeepsOnePageUntilTheQueueChangesAndContinuesPagingOnReopen()
+    {
+        var songs = Enumerable.Range(0, 300).Select(_ => new Song()).ToDictionary(song => song.Id);
+        var ids = songs.Keys.ToArray();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids));
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(songs);
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetActive(true);
+        var firstPage = queue.ToArray();
+        while (queue.HasMoreItems) await queue.LoadMoreItemsAsync();
+        queue.Should().HaveCount(ids.Length);
+
+        queue.SetActive(false);
+        queue.Should().Equal(firstPage);
+        playback.ClearReceivedCalls();
+        queue.SetActive(true);
+        queue.Should().Equal(firstPage);
+        await playback.DidNotReceive().GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        while (queue.HasMoreItems) await queue.LoadMoreItemsAsync();
+        queue.Select(entry => entry.Id).Should().Equal(ids);
+
+        queue.SetActive(false);
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>([ids[^1]]));
+        playback.ClearReceivedCalls();
+        queue.Refresh();
+        queue.Should().BeEmpty();
+        _ = playback.DidNotReceive().UpcomingQueue;
+        queue.SetActive(true);
+        queue.Should().ContainSingle().Which.Id.Should().Be(ids[^1]);
+    }
+
+    [Fact]
+    public async Task LongMovesNotifyOnceAndAFullShuffleReusesRowsWithOneReset()
+    {
+        var songs = Enumerable.Range(0, 256).Select(_ => new Song()).ToDictionary(s => s.Id);
+        var ids = songs.Keys.ToArray();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids));
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(songs);
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetActive(true);
+        var changes = new List<NotifyCollectionChangedAction>();
+        queue.CollectionChanged += (_, args) => changes.Add(args.Action);
+        (await queue.LoadMoreItemsAsync()).Should().Be(128);
+        changes.Should().Equal(NotifyCollectionChangedAction.Add);
+        changes.Clear();
+        var original = queue.ToArray();
+
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>([ids[0], .. ids.Skip(2), ids[1]]));
+        queue.Refresh();
+        queue.Select(e => e.Id).Should().Equal(playback.UpcomingQueue);
+        queue.Select(e => e.Position).Should().Equal(Enumerable.Range(1, ids.Length));
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids));
+        queue.Refresh();
+        queue.Should().Equal(original);
+        changes.Should().Equal(NotifyCollectionChangedAction.Move, NotifyCollectionChangedAction.Move);
+
+        changes.Clear();
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids.Reverse().ToArray()));
+        queue.Refresh();
+        queue.Should().Equal(original.Reverse());
+        queue.Select(e => e.Position).Should().Equal(Enumerable.Range(1, ids.Length));
+        changes.Should().Equal(NotifyCollectionChangedAction.Reset);
+        await playback.Received(2).GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+
+        changes.Clear();
+        queue.Refresh(reloadMetadata: true);
+        changes.Should().Equal(NotifyCollectionChangedAction.Reset);
+        queue.Select(e => e.Id).Should().Equal(ids.Reverse());
+        queue[0].Should().NotBeSameAs(original[^1]);
+    }
+
+    [Fact]
+    public void SkipOnAPartialQueue_RemovesTheFirstRowAndAddsOneAtTheBoundary()
+    {
+        var songs = Enumerable.Range(0, 130).Select(_ => new Song()).ToDictionary(s => s.Id);
+        var ids = songs.Keys.ToArray();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids));
+        playback.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(songs);
+        using var queue = new PlaybackQueueCollection(playback, NullLogger.Instance);
+        queue.SetActive(true);
+        var changes = new List<NotifyCollectionChangedAction>();
+        queue.CollectionChanged += (_, args) => changes.Add(args.Action);
+        playback.UpcomingQueue.Returns(new ArraySegment<Guid>(ids, 1, ids.Length - 1));
+
+        queue.Refresh();
+
+        changes.Should().Equal(NotifyCollectionChangedAction.Remove, NotifyCollectionChangedAction.Add);
+        queue.Select(e => e.Id).Should().Equal(ids.Skip(1).Take(128));
+        queue.HasMoreItems.Should().BeTrue();
     }
 
     [Fact]

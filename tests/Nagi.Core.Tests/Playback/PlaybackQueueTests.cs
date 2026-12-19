@@ -28,7 +28,7 @@ public class PlaybackQueueTests
 
         moved.Should().BeTrue();
         queue.PlayOrder.Should().Equal(expected.Select(i => ids[i]));
-        queue.PositionOf(ids[song]).Should().Be(Array.IndexOf(expected, song));
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2, 3);
     }
 
     [Fact]
@@ -50,6 +50,7 @@ public class PlaybackQueueTests
 
         queue.PlayOrder.Should().Equal(C, B, A);
         queue.Order.Should().Equal(A, B, C);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
     }
 
     [Fact]
@@ -64,6 +65,44 @@ public class PlaybackQueueTests
     }
 
     [Fact]
+    public void MoveAfterCurrent_WhileShuffled_MergesNewAndExistingSongsIntoBothOrders()
+    {
+        var queue = new PlaybackQueue();
+        var e = Guid.NewGuid();
+        var f = Guid.NewGuid();
+        var added = Guid.NewGuid();
+        queue.Replace([A, B, C, D, e, f], shuffle: true, startId: null, shuffledOrder: [D, B, C, f, A, e]);
+        queue.SetCurrent(C);
+        var previous = queue.Upcoming(false);
+        Guid[] selection = [e, Guid.Empty, B, added, e, C, A];
+
+        queue.MoveAfterCurrent(selection).Should().BeTrue();
+        queue.MoveAfterCurrent(selection).Should().BeFalse();
+
+        previous.Should().Equal(C, f, A, e);
+        queue.PlayOrder.Should().Equal(D, C, e, B, added, A, f);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2, 3, 4, 5, 6);
+        queue.Upcoming(false).Should().Equal(C, e, B, added, A, f);
+        queue.SetShuffled(false);
+        queue.PlayOrder.Should().Equal(C, e, B, added, A, D, f);
+        queue.CurrentPosition.Should().Be(0);
+    }
+
+    [Fact]
+    public void MoveAfterCurrent_WhenAlreadyNextInShuffle_StillUpdatesTheOriginalOrder()
+    {
+        var queue = new PlaybackQueue();
+        queue.Replace([A, B, C, D], shuffle: true, startId: null, shuffledOrder: [D, C, B, A]);
+        queue.SetCurrent(C);
+
+        queue.MoveAfterCurrent([B]).Should().BeTrue();
+
+        queue.PlayOrder.Should().Equal(D, C, B, A);
+        queue.Order.Should().Equal(A, C, B, D);
+        queue.MoveAfterCurrent([B]).Should().BeFalse();
+    }
+
+    [Fact]
     public void Add_WhileShuffled_AppendsOnlyNewSongsToBothOrders()
     {
         var queue = new PlaybackQueue();
@@ -74,7 +113,7 @@ public class PlaybackQueueTests
         queue.Order.Should().Equal(A, B, C, D);
         queue.PlayOrder.Take(2).Should().Equal(B, A);
         queue.PlayOrder.Should().BeEquivalentTo([A, B, C, D]);
-        queue.PositionOf(queue.PlayOrder[3]).Should().Be(3);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2, 3);
     }
 
     [Fact]
@@ -146,6 +185,94 @@ public class PlaybackQueueTests
         var queue = Create(C, ids);
 
         queue.Upcoming(wrap).Should().Equal(expected.Select(i => ids[i]));
+    }
+
+    [Fact]
+    public void Upcoming_RepeatAllReusesTheSnapshotUntilAnEditAndCanSwitchBackToLinearOrder()
+    {
+        var queue = Create(B, A, B, C, D);
+        var atB = queue.Upcoming(true);
+        queue.SetCurrent(C);
+        var atC = queue.Upcoming(true);
+        queue.SetCurrent(D);
+        var atD = queue.Upcoming(true);
+        atD.Array.Should().BeSameAs(atC.Array);
+        atD.Should().Equal(D, A, B, C);
+        queue.Upcoming(false).Should().Equal(D);
+        queue.SetCurrent(A);
+        queue.Upcoming(true).Should().Equal(A, B, C, D);
+
+        queue.Remove(new HashSet<Guid> { C });
+        queue.SetCurrent(B);
+        queue.Upcoming(true).Should().Equal(B, D, A);
+        atB.Should().Equal(B, C, D, A);
+        atD.Should().Equal(D, A, B, C);
+    }
+
+    [Fact]
+    public void Upcoming_SnapshotsRemainStableAcrossAdvancesAndEdits()
+    {
+        var queue = Create(B, A, B, C, D);
+        var atB = queue.Upcoming(false);
+        queue.SetCurrent(C);
+        var atC = queue.Upcoming(false);
+        atC.Should().Equal(C, D);
+        queue.SetCurrent(A);
+        queue.Upcoming(false).Should().Equal(A, B, C, D);
+        queue.Move(D, B);
+        queue.Upcoming(false).Should().Equal(A, D, B, C);
+        queue.Remove(new HashSet<Guid> { C });
+        queue.Upcoming(false).Should().Equal(A, D, B);
+        queue.Add([C]);
+        queue.Upcoming(false).Should().Equal(A, D, B, C);
+        queue.Clear();
+        queue.Upcoming(false).Should().BeEmpty();
+        atB.Should().Equal(B, C, D);
+        atC.Should().Equal(C, D);
+    }
+
+    [Fact]
+    public void ShrinkingALargeShuffledQueue_PreservesPositionsAndAllowsNewEdits()
+    {
+        var ids = Enumerable.Range(0, 5000).Select(_ => Guid.NewGuid()).ToArray();
+        var queue = new PlaybackQueue();
+        queue.Replace(ids, true, null, ids.Reverse().ToArray());
+        queue.Remove(ids.Skip(3).ToHashSet());
+        queue.Order.Should().Equal(ids.Take(3));
+        queue.PlayOrder.Should().Equal(ids.Take(3).Reverse());
+        queue.CurrentId.Should().Be(ids[2]);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
+
+        queue.Replace(ids, false, null);
+        queue.Replace([A], false, null);
+        queue.Add([B, C]);
+        queue.Move(C, B).Should().BeTrue();
+        queue.Upcoming(false).Should().Equal(A, C, B);
+    }
+
+    [Fact]
+    public void Remove_WhileShuffled_ReindexesOnlyTheRemainingPlayOrder()
+    {
+        var queue = new PlaybackQueue();
+        queue.Replace([A, B, C, D], true, null, [C, A, D, B]);
+        queue.Remove(new HashSet<Guid> { A });
+        queue.PlayOrder.Should().Equal(C, D, B);
+        queue.Order.Should().Equal(B, C, D);
+        queue.PositionOf(A).Should().Be(-1);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
+        queue.SetShuffled(false);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
+    }
+
+    [Fact]
+    public void MoveAfterCurrent_AQueuedSongMovesFromEitherSideOfThePlayingSong()
+    {
+        var queue = Create(C, A, B, C, D);
+        queue.MoveAfterCurrent([A]);
+        queue.PlayOrder.Should().Equal(B, C, A, D);
+        queue.MoveAfterCurrent([D]);
+        queue.PlayOrder.Should().Equal(B, C, D, A);
+        queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2, 3);
     }
 
     [Fact]

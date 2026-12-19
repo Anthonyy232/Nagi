@@ -331,7 +331,7 @@ public class LrcServiceTests : IDisposable
             FilePath = @"C:\Music\Song.flac",
             LrcFilePath = ownLyricsPath
         });
-        var overridePath = LrcCache.OverridePath(cacheRoot, song.FilePath);
+        var overridePath = new LrcCache(cacheRoot, song.FilePath).OverridePath;
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(overridePath).Returns(true);
         _metadataService.GetLyricsPathAsync(song.FilePath).Returns(ownLyricsPath);
@@ -399,7 +399,7 @@ public class LrcServiceTests : IDisposable
     {
         const string cacheRoot = @"C:\cache\lrc";
         var song = await SeedAsync(new Song { Id = Guid.NewGuid(), Title = "Song" });
-        var cachedPath = LrcCache.CachedPath(cacheRoot, song.FilePath, song.PrimaryArtistName, song.Album?.Title, song.Title);
+        var cachedPath = new LrcCache(cacheRoot, song.FilePath).CachedPath(song.PrimaryArtistName, song.Album?.Title, song.Title);
         song.LrcFilePath = cachedPath.ToUpperInvariant();
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(song.LrcFilePath).Returns(false, true);
@@ -419,7 +419,7 @@ public class LrcServiceTests : IDisposable
     {
         const string cacheRoot = @"C:\cache\lrc";
         var song = await SeedAsync(new Song { FilePath = @"C:\Music\Song.flac" });
-        var previousPath = LrcCache.OverridePath(cacheRoot, song.FilePath);
+        var previousPath = new LrcCache(cacheRoot, song.FilePath).OverridePath;
         song.LrcFilePath = previousPath;
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
@@ -482,6 +482,25 @@ public class LrcServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetLyricsAsync_TimedLyricsCancelThePendingFallbackOnly()
+    {
+        using var caller = new CancellationTokenSource();
+        var song = new Song { Title = "Test", Duration = TimeSpan.FromMinutes(3) };
+        _settingsService.Set(OnlineProviderSettings.FetchOnlineLyrics, true);
+        var pending = new TaskCompletionSource<ServiceResult<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<ServiceResult<string>>? fallback = null;
+        _lrcLib.GetLyricsAsync(song, Arg.Any<CancellationToken>()).Returns(Found("[00:01.00]From LRCLIB"));
+        _netEase.GetLyricsAsync(song, Arg.Any<CancellationToken>())
+            .Returns(call => fallback = pending.Task.WaitAsync(call.Arg<CancellationToken>()));
+
+        var result = await _lrcService.GetLyricsAsync(song, caller.Token).WaitAsync(TimeSpan.FromSeconds(5));
+
+        result!.Lines[0].Text.Should().Be("From LRCLIB");
+        fallback!.IsCanceled.Should().BeTrue();
+        caller.IsCancellationRequested.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task GetLyricsAsync_WithACachePathLackingTheSongsHash_FetchesAgain()
     {
         const string cacheRoot = @"C:\cache\lrc";
@@ -516,7 +535,7 @@ public class LrcServiceTests : IDisposable
     {
         const string cacheRoot = @"C:\cache\lrc";
         const string audioFilePath = @"C:\Music\Song.flac";
-        var cachePath = LrcCache.CachedPath(cacheRoot, audioFilePath, "Original Artist", "Original Album", "Original Title");
+        var cachePath = new LrcCache(cacheRoot, audioFilePath).CachedPath("Original Artist", "Original Album", "Original Title");
         var song = await SeedAsync(new Song
         {
             Title = "Corrected Title",

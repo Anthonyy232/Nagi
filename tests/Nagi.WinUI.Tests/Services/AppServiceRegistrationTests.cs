@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Nagi.Core.Platform;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Pages;
 using Nagi.WinUI.Popups;
@@ -13,7 +14,7 @@ namespace Nagi.WinUI.Tests.Services;
 public class AppServiceRegistrationTests
 {
     private static ServiceProvider BuildProvider() =>
-        new ServiceCollection().AddNagiApp(Substitute.For<IConfiguration>())
+        new ServiceCollection().AddNagiApp(Substitute.For<IConfiguration>(), Substitute.For<IPathConfiguration>())
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
     [Theory]

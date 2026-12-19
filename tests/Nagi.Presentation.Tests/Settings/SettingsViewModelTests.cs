@@ -632,13 +632,20 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Load_ShowsTheAutoLaunchStateWithoutWritingItBack()
+    public async Task Open_LoadsSettingsOnceAndShowsTheAutoLaunchStateWithoutWritingItBack()
     {
         _autoLaunch.IsEnabledAsync().Returns(true);
+        _appInfo.GetAvailableLanguagesAsync().Returns(new[] { "ja-JP" });
+        _audioPlayer.GetAudioOutputDevicesAsync().Returns(Array.Empty<AudioOutputDeviceInfo>());
 
-        await _viewModel.LoadSettingsAsync();
+        await _viewModel.OpenAsync();
+        await _viewModel.OpenAsync();
 
         _viewModel.IsAutoLaunchEnabled.Should().BeTrue();
+        _viewModel.Appearance.AvailableLanguages.Select(language => language.Code).Should().Contain("ja-JP");
+        await _autoLaunch.Received(1).IsEnabledAsync();
+        await _appInfo.Received(1).GetAvailableLanguagesAsync();
+        await _audioPlayer.Received(2).GetAudioOutputDevicesAsync();
         await _autoLaunch.DidNotReceive().SetEnabledAsync(Arg.Any<bool>());
     }
 

@@ -15,12 +15,12 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209200000_ClearLastFmAndRecheckUnsourcedBiographies";
+    public override string LastMigrationId => "20261213071442_OptimizeLibraryAndHistoryIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("GenreSong", b =>
             {
@@ -120,8 +120,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("AlbumId", "ArtistId");
 
                 b.HasIndex("ArtistId");
-
-                b.HasIndex("AlbumId", "Order");
 
                 b.ToTable("AlbumArtists");
             });
@@ -438,40 +436,49 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("AlbumId");
-
-                b.HasIndex("ArtistName");
-
                 b.HasIndex("DateAddedToLibrary");
 
-                b.HasIndex("DirectoryPath");
+                b.HasIndex("DurationTicks");
+
+                b.HasIndex("FileCreatedDate");
+
+                b.HasIndex("FileModifiedDate");
 
                 b.HasIndex("FilePath")
                     .IsUnique();
 
-                b.HasIndex("FolderId");
+                b.HasIndex("FolderId")
+                    .HasDatabaseName("IX_Songs_PendingFavorites")
+                    .HasFilter("\"IsLovedSyncPending\"");
 
-                b.HasIndex("IsLoved");
-
-                b.HasIndex("LastPlayedDate");
-
-                b.HasIndex("PlayCount");
+                b.HasIndex("Id")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Songs_ServerSongs")
+                    .HasFilter("\"RemoteId\" IS NOT NULL");
 
                 b.HasIndex("PrimaryArtistName");
 
                 b.HasIndex("PrimaryArtistSortName");
 
-                b.HasIndex("TotalListenTimeTicks");
-
                 b.HasIndex("Year");
+
+                b.HasIndex("Bpm", "PrimaryArtistSortName");
 
                 b.HasIndex("FolderId", "DirectoryPath");
 
+                b.HasIndex("LastPlayedDate", "PrimaryArtistSortName");
+
+                b.HasIndex("PlayCount", "IsLoved")
+                    .HasFilter("\"IsLoved\"");
+
+                b.HasIndex("PlayCount", "PrimaryArtistSortName");
+
                 b.HasIndex("AlbumId", "DiscNumber", "TrackNumber");
 
-                b.HasIndex("SortTitle", "PrimaryArtistSortName", "Id");
+                b.HasIndex("Title", "PrimaryArtistName", "Id", "DurationTicks");
 
-                b.HasIndex("Title", "PrimaryArtistName", "Id");
+                b.HasIndex("SortTitle", "PrimaryArtistSortName", "Id", "Title", "ArtistName", "Year", "AlbumId")
+                    .HasDatabaseName("IX_Songs_TitleSearch");
 
                 b.ToTable("Songs");
             });
@@ -494,8 +501,6 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("SongId", "ArtistId");
 
                 b.HasIndex("ArtistId");
-
-                b.HasIndex("SongId", "Order");
 
                 b.ToTable("SongArtists");
             });
@@ -539,11 +544,17 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ListenTimestampUtc");
 
-                b.HasIndex("SongId");
+                b.HasIndex("ContextType", "ContextId", "IsEligibleForScrobbling", "EndReason")
+                    .HasDatabaseName("IX_ListenHistory_ContextStats");
 
-                b.HasIndex("ContextType", "ContextId");
+                b.HasIndex("SongId", "IsEligibleForScrobbling", "EndReason", "ListenDurationTicks")
+                    .HasDatabaseName("IX_ListenHistory_SongStats");
 
-                b.HasIndex("ListenTimestampUtc", "SongId");
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingListenBrainz")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
+
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingServer")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
 
                 b.ToTable("ListenHistory");
             });

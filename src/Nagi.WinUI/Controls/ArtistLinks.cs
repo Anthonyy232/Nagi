@@ -3,7 +3,7 @@ using System.Windows.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
-using Nagi.Presentation.Navigation;
+using Nagi.Presentation.Lists;
 using ArtistNames = Nagi.Presentation.Lists.ArtistLinks;
 using Nagi.WinUI.Styles;
 
@@ -11,6 +11,9 @@ namespace Nagi.WinUI.Controls;
 
 public sealed partial class ArtistLinks : UserControl
 {
+    public static readonly DependencyProperty CreditsProperty = DependencyProperty.Register(
+        nameof(Credits), typeof(IReadOnlyList<ArtistLink>), typeof(ArtistLinks), new PropertyMetadata(null, OnLinksChanged));
+
     public static readonly DependencyProperty SongProperty = DependencyProperty.Register(
         nameof(Song), typeof(Song), typeof(ArtistLinks), new PropertyMetadata(null, OnLinksChanged));
 
@@ -21,7 +24,7 @@ public sealed partial class ArtistLinks : UserControl
         nameof(ArtistName), typeof(string), typeof(ArtistLinks), new PropertyMetadata(null, OnLinksChanged));
 
     public static readonly DependencyProperty CommandProperty = DependencyProperty.Register(
-        nameof(Command), typeof(ICommand), typeof(ArtistLinks), new PropertyMetadata(null, OnLinksChanged));
+        nameof(Command), typeof(ICommand), typeof(ArtistLinks), new PropertyMetadata(null, OnCommandChanged));
 
     private readonly Grid _links = new();
 
@@ -30,6 +33,12 @@ public sealed partial class ArtistLinks : UserControl
         IsTabStop = false;
         Content = _links;
         UpdateLinks();
+    }
+
+    public IReadOnlyList<ArtistLink>? Credits
+    {
+        get => (IReadOnlyList<ArtistLink>?)GetValue(CreditsProperty);
+        set => SetValue(CreditsProperty, value);
     }
 
     public Song? Song
@@ -58,28 +67,43 @@ public sealed partial class ArtistLinks : UserControl
 
     private static void OnLinksChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((ArtistLinks)d).UpdateLinks();
 
+    private static void OnCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        foreach (var child in ((ArtistLinks)d)._links.Children)
+            if (child is HyperlinkButton link) link.Command = (ICommand?)e.NewValue;
+    }
+
     private void UpdateLinks()
     {
+        var links = Credits ?? ArtistNames.GetLinks(Song, AlbumArtists, ArtistName ?? Song?.ArtistName);
+        if (_links.Children.Count == 2 * links.Count - 1 && _links.Children[0] is HyperlinkButton)
+        {
+            for (var i = 0; i < links.Count; i++)
+            {
+                var button = (HyperlinkButton)_links.Children[2 * i];
+                ((TextBlock)button.Content).Text = links[i].Name;
+                button.CommandParameter = links[i].Target;
+            }
+            return;
+        }
+
         _links.Children.Clear();
         _links.ColumnDefinitions.Clear();
-
-        var names = ArtistNames.GetNames(Song, AlbumArtists, ArtistName);
-        if (names.Count == 0)
+        if (links.Count == 0)
         {
             AddCell(CreateTrimmedText(Artist.UnknownArtistName), isLast: true);
             return;
         }
 
-        var showsStoredSongName = ArtistNames.ShowsStoredSongName(Song, AlbumArtists);
-        for (var i = 0; i < names.Count; i++)
+        for (var i = 0; i < links.Count; i++)
         {
-            var isLast = i == names.Count - 1;
+            var isLast = i == links.Count - 1;
             var link = new HyperlinkButton
             {
                 Style = (Style)Application.Current.Resources[AppResourceKeys.SongListHyperlinkButtonStyle],
-                Content = CreateTrimmedText(names[i]),
+                Content = CreateTrimmedText(links[i].Name),
                 Command = Command,
-                CommandParameter = new ArtistNavigationRequest { Song = Song, ArtistName = showsStoredSongName ? null : names[i] }
+                CommandParameter = links[i].Target
             };
             link.SetBinding(FontSizeProperty, new Binding { Source = this, Path = new PropertyPath(nameof(FontSize)) });
             link.SetBinding(ForegroundProperty, new Binding { Source = this, Path = new PropertyPath(nameof(Foreground)) });

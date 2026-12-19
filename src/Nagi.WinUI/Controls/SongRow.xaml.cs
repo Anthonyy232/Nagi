@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -28,9 +29,11 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         new PropertyMetadata(SongListColumns.None, (d, _) => ((SongRow)d).ApplyColumns()));
 
     public static readonly DependencyProperty ShowDiscNumberProperty = DependencyProperty.Register(
-        nameof(ShowDiscNumber), typeof(bool), typeof(SongRow), new PropertyMetadata(true));
+        nameof(ShowDiscNumber), typeof(bool), typeof(SongRow),
+        new PropertyMetadata(true, (d, _) => ((SongRow)d).UpdateTextCells()));
 
-    private readonly List<(SongListColumns Column, TextBlock Cell)> _textCells = new();
+    private readonly List<(SongListColumns Column, TextBlock Cell)> _textCells = [];
+    private readonly bool _isHeader;
     private FrameworkElement _titleCell;
     private FrameworkElement _artistCell;
     private FrameworkElement _albumCell;
@@ -41,18 +44,11 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
     public SongRow(bool isHeader)
     {
+        _isHeader = isHeader;
         InitializeComponent();
         _titleCell = SongTitle;
         _artistCell = ArtistCell;
         _albumCell = AlbumLink;
-
-        foreach (var column in SongListColumnsHelper.All)
-        {
-            if (column is SongListColumns.Title or SongListColumns.Artist or SongListColumns.Album) continue;
-            if (column != SongListColumns.TrackNumber)
-                RowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            AddTextCell(column, column == SongListColumns.TrackNumber ? 1 : RowGrid.ColumnDefinitions.Count - 1);
-        }
 
         if (isHeader) BecomeHeader();
         ApplyColumns();
@@ -107,6 +103,12 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
             TextAlignment = alignment,
             Style = SecondaryTextStyle
         };
+        if (_isHeader)
+        {
+            var label = SongListColumnsHelper.GetLabel(column);
+            cell.Text = column == SongListColumns.TrackNumber ? "#" : label;
+            ToolTipService.SetToolTip(cell, label);
+        }
         Grid.SetColumn(cell, gridColumn);
         RowGrid.Children.Add(cell);
         _textCells.Add((column, cell));
@@ -114,8 +116,10 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
     private void UpdateTextCells()
     {
+        if (_isHeader) return;
+        var song = Song;
         foreach (var (column, cell) in _textCells)
-            cell.Text = Song is { } song ? SongListColumnsHelper.GetText(column, song, ShowDiscNumber) : string.Empty;
+            cell.Text = song is null ? string.Empty : SongListColumnsHelper.GetText(column, song, ShowDiscNumber);
     }
 
     private void BecomeHeader()
@@ -132,13 +136,6 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         _titleCell = AddHeaderLabel(2, SongListColumnsHelper.GetLabel(SongListColumns.Title));
         _artistCell = AddHeaderLabel(3, SongListColumnsHelper.GetLabel(SongListColumns.Artist));
         _albumCell = AddHeaderLabel(4, SongListColumnsHelper.GetLabel(SongListColumns.Album));
-
-        foreach (var (column, cell) in _textCells)
-        {
-            var label = SongListColumnsHelper.GetLabel(column);
-            cell.Text = column == SongListColumns.TrackNumber ? "#" : label;
-            ToolTipService.SetToolTip(cell, label);
-        }
     }
 
     private TextBlock AddHeaderLabel(int gridColumn, string text)
@@ -156,8 +153,24 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         SetStarColumn(TitleColumn, _titleCell, columns.HasFlag(SongListColumns.Title), minWidth: 0);
         SetStarColumn(ArtistColumn, _artistCell, columns.HasFlag(SongListColumns.Artist), minWidth: 112);
         SetStarColumn(AlbumColumn, _albumCell, columns.HasFlag(SongListColumns.Album), minWidth: 112);
+
         foreach (var (column, cell) in _textCells)
-            cell.Visibility = ToVisibility(columns.HasFlag(column));
+        {
+            RowGrid.Children.Remove(cell);
+            if (column != SongListColumns.TrackNumber)
+                RowGrid.ColumnDefinitions.RemoveAt(RowGrid.ColumnDefinitions.Count - 1);
+        }
+        _textCells.Clear();
+
+        foreach (var column in SongListColumnsHelper.All)
+        {
+            if (!columns.HasFlag(column)) continue;
+            if (column is SongListColumns.Title or SongListColumns.Artist or SongListColumns.Album) continue;
+            if (column != SongListColumns.TrackNumber)
+                RowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            AddTextCell(column, column == SongListColumns.TrackNumber ? 1 : RowGrid.ColumnDefinitions.Count - 1);
+        }
+        UpdateTextCells();
     }
 
     private static void SetStarColumn(ColumnDefinition column, FrameworkElement cell, bool isVisible, double minWidth)
@@ -178,70 +191,81 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
 
     private void SongMenu_Opening(object sender, object e)
     {
-        var viewModel = ViewModel!;
+        if (ViewModel is not { } viewModel || Song is not { } song) return;
 
         if (this.FindAscendant<ListViewItem>() is { } container
             && ItemsControl.ItemsControlFromItemContainer(container) is ListViewBase list
             && !list.SelectedItems.Contains(container.Content))
             list.SelectedItem = container.Content;
 
-        var isSingle = viewModel.IsSingleSongSelected;
-        FavoriteItem.Visibility = ToVisibility(isSingle);
-        FavoriteItem.Text = viewModel.SelectedFavoriteActionText;
-        FavoritesSubMenu.Visibility = ToVisibility(!isSingle);
-        SingleSongSeparator.Visibility = ToVisibility(isSingle);
-        GoToAlbumItem.Visibility = ToVisibility(isSingle && viewModel.ShowsGoToAlbum);
-        GoToArtistSubMenu.Visibility = ToVisibility(isSingle && viewModel.ShowsGoToArtist);
-        ShowInExplorerItem.Visibility = ToVisibility(viewModel.ShowInFolderCommand.CanExecute(Song));
-        SongInfoItem.Visibility = ToVisibility(isSingle);
-        RemoveFromPlaylistSeparator.Visibility = ToVisibility(viewModel.RemoveSelectionCommand is not null);
-        RemoveFromPlaylistItem.Visibility = ToVisibility(viewModel.RemoveSelectionCommand is not null);
+        var items = ((MenuFlyout)sender).Items;
+        items.Add(MenuItem(Strings.Generic_Play, viewModel.PlaySelectedSongsCommand));
+        items.Add(MenuItem(Strings.SongList_Context_PlayNext, viewModel.PlaySelectedSongsNextCommand));
+        items.Add(MenuItem(Strings.SongList_Context_AddToQueue, viewModel.AddSelectedSongsToQueueCommand));
 
-        PlaylistMenuFlyoutHelper.Populate(AddToPlaylistSubMenu, viewModel.AvailablePlaylists,
-            viewModel.AddSelectedSongsToPlaylistCommand);
-        if (isSingle && viewModel.ShowsGoToArtist) PopulateArtistMenu(Song!, viewModel);
-    }
-
-    private void PopulateArtistMenu(Song song, SongListViewModelBase viewModel)
-    {
-        GoToArtistSubMenu.Items.Clear();
-        var artists = song.GetCreditedArtists();
-        if (artists.Count > 0)
-        {
-            AddArtistItems(song, artists, viewModel);
-            return;
-        }
-
-        var loadingItem = new MenuFlyoutItem { Text = Strings.Status_Loading, IsEnabled = false };
-        GoToArtistSubMenu.Items.Add(loadingItem);
-        _ = LoadArtistMenuAsync(song, loadingItem, viewModel);
-    }
-
-    private async Task LoadArtistMenuAsync(Song song, MenuFlyoutItem loadingItem, SongListViewModelBase viewModel)
-    {
-        var artists = await viewModel.GetArtistsForSongAsync(song);
-        if (!GoToArtistSubMenu.Items.Contains(loadingItem)) return;
-        if (artists is null)
-        {
-            loadingItem.Text = Strings.Error_FailedToLoadArtists;
-            return;
-        }
-
-        GoToArtistSubMenu.Items.Remove(loadingItem);
-        if (artists.Count == 0)
-            GoToArtistSubMenu.Items.Add(new MenuFlyoutItem { Text = Artist.UnknownArtistName, IsEnabled = false });
+        if (viewModel.IsSingleSongSelected)
+            items.Add(MenuItem(viewModel.SelectedFavoriteActionText, viewModel.ToggleSelectedFavoriteCommand));
         else
-            AddArtistItems(song, artists, viewModel);
+        {
+            var favorites = new MenuFlyoutSubItem { Text = Strings.Listening_Favorites };
+            favorites.Items.Add(MenuItem(Strings.Listening_AddFavorite, viewModel.SetSelectedFavoritesCommand, true));
+            favorites.Items.Add(MenuItem(Strings.Listening_RemoveFavorite, viewModel.SetSelectedFavoritesCommand, false));
+            items.Add(favorites);
+        }
+
+        var playlists = new MenuFlyoutSubItem { Text = Strings.SongList_Context_AddToPlaylist };
+        PlaylistMenuFlyoutHelper.Populate(playlists, viewModel.AvailablePlaylists, viewModel.AddSelectedSongsToPlaylistCommand);
+        items.Add(playlists);
+
+        if (viewModel.IsSingleSongSelected)
+        {
+            items.Add(new MenuFlyoutSeparator());
+            if (viewModel.ShowsGoToAlbum)
+                items.Add(MenuItem(Strings.SongList_Context_GoToAlbum, viewModel.GoToAlbumCommand, song));
+            if (viewModel.ShowsGoToArtist)
+            {
+                var artists = new MenuFlyoutSubItem { Text = Strings.SongList_Context_GoToArtist };
+                items.Add(artists);
+                _ = PopulateArtistMenuAsync(artists, song, viewModel);
+            }
+            if (viewModel.ShowInFolderCommand.CanExecute(song))
+                items.Add(MenuItem(Strings.SongList_Context_ShowInExplorer, viewModel.ShowInFolderCommand, song));
+            items.Add(MenuItem(Strings.SongList_Context_SongInfo, viewModel.ShowSongInfoCommand, song));
+        }
+
+        if (viewModel.RemoveSelectionCommand is { } remove)
+        {
+            items.Add(new MenuFlyoutSeparator());
+            items.Add(MenuItem(Strings.SongList_Context_RemoveFromPlaylist, remove));
+        }
     }
 
-    private void AddArtistItems(Song song, IEnumerable<Artist> artists, SongListViewModelBase viewModel)
+    private void SongMenu_Closed(object sender, object e) => ((MenuFlyout)sender).Items.Clear();
+
+    private static MenuFlyoutItem MenuItem(string text, ICommand command, object? parameter = null) =>
+        new() { Text = text, Command = command, CommandParameter = parameter };
+
+    private static async Task PopulateArtistMenuAsync(MenuFlyoutSubItem menu, Song song, SongListViewModelBase viewModel)
     {
-        foreach (var artist in artists)
-            GoToArtistSubMenu.Items.Add(new MenuFlyoutItem
+        IReadOnlyList<Artist>? artists = song.GetCreditedArtists();
+        if (artists.Count == 0)
+        {
+            var loading = new MenuFlyoutItem { Text = Strings.Status_Loading, IsEnabled = false };
+            menu.Items.Add(loading);
+            artists = await viewModel.GetArtistsForSongAsync(song);
+            if (artists is null)
             {
-                Text = artist.Name,
-                Command = viewModel.GoToArtistCommand,
-                CommandParameter = new ArtistNavigationRequest { Song = song, ArtistName = artist.Name }
-            });
+                loading.Text = Strings.Error_FailedToLoadArtists;
+                return;
+            }
+            menu.Items.Remove(loading);
+        }
+
+        if (artists.Count == 0)
+            menu.Items.Add(new MenuFlyoutItem { Text = Artist.UnknownArtistName, IsEnabled = false });
+
+        foreach (var artist in artists)
+            menu.Items.Add(MenuItem(artist.Name, viewModel.GoToArtistCommand,
+                new ArtistNavigationRequest { ArtistId = artist.Id, ArtistName = artist.Name }));
     }
 }

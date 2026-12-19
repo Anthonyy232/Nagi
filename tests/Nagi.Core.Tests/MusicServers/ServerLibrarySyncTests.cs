@@ -65,6 +65,44 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task SyncServerFolder_SharedAlbumPreservesDistinctGuestsAndGenresOnUpdateAndInsert()
+    {
+        var folder = await AddServerAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Old title", playCount: 5)));
+        Guid originalId;
+        await using (var before = _dbHelper.ContextFactory.CreateDbContext())
+            originalId = await before.Songs.Select(song => song.Id).SingleAsync();
+
+        await _library.Servers.SyncAsync(folder.Id, UpdatedLibrary());
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var songs = await context.Songs.Include(song => song.SongArtists).ThenInclude(credit => credit.Artist)
+            .Include(song => song.Genres).AsSplitQuery().OrderBy(song => song.RemoteId).ToListAsync();
+        songs.Should().HaveCount(2);
+        songs[0].Id.Should().Be(originalId);
+        songs[0].GetCreditedArtists().Select(artist => artist.Name).Should().Equal("Band", "Guest A");
+        songs[1].GetCreditedArtists().Select(artist => artist.Name).Should().Equal("Band", "Guest B");
+        songs[0].Genres.Select(genre => genre.Name).Order().Should().Equal("Pop", "Rock");
+        songs[1].Genres.Select(genre => genre.Name).Order().Should().Equal("Folk", "Rock");
+        var album = await context.Albums.SingleAsync();
+        songs.Should().OnlyContain(song => song.AlbumId == album.Id);
+        album.PrimaryArtistName.Should().Be("Band");
+        (await SyncChangesLibraryAsync(folder.Id, UpdatedLibrary())).Should().BeFalse();
+
+        static IMusicServerClient UpdatedLibrary()
+        {
+            var first = ServerSong("s1", "First", "New album");
+            var next = ServerSong("s2", "Second", "New album");
+            first.Artists = ["Band", "Guest A"];
+            next.Artists = ["Band", "Guest B"];
+            first.AlbumArtists = next.AlbumArtists = ["Band"];
+            first.Genres = ["Rock", "Pop"];
+            next.Genres = ["Rock", "Folk"];
+            return ServerWith(first, next);
+        }
+    }
+
+    [Fact]
     public async Task SyncServerFolder_SongsTheServerDescribesTheSameWay_ChangeNothing()
     {
         var folder = await AddServerAsync();
@@ -243,6 +281,62 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task SyncServerFolder_ParallelDownloadsKeepEachCoversPathAndOptionalSwatchesTogether()
+    {
+        var folder = await AddServerAsync();
+        var songs = Enumerable.Range(1, 12).Select(i =>
+            ServerSong($"s{i}", $"Song {i}", $"Album {i}", coverArtId: $"al-{i}")).ToArray();
+        var client = ServerWith(songs);
+        foreach (var i in Enumerable.Range(1, songs.Length))
+            client.GetCoverArtAsync($"al-{i}", Arg.Any<CancellationToken>()).Returns(new byte[] { (byte)i });
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns(call => SaveAsync(call.Arg<byte[]>()[0]));
+
+        static async Task<(string?, string?, string?)> SaveAsync(byte id)
+        {
+            await Task.Yield();
+            return ($@"C:\cache\albumart\{id}.jpg", id % 2 == 0 ? $"light{id}" : null, id % 3 == 0 ? $"dark{id}" : null);
+        }
+
+        await _library.Servers.SyncAsync(folder.Id, client);
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var saved = await context.Songs.ToDictionaryAsync(song => song.RemoteId!);
+        foreach (var i in Enumerable.Range(1, songs.Length))
+        {
+            var song = saved[$"s{i}"];
+            song.RemoteCoverArtId.Should().Be($"al-{i}");
+            song.AlbumArtUriFromTrack.Should().Be($@"C:\cache\albumart\{i}.jpg");
+            song.LightSwatchId.Should().Be(i % 2 == 0 ? $"light{i}" : null);
+            song.DarkSwatchId.Should().Be(i % 3 == 0 ? $"dark{i}" : null);
+        }
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_NewTracksReuseTheirServersCachedCoverAndColors()
+    {
+        var folder = await AddServerAsync();
+        const string path = @"C:\cache\albumart\shared.jpg";
+        var first = ServerWith(ServerSong("s1", "One", coverArtId: "album"));
+        first.GetCoverArtAsync("album", Arg.Any<CancellationToken>()).Returns(new byte[] { 1 });
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns((path, "light", "dark"));
+        _fileSystem.FileExists(path).Returns(true);
+        await _library.Servers.SyncAsync(folder.Id, first);
+
+        var expanded = ServerWith(ServerSong("s1", "One", coverArtId: "album"),
+            ServerSong("s2", "Two", coverArtId: "album"));
+        await _library.Servers.SyncAsync(folder.Id, expanded);
+        (await SyncChangesLibraryAsync(folder.Id, expanded)).Should().BeFalse();
+
+        await expanded.DidNotReceiveWithAnyArgs().GetCoverArtAsync(default!, default);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var added = await context.Songs.SingleAsync(s => s.RemoteId == "s2");
+        added.RemoteCoverArtId.Should().Be("album");
+        added.AlbumArtUriFromTrack.Should().Be(path);
+        added.LightSwatchId.Should().Be("light");
+        added.DarkSwatchId.Should().Be("dark");
+    }
+
+    [Fact]
     public async Task SyncServerFolder_StoresADownloadedCoverUnderTheWriteLock()
     {
         var folder = await AddServerAsync();
@@ -334,6 +428,42 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task SyncServerFolder_FailedPlaylistListingLeavesSongChangesUncommitted()
+    {
+        var folder = await AddServerAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Original"), ServerSong("s2", "Keep")));
+        var client = ServerWith(ServerSong("s1", "Edited"), ServerSong("s3", "Added"));
+        client.GetPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(
+            Task.FromException<IReadOnlyList<ServerPlaylist>>(new MusicServerException(MusicServerError.Unreachable, "Offline")));
+
+        await Assert.ThrowsAsync<MusicServerException>(() => _library.Servers.SyncAsync(folder.Id, client));
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.Select(s => s.Title).ToListAsync()).Should().BeEquivalentTo("Original", "Keep");
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_RemovalBetweenPagesCancelsTheImport()
+    {
+        var folder = await AddServerAsync();
+        var client = ServerWith();
+        client.GetSongsAsync(Arg.Any<CancellationToken>()).Returns(_ => RemoveBetweenPages());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _library.Servers.SyncAsync(folder.Id, client));
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Folders.AnyAsync()).Should().BeFalse();
+        (await context.Songs.AnyAsync()).Should().BeFalse();
+
+        async IAsyncEnumerable<IReadOnlyList<ServerSongMetadata>> RemoveBetweenPages()
+        {
+            yield return [ServerSong("s1", "One")];
+            (await _library.Servers.RemoveAsync(folder.Id).WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+            yield return [ServerSong("s2", "Two")];
+        }
+    }
+
+    [Fact]
     public async Task SyncServerFolder_SongListedOnTwoPages_IsAddedOnce()
     {
         var folder = await AddServerAsync();
@@ -343,6 +473,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
             [ServerSong("s2", "Two"), ServerSong("s3", "Three")]));
 
         await _library.Servers.SyncAsync(folder.Id, client);
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeFalse();
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.Select(s => s.RemoteId).ToListAsync()).Should().BeEquivalentTo("s1", "s2", "s3");
@@ -410,6 +541,26 @@ public class ServerLibrarySyncTests : LibraryTestBase
         playlist.Name.Should().Be("Night Drive");
         (await context.PlaylistSongs.OrderBy(ps => ps.Order).Select(ps => ps.Song.Title).ToListAsync())
             .Should().Equal("Gulls", "Breakwater");
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_EmptyPlaylistsClearEntriesAndRemovedPlaylistsWithoutAffectingLocalOnes()
+    {
+        var folder = await AddServerAsync();
+        var client = ServerWith(ServerSong("s1", "Breakwater"));
+        client.GetPlaylistsAsync(default).ReturnsForAnyArgs(
+            [new ServerPlaylist("p1", "Road Trip", null, ["s1"])],
+            [new ServerPlaylist("p1", "Road Trip", null, [])],
+            []);
+        var local = await _library.Playlists.CreatePlaylistAsync("Local");
+        await _library.Servers.SyncAsync(folder.Id, client);
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeTrue();
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.PlaylistSongs.AnyAsync()).Should().BeFalse();
+        (await context.Playlists.CountAsync()).Should().Be(2);
+
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeTrue();
+        (await context.Playlists.SingleAsync()).Id.Should().Be(local.Id);
     }
 
     [Fact]

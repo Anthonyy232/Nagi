@@ -1,4 +1,6 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
 using Nagi.Core.Data;
@@ -7,6 +9,7 @@ using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 
 namespace Nagi.Core.Playlists;
 
@@ -64,16 +67,13 @@ public class PlaylistService : IPlaylistService
         return await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlistId).ConfigureAwait(false);
     }
 
-    public async Task<IEnumerable<Song>> GetSongsInPlaylistOrderedAsync(Guid playlistId, CancellationToken token = default)
+    public async Task<IReadOnlyList<PlaylistExportSong>> GetSongsForExportAsync(Guid playlistId, CancellationToken token = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        var query = context.PlaylistSongs.AsNoTracking()
-            .Where(ps => ps.PlaylistId == playlistId)
-            .OrderBy(ps => ps.Order).ThenBy(ps => ps.SongId)
-            .Select(ps => ps.Song!);
-
-        return await SongQuery.ExcludeHeavyFields(context, query)
-            .AsSplitQuery()
+        return await SongQuery.PlaylistEntries(context, playlistId)
+            .Select(entry => entry.Song)
+            .Where(song => song.RemoteId == null)
+            .Select(song => new PlaylistExportSong(song.FilePath, song.Title, song.ArtistName, song.DurationTicks))
             .ToListAsync(token).ConfigureAwait(false);
     }
 
@@ -99,20 +99,20 @@ public class PlaylistService : IPlaylistService
     internal async Task<bool> SyncServerPlaylistsAsync(Guid folderId, IReadOnlyList<ServerPlaylist> playlists,
         CancellationToken cancellationToken)
     {
-        bool changed;
         var utcNow = UtcNow;
         await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            var songIds = await context.Songs.Where(s => s.FolderId == folderId && s.RemoteId != null)
-                .ToDictionaryAsync(s => s.RemoteId!, s => s.Id, cancellationToken).ConfigureAwait(false);
-            var stored = await context.Playlists.Include(p => p.PlaylistSongs).Where(p => p.ServerFolderId == folderId)
+            var stored = await context.Playlists.Where(p => p.ServerFolderId == folderId)
                 .ToDictionaryAsync(p => p.RemoteId!, cancellationToken).ConfigureAwait(false);
 
-            changed = false;
+            var (entries, songIds) = await ReadServerEntriesAsync(context, folderId, stored.Count > 0, playlists, cancellationToken)
+                .ConfigureAwait(false);
+
+            var edits = new List<(Guid PlaylistId, Dictionary<Guid, int> Orders, Guid[] Removed)>();
             foreach (var listed in playlists)
             {
                 stored.Remove(listed.RemoteId, out var playlist);
-                var playlistChanged = playlist?.Name != listed.Name;
+                var renamed = playlist?.Name != listed.Name;
                 if (playlist is null)
                 {
                     playlist = new Playlist
@@ -125,38 +125,78 @@ public class PlaylistService : IPlaylistService
                 }
 
                 playlist.Name = listed.Name;
-                var entries = playlist.PlaylistSongs.ToDictionary(ps => ps.SongId);
+                var previous = entries.GetValueOrDefault(playlist.Id) ?? [];
+                var updates = new Dictionary<Guid, int>();
                 var order = 0;
                 foreach (var songId in listed.SongIds.Select(id => songIds.GetValueOrDefault(id)).Where(id => id != Guid.Empty).Distinct())
                 {
                     order++;
-                    if (entries.Remove(songId, out var entry))
-                    {
-                        if (entry.Order == order) continue;
-                    }
-                    else
-                    {
-                        entry = new PlaylistSong { SongId = songId };
-                        playlist.PlaylistSongs.Add(entry);
-                    }
-
-                    entry.Order = order;
-                    playlistChanged = true;
+                    if (!previous.Remove(songId, out var oldOrder) || oldOrder != order) updates.Add(songId, order);
                 }
 
-                foreach (var gone in entries.Values) playlist.PlaylistSongs.Remove(gone);
-                if (!playlistChanged && entries.Count == 0) continue;
+                if (!renamed && previous.Count == 0 && updates.Count == 0) continue;
                 playlist.DateModified = utcNow;
-                changed = true;
+                edits.Add((playlist.Id, updates, previous.Keys.ToArray()));
             }
 
+            if (edits.Count == 0 && stored.Count == 0) return false;
+
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             context.Playlists.RemoveRange(stored.Values);
-            changed |= stored.Count > 0;
-            if (changed) await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var (id, orders, removed) in edits)
+            {
+                if (removed.Length > 0)
+                    await context.PlaylistSongs.Where(ps => ps.PlaylistId == id && removed.Contains(ps.SongId))
+                        .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await WriteOrdersAsync(context, id, orders, addMissing: true, cancellationToken).ConfigureAwait(false);
+            }
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (changed) PlaylistsChanged?.Invoke(this, EventArgs.Empty);
-        return changed;
+        PlaylistsChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private static async Task<(Dictionary<Guid, Dictionary<Guid, double>> Entries, Dictionary<string, Guid> SongIds)>
+        ReadServerEntriesAsync(MusicDbContext context, Guid folderId, bool hasStoredPlaylists,
+            IReadOnlyList<ServerPlaylist> playlists, CancellationToken token)
+    {
+        var entries = new Dictionary<Guid, Dictionary<Guid, double>>();
+        var songIds = new Dictionary<string, Guid>();
+        if (hasStoredPlaylists && playlists.Count > 0)
+        {
+            var links = context.PlaylistSongs.Where(ps => ps.Playlist.ServerFolderId == folderId)
+                .Select(ps => new
+                {
+                    ps.PlaylistId,
+                    ps.SongId,
+                    ps.Order,
+                    RemoteId = ps.Song.FolderId == folderId ? ps.Song.RemoteId : null
+                });
+            await context.Database.OpenConnectionAsync(token).ConfigureAwait(false);
+            await using var command = links.CreateDbCommand();
+            await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+            while (await reader.ReadAsync(token).ConfigureAwait(false))
+            {
+                var playlistId = reader.ReadGuid(0);
+                var songId = reader.ReadGuid(1);
+                if (!entries.TryGetValue(playlistId, out var orders)) entries.Add(playlistId, orders = []);
+                orders.Add(songId, reader.GetDouble(2));
+                if (!reader.IsDBNull(3)) songIds.TryAdd(reader.GetString(3), songId);
+            }
+        }
+
+        var missing = playlists.SelectMany(p => p.SongIds).Where(id => !songIds.ContainsKey(id)).Distinct().ToArray();
+        if (missing.Length > 0)
+        {
+            var matches = context.Songs.Where(s => s.FolderId == folderId && s.RemoteId != null && missing.Contains(s.RemoteId))
+                .Select(s => new { s.RemoteId, s.Id });
+            await foreach (var song in matches.AsAsyncEnumerable().WithCancellation(token).ConfigureAwait(false))
+                songIds.Add(song.RemoteId!, song.Id);
+        }
+        return (entries, songIds);
     }
 
     public async Task<Playlist> CreatePlaylistAsync(string name, string? coverImageUri = null)
@@ -230,36 +270,29 @@ public class PlaylistService : IPlaylistService
 
     public async Task<bool> AddSongsToPlaylistAsync(Guid playlistId, IEnumerable<Guid> songIds)
     {
-        var uniqueSongIds = songIds.Distinct().ToArray();
-        if (uniqueSongIds.Length == 0) return false;
+        var uniqueSongIds = songIds.Distinct().ToList();
+        if (uniqueSongIds.Count == 0) return false;
 
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        var json = JsonSerializer.SerializeToUtf8Bytes(uniqueSongIds, CoreJsonContext.Default.ListGuid);
+        await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
         var playlist = await FindOwnPlaylistAsync(context, playlistId).ConfigureAwait(false);
         if (playlist is null) return false;
-
-        var existingSongIds = await context.PlaylistSongs
-            .Where(ps => ps.PlaylistId == playlistId)
-            .Select(ps => ps.SongId)
-            .ToHashSetAsync().ConfigureAwait(false);
-
-        var songIdsToAdd = uniqueSongIds.Except(existingSongIds).ToList();
-        if (songIdsToAdd.Count == 0) return true;
 
         var maxOrder = await context.PlaylistSongs
             .Where(ps => ps.PlaylistId == playlistId)
             .MaxAsync(ps => (double?)ps.Order).ConfigureAwait(false) ?? 0;
 
-        var nextOrder = Math.Floor(maxOrder) + 1.0;
-
-        var playlistSongsToAdd = songIdsToAdd.Select((songId, index) => new PlaylistSong
-        {
-            PlaylistId = playlistId,
-            SongId = songId,
-            Order = nextOrder + index
-        });
-
-        context.PlaylistSongs.AddRange(playlistSongsToAdd);
-        await SaveChangesAsync(context, playlist).ConfigureAwait(false);
+        var added = await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO PlaylistSongs (PlaylistId, SongId, "Order")
+            SELECT {playlistId}, upper(song.value), {Math.Floor(maxOrder)} + row_number() OVER (ORDER BY song.key)
+            FROM json_each(CAST({json} AS TEXT)) AS song
+            WHERE NOT EXISTS (
+                SELECT 1 FROM PlaylistSongs
+                WHERE PlaylistId = {playlistId} AND SongId = upper(song.value)
+            )
+            """).ConfigureAwait(false);
+        if (added > 0) await SaveChangesAsync(context, playlist, transaction).ConfigureAwait(false);
         return true;
     }
 
@@ -269,6 +302,7 @@ public class PlaylistService : IPlaylistService
         if (uniqueSongIds.Length == 0) return false;
 
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
         var playlist = await FindOwnPlaylistAsync(context, playlistId).ConfigureAwait(false);
         if (playlist is null) return false;
 
@@ -276,41 +310,22 @@ public class PlaylistService : IPlaylistService
             .Where(ps => ps.PlaylistId == playlistId && uniqueSongIds.Contains(ps.SongId))
             .ExecuteDeleteAsync().ConfigureAwait(false);
 
-        await SaveChangesAsync(context, playlist).ConfigureAwait(false);
+        await SaveChangesAsync(context, playlist, transaction).ConfigureAwait(false);
         return true;
     }
 
     public async Task<bool> UpdatePlaylistOrderAsync(Guid playlistId, IEnumerable<Guid> orderedSongIds)
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
+        await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
         var playlist = await FindOwnPlaylistAsync(context, playlistId).ConfigureAwait(false);
         if (playlist is null) return false;
 
-        var playlistSongs = await context.PlaylistSongs
-            .Where(ps => ps.PlaylistId == playlistId)
-            .ToListAsync().ConfigureAwait(false);
-
-        var playlistSongMap = playlistSongs.ToDictionary(ps => ps.SongId);
-        var orderedSongIdList = orderedSongIds.ToList();
-        var updated = false;
-
-        for (var i = 0; i < orderedSongIdList.Count; i++)
-        {
-            var songId = orderedSongIdList[i];
-            if (playlistSongMap.TryGetValue(songId, out var playlistSong))
-            {
-                var newOrder = (double)i + 1.0;
-                if (playlistSong.Order != newOrder)
-                {
-                    playlistSong.Order = newOrder;
-                    updated = true;
-                }
-            }
-        }
-
+        var updated = await WriteOrdersAsync(context, playlistId, NumberSongs(orderedSongIds), addMissing: false)
+            .ConfigureAwait(false) > 0;
         if (updated)
         {
-            await SaveChangesAsync(context, playlist).ConfigureAwait(false);
+            await SaveChangesAsync(context, playlist, transaction).ConfigureAwait(false);
             _logger.LogInformation("Successfully normalized order for playlist {PlaylistId}", playlistId);
         }
         else
@@ -319,6 +334,30 @@ public class PlaylistService : IPlaylistService
         }
 
         return updated;
+    }
+
+    private static Dictionary<Guid, int> NumberSongs(IEnumerable<Guid> songIds)
+    {
+        var orders = new Dictionary<Guid, int>(songIds.TryGetNonEnumeratedCount(out var count) ? count : 0);
+        var order = 0;
+        foreach (var id in songIds) orders[id] = ++order;
+        return orders;
+    }
+
+    private static Task<int> WriteOrdersAsync(MusicDbContext context, Guid playlistId, Dictionary<Guid, int> orders,
+        bool addMissing, CancellationToken token = default)
+    {
+        if (orders.Count == 0) return Task.FromResult(0);
+        var json = JsonSerializer.SerializeToUtf8Bytes(orders, CoreJsonContext.Default.DictionaryGuidInt32);
+        return context.Database.ExecuteSqlAsync($"""
+            INSERT INTO PlaylistSongs (PlaylistId, SongId, "Order")
+            SELECT {playlistId}, upper(item.key), item.value FROM json_each(CAST({json} AS TEXT)) AS item
+            WHERE {addMissing} OR EXISTS (
+                SELECT 1 FROM PlaylistSongs WHERE PlaylistId = {playlistId} AND SongId = upper(item.key)
+            )
+            ON CONFLICT (PlaylistId, SongId) DO UPDATE SET "Order" = excluded."Order"
+            WHERE PlaylistSongs."Order" <> excluded."Order"
+            """, token);
     }
 
     public async Task<bool> MoveSongAsync(Guid playlistId, Guid songId, Guid? previousSongId, Guid? nextSongId)
@@ -340,12 +379,15 @@ public class PlaylistService : IPlaylistService
         }
         else
         {
-            var others = await context.PlaylistSongs.Where(ps => ps.PlaylistId == playlistId && ps.SongId != songId)
-                .OrderBy(ps => ps.Order).ThenBy(ps => ps.SongId).ToListAsync().ConfigureAwait(false);
-            var index = nextSongId is { } before ? others.FindIndex(ps => ps.SongId == before) : -1;
-            others.Insert(index < 0 ? others.Count : index, moved);
-            for (var i = 0; i < others.Count; i++) others[i].Order = i + 1;
+            await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
+            var remaining = SongQuery.PlaylistEntries(context, playlistId).Where(ps => ps.SongId != songId).Select(ps => ps.SongId);
+            var others = await SongQuery.ReadIdsAsync(context, remaining, CancellationToken.None).ConfigureAwait(false);
+            var index = nextSongId is { } before ? others.IndexOf(before) : -1;
+            others.Insert(index < 0 ? others.Count : index, songId);
+            await WriteOrdersAsync(context, playlistId, NumberSongs(others), addMissing: false).ConfigureAwait(false);
+            await SaveChangesAsync(context, playlist, transaction).ConfigureAwait(false);
             _logger.LogDebug("Renumbered playlist {PlaylistId} to make room for song {SongId}.", playlistId, songId);
+            return true;
         }
 
         await SaveChangesAsync(context, playlist).ConfigureAwait(false);
@@ -368,10 +410,11 @@ public class PlaylistService : IPlaylistService
             : null;
     }
 
-    private async Task SaveChangesAsync(MusicDbContext context, Playlist playlist)
+    private async Task SaveChangesAsync(MusicDbContext context, Playlist playlist, IDbContextTransaction? transaction = null)
     {
         playlist.DateModified = UtcNow;
         await context.SaveChangesAsync().ConfigureAwait(false);
+        if (transaction is not null) await transaction.CommitAsync().ConfigureAwait(false);
         PlaylistUpdated?.Invoke(this, new PlaylistUpdatedEventArgs(playlist.Id, playlist.CoverImageUri, playlist.DateModified));
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }

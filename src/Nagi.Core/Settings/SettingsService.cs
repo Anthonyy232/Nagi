@@ -2,13 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
+using Nagi.Core.Playback;
 
 namespace Nagi.Core.Settings;
 
 public sealed partial class SettingsService
 {
-    private static readonly string[] RetiredKeys = ["LastFmScrobblingEnabled", "LastFmNowPlayingEnabled", "LastFmAuthToken"];
-
+    private const string LibVlcVolumeKey = "AppVolume";
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
     private readonly ISettingsStore _store;
@@ -18,7 +18,8 @@ public sealed partial class SettingsService
         _store = store;
         _settings = settings.ToList();
         _logger = logger;
-        foreach (var key in RetiredKeys) _store.Values.Remove(key);
+        _store.Values.Remove("LastFmAuthToken");
+        UpgradeLibVlcVolume(_store.Values);
     }
 
     public event Action<Setting>? SettingChanged;
@@ -38,8 +39,11 @@ public sealed partial class SettingsService
 
     public void Set<T>(Setting<T> setting, T value)
     {
-        var previous = StoredFormOf(setting);
+        var current = ReadStoredValue(setting);
         var stored = setting.Write(value);
+        if (Equals(current, stored)) return;
+
+        var previous = StoredFormOf(setting, current);
         if (stored is null) _store.Values.Remove(setting.Key);
         else _store.Values[setting.Key] = stored;
         if (!Equals(previous, stored)) SettingChanged?.Invoke(setting);
@@ -47,7 +51,8 @@ public sealed partial class SettingsService
 
     public void ResetToDefaults()
     {
-        var previous = _settings.Select(setting => (Setting: setting, Value: StoredFormOf(setting))).ToList();
+        var previous = _settings.Select(setting =>
+            (Setting: setting, Value: StoredFormOf(setting, ReadStoredValue(setting)))).ToList();
         _store.Values.Clear();
         foreach (var (setting, value) in previous)
             if (!Equals(value, setting.StoredFormOf(null))) SettingChanged?.Invoke(setting);
@@ -73,13 +78,16 @@ public sealed partial class SettingsService
 
     public void Import(string snapshot)
     {
-        Dictionary<string, object> values;
+        var values = new Dictionary<string, object>();
         try
         {
-            var entries = JsonSerializer.Deserialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting)
-                          ?? throw new JsonException("The settings snapshot is empty.");
-            values = entries.Where(entry => !RetiredKeys.Contains(entry.Key))
-                .ToDictionary(entry => entry.Key, entry => ToStoredValue(entry.Value));
+            var entries = JsonElement.Parse(snapshot);
+            foreach (var key in _settings.Select(setting => setting.Key).Append(LibVlcVolumeKey))
+                if (entries.TryGetProperty(key, out var entry))
+                    values.Add(key, ToStoredValue(entry.Deserialize(SettingsJson.Default.StoredSetting)));
+            UpgradeLibVlcVolume(values);
+            if (values.Count == 0 && entries.GetPropertyCount() > 0)
+                throw new JsonException("The settings snapshot has no recognized settings.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException)
         {
@@ -91,9 +99,19 @@ public sealed partial class SettingsService
         _logger.LogInformation("Imported {Count} settings.", values.Count);
     }
 
-    private object? StoredFormOf(Setting setting)
+    private static void UpgradeLibVlcVolume(IDictionary<string, object> values)
     {
-        _store.Values.TryGetValue(setting.Key, out var stored);
+        if (!values.TryGetValue(LibVlcVolumeKey, out var stored)) return;
+        if (stored is double level && double.IsFinite(level))
+            values.TryAdd(PlaybackSettings.Volume.Key, Math.Pow(Math.Clamp(level, 0, 1), 3));
+        values.Remove(LibVlcVolumeKey);
+    }
+
+    private object? ReadStoredValue(Setting setting) =>
+        _store.Values.TryGetValue(setting.Key, out var value) ? value : null;
+
+    private static object? StoredFormOf(Setting setting, object? stored)
+    {
         try
         {
             return setting.StoredFormOf(stored);

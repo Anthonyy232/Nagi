@@ -15,6 +15,46 @@ namespace Nagi.Core.Tests.Data;
 public class DatabaseMigrationTests
 {
     [Fact]
+    public async Task LibraryAndHistoryIndexes_RoundTripWithoutChangingTheLibrary()
+    {
+        const string previous = "20261209200000_ClearLastFmAndRecheckUnsourcedBiographies";
+        await using var context = new MusicDbContext(
+            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await context.Database.OpenConnectionAsync();
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(previous);
+        var original = await LibraryIndexesAsync();
+        var song = new Song { Title = "Song", FilePath = @"C:\Music\song.mp3", FolderId = await AddFolderAsync(context) };
+        context.Songs.Add(song);
+        context.ListenHistory.Add(new ListenHistory { Song = song, IsEligibleForScrobbling = true });
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        await migrator.MigrateAsync("20261213071442_OptimizeLibraryAndHistoryIndexes");
+
+        var indexes = await LibraryIndexesAsync();
+        indexes.Should().Contain(["IX_Songs_FileCreatedDate", "IX_Songs_FileModifiedDate", "IX_Songs_DurationTicks",
+            "IX_Songs_LastPlayedDate_PrimaryArtistSortName", "IX_Songs_PlayCount_PrimaryArtistSortName", "IX_Songs_Bpm_PrimaryArtistSortName",
+            "IX_Songs_FolderId_DirectoryPath", "IX_Songs_FilePath", "IX_Songs_TitleSearch", "IX_Songs_PlayCount_IsLoved",
+            "IX_Songs_Title_PrimaryArtistName_Id_DurationTicks", "IX_Songs_ServerSongs",
+            "IX_Songs_PendingFavorites", "IX_ListenHistory_ContextStats", "IX_ListenHistory_SongStats",
+            "IX_ListenHistory_PendingListenBrainz", "IX_ListenHistory_PendingServer"]);
+        indexes.Should().NotContain(["IX_AlbumArtists_AlbumId_Order", "IX_SongArtists_SongId_Order",
+            "IX_ListenHistory_ListenTimestampUtc_SongId", "IX_ListenHistory_SongId"]);
+        (await context.Songs.AsNoTracking().SingleAsync()).FilePath.Should().Be(song.FilePath);
+        (await context.ListenHistory.AsNoTracking().SingleAsync()).IsEligibleForScrobbling.Should().BeTrue();
+
+        await migrator.MigrateAsync(previous);
+
+        (await LibraryIndexesAsync()).Should().BeEquivalentTo(original);
+        (await context.Songs.AsNoTracking().SingleAsync()).Id.Should().Be(song.Id);
+        (await context.ListenHistory.AsNoTracking().SingleAsync()).SongId.Should().Be(song.Id);
+
+        Task<List<string>> LibraryIndexesAsync() => context.Database.SqlQueryRaw<string>(
+            "SELECT name AS Value FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('Songs', 'SongArtists', 'AlbumArtists', 'ListenHistory')").ToListAsync();
+    }
+
+    [Fact]
     public async Task Migrate_FromPreviouslyAppliedOrderRemoval_DoesNotRequireBackupTable()
     {
         await using var context = new MusicDbContext(

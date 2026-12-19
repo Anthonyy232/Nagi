@@ -12,9 +12,13 @@ public class ArtistLinksTests
     {
         var song = new Song { SongArtists = [new SongArtist { ArtistId = Guid.NewGuid() }] };
 
-        ArtistLinks.GetNames(song, null, "Earth, Wind & Fire")
-            .Should().Equal("Earth, Wind & Fire");
-        ArtistLinks.ShowsStoredSongName(song, null).Should().BeTrue();
+        var links = ArtistLinks.GetLinks(song, null, "Earth, Wind & Fire");
+
+        var link = links.Should().ContainSingle().Which;
+        link.Name.Should().Be("Earth, Wind & Fire");
+        link.Target.Song.Should().BeSameAs(song);
+        link.Target.ArtistName.Should().BeNull();
+        link.Target.ArtistId.Should().BeNull();
     }
 
     [Theory]
@@ -41,7 +45,10 @@ public class ArtistLinksTests
             new() { Artist = first, Order = 1 }
         ];
 
-        ArtistLinks.GetNames(album ? null : song, album ? albumArtists : null, null)
-            .Should().Equal("First", "Second");
+        var links = ArtistLinks.GetLinks(album ? null : song, album ? albumArtists : null, null);
+
+        links.Select(link => link.Name).Should().Equal("First", "Second");
+        links.Select(link => link.Target.ArtistId).Should().Equal(first.Id, second.Id);
+        links.Should().OnlyContain(link => link.Target.Song == null);
     }
 }

@@ -8,7 +8,7 @@ public partial class MusicPlaybackService
 {
     private void CommitQueueChanges()
     {
-        PruneTransientTracks();
+        _transientTracks.RetainOnly(_queue);
         QueueChanged?.Invoke();
         UpdateMediaControlsNavigation();
     }
@@ -16,9 +16,9 @@ public partial class MusicPlaybackService
     public Task PlayTransientFileAsync(string filePath) => RunPlaybackRequest(async request =>
     {
         _logger.LogDebug("Playing file: {FilePath}", filePath);
-        var files = await ResolveFilesAsync([filePath], request);
-        if (files is not null)
-            await PlayInternalAsync(KeepTransientSongs(files).Select(song => song.Id), 0, null,
+        var ids = await ResolveFilesAsync([filePath], request);
+        if (ids is not null)
+            await PlayInternalAsync(ids, 0, null,
                 new PlaybackContext(PlaybackContextType.Transient, null), request);
     });
 
@@ -34,7 +34,7 @@ public partial class MusicPlaybackService
         .SelectMany(path => _fileSystem.DirectoryExists(path)
             ? _fileSystem.ListFolder(path).Files.Select(file => file.Path).Order(StringComparer.OrdinalIgnoreCase)
             : (IEnumerable<string>)[path])
-        .Where(file => FileExtensions.MusicFileExtensions.Contains(Path.GetExtension(file)))
+        .Where(FileExtensions.IsMusicFile)
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToList();
 
@@ -48,44 +48,52 @@ public partial class MusicPlaybackService
             : ExpandToAudioFiles(requested);
         if (paths.Count == 0) return;
 
-        var files = await ResolveFilesAsync(paths, queueEdit);
-        if (files is null) return;
-        var songs = KeepTransientSongs(files);
-        _queue.Add(songs.Select(song => song.Id));
+        var ids = await ResolveFilesAsync(paths, queueEdit);
+        if (ids is null) return;
+        _queue.Add(ids);
         CommitQueueChanges();
 
         if (CurrentTrack == null && !request.IsCancellationRequested)
-            await RunPlaybackRequest(newRequest => PlayQueueItemInternalAsync(songs[0].Id, newRequest,
+            await RunPlaybackRequest(newRequest => PlayQueueItemInternalAsync(ids[0], newRequest,
                 context: new PlaybackContext(PlaybackContextType.Transient, null)));
     }
 
-    private List<Song> KeepTransientSongs(List<(Song Song, bool IsInLibrary)> files) =>
-        files.Select(file => file.IsInLibrary ? file.Song : _transientTracks.GetOrAdd(file.Song)).ToList();
-
-    private async Task<List<(Song Song, bool IsInLibrary)>?> ResolveFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    private async Task<Guid[]?> ResolveFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
-        var songs = new List<(Song, bool)>(paths.Count);
-        foreach (var path in paths)
+        if (cancellationToken.IsCancellationRequested) return null;
+        if (paths.Count == 1 && _transientTracks.TryGetByPath(paths[0], out var cached)) return [cached.Id];
+
+        IReadOnlyList<Guid?> libraryIds;
+        try
         {
-            if (_transientTracks.TryGetByPath(path, out var knownTransient))
-            {
-                songs.Add((knownTransient, false));
-                continue;
-            }
-
-            var librarySong = await _libraryReader.GetSongByFilePathAsync(path);
-            if (cancellationToken.IsCancellationRequested) return null;
-            if (librarySong != null)
-            {
-                songs.Add((librarySong, true));
-                continue;
-            }
-
-            var transientSong = await CreateTransientSongAsync(path);
-            if (cancellationToken.IsCancellationRequested) return null;
-            songs.Add((transientSong, false));
+            libraryIds = await _libraryReader.GetSongIdsByFilePathsAsync(paths, cancellationToken);
         }
-        return songs;
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        var ids = new Guid[paths.Count];
+        var transient = new List<(int Index, Song Song)>();
+        for (var i = 0; i < paths.Count; i++)
+        {
+            if (cancellationToken.IsCancellationRequested) return null;
+            if (!_transientTracks.TryGetByPath(paths[i], out var song))
+            {
+                if (libraryIds[i] is { } id)
+                {
+                    ids[i] = id;
+                    continue;
+                }
+                song = await CreateTransientSongAsync(paths[i]);
+            }
+            transient.Add((i, song));
+        }
+
+        if (cancellationToken.IsCancellationRequested) return null;
+        foreach (var (index, song) in transient)
+            ids[index] = _transientTracks.GetOrAdd(song).Id;
+        return ids;
     }
 
     private async Task<Song> CreateTransientSongAsync(string filePath)
@@ -119,6 +127,11 @@ public partial class MusicPlaybackService
     public async Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
+        if (_transientTracks.IsEmpty)
+        {
+            var snapshot = songIds.ToArray();
+            return await Task.Run(() => _libraryReader.GetQueueSongsAsync(snapshot, cancellationToken), cancellationToken);
+        }
         var ids = songIds.Distinct().ToArray();
         var transient = ids.Where(_transientTracks.ContainsKey).ToDictionary(id => id, id => _transientTracks[id]);
         var songs = await Task.Run(() => _libraryReader.GetQueueSongsAsync(
@@ -130,6 +143,11 @@ public partial class MusicPlaybackService
     public async Task<TimeSpan> GetQueueDurationAsync(IEnumerable<Guid> songIds,
         CancellationToken cancellationToken = default)
     {
+        if (_transientTracks.IsEmpty)
+        {
+            var snapshot = songIds is ArraySegment<Guid> ? songIds : songIds.ToArray();
+            return await Task.Run(() => _libraryReader.GetSongsDurationAsync(snapshot, cancellationToken), cancellationToken);
+        }
         var libraryIds = new List<Guid>();
         long transientTicks = 0;
         foreach (var id in songIds.Distinct())
@@ -152,8 +170,6 @@ public partial class MusicPlaybackService
         return true;
     }
 
-    private void PruneTransientTracks() => _transientTracks.RetainOnly(_queue.Order.ToHashSet());
-
     public Task AddRangeToQueueAsync(IEnumerable<Guid> songIds)
     {
         if (_queue.Add(songIds)) CommitQueueChanges();
@@ -162,8 +178,7 @@ public partial class MusicPlaybackService
 
     public Task PlayNextAsync(IEnumerable<Guid> songIds)
     {
-        _queue.MoveAfterCurrent(songIds.ToList());
-        CommitQueueChanges();
+        if (_queue.MoveAfterCurrent(songIds)) CommitQueueChanges();
         return Task.CompletedTask;
     }
 

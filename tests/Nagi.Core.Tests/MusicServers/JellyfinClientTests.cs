@@ -1,5 +1,6 @@
 using Nagi.Core.Model;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Web;
@@ -156,6 +157,61 @@ public class JellyfinClientTests : IDisposable
     }
 
     [Fact]
+    public async Task GetSongsAsync_RevalidatesPerLibraryAndRestoresTheOriginalTags()
+    {
+        var client = Client();
+        var revision = 1;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath == "/UserViews")
+                return Task.FromResult(Json(new
+                {
+                    Items = new[] { new { Id = "a", CollectionType = "music" }, new { Id = "b", CollectionType = "music" } }
+                }));
+
+            var library = HttpUtility.ParseQueryString(uri.Query)["parentId"];
+            var version = library == "b" ? revision : 1;
+            var tag = new EntityTagHeaderValue($"\"r{version}\"", isWeak: true);
+            if (request.Headers.IfNoneMatch.Contains(tag))
+            {
+                var same = new HttpResponseMessage(HttpStatusCode.NotModified);
+                if (revision == 3) same.Headers.CacheControl = new() { NoStore = true };
+                return Task.FromResult(same);
+            }
+            var response = Json(new
+            {
+                Items = new[]
+                {
+                    new
+                    {
+                        Id = library, Name = $"Track {library} {version}", Artists = new[] { "First;Next" },
+                        People = new[] { new { Type = "Composer", Name = "Composer" } }
+                    }
+                }
+            });
+            response.Headers.ETag = tag;
+            return Task.FromResult(response);
+        };
+
+        foreach (var version in new[] { 1, 1, 2, 3, 4 })
+        {
+            revision = version;
+            var songs = new List<ServerSongMetadata>();
+            await foreach (var page in client.GetSongsAsync(CancellationToken.None)) songs.AddRange(page);
+            songs.Select(song => song.Title).Should().Equal("Track a 1", $"Track b {version}");
+            songs[0].Artists.Should().Equal("First;Next");
+            songs[0].Composer.Should().Be("Composer");
+            songs[0].NormalizeTags(";", ";");
+            songs[0].Title = "Locally edited";
+        }
+
+        _handler.Requests.Where(request => request.RequestUri!.AbsolutePath == "/Items")
+            .Select(request => request.Headers.IfNoneMatch.SingleOrDefault()?.Tag)
+            .Should().Equal(null, null, "\"r1\"", "\"r1\"", "\"r1\"", "\"r1\"", "\"r1\"", "\"r2\"", null, "\"r3\"");
+    }
+
+    [Fact]
     public async Task GetPlaylistsAsync_ReadsEachPlaylistsSongsAndSkipsOneDeletedMeanwhile()
     {
         _handler.SendAsyncFunc = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
@@ -170,6 +226,117 @@ public class JellyfinClientTests : IDisposable
         playlists.Should().ContainSingle();
         playlists[0].Should().BeEquivalentTo(new { RemoteId = "p1", Name = "Road Trip", CreatedUtc = new DateTime(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc) });
         playlists[0].SongIds.Should().Equal("s2", "s1", "s2");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetPlaylistsAsync_RevalidatesTheTrackOrderAndRefreshesTheName(bool weak)
+    {
+        var client = Client();
+        var revision = 1;
+        var calls = 0;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/Items")
+                return Task.FromResult(Json(new { Items = new[] { new { Id = "p1", Name = $"Name {calls}" } } }));
+
+            calls++;
+            var tag = new EntityTagHeaderValue($"\"r{revision}\"", weak);
+            if (request.Headers.IfNoneMatch.Contains(tag))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+            var response = Json(new { Items = new[] { new { Id = "s1" }, new { Id = $"s{revision}" } } });
+            response.Headers.ETag = tag;
+            return Task.FromResult(response);
+        };
+
+        var first = (await client.GetPlaylistsAsync(CancellationToken.None)).Single();
+        var same = (await client.GetPlaylistsAsync(CancellationToken.None)).Single();
+        revision++;
+        var changed = (await client.GetPlaylistsAsync(CancellationToken.None)).Single();
+        var refreshed = (await client.GetPlaylistsAsync(CancellationToken.None)).Single();
+
+        first.SongIds.Should().Equal("s1", "s1");
+        same.Name.Should().Be("Name 1");
+        same.SongIds.Should().BeSameAs(first.SongIds);
+        changed.SongIds.Should().Equal("s1", "s2");
+        refreshed.SongIds.Should().BeSameAs(changed.SongIds);
+        _handler.Requests.Where(request => request.RequestUri!.AbsolutePath == "/Playlists/p1/Items")
+            .Select(request => request.Headers.IfNoneMatch.SingleOrDefault()?.Tag).Should().Equal(null, "\"r1\"", "\"r1\"", "\"r2\"");
+    }
+
+    [Theory]
+    [InlineData("no-store")]
+    [InlineData("no-store-304")]
+    [InlineData("vary")]
+    [InlineData("untagged")]
+    [InlineData("deleted")]
+    public async Task GetPlaylistsAsync_ForgetsIneligibleTrackLists(string reason)
+    {
+        var client = Client();
+        var call = 0;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/Items")
+                return Task.FromResult(Json(new { Items = new[] { new { Id = "p1" } } }));
+            call++;
+            if (call == 2 && reason == "deleted") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            var response = Json(new { Items = new[] { new { Id = $"s{call}" } } });
+            if (call != 2 || reason != "untagged") response.Headers.ETag = new($"\"r{call}\"");
+            if (call == 2 && reason == "no-store-304") response.StatusCode = HttpStatusCode.NotModified;
+            if (call == 2 && reason.StartsWith("no-store", StringComparison.Ordinal)) response.Headers.CacheControl = new() { NoStore = true };
+            if (call == 2 && reason == "vary") response.Headers.Vary.Add("*");
+            return Task.FromResult(response);
+        };
+
+        await client.GetPlaylistsAsync(CancellationToken.None);
+        await client.GetPlaylistsAsync(CancellationToken.None);
+        var latest = (await client.GetPlaylistsAsync(CancellationToken.None)).Single();
+
+        latest.SongIds.Should().Equal("s3");
+        _handler.Requests[^1].Headers.IfNoneMatch.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetPlaylistsAsync_BoundsCachedIdsAcrossPlaylistsWithoutTruncatingTheResult()
+    {
+        var client = Client();
+        var body = JsonSerializer.Serialize(new { Items = Enumerable.Range(0, 10_000).Select(i => new { Id = $"s{i}" }) },
+            TestJson.Reflection);
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/Items")
+                return Task.FromResult(Json(new { Items = new[] { new { Id = "p1" }, new { Id = "p2" } } }));
+            if (request.Headers.IfNoneMatch.Count != 0) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+            response.Headers.ETag = new("\"v1\"");
+            return Task.FromResult(response);
+        };
+
+        await client.GetPlaylistsAsync(CancellationToken.None);
+        var playlists = await client.GetPlaylistsAsync(CancellationToken.None);
+
+        playlists.Should().HaveCount(2);
+        playlists.Should().OnlyContain(playlist => playlist.SongIds.Count == 10_000);
+        _handler.Requests.Count(request => request.Headers.IfNoneMatch.Count > 0).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetPlaylistsAsync_InterruptedResponseBody_IsUnreachableAndClosed(bool timedOut)
+    {
+        _httpClient.Timeout = TimeSpan.FromMilliseconds(250);
+        var body = new InterruptedBody(timedOut);
+        _handler.SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(body)
+        });
+
+        var load = () => Client().GetPlaylistsAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        (await load.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.Unreachable);
+        body.CanRead.Should().BeFalse();
     }
 
     [Fact]
@@ -234,6 +401,16 @@ public class JellyfinClientTests : IDisposable
     }
 
     private JellyfinClient Client() => new(_httpClient, BaseUrl, "user-1", "token-1", Identity);
+
+    private sealed class InterruptedBody(bool timedOut) : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!timedOut) throw new IOException("Connection closed during download.");
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+    }
 
     private void RouteServer(string version, bool hasMusicLibrary)
     {

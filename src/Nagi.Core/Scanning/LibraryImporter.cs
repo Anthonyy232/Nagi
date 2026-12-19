@@ -8,6 +8,7 @@ using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace Nagi.Core.Scanning;
 
@@ -39,21 +40,12 @@ public sealed class LibraryImporter
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    internal async Task<SongImport> BeginAsync(Guid folderId, Func<string, bool> alreadyExists,
+    internal async Task<SongImport> BeginAsync(Guid folderId, Func<string, string?> storedPath,
         Func<string, bool> keepMediaAssets, CancellationToken cancellationToken)
     {
         var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            context.ChangeTracker.AutoDetectChangesEnabled = false;
-            var caches = await LoadCachesAsync(context, cancellationToken).ConfigureAwait(false);
-            return new SongImport(context, caches, folderId, alreadyExists, keepMediaAssets, _timeProvider);
-        }
-        catch
-        {
-            await context.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
+        context.ChangeTracker.AutoDetectChangesEnabled = false;
+        return new SongImport(context, folderId, storedPath, keepMediaAssets, _timeProvider);
     }
 
     internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, int existingCount,
@@ -118,10 +110,10 @@ public sealed class LibraryImporter
     internal async Task CleanUpOrphansAsync(CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var songDirectories = await context.Songs.Select(s => s.DirectoryPath).Distinct()
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var songDirectories = context.Songs.Select(s => new { s.FolderId, s.DirectoryPath }).Distinct()
+            .Select(s => s.DirectoryPath).AsAsyncEnumerable();
         var occupiedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var directory in songDirectories)
+        await foreach (var directory in songDirectories.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             var path = PathCanonicalizer.NormalizeDirectoryPath(directory);
             while (!string.IsNullOrEmpty(path) && occupiedPaths.Add(path))
@@ -168,6 +160,7 @@ public sealed class LibraryImporter
         CancellationToken cancellationToken)
     {
         var ids = artistIds.ToArray();
+        if (ids.Length == 0) return;
         var tagSorted = context.Artists.Where(a => ids.Contains(a.Id) && a.SortName != SortKeyHelper.Normalize(a.Name))
             .Select(a => a.Id);
         var resortedIds = await tagSorted.ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -234,60 +227,22 @@ public sealed class LibraryImporter
                 _logger.LogWarning(ex, "Failed to delete cached LRC file {LrcPath}.", lrcPath);
             }
     }
-
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
-    private async Task<ImportCaches> LoadCachesAsync(MusicDbContext context, CancellationToken cancellationToken)
-    {
-        var caches = new ImportCaches(
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<(string Title, string Artist), Guid>(),
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase));
-
-        var existingArtists = await context.Artists.Select(a => new { a.Id, a.Name })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var artist in existingArtists)
-            caches.ArtistIds.TryAdd(artist.Name, artist.Id);
-
-        var existingAlbumsWithArtist = await context.Albums
-            .AsNoTracking()
-            .Select(a => new
-            {
-                a.Id,
-                a.Title,
-                PrimaryArtistName = a.AlbumArtists
-                    .Where(aa => aa.Order == 0)
-                    .Select(aa => aa.Artist.Name)
-                    .FirstOrDefault() ?? string.Empty
-            })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var album in existingAlbumsWithArtist)
-            caches.AlbumIds.TryAdd(SongImport.AlbumKey(album.Title, album.PrimaryArtistName), album.Id);
-
-        var existingGenres = await context.Genres.Select(g => new { g.Id, g.Name })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var genre in existingGenres)
-            caches.GenreIds.TryAdd(genre.Name, genre.Id);
-
-        _logger.LogDebug("Pre-loaded {ArtistCount} artists, {AlbumCount} albums, {GenreCount} genres into scan caches.",
-            caches.ArtistIds.Count, caches.AlbumIds.Count, caches.GenreIds.Count);
-        return caches;
-    }
 }
-
-internal sealed record ImportCaches(
-    Dictionary<string, Guid> ArtistIds,
-    Dictionary<(string Title, string Artist), Guid> AlbumIds,
-    Dictionary<string, Guid> GenreIds);
 
 internal sealed class SongImport(
     MusicDbContext context,
-    ImportCaches caches,
     Guid folderId,
-    Func<string, bool> alreadyExists,
+    Func<string, string?> storedPath,
     Func<string, bool> keepMediaAssets,
     TimeProvider timeProvider) : IAsyncDisposable
 {
     public const int BatchSize = 200;
+    public const int InsertBatchSize = 1000;
+
+    private readonly Dictionary<string, Guid> _artistIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string Title, string Artist), Guid> _albumIds = new();
+    private readonly Dictionary<string, Guid> _genreIds = new(StringComparer.OrdinalIgnoreCase);
+    private bool _allIdsLoaded;
 
     public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -298,7 +253,7 @@ internal sealed class SongImport(
     public async Task WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
         Action<Song, TMetadata, bool>? apply = null) where TMetadata : SongFileMetadata
     {
-        var updatePaths = batch.Select(m => m.FilePath).Where(alreadyExists).ToList();
+        var updatePaths = batch.Select(m => storedPath(m.FilePath)).OfType<string>().ToList();
         var existingSongs = updatePaths.Count == 0
             ? new Dictionary<string, Song>(StringComparer.OrdinalIgnoreCase)
             : await context.Songs
@@ -314,13 +269,19 @@ internal sealed class SongImport(
         var artistNames = batch.SelectMany(m => m.Artists.Concat(m.AlbumArtists))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var genreNames = batch.SelectMany(m => m.Genres).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var albums = BuildAlbumDefinitions(batch);
+        if (!_allIdsLoaded)
+            await LoadIdsAsync(artistNames, genreNames, albums.Keys, batch.Count >= BatchSize, cancellationToken)
+                .ConfigureAwait(false);
 
         var artistLookup = ResolveArtists(artistNames);
         resortedArtistIds.UnionWith(artistLookup.Values.Select(a => a.Id));
         await ApplyTaggedArtistIdsAsync(batch, artistLookup, cancellationToken).ConfigureAwait(false);
         var genreLookup = ResolveGenres(genreNames);
-        var albumLookup = await ResolveAlbumsAsync(BuildAlbumDefinitions(batch), artistLookup, cancellationToken).ConfigureAwait(false);
+        List<Album>? newAlbums = existingSongs.Count == 0 ? [] : null;
+        var albumLookup = await ResolveAlbumsAsync(albums, artistLookup, newAlbums, cancellationToken).ConfigureAwait(false);
 
+        var additions = new List<Song>(batch.Count - existingSongs.Count);
         foreach (var metadata in batch)
         {
             existingSongs.TryGetValue(metadata.FilePath, out var existingSong);
@@ -328,19 +289,19 @@ internal sealed class SongImport(
             var previousLyrics = existingSong?.LrcFilePath;
             var song = MapSong(metadata, artistLookup, albumLookup, genreLookup, existingSong);
             apply?.Invoke(song, metadata, existingSong is null);
+            if (existingSong is null) additions.Add(song);
             if (previousArt is not null && previousArt != song.AlbumArtUriFromTrack)
                 ReplacedCovers.Add(previousArt);
             if (previousLyrics is not null && !string.Equals(previousLyrics, song.LrcFilePath, StringComparison.OrdinalIgnoreCase))
                 ReplacedLyrics.Add(previousLyrics);
         }
 
-        // Automatic change detection is off, so edited navigation collections need it; added entities are saved as they are.
-        foreach (var entry in context.ChangeTracker.Entries().Where(entry => entry.State != EntityState.Added).ToList())
-            entry.DetectChanges();
+        context.ChangeTracker.DetectChanges();
         resortedArtistIds.UnionWith(context.ChangeTracker.Entries<AlbumArtist>().Select(entry => entry.Entity.ArtistId));
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await context.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken).ConfigureAwait(false);
+            if (additions.Count > 0) SongBatchWriter.Insert(context, transaction, newAlbums, additions, cancellationToken);
             await LibraryImporter.ApplyArtistSortTagsAsync(context, resortedArtistIds, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -348,7 +309,39 @@ internal sealed class SongImport(
         context.ChangeTracker.Clear();
     }
 
-    internal static (string Title, string Artist) AlbumKey(string title, string artist) =>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private async Task LoadIdsAsync(List<string> artistNames, List<string> genreNames, IEnumerable<(string Title, string Artist)> albumKeys,
+        bool loadAll, CancellationToken token)
+    {
+        IQueryable<Artist> artists = context.Artists;
+        IQueryable<Album> albums = context.Albums;
+        IQueryable<Genre> genres = context.Genres;
+        if (!loadAll)
+        {
+            var titles = albumKeys.Select(key => key.Title).Distinct().ToArray();
+            if (artistNames.All(name => Ascii.IsValid(name))) artists = artists.Where(a => artistNames.Contains(a.Name));
+            if (titles.All(title => Ascii.IsValid(title))) albums = albums.Where(a => titles.Contains(a.Title));
+            if (genreNames.All(name => Ascii.IsValid(name))) genres = genres.Where(g => genreNames.Contains(g.Name));
+        }
+
+        await foreach (var artist in artists.Select(a => new { a.Id, a.Name }).AsAsyncEnumerable().WithCancellation(token).ConfigureAwait(false))
+            _artistIds.TryAdd(artist.Name, artist.Id);
+
+        var credits = albums.Select(a => new
+        {
+            a.Id,
+            a.Title,
+            PrimaryArtistName = a.AlbumArtists.Where(aa => aa.Order == 0).Select(aa => aa.Artist.Name).FirstOrDefault() ?? string.Empty
+        });
+        await foreach (var album in credits.AsAsyncEnumerable().WithCancellation(token).ConfigureAwait(false))
+            _albumIds.TryAdd(AlbumKey(album.Title, album.PrimaryArtistName), album.Id);
+
+        await foreach (var genre in genres.Select(g => new { g.Id, g.Name }).AsAsyncEnumerable().WithCancellation(token).ConfigureAwait(false))
+            _genreIds.TryAdd(genre.Name, genre.Id);
+        _allIdsLoaded = loadAll;
+    }
+
+    private static (string Title, string Artist) AlbumKey(string title, string artist) =>
         (title.ToUpperInvariant(), artist.ToUpperInvariant());
 
     private static (string Title, string Artist) AlbumKey(SongFileMetadata metadata) =>
@@ -380,7 +373,7 @@ internal sealed class SongImport(
         var artistLookup = new Dictionary<string, Artist>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in artistNames)
         {
-            if (caches.ArtistIds.TryGetValue(name, out var id))
+            if (_artistIds.TryGetValue(name, out var id))
             {
                 var artist = new Artist { Id = id, Name = name };
                 context.Attach(artist);
@@ -391,7 +384,7 @@ internal sealed class SongImport(
                 var artist = new Artist { Name = name };
                 context.Artists.Add(artist);
                 artistLookup.Add(name, artist);
-                caches.ArtistIds.Add(name, artist.Id);
+                _artistIds.Add(name, artist.Id);
             }
         }
 
@@ -430,7 +423,7 @@ internal sealed class SongImport(
             }
         }
 
-        void Collect(List<string> names, List<string> musicBrainzIds)
+        void Collect(IReadOnlyList<string> names, IReadOnlyList<string> musicBrainzIds)
         {
             if (names.Count != musicBrainzIds.Count) return;
             for (var i = 0; i < names.Count; i++)
@@ -451,7 +444,7 @@ internal sealed class SongImport(
         foreach (var name in genreNames)
         {
             Genre genre;
-            if (caches.GenreIds.TryGetValue(name, out var id))
+            if (_genreIds.TryGetValue(name, out var id))
             {
                 if (!trackedGenres.TryGetValue(id, out genre!))
                 {
@@ -463,7 +456,7 @@ internal sealed class SongImport(
             {
                 genre = new Genre { Name = name };
                 context.Genres.Add(genre);
-                caches.GenreIds.Add(name, genre.Id);
+                _genreIds.Add(name, genre.Id);
             }
             genreLookup.Add(name, genre);
         }
@@ -474,7 +467,7 @@ internal sealed class SongImport(
     private async Task<Dictionary<(string Title, string Artist), Album>> ResolveAlbumsAsync(
         IReadOnlyDictionary<(string Title, string Artist), (SongFileMetadata Tags, int? Year)> albumDefinitions,
         Dictionary<string, Artist> artistLookup,
-        CancellationToken cancellationToken)
+        List<Album>? newAlbums, CancellationToken cancellationToken)
     {
         var albumLookup = new Dictionary<(string Title, string Artist), Album>();
         if (albumDefinitions.Count == 0) return albumLookup;
@@ -483,7 +476,7 @@ internal sealed class SongImport(
         var uncachedKeys = new List<(string Title, string Artist)>();
         foreach (var albumKey in albumDefinitions.Keys)
         {
-            if (caches.AlbumIds.TryGetValue(albumKey, out var id))
+            if (_albumIds.TryGetValue(albumKey, out var id))
                 cachedEntries.Add((id, albumKey));
             else
                 uncachedKeys.Add(albumKey);
@@ -493,7 +486,7 @@ internal sealed class SongImport(
         {
             var cachedIds = cachedEntries.Select(e => e.Id).ToList();
             var loadedAlbums = await context.Albums
-                .Include(a => a.AlbumArtists).ThenInclude(aa => aa.Artist)
+                .Include(a => a.AlbumArtists)
                 .Where(a => cachedIds.Contains(a.Id))
                 .ToDictionaryAsync(a => a.Id, cancellationToken).ConfigureAwait(false);
 
@@ -503,7 +496,7 @@ internal sealed class SongImport(
                 var definition = albumDefinitions[albumKey];
                 albumLookup.Add(albumKey, album);
                 album.TaggedSortTitle = SortKey(definition.Tags.AlbumSortTitle);
-                SyncAlbumArtists(album, definition.Tags, artistLookup);
+                SyncCredits(album.AlbumArtists, definition.Tags.AlbumArtists, definition.Tags.AlbumArtistSortNames, artistLookup);
                 album.Year ??= definition.Year;
             }
         }
@@ -517,41 +510,36 @@ internal sealed class SongImport(
                 TaggedSortTitle = SortKey(definition.Tags.AlbumSortTitle),
                 Year = definition.Year
             };
-            foreach (var albumArtist in NewAlbumArtists(definition.Tags, artistLookup))
-                newAlbum.AlbumArtists.Add(albumArtist);
-            context.Albums.Add(newAlbum);
+            SyncCredits(newAlbum.AlbumArtists, definition.Tags.AlbumArtists, definition.Tags.AlbumArtistSortNames, artistLookup);
+            if (newAlbums is not null) newAlbums.Add(newAlbum);
+            else context.Albums.Add(newAlbum);
             albumLookup[albumKey] = newAlbum;
-            caches.AlbumIds.TryAdd(albumKey, newAlbum.Id);
+            _albumIds.TryAdd(albumKey, newAlbum.Id);
         }
 
         return albumLookup;
     }
 
-    private static void SyncAlbumArtists(Album album, SongFileMetadata tags, Dictionary<string, Artist> artistLookup)
+    private static void SyncCredits<TCredit>(ICollection<TCredit> credits, IReadOnlyList<string> names, IReadOnlyList<string?> sortNames,
+        Dictionary<string, Artist> artistLookup) where TCredit : IArtistCredit, new()
     {
-        var newAlbumArtists = NewAlbumArtists(tags, artistLookup);
-        var currentAlbumArtists = album.AlbumArtists.OrderBy(aa => aa.Order).ToList();
-        if (currentAlbumArtists.Select(aa => aa.Artist.Name).SequenceEqual(tags.AlbumArtists, StringComparer.OrdinalIgnoreCase))
+        if (credits.Count == names.Count &&
+            credits.All(credit => credit.Order >= 0 && credit.Order < names.Count && credit.ArtistId == artistLookup[names[credit.Order]].Id))
         {
-            foreach (var (current, tagged) in currentAlbumArtists.Zip(newAlbumArtists))
-                current.SortName = tagged.SortName;
+            foreach (var credit in credits)
+                credit.SortName = SortKey(sortNames.ElementAtOrDefault(credit.Order));
             return;
         }
 
-        album.AlbumArtists.Clear();
-        foreach (var albumArtist in newAlbumArtists)
-            album.AlbumArtists.Add(albumArtist);
-    }
-
-    private static List<AlbumArtist> NewAlbumArtists(SongFileMetadata tags, Dictionary<string, Artist> artistLookup) =>
-        tags.AlbumArtists
-            .Select((name, index) => new AlbumArtist
+        credits.Clear();
+        for (var index = 0; index < names.Count; index++)
+            credits.Add(new TCredit
             {
-                Artist = artistLookup[name],
+                Artist = artistLookup[names[index]],
                 Order = index,
-                SortName = SortKey(tags.AlbumArtistSortNames.ElementAtOrDefault(index))
-            })
-            .ToList();
+                SortName = SortKey(sortNames.ElementAtOrDefault(index))
+            });
+    }
 
     private static string? SortKey(string? sortTag) => sortTag is null ? null : SortKeyHelper.Normalize(sortTag);
 
@@ -563,8 +551,6 @@ internal sealed class SongImport(
         Song? existingSong)
     {
         var album = albumLookup[AlbumKey(metadata)];
-        var genres = metadata.Genres.Select(name => genreLookup[name]).ToList();
-
         var song = existingSong ?? new Song();
 
         song.FilePath = metadata.FilePath;
@@ -599,33 +585,11 @@ internal sealed class SongImport(
         song.Album = album;
         song.AlbumId = album.Id;
 
-        var newSongArtists = metadata.Artists
-            .Select((name, index) => new SongArtist
-            {
-                Artist = artistLookup[name],
-                Order = index,
-                SortName = SortKey(metadata.ArtistSortNames.ElementAtOrDefault(index))
-            })
-            .ToList();
-        var currentSongArtists = song.SongArtists.OrderBy(sa => sa.Order).ToList();
-        if (currentSongArtists.Select(sa => (sa.ArtistId, sa.Order)).SequenceEqual(newSongArtists.Select(sa => (sa.Artist.Id, sa.Order))))
-        {
-            foreach (var (current, tagged) in currentSongArtists.Zip(newSongArtists))
-                current.SortName = tagged.SortName;
-        }
-        else
-        {
-            song.SongArtists.Clear();
-            foreach (var songArtist in newSongArtists)
-                song.SongArtists.Add(songArtist);
-        }
+        SyncCredits(song.SongArtists, metadata.Artists, metadata.ArtistSortNames, artistLookup);
 
-        if (!song.Genres.SequenceEqual(genres))
-        {
-            song.Genres.Clear();
-            foreach (var genre in genres)
-                song.Genres.Add(genre);
-        }
+        song.Genres.Clear();
+        foreach (var name in metadata.Genres)
+            song.Genres.Add(genreLookup[name]);
 
         song.Grouping = metadata.Grouping;
         song.Copyright = metadata.Copyright;
@@ -638,11 +602,7 @@ internal sealed class SongImport(
         song.ReplayGainTrackPeak = metadata.ReplayGainTrackPeak;
         song.Tags = SongTags.Serialize(metadata.Tags);
 
-        if (existingSong == null)
-        {
-            song.DateAddedToLibrary = timeProvider.GetUtcNow().UtcDateTime;
-            context.Songs.Add(song);
-        }
+        if (existingSong == null) song.DateAddedToLibrary = timeProvider.GetUtcNow().UtcDateTime;
 
         if (string.IsNullOrEmpty(album.CoverArtUri) && !string.IsNullOrEmpty(metadata.CoverArtUri))
             album.CoverArtUri = metadata.CoverArtUri;

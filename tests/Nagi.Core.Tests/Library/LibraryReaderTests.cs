@@ -74,6 +74,141 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task SongPageByIds_KeepsTheRequestedOrderAndSignalsMissingRows()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var album = new Album { Title = "Record" };
+        var songs = Enumerable.Range(1, 3).Select(i => new Song
+        {
+            Folder = folder,
+            Album = album,
+            Title = $"Song {i}",
+            FilePath = $@"C:\Music\{i}.flac",
+            DirectoryPath = folder.Path,
+            Comment = "Long text",
+            Tags = "Tags"
+        }).ToArray();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        Guid[] order = [songs[0].Id, songs[1].Id, songs[2].Id, songs[2].Id, songs[1].Id, songs[2].Id, Guid.NewGuid()];
+        var page = await _libraryReader.TryGetSongPageByIdsAsync(order, 2, 3);
+
+        page.Should().NotBeNull();
+        page!.TotalCount.Should().Be(7);
+        page.Items.Select(song => song.Title).Should().Equal("Song 3", "Song 2", "Song 3");
+        page.Items.Should().OnlyContain(song => song.Album!.Title == "Record" && song.Comment == null && song.Tags == null);
+        (await _libraryReader.TryGetSongPageByIdsAsync(order, 3, 3)).Should().BeNull();
+        (await _libraryReader.TryGetSongPageByIdsAsync(order, 4, 3))!.Items.Should().BeEmpty();
+
+        var batch = Enumerable.Range(0, 501).Select(i => songs[i % 3].Id).ToArray();
+        var largePage = await _libraryReader.TryGetSongPageByIdsAsync(batch, 1, Paging.MaxPageSize);
+        largePage!.Items.Select(song => song.Id).Should().Equal(batch);
+    }
+
+    [Fact]
+    public async Task LibraryPages_MatchTheCompleteOrderAcrossTiesMissingValuesAndAPartialLastPage()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var artists = new[] { new Artist { Name = "The Lights" }, new Artist { Name = "Lights" }, new Artist { Name = "A Day" } };
+        var albums = new[] { "Orange", "Blue", "orange", "Blue", "The Blue", "Green" }
+            .Select(title => new Album { Title = title }).ToArray();
+        var date = new DateTime(2026, 1, 15, 12, 34, 56, DateTimeKind.Utc);
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(Enumerable.Range(0, 23).Select(i => new Song
+            {
+                Folder = folder,
+                FilePath = $@"C:\Music\{i}.mp3",
+                Title = $"Track {i % 5}",
+                Album = i % 7 == 0 ? null : albums[i % albums.Length],
+                SongArtists = [new() { Artist = artists[i % 3] }],
+                PlayCount = i % 2,
+                Bpm = i % 3 == 0 ? 80 + i % 2 : null,
+                DurationTicks = TimeSpan.FromSeconds(100 + i % 6).Ticks,
+                Year = i % 3 == 0 ? null : 2000 + i % 4,
+                LastPlayedDate = i % 2 == 0 ? null : date.AddTicks(i),
+                FileCreatedDate = i % 3 == 0 ? null : date.AddSeconds(i % 5),
+                FileModifiedDate = i % 4 == 0 ? null : date.AddTicks(i),
+                DateAddedToLibrary = i % 5 == 0 ? null : date.AddMinutes(i % 3)
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        foreach (var order in Enum.GetValues<SongSortOrder>().Except([SongSortOrder.Random, SongSortOrder.PlaylistOrder]))
+        {
+            _settingsService.Set(LibrarySettings.IgnoreLeadingArticlesOnSort, order is not (SongSortOrder.ArtistDesc or SongSortOrder.AlbumAsc));
+            var expected = await _libraryReader.GetSongIdsAsync(SongScope.Library, null, order);
+            if (order is SongSortOrder.PlayCountAsc or SongSortOrder.PlayCountDesc or SongSortOrder.YearAsc or SongSortOrder.YearDesc
+                or SongSortOrder.DateAddedAsc or SongSortOrder.DateAddedDesc)
+            {
+                var search = await _libraryReader.GetSongIdsAsync(SongScope.Library, "Track 2", order);
+                var matches = await _libraryReader.GetSongsAsync(SongScope.Library, "Track 2", order, 1, 50);
+                search.Should().NotBeEmpty().And.Equal(matches.Items.Select(song => song.Id), $"search uses {order}");
+            }
+            var page = 1;
+            foreach (var chunk in expected.Chunk(4))
+            {
+                var result = await _libraryReader.GetSongsAsync(SongScope.Library, null, order, page++, 4);
+                result.TotalCount.Should().Be(23);
+                result.Items.Select(song => song.Id).Should().Equal(chunk, $"page {page - 1} uses {order}");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task BpmPages_KeepMissingAndZeroValuesTiedEvenWithNegativeValues()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            double?[] tempos = [null, 0, 89, -1, null, 0, 140];
+            context.Songs.AddRange(tempos.Select((tempo, index) => new Song
+            {
+                Folder = folder,
+                FilePath = $@"C:\Music\{index}.flac",
+                Title = $"Track {index}",
+                Bpm = tempo
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        var second = await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.BpmAsc, 2, 2);
+        second.Items.Select(song => song.Title).Should().Equal("Track 1", "Track 4");
+        var third = await _libraryReader.GetSongsAsync(SongScope.Library, null, SongSortOrder.BpmDesc, 3, 2);
+        third.Items.Select(song => song.Title).Should().Equal("Track 1", "Track 0");
+    }
+
+    [Fact]
+    public async Task GenrePages_IncludeOnlyLinkedSongsForSingleAndMultiplePages()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var genre = new Genre { Name = "Small" };
+        var songs = Enumerable.Range(0, 6).Select(i => new Song
+        {
+            Folder = folder,
+            FilePath = $@"C:\Music\{i}.mp3",
+            Title = $"Track {i}",
+            Genres = i == 2 ? [] : [genre]
+        }).ToList();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        var scope = new SongScope.Genre(genre.Id);
+        var all = await _libraryReader.GetSongsAsync(scope, null, SongSortOrder.TitleDesc, 1, 20);
+        all.TotalCount.Should().Be(5);
+        all.Items.Select(s => s.Id).Should().Equal(songs[5].Id, songs[4].Id, songs[3].Id, songs[1].Id, songs[0].Id);
+        var last = await _libraryReader.GetSongsAsync(scope, null, SongSortOrder.TitleDesc, 3, 2);
+        last.Items.Should().ContainSingle().Which.Id.Should().Be(songs[0].Id);
+    }
+
+    [Fact]
     public async Task GetGenreSummariesAsync_CountsSharedSongsAndIncludesEmptyGenres()
     {
         var jazz = new Genre { Name = "Jazz" };
@@ -95,6 +230,23 @@ public class LibraryReaderTests : IDisposable
             new GenreSummary(empty.Id, "Empty", 0),
             new GenreSummary(jazz.Id, "Jazz", 2),
             new GenreSummary(rock.Id, "Rock", 1));
+    }
+
+    [Fact]
+    public async Task GetRootFoldersWithCountsAsync_CountsTheWholeLibraryForASingleFolder()
+    {
+        var music = new Folder { Name = "Music", Path = @"C:\Music" };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(
+                new Song { Folder = music, FilePath = @"C:\Music\one.mp3" },
+                new Song { Folder = music, FilePath = @"C:\Music\Album\two.mp3" });
+            await context.SaveChangesAsync();
+        }
+
+        var summaries = await _libraryReader.GetRootFoldersWithCountsAsync();
+
+        summaries.Should().ContainSingle().Which.SongCount.Should().Be(2);
     }
 
     [Fact]
@@ -259,6 +411,10 @@ public class LibraryReaderTests : IDisposable
     [Theory]
     [InlineData("Émile", "émile")]
     [InlineData("αβγ", "ΑΒΓ")]
+    [InlineData("\u212Aelvin", "kelvin")]
+    [InlineData("\U00010400eseret", "\U00010428eseret")]
+    [InlineData("ÉTÉ_50%!", "été_50%!")]
+    [InlineData("雪の夜", "の夜")]
     public async Task Search_IgnoresCaseBeyondAscii(string stored, string searchTerm)
     {
         var root = new Folder { Name = "Music", Path = @"C:\Music" };
@@ -337,17 +493,23 @@ public class LibraryReaderTests : IDisposable
         ids.Should().Equal(rock.Id, nested.Id);
     }
 
-    [Fact]
-    public async Task GetExistingSongIdsAsync_ReturnsOnlyIdsInTheLibrary()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5_000)]
+    public async Task QueueLookups_IgnoreMissingIdsDuplicatesAndUnselectedSongs(int missing)
     {
-        var song = new Song { Folder = new Folder { Name = "F", Path = "C:\\Music" }, FilePath = "C:\\Music\\song.mp3" };
+        var folder = new Folder { Name = "F", Path = @"C:\Music" };
+        var song = new Song { Folder = folder, FilePath = @"C:\Music\song.mp3", Duration = TimeSpan.FromMinutes(2) };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            context.Songs.Add(song);
+            context.Songs.AddRange(song,
+                new Song { Folder = folder, FilePath = @"C:\Music\other.mp3", Duration = TimeSpan.FromMinutes(3) });
             await context.SaveChangesAsync();
         }
 
-        (await _libraryReader.GetExistingSongIdsAsync([song.Id, Guid.NewGuid()])).Should().Equal(song.Id);
+        Guid[] ids = [song.Id, .. Enumerable.Range(0, missing).Select(_ => Guid.NewGuid()), song.Id];
+        (await _libraryReader.GetExistingSongIdsAsync(ids)).Should().Equal(song.Id);
+        (await _libraryReader.GetSongsDurationAsync(ids)).Should().Be(song.Duration);
     }
 
     [Fact]
@@ -356,15 +518,15 @@ public class LibraryReaderTests : IDisposable
         var folder = new Folder { Name = "Queue", Path = "C:\\Queue" };
         var genre = new Genre { Name = "Rock" };
         var artists = new[] { new Artist { Name = "Lead" }, new Artist { Name = "Guest" } };
-        var songs = Enumerable.Range(0, 2).Select(i => new Song
+        var songs = Enumerable.Range(0, 3).Select(i => new Song
         {
             Title = $"Queue {i}",
             FilePath = $"C:\\Queue\\{i}.mp3",
             Folder = folder,
             Duration = TimeSpan.FromSeconds(60),
-            Genres = [genre],
+            Genres = i switch { 0 => [genre, new Genre { Name = "Jazz" }], 1 => [genre], _ => [] },
             AlbumArtUriFromTrack = "C:\\cache\\cover.jpg",
-            SongArtists = artists.Select((artist, order) => new SongArtist { Artist = artist, Order = order }).ToList()
+            SongArtists = i == 2 ? [] : artists.Select((artist, order) => new SongArtist { Artist = artist, Order = order }).ToList()
         }).ToArray();
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -374,15 +536,29 @@ public class LibraryReaderTests : IDisposable
         var ids = songs.Select(s => s.Id).Append(songs[0].Id).Append(Guid.NewGuid()).ToArray();
 
         var queue = await _libraryReader.GetQueueSongsAsync(ids);
-        queue.Should().HaveCount(2);
-        queue.Values.Should().OnlyContain(s => s.Genres.Count == 1 && s.Genres.First().Name == "Rock");
+        queue.Should().HaveCount(3);
+        queue[songs[0].Id].Genres.Select(g => g.Name).Should().BeEquivalentTo("Rock", "Jazz");
+        queue[songs[1].Id].Genres.Single().Id.Should().Be(genre.Id);
+        queue[songs[2].Id].Genres.Should().BeEmpty();
+        queue[songs[2].Id].SongArtists.Should().BeEmpty();
+        queue[songs[0].Id].Title.Should().Be(songs[0].Title);
+        queue[songs[0].Id].ArtistName.Should().Be(songs[0].ArtistName);
+        queue[songs[0].Id].Duration.Should().Be(songs[0].Duration);
         queue.Values.Should().OnlyContain(s => s.AlbumArtUriFromTrack == null);
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Id)
             .Should().Equal(artists.Select(a => a.Id));
         queue[songs[0].Id].SongArtists.OrderBy(sa => sa.Order).Select(sa => sa.Artist.Name)
             .Should().Equal("Lead", "Guest");
-        (await _libraryReader.GetSongsDurationAsync(ids)).Should().Be(TimeSpan.FromMinutes(2));
+        (await _libraryReader.GetSongsDurationAsync(ids)).Should().Be(TimeSpan.FromMinutes(3));
         (await _libraryReader.GetSongsDurationAsync([Guid.NewGuid()])).Should().Be(TimeSpan.Zero);
+
+        var rock = new SongScope.Genre(genre.Id);
+        (await _libraryReader.GetSongIdsAsync(rock, null, SongSortOrder.TitleDesc)).Should().Equal(songs[1].Id, songs[0].Id);
+        (await _libraryReader.GetSongsDurationAsync(rock, null)).Should().Be(TimeSpan.FromMinutes(2));
+        (await _libraryReader.GetSongsDurationAsync(rock, "Jazz")).Should().Be(TimeSpan.FromMinutes(1));
+        var page = await _libraryReader.GetSongsAsync(rock, "Jazz", SongSortOrder.TitleAsc, 1, 1);
+        page.TotalCount.Should().Be(1);
+        page.Items.Single().Id.Should().Be(songs[0].Id);
     }
 
     [Fact]
@@ -663,6 +839,40 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task LibrarySearch_TitlePagesMatchPlayAllThroughTiesAndTheLastPartialPage()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var album = new Album { Title = "1999" };
+        var songs = new[] { "Zebra", "The Song", "Song", "A Song", "Early", "1999", "Apple", "Other" }
+            .Select((title, i) => new Song
+            {
+                Title = title,
+                Folder = folder,
+                FilePath = $@"C:\Music\{i}.mp3",
+                Album = i < 5 ? album : null,
+                Year = i == 6 ? 1999 : null
+            }).ToArray();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        foreach (var order in new[] { SongSortOrder.TitleAsc, SongSortOrder.TitleDesc })
+        {
+            var ids = await _libraryReader.GetSongIdsAsync(SongScope.Library, "1999", order);
+            ids.Should().BeEquivalentTo(songs.Take(7).Select(s => s.Id));
+            for (var number = 1; number <= 4; number++)
+            {
+                var page = await _libraryReader.GetSongsAsync(SongScope.Library, "1999", order, number, 3);
+                page.TotalCount.Should().Be(7);
+                page.PageNumber.Should().Be(number);
+                page.Items.Select(s => s.Id).Should().Equal(ids.Skip((number - 1) * 3).Take(3));
+            }
+        }
+    }
+
+    [Fact]
     public async Task GlobalSongSearch_MatchesMetadataAndTreatsWildcardsLiterally()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
@@ -781,7 +991,7 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSongByFilePathAsync_FindsOnlyMatchingPath()
+    public async Task GetSongIdsByFilePathsAsync_PreservesOrderMissesCaseAndDuplicates()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
         var song = new Song { Title = "S", Folder = folder, FilePath = "C:\\Music\\unique.mp3" };
@@ -792,12 +1002,11 @@ public class LibraryReaderTests : IDisposable
             await ctx.SaveChangesAsync();
         }
 
-        var result = await _libraryReader.GetSongByFilePathAsync("C:\\Music\\unique.mp3");
+        var result = await _libraryReader.GetSongIdsByFilePathsAsync(
+            [@"C:\Music\missing.mp3", @"C:\MUSIC\UNIQUE.mp3", "   ", song.FilePath, song.FilePath]);
 
-        result.Should().NotBeNull();
-        result!.Title.Should().Be("S");
-        (await _libraryReader.GetSongByFilePathAsync("   ")).Should().BeNull();
-        (await _libraryReader.GetSongByFilePathAsync(@"C:\Music\missing.mp3")).Should().BeNull();
+        result.Should().Equal(null, song.Id, null, song.Id, song.Id);
+        (await _libraryReader.GetSongIdsByFilePathsAsync([])).Should().BeEmpty();
     }
 
     [Fact]
@@ -814,8 +1023,9 @@ public class LibraryReaderTests : IDisposable
 
         var playlists = new PlaylistService(_dbHelper.ContextFactory, Substitute.For<IFileSystemService>(), Substitute.For<IImageProcessor>(),
             Substitute.For<IPathConfiguration>(), Substitute.For<ILibraryNotifier>(), NullLogger<PlaylistService>.Instance);
-        var exported = await playlists.GetSongsInPlaylistOrderedAsync(playlist.Id);
-        exported.Where(s => s.Title.StartsWith("Song", StringComparison.Ordinal)).Select(s => s.Id).Should().Equal(expectedIds);
+        var exported = await playlists.GetSongsForExportAsync(playlist.Id);
+        exported.Where(s => s.Title.StartsWith("Song", StringComparison.Ordinal)).Select(s => s.FilePath)
+            .Should().Equal(songs[1].FilePath, songs[2].FilePath, songs[0].FilePath);
 
         var page = await _libraryReader.GetSongsAsync(new SongScope.Playlist(playlist.Id), null, SongSortOrder.PlaylistOrder, 3, 1);
         page.TotalCount.Should().Be(4);

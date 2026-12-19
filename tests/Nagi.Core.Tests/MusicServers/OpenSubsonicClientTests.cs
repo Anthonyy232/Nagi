@@ -179,6 +179,12 @@ public class OpenSubsonicClientTests : IDisposable
                     song = new object[]
                     {
                         new { id = "legacy", title = "Old Tags", artist = "Solo", artists = Array.Empty<object>() },
+                        new
+                        {
+                            id = "partial", artist = "Solo", artists = new[] { new { name = " " } },
+                            genre = "Rock", genres = new[] { new { name = "" }, new { name = " " } },
+                            albumArtists = new[] { new { name = "A" }, new { name = "" }, new { name = "B" } }
+                        },
                         new { id = "clip", title = "Video", isVideo = true }
                     }
                 }
@@ -187,7 +193,7 @@ public class OpenSubsonicClientTests : IDisposable
         var songs = new List<ServerSongMetadata>();
         await foreach (var page in Client().GetSongsAsync(CancellationToken.None)) songs.AddRange(page);
 
-        songs.Should().HaveCount(501, "videos are not songs");
+        songs.Should().HaveCount(502, "videos are not songs");
         _handler.Requests.Select(r => HttpUtility.ParseQueryString(r.RequestUri!.Query)["songOffset"]).Should().Equal("0", "500");
 
         var song = songs[0];
@@ -209,6 +215,54 @@ public class OpenSubsonicClientTests : IDisposable
         song.AddedUtc.Should().Be(new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc));
         songs[1].IsFavorite.Should().BeFalse();
         songs.Single(s => s.RemoteId == "legacy").Artists.Should().Equal("Solo");
+        var partial = songs.Single(s => s.RemoteId == "partial");
+        partial.Artists.Should().Equal("Solo");
+        partial.AlbumArtists.Should().Equal("A", "B");
+        partial.Genres.Should().Equal("Rock");
+    }
+
+    [Fact]
+    public async Task GetSongsAsync_RevalidatesEachOffsetBeforeFilteringVideosAndKeepsTheLastCompletedListing()
+    {
+        var client = Client();
+        var revision = 1;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            var offset = HttpUtility.ParseQueryString(request.RequestUri!.Query)["songOffset"];
+            var tag = $"\"{offset}-{revision}\"";
+            if (request.Headers.IfNoneMatch.SingleOrDefault()?.Tag == tag)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+            var count = offset == "0" ? 500 : 1;
+            var songs = Enumerable.Range(0, count).Select(i => new { id = $"{offset}-{i}", isVideo = i != 0 });
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(Response(new { status = "ok", searchResult3 = new { song = songs } }),
+                    Encoding.UTF8, "application/json")
+            };
+            response.Headers.ETag = new(tag);
+            return Task.FromResult(response);
+        };
+
+        await CheckSongsAsync();
+        revision = 2;
+        await foreach (var page in client.GetSongsAsync(CancellationToken.None))
+        {
+            page.Should().ContainSingle();
+            break;
+        }
+
+        revision = 1;
+        await CheckSongsAsync();
+        _handler.Requests.Select(request => request.Headers.IfNoneMatch.SingleOrDefault()?.Tag)
+            .Should().Equal(null, null, "\"0-1\"", "\"0-1\"", "\"500-1\"");
+
+        async Task CheckSongsAsync()
+        {
+            var ids = new List<string>();
+            await foreach (var page in client.GetSongsAsync(CancellationToken.None))
+                ids.AddRange(page.Select(song => song.RemoteId));
+            ids.Should().Equal("0-0", "500-0");
+        }
     }
 
     [Fact]
@@ -234,6 +288,63 @@ public class OpenSubsonicClientTests : IDisposable
         playlists.Should().ContainSingle();
         playlists[0].Should().BeEquivalentTo(new { RemoteId = "p1", Name = "Road Trip", CreatedUtc = new DateTime(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc) });
         playlists[0].SongIds.Should().Equal("s2", "s1", "s2");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetPlaylistsAsync_ReusesOnlyRevalidatedDetailsAndDropsDeletedEntries(bool usesApiKey)
+    {
+        var client = new OpenSubsonicClient(_httpClient, BaseUrl, "alex", "secret", usesApiKey, "Nagi");
+        var revision = 1;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/getPlaylists.view", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(new
+                {
+                    status = "ok",
+                    playlists = new { playlist = new[] { new { id = "p1" } } }
+                }));
+
+            if (revision == 3) return Task.FromResult(JsonResponse(new { status = "failed", error = new { code = 70 } }));
+            var tag = new System.Net.Http.Headers.EntityTagHeaderValue($"\"r{revision}\"");
+            if (request.Headers.IfNoneMatch.Contains(tag))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+
+            var ids = revision == 1 ? new[] { "a", "b", "a" } : ["b", "a", "a"];
+            var response = JsonResponse(new
+            {
+                status = "ok",
+                playlist = new { id = "p1", name = $"Playlist {revision}", entry = ids.Select(id => new { id }) }
+            });
+            response.Headers.ETag = tag;
+            if (revision == 4) response.Headers.CacheControl = new() { NoStore = true };
+            return Task.FromResult(response);
+        };
+
+        foreach (var current in new[] { 1, 1, 2, 3, 4, 4 })
+        {
+            revision = current;
+            var playlists = await client.GetPlaylistsAsync(CancellationToken.None);
+            if (revision == 3)
+            {
+                playlists.Should().BeEmpty();
+                continue;
+            }
+
+            var playlist = playlists.Should().ContainSingle().Which;
+            playlist.Name.Should().Be($"Playlist {revision}");
+            playlist.SongIds.Should().Equal(revision == 1 ? new[] { "a", "b", "a" } : ["b", "a", "a"]);
+        }
+
+        _handler.Requests.Where(request => request.RequestUri!.AbsolutePath.EndsWith("/getPlaylist.view", StringComparison.Ordinal))
+            .Select(request => request.Headers.IfNoneMatch.SingleOrDefault()?.Tag)
+            .Should().Equal(null, "\"r1\"", "\"r1\"", "\"r2\"", null, null);
+
+        static HttpResponseMessage JsonResponse(object body) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(Response(body), Encoding.UTF8, "application/json")
+        };
     }
 
     [Fact]

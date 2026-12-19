@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Nagi.Core.Model;
+using Nagi.Core.Library;
 using System.Data.Common;
 using System.Globalization;
 
@@ -35,6 +36,8 @@ public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
             isDeterministic: true);
         // SQLite's built-in lower() folds only ASCII, so searches and smart playlist rules would miss accented capitals.
         sqlite.CreateFunction("lower", (string? value) => value?.ToLowerInvariant(), isDeterministic: true);
+        sqlite.CreateFunction<string?, bool, string?>("nagi_lower_filter", LikePatternHelper.LowercaseFilter,
+            isDeterministic: true);
         using var cmd = connection.CreateCommand();
         cmd.CommandText =
             "PRAGMA journal_mode=WAL; " +

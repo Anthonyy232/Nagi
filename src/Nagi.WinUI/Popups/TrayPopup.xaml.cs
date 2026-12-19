@@ -111,12 +111,15 @@ public sealed partial class TrayPopup : Window
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidVisibilityChange && !sender.IsVisible) Player.ShowPlayer();
+        if (!args.DidVisibilityChange) return;
+        ViewModel.SetTrayPopupVisible(sender.IsVisible);
+        if (!sender.IsVisible) Player.ShowPlayer();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
         AppWindow.Changed -= OnAppWindowChanged;
+        ViewModel.SetTrayPopupVisible(false);
         _themeService.ActualThemeChanged -= ApplyTheme;
     }
 }

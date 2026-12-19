@@ -8,7 +8,6 @@ using Nagi.Core.Presence;
 using Nagi.Core.Scrobbling;
 using Nagi.Presentation.MusicServers;
 using Nagi.Presentation.Player;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Shell;
@@ -28,11 +27,9 @@ public sealed class LaunchCoordinator
     private readonly DiscordPresenceService _discordPresenceService;
     private readonly TrayIconViewModel _trayIconViewModel;
     private readonly PlayerViewModel _playerViewModel;
-    private readonly SettingsViewModel _settingsViewModel;
     private readonly ThemeCoordinator _themeCoordinator;
     private readonly MusicServerPrompts _musicServerPrompts;
     private readonly IDispatcherService _dispatcherService;
-    private readonly ICredentialLockerService _credentials;
     private readonly ILogger<LaunchCoordinator> _logger;
     private volatile bool _isActivatedExternally;
     private LaunchCommand _pendingCommand;
@@ -44,9 +41,9 @@ public sealed class LaunchCoordinator
         ILibraryFolderService libraryFolderService, LibraryFolderWatcher libraryFolderWatcher,
         IMusicPlaybackService playbackService, IEqualizerService equalizerService,
         ScrobbleCoordinator scrobbleCoordinator, DiscordPresenceService discordPresenceService,
-        TrayIconViewModel trayIconViewModel, PlayerViewModel playerViewModel, SettingsViewModel settingsViewModel,
+        TrayIconViewModel trayIconViewModel, PlayerViewModel playerViewModel,
         ThemeCoordinator themeCoordinator, MusicServerPrompts musicServerPrompts, IDispatcherService dispatcherService,
-        ICredentialLockerService credentials, ILogger<LaunchCoordinator> logger)
+        ILogger<LaunchCoordinator> logger)
     {
         _windowService = windowService;
         _windowBehavior = windowBehavior;
@@ -60,11 +57,9 @@ public sealed class LaunchCoordinator
         _discordPresenceService = discordPresenceService;
         _trayIconViewModel = trayIconViewModel;
         _playerViewModel = playerViewModel;
-        _settingsViewModel = settingsViewModel;
         _themeCoordinator = themeCoordinator;
         _musicServerPrompts = musicServerPrompts;
         _dispatcherService = dispatcherService;
-        _credentials = credentials;
         _logger = logger;
     }
 
@@ -141,14 +136,12 @@ public sealed class LaunchCoordinator
         var equalizerTask = _equalizerService.InitializeAsync();
 
         await databaseReady;
-        _credentials.RemoveLastFmSessionFromEarlierVersions();
         _scrobbleCoordinator.Start();
         _ = Task.Run(_libraryFolderWatcher.Start);
         _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
         var playbackTask = _playbackService.InitializeAsync(restoreSession);
-        var settingsTask = _settingsViewModel.LoadSettingsAsync();
 
-        await Task.WhenAll(equalizerTask, playbackTask, settingsTask);
+        await Task.WhenAll(equalizerTask, playbackTask);
 
         _logger.LogInformation("Core services initialized successfully.");
     }

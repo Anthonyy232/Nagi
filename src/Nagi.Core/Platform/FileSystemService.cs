@@ -35,6 +35,9 @@ public class FileSystemService : IFileSystemService
         return SafeFileEnumerator.ListFolder(path);
     }
 
+    public IEnumerable<string> EnumerateFiles(string path, string searchPattern) =>
+        Directory.EnumerateFiles(path, searchPattern);
+
     public string[] GetFiles(string path, string searchPattern)
     {
         return Directory.GetFiles(path, searchPattern);

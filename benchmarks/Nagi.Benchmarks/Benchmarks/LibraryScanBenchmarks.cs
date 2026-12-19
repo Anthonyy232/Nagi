@@ -18,8 +18,9 @@ public class LibraryScanBenchmarks : IDisposable
     {
         _fixture = new LibraryBenchmarkFixture();
         _fixture.CreateDatabase();
-        SyntheticAudioGenerator.GenerateLibrary(_fixture.RootPath, SongCount);
-        _folderId = (await _fixture.Folders.AddFolderAsync(_fixture.RootPath))!.Id;
+        var library = Path.Combine(_fixture.RootPath, "Library");
+        SyntheticAudioGenerator.GenerateLibrary(library, SongCount);
+        _folderId = (await _fixture.Folders.AddFolderAsync(library))!.Id;
         await _fixture.Folders.RescanFolderForMusicAsync(_folderId);
         VerifyScan();
     }
@@ -41,9 +42,9 @@ public class LibraryScanBenchmarks : IDisposable
     {
         using var context = _fixture.ContextFactory.CreateDbContext();
         var indexedCount = context.Songs.Count();
-        var invalidCount = context.Songs.Count(song => song.DurationTicks <= 0);
+        var invalidCount = context.Songs.Count(song => song.DurationTicks <= 0 || !song.Title.StartsWith("Benchmark Track "));
         if (indexedCount != SongCount || invalidCount != 0)
-            throw new InvalidOperationException($"Indexed {indexedCount}/{SongCount} songs, with {invalidCount} invalid durations.");
+            throw new InvalidOperationException($"Indexed {indexedCount}/{SongCount} songs, with {invalidCount} invalid durations or titles.");
     }
 
     [Benchmark]

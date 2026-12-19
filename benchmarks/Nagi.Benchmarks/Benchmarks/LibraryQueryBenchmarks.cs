@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using Microsoft.EntityFrameworkCore;
 using Nagi.Benchmarks.Helpers;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
@@ -9,9 +10,11 @@ namespace Nagi.Benchmarks.Benchmarks;
 public class LibraryQueryBenchmarks : IDisposable
 {
     private const int PageSize = 100;
-    private const string GuestArtistName = "Guest Artist Needle";
     private LibraryBenchmarkFixture _fixture = null!;
     private Guid _smartPlaylistId;
+    private SongScope.Genre _rock = null!;
+    private SongScope.Genre _smallGenre = null!;
+    private SongScope.DirectoryTree _artistFolder = null!;
 
     [Params(10_000, 100_000)]
     public int SongCount;
@@ -23,10 +26,82 @@ public class LibraryQueryBenchmarks : IDisposable
         await LoadLibraryAsync();
         VerifyPage(await BrowseFirstPage(), SongCount);
         VerifyPage(await BrowseLastPage(), SongCount);
+        VerifyPage(await BrowseByArtist(), SongCount);
+        VerifyPage(await BrowseByAlbum(), SongCount);
+        VerifyPage(await BrowseByPlayCount(), SongCount);
+        VerifyPage(await BrowseByLastPlayed(), SongCount);
+        VerifyPage(await BrowseByTempo(), SongCount);
+        VerifyPage(await BrowseByDuration(), SongCount);
+        VerifyPage(await BrowseByFileDate(), SongCount);
+        VerifyPage(await BrowseArtistFolder(), 50);
+        VerifyPage(await BrowseLastGenrePage(), SongCount / 2);
+        VerifyPage(await SearchGenre(), SongCount / 2);
+        VerifyPage(await SearchTrack(), 10);
         VerifyPage(await SearchGuestArtist(), SongCount / 100);
         VerifyPage(await SearchNoMatches(), 0);
         VerifyPage(await SmartPlaylistPage(), SongCount / 20);
     }
+
+    [GlobalSetup(Target = nameof(GetSmallGenreTrackIds))]
+    public async Task SetupSmallGenre()
+    {
+        _fixture = new LibraryBenchmarkFixture();
+        await LoadLibraryAsync();
+        await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
+        var genre = new Genre
+        {
+            Name = "Chamber Jazz",
+            Songs = await context.Songs.Where(song => song.Title.EndsWith("00")).ToListAsync()
+        };
+        context.Genres.Add(genre);
+        await context.SaveChangesAsync();
+
+        _smallGenre = new SongScope.Genre(genre.Id);
+        if ((await GetSmallGenreTrackIds()).Count != SongCount / 100)
+            throw new InvalidOperationException("Unexpected genre size.");
+    }
+
+    [Benchmark]
+    public Task<List<Guid>> GetSmallGenreTrackIds() =>
+        _fixture.Reader.GetSongIdsAsync(_smallGenre, null, SongSortOrder.ArtistAsc);
+
+    [GlobalSetup(Target = nameof(CountSmartPlaylists))]
+    public async Task SetupSmartPlaylists()
+    {
+        _fixture = new LibraryBenchmarkFixture();
+        await LoadLibraryAsync();
+        await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
+        var guest = new SmartPlaylist
+        {
+            Name = "Guest credits",
+            Rules = [new() { Field = SmartPlaylistField.Artist, Operator = SmartPlaylistOperator.Contains, Value = "Guest artist" }]
+        };
+        var rock = new SmartPlaylist
+        {
+            Name = "Rock",
+            Rules = [new() { Field = SmartPlaylistField.Genre, Operator = SmartPlaylistOperator.Is, Value = "Rock" }]
+        };
+        var matches = new SmartPlaylist
+        {
+            Name = "Album or track",
+            MatchAllRules = false,
+            Rules =
+            [
+                new() { Field = SmartPlaylistField.Album, Operator = SmartPlaylistOperator.StartsWith, Value = "Album 0001" },
+                new() { Field = SmartPlaylistField.Title, Operator = SmartPlaylistOperator.EndsWith, Value = "333", Order = 1 }
+            ]
+        };
+        context.AddRange(guest, rock, matches);
+        await context.SaveChangesAsync();
+
+        var counts = await CountSmartPlaylists();
+        if (counts.Count != 4 || counts[_smartPlaylistId] != SongCount / 20 || counts[guest.Id] != SongCount / 100 ||
+            counts[rock.Id] != SongCount / 2 || counts[matches.Id] != 100 + SongCount / 1000)
+            throw new InvalidOperationException("Unexpected smart playlist counts.");
+    }
+
+    [Benchmark]
+    public Task<Dictionary<Guid, int>> CountSmartPlaylists() => _fixture.SmartPlaylists.GetAllMatchingSongCountsAsync();
 
     [GlobalCleanup]
     public void Dispose() => _fixture.Dispose();
@@ -40,8 +115,52 @@ public class LibraryQueryBenchmarks : IDisposable
         _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.TitleAsc, SongCount / PageSize, PageSize);
 
     [Benchmark]
+    public Task<PagedResult<Song>> BrowseByArtist() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.ArtistAsc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByAlbum() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.AlbumAsc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByPlayCount() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.PlayCountDesc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByLastPlayed() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.LastPlayedDesc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByTempo() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.BpmDesc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByDuration() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.DurationAsc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseByFileDate() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, null, SongSortOrder.FileModifiedDateDesc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseArtistFolder() =>
+        _fixture.Reader.GetSongsAsync(_artistFolder, null, SongSortOrder.TitleAsc, 1, PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> BrowseLastGenrePage() =>
+        _fixture.Reader.GetSongsAsync(_rock, null, SongSortOrder.TitleAsc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> SearchTrack() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, "Track 00987", SongSortOrder.TitleAsc, 1, PageSize);
+
+    [Benchmark]
+    public Task<PagedResult<Song>> SearchGenre() =>
+        _fixture.Reader.GetSongsAsync(SongScope.Library, "Jazz", SongSortOrder.TitleAsc, SongCount / (2 * PageSize), PageSize);
+
+    [Benchmark]
     public Task<PagedResult<Song>> SearchGuestArtist() =>
-        _fixture.Reader.GetSongsAsync(SongScope.Library, GuestArtistName, SongSortOrder.TitleAsc, 1, PageSize);
+        _fixture.Reader.GetSongsAsync(SongScope.Library, LibraryBenchmarkFixture.GuestArtistName, SongSortOrder.TitleAsc, 1, PageSize);
 
     [Benchmark]
     public Task<PagedResult<Song>> SearchNoMatches() =>
@@ -59,79 +178,11 @@ public class LibraryQueryBenchmarks : IDisposable
 
     private async Task LoadLibraryAsync()
     {
-        await _fixture.CreateSeededDatabaseAsync($"Query{SongCount}", SeedLibraryAsync);
+        await _fixture.CreateQueryLibraryAsync(SongCount);
         await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
         _smartPlaylistId = context.SmartPlaylists.Select(playlist => playlist.Id).Single();
-    }
-
-    private async Task SeedLibraryAsync()
-    {
-        var folder = new Folder { Name = "Benchmark Library", Path = _fixture.RootPath };
-        var artists = Enumerable.Range(0, SongCount / 50)
-            .Select(index => new Artist { Name = $"Artist {index:D4}" }).ToArray();
-        var guest = new Artist { Name = GuestArtistName };
-        var genres = new[] { new Genre { Name = "Rock" }, new Genre { Name = "Jazz" } };
-        var playlist = new SmartPlaylist
-        {
-            Name = "Played favorites",
-            MatchAllRules = true,
-            Rules =
-            [
-                new() { Field = SmartPlaylistField.IsLoved, Operator = SmartPlaylistOperator.IsTrue },
-                new() { Field = SmartPlaylistField.PlayCount, Operator = SmartPlaylistOperator.GreaterThan, Value = "5", Order = 1 }
-            ]
-        };
-
-        await using (var context = await _fixture.ContextFactory.CreateDbContextAsync())
-        {
-            context.AddRange(folder, guest, playlist);
-            context.Artists.AddRange(artists);
-            context.Genres.AddRange(genres);
-            await context.SaveChangesAsync();
-        }
-
-        var lyrics = new string('l', 4096);
-        const int batchSize = 1000;
-        for (var start = 0; start < SongCount; start += batchSize)
-        {
-            await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
-            var batchArtists = artists.Skip(start / 50).Take(batchSize / 50)
-                .Select(artist => new Artist { Id = artist.Id, Name = artist.Name }).ToArray();
-            var batchGuest = new Artist { Id = guest.Id, Name = guest.Name };
-            var batchGenres = genres.Select(genre => new Genre { Id = genre.Id, Name = genre.Name }).ToArray();
-            context.AttachRange(batchArtists);
-            context.Attach(batchGuest);
-            context.AttachRange(batchGenres);
-            var albums = Enumerable.Range(start / 10, batchSize / 10).Select(index => new Album
-            {
-                Title = $"Album {index:D5}",
-                AlbumArtists = [new() { Artist = batchArtists[(index - start / 10) / 5], Order = 0 }]
-            }).ToArray();
-            context.Albums.AddRange(albums);
-
-            for (var index = start; index < start + batchSize; index++)
-            {
-                var song = new Song
-                {
-                    Title = $"Track {index:D6}",
-                    FolderId = folder.Id,
-                    Album = albums[(index - start) / 10],
-                    FilePath = Path.Combine(_fixture.RootPath, $"Track {index:D6}.mp3"),
-                    DirectoryPath = _fixture.RootPath,
-                    Duration = TimeSpan.FromMinutes(3),
-                    Year = 1980 + index % 40,
-                    TrackNumber = index % 10 + 1,
-                    PlayCount = index % 20,
-                    IsLoved = index % 10 == 0,
-                    EmbeddedLyrics = index % 5 == 0 ? new() { Text = lyrics } : null,
-                    Genres = [batchGenres[index % 2]],
-                    SongArtists = [new() { Artist = batchArtists[(index - start) / 50], Order = 0 }]
-                };
-                if (index % 100 == 0)
-                    song.SongArtists.Add(new SongArtist { Artist = batchGuest, Order = 1 });
-                context.Songs.Add(song);
-            }
-            await context.SaveChangesAsync();
-        }
+        _rock = new SongScope.Genre(context.Genres.Single(genre => genre.Name == "Rock").Id);
+        var root = context.Folders.Single();
+        _artistFolder = new SongScope.DirectoryTree(root.Id, Path.Combine(root.Path, "Artist 0001"));
     }
 }

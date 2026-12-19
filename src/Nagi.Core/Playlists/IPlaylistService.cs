@@ -10,7 +10,7 @@ public interface IPlaylistService
 
     Task<Playlist?> GetPlaylistByIdAsync(Guid playlistId);
 
-    Task<IEnumerable<Song>> GetSongsInPlaylistOrderedAsync(Guid playlistId, CancellationToken token = default);
+    Task<IReadOnlyList<PlaylistExportSong>> GetSongsForExportAsync(Guid playlistId, CancellationToken token = default);
 
     Task<int> GetPlaylistCountAsync();
     Task<Guid?> GetRandomPlaylistIdAsync();

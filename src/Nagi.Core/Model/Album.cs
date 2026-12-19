@@ -5,7 +5,7 @@ namespace Nagi.Core.Model;
 public class Album
 {
     public static string UnknownAlbumName { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Album);
-    [Key] public Guid Id { get; set; } = Guid.NewGuid();
+    [Key] public Guid Id { get; set; } = Guid.CreateVersion7();
 
     [Required][StringLength(500)] public string Title { get; set; } = UnknownAlbumName;
 
@@ -22,8 +22,8 @@ public class Album
 
     public DateTime? CoverArtLastCheckedUtc { get; set; }
 
-    public virtual ICollection<AlbumArtist> AlbumArtists { get; set; } = new List<AlbumArtist>();
-    public virtual ICollection<Song> Songs { get; set; } = new List<Song>();
+    public virtual ICollection<AlbumArtist> AlbumArtists { get => field ??= []; set; }
+    public virtual ICollection<Song> Songs { get => field ??= []; set; }
 
     [StringLength(Artist.MaxCreditLength)]
     public string ArtistName { get; set; } = Artist.UnknownArtistName;

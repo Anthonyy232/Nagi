@@ -32,7 +32,7 @@ public static class PathCanonicalizer
         if (!isDriveRoot)
             normalized = normalized.TrimEnd('\\', '/');
 
-        if (normalized.Length >= 2 && normalized[1] == ':' && char.IsLetter(normalized[0]))
+        if (normalized.Length >= 2 && normalized[1] == ':' && char.IsLetter(normalized[0]) && !char.IsUpper(normalized[0]))
         {
             normalized = char.ToUpperInvariant(normalized[0]) + normalized.Substring(1);
         }
@@ -50,11 +50,11 @@ public static class PathCanonicalizer
     public static string NormalizeDirectoryPath(string path) =>
         Path.TrimEndingDirectorySeparator(path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));
 
-    public static bool IsSameOrInside(string path, string directory)
+    public static bool IsSameOrInside(ReadOnlySpan<char> path, ReadOnlySpan<char> directory)
     {
-        if (path.Equals(directory, StringComparison.OrdinalIgnoreCase)) return true;
-        var prefix = Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar;
-        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return path.StartsWith(directory, StringComparison.OrdinalIgnoreCase) &&
+               (path.Length == directory.Length || Path.EndsInDirectorySeparator(directory) ||
+                path[directory.Length] == Path.DirectorySeparatorChar);
     }
 
     public static bool IsUncPath(string path)
