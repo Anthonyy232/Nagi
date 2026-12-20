@@ -22,22 +22,12 @@ public static class PathCanonicalizer
             rest = rest.Replace(@"\\", @"\");
         normalized = isUnc ? @"\\" + rest : rest;
 
-        // A drive-relative path such as "C:" has different Windows semantics from the
-        // drive root "C:\\". Preserve the separator for drive roots while continuing to
-        // collapse trailing separators everywhere else.
-        var isDriveRoot = normalized.Length == 3
-                          && char.IsLetter(normalized[0])
-                          && normalized[1] == ':'
-                          && normalized[2] == '\\';
-        if (!isDriveRoot)
-            normalized = normalized.TrimEnd('\\', '/');
+        var hasDrive = normalized.Length >= 2 && normalized[1] == ':' && char.IsLetter(normalized[0]);
+        if (hasDrive && !char.IsUpper(normalized[0]))
+            normalized = char.ToUpperInvariant(normalized[0]) + normalized[1..];
 
-        if (normalized.Length >= 2 && normalized[1] == ':' && char.IsLetter(normalized[0]) && !char.IsUpper(normalized[0]))
-        {
-            normalized = char.ToUpperInvariant(normalized[0]) + normalized.Substring(1);
-        }
-
-        return normalized;
+        var isDriveRoot = hasDrive && normalized.Length == 3 && normalized[2] == '\\';
+        return isDriveRoot ? normalized : normalized.TrimEnd('\\');
     }
 
     private static string NormalizeUnixPath(string path)

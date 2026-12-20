@@ -7,18 +7,12 @@ namespace Nagi.Core.Tests.Platform;
 public class PathCanonicalizerTests
 {
     [Theory]
-    [InlineData(@"C:\", @"C:\")]
+    [InlineData("c:", "C:")]
     [InlineData("C:/", @"C:\")]
     [InlineData(@"c:\", @"C:\")]
-    public void Normalize_PreservesDriveRootSemantics(string input, string expected)
-    {
-        PathCanonicalizer.Normalize(input).Should().Be(expected);
-    }
-
-    [Theory]
     [InlineData(@"C:\Music\", @"C:\Music")]
     [InlineData(@"\\server\share\", @"\\server\share")]
-    public void Normalize_StillTrimsNonDriveRootSeparators(string input, string expected)
+    public void Normalize_TrimsSeparatorsExceptAtDriveRoots(string input, string expected)
     {
         PathCanonicalizer.Normalize(input).Should().Be(expected);
     }

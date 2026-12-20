@@ -100,7 +100,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
         LibVLCSharp.Core.Initialize();
 
-        // LibVLC explicitly does not guarantee compatibility for constructor options.
         var vlcOptions = new List<string> { "--no-video", "--no-volume-save" };
         if (useWasapiExclusive && OperatingSystem.IsWindows()) vlcOptions.Add("--wasapi-exclusive");
 
