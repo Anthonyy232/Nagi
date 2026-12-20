@@ -57,13 +57,20 @@ public static class ImageStorageHelper
     {
         if (imageBytes.Length == 0) return null;
 
+        return await SaveImageAsync(fs, directory, baseFileName, kind, path => fs.WriteAllBytesAsync(path, imageBytes))
+            .ConfigureAwait(false);
+    }
+
+    internal static async Task<string> SaveImageAsync(IFileSystemService fs, string directory,
+        string baseFileName, CachedImageKind kind, Func<string, Task> write)
+    {
         fs.CreateDirectory(directory);
 
         var destinationPath = Path.Combine(directory, $"{baseFileName}{kind.Suffix()}{SavedExtension}");
         var temporaryPath = $"{destinationPath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await fs.WriteAllBytesAsync(temporaryPath, imageBytes).ConfigureAwait(false);
+            await write(temporaryPath).ConfigureAwait(false);
             fs.MoveFile(temporaryPath, destinationPath, true);
             foreach (var path in ImagePaths(directory, baseFileName, kind)
                          .Where(path => path != destinationPath && fs.FileExists(path)))

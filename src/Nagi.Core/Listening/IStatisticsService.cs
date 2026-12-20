@@ -4,6 +4,8 @@ namespace Nagi.Core.Listening;
 
 public interface IStatisticsService
 {
+    Task<StatisticsOverview> GetOverviewAsync(TimeRange range, RankingMetrics metrics, int limit, CancellationToken ct = default);
+
     Task<StatisticsPage<SongStats>> GetTopSongsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default);
 
     Task<StatisticsPage<ArtistStats>> GetTopArtistsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default);
@@ -11,12 +13,6 @@ public interface IStatisticsService
     Task<StatisticsPage<AlbumStats>> GetTopAlbumsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default);
 
     Task<StatisticsPage<GenreStats>> GetTopGenresAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default);
-
-    Task<TimeSpan> GetTotalListenTimeAsync(TimeRange range, CancellationToken ct = default);
-
-    Task<ListeningPatternStats> GetListeningPatternsAsync(TimeRange range, CancellationToken ct = default);
-
-    Task<IEnumerable<ContextStats>> GetPlaybackSourceDistributionAsync(TimeRange range, CancellationToken ct = default);
 }
 
 public record TimeRange(DateTime? StartUtc, DateTime? EndUtc);
@@ -35,3 +31,12 @@ public record GenreStats(Genre Genre, int TotalPlays, TimeSpan TotalDuration, in
 public record ContextStats(PlaybackContextType Type, int Count);
 public record ListeningPatternStats(DayOfWeek MostActiveDay, int PeakHour);
 public record StatisticsPage<T>(IReadOnlyList<T> Items, int TotalCount);
+public record RankingMetrics(SortMetric Songs, SortMetric Artists, SortMetric Albums, SortMetric Genres);
+public record StatisticsOverview(
+    TimeSpan TotalListenTime,
+    ListeningPatternStats Patterns,
+    IReadOnlyList<ContextStats> Sources,
+    StatisticsPage<SongStats> Songs,
+    StatisticsPage<ArtistStats> Artists,
+    StatisticsPage<AlbumStats> Albums,
+    StatisticsPage<GenreStats> Genres);

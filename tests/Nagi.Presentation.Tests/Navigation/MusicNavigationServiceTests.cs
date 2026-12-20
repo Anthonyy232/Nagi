@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Presentation.Navigation;
+using Nagi.Presentation.Player;
 using NSubstitute;
 using Xunit;
 
@@ -27,6 +28,27 @@ public class MusicNavigationServiceTests
         var expectedId = namedRequest ? guest.Id : primary.Id;
         navigation.Received(1).NavigateTo(new ArtistViewNavigationParameter(expectedId));
         await library.DidNotReceive().GetSongByIdAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task QueueCredits_NavigateByIdEvenWhenNamesMatch()
+    {
+        var lead = new Artist { Name = "Same name" };
+        var guest = new Artist { Name = "Same name" };
+        var song = new Song
+        {
+            SongArtists = [new() { Artist = guest, Order = 1 }, new() { Artist = lead, Order = 0 }]
+        };
+        var entry = new QueueEntry(song, 1);
+        var library = Substitute.For<ILibraryReader>();
+        var navigation = Substitute.For<INavigationService>();
+        var service = new MusicNavigationService(library, navigation, NullLogger<MusicNavigationService>.Instance);
+
+        await service.OpenArtistAsync(entry.Credits[1].Target);
+
+        navigation.Received(1).NavigateTo(new ArtistViewNavigationParameter(guest.Id));
+        await library.DidNotReceive().GetArtistsForSongAsync(Arg.Any<Guid>());
+        await library.DidNotReceive().GetArtistByNameAsync(Arg.Any<string>());
     }
 
     [Fact]

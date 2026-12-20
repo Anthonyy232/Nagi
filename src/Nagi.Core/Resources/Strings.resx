@@ -230,7 +230,7 @@
     <value>The restore failed, and your previous data could not be fully restored. Recovery files were saved at &apos;{0}&apos;.</value>
   </data>
   <data name="Backup_InvalidFile" xml:space="preserve">
-    <value>The selected file is not a valid Nagi backup.</value>
+    <value>Choose a backup created by Nagi 3. Earlier backups cannot be restored here.</value>
   </data>
   <data name="Presence_BrowsingLibrary" xml:space="preserve">
     <value>Browsing Music Library</value>

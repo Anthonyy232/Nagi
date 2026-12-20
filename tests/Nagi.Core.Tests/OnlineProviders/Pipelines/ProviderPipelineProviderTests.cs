@@ -50,19 +50,36 @@ public class ProviderPipelineProviderTests
     }
 
     [Fact]
-    public async Task RateLimiter_QueuesCallsBeyondPermitsPerWindow()
+    public async Task UnusedProvider_IsNotInitializedByStatusChecksOrShutdown()
+    {
+        var sut = Build(Policy("active"), Policy("unused", ApiPolicy(rps: 0)));
+        sut.IsCircuitOpen("unused").Should().BeFalse();
+        using var response = await sut.ExecuteAsync("active", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK)));
+        response.IsSuccessStatusCode.Should().BeTrue();
+
+        await sut.DisposeAsync();
+        var request = async () => await sut.ExecuteAsync("unused", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK)));
+        await request.Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    [Fact]
+    public async Task RateLimiter_SharedBySimultaneousFirstRequests_QueuesCallsBeyondPermitsPerWindow()
     {
         var sut = Build(Policy("p", channel: ApiPolicy(rps: 2) with { Window = TimeSpan.FromHours(1) }));
 
-        var calls = Enumerable.Range(0, 3)
-            .Select(_ => sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK))).AsTask())
-            .ToArray();
-
-        calls.Select(c => c.IsCompleted).Should().Equal(true, true, false);
-        foreach (var call in calls[..2]) (await call).Dispose();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstRequests = Enumerable.Range(0, 3).Select(async _ =>
+        {
+            await start.Task;
+            return sut.ExecuteAsync("p", _ => ValueTask.FromResult(Resp(HttpStatusCode.OK))).AsTask();
+        }).ToArray();
+        start.SetResult();
+        var calls = await Task.WhenAll(firstRequests);
+        var pending = calls.Single(call => !call.IsCompleted);
+        foreach (var call in calls.Where(call => call.IsCompleted)) (await call).Dispose();
 
         await sut.DisposeAsync();
-        var queued = () => calls[2];
+        var queued = () => pending;
         await queued.Should().ThrowAsync<RateLimiterRejectedException>();
     }
 

@@ -7,4 +7,6 @@ public interface ICredentialLockerService
     (string? UserName, string? Password)? RetrieveCredential(string resource);
 
     void RemoveCredential(string resource);
+
+    void ClearProfile();
 }

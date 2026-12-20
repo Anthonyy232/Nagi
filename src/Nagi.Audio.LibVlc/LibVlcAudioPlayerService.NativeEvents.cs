@@ -55,7 +55,7 @@ public sealed partial class LibVlcAudioPlayerService
         _isExplicitStop = true;
         SetOpening(false);
 
-        var lastVlcError = UrlRedaction.RemoveQueries(ReadNative(() => _libVlc?.LastLibVLCError, null));
+        var lastVlcError = UrlRedaction.RemoveQueries(ReadNative(_ => _libVlc?.LastLibVLCError, null));
         _logger.LogError("Playback error occurred. LibVLC error: {LastError}", lastVlcError);
         _dispatcherService.TryEnqueue(() =>
         {
@@ -74,7 +74,7 @@ public sealed partial class LibVlcAudioPlayerService
         _dispatcherService.TryEnqueue(() =>
         {
             if (_isDisposed) return;
-            var state = ReadNative(() => _mediaPlayer?.State, null);
+            var state = ReadNative<VLCState?>(static player => player.State, null);
             if (state is VLCState.Paused or VLCState.Stopped) _isOpening = false;
             StateChanged?.Invoke();
 
@@ -105,13 +105,10 @@ public sealed partial class LibVlcAudioPlayerService
     private void OnMediaPlayerPositionChanged(object? sender, MediaPlayerPositionChangedEventArgs e)
     {
         if (_isDisposed) return;
+        Volatile.Write(ref _pausedSeekTicks, -1);
         _hasCurrentMediaStarted = true;
         SetOpening(false);
-        _dispatcherService.TryEnqueue(() =>
-        {
-            if (_isDisposed) return;
-            PositionChanged?.Invoke();
-        });
+        _dispatcherService.TryEnqueue(_reportPosition);
     }
 
     private void OnMediaPlayerVolumeChanged(object? sender, MediaPlayerVolumeChangedEventArgs e)
@@ -122,7 +119,7 @@ public sealed partial class LibVlcAudioPlayerService
         // therefore arrives here just like a change made through Nagi. Keep our user-volume
         // snapshot in sync so the next track does not restore a stale value over the user's
         // Windows mixer adjustment.
-        var reportedVolume = ReadNative(() => _mediaPlayer?.Volume ?? -1, -1);
+        var reportedVolume = ReadNative(static player => player.Volume, -1);
         var isExternal = reportedVolume >= 0 && !IsOwnVlcVolume(reportedVolume);
         if (_isFading) return;
         if (isExternal)

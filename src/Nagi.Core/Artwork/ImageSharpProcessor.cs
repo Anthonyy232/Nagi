@@ -58,14 +58,18 @@ public class ImageSharpProcessor : IImageProcessor
         {
             var contentHash = Convert.ToHexStringLower(SHA256.HashData(pictureData));
 
-            var existingFile = FindCachedFileByHash(contentHash);
-            if (existingFile != null)
+            var save = _inFlightSaves.GetOrAdd(contentHash, static (hash, args) =>
+                new Lazy<Task<string>>(() => args.Owner.FindOrSaveAsync(hash, args.Data)), (Owner: this, Data: pictureData));
+            try
             {
-                var (lightHex, darkHex) = ParseColorsFromFilename(existingFile);
-                return (existingFile, lightHex, darkHex);
+                var path = await save.Value.ConfigureAwait(false);
+                var (lightHex, darkHex) = ParseColorsFromFilename(path);
+                return (path, lightHex, darkHex);
             }
-
-            return await ProcessAndSaveNewImageAsync(contentHash, pictureData).ConfigureAwait(false);
+            finally
+            {
+                _inFlightSaves.TryRemove(new KeyValuePair<string, Lazy<Task<string>>>(contentHash, save));
+            }
         }
         catch (Exception ex)
         {
@@ -91,30 +95,14 @@ public class ImageSharpProcessor : IImageProcessor
 
     private static (string? lightHex, string? darkHex) ParseColorsFromFilename(string filePath)
     {
-        var filename = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(filePath));
-        var parts = filename.Split('.');
-        return parts.Length >= 3 ? (parts[^2], parts[^1]) : (null, null);
+        var filename = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(filePath.AsSpan()));
+        var dark = filename.LastIndexOf('.');
+        if (dark < 0) return (null, null);
+        var light = filename[..dark].LastIndexOf('.');
+        return light < 0 ? (null, null) : (filename[(light + 1)..dark].ToString(), filename[(dark + 1)..].ToString());
     }
 
-    private async Task<(string? uri, string? lightSwatchId, string? darkSwatchId)> ProcessAndSaveNewImageAsync(
-        string contentHash, byte[] pictureData)
-    {
-        var lazyTask = _inFlightSaves.GetOrAdd(contentHash,
-            _ => new Lazy<Task<string>>(() => ProcessAndSaveNewImageCoreAsync(contentHash, pictureData)));
-
-        try
-        {
-            var fullPath = await lazyTask.Value.ConfigureAwait(false);
-            var (lightHex, darkHex) = ParseColorsFromFilename(fullPath);
-            return (fullPath, lightHex, darkHex);
-        }
-        finally
-        {
-            _inFlightSaves.TryRemove(new KeyValuePair<string, Lazy<Task<string>>>(contentHash, lazyTask));
-        }
-    }
-
-    private async Task<string> ProcessAndSaveNewImageCoreAsync(string contentHash, byte[] pictureData)
+    private async Task<string> FindOrSaveAsync(string contentHash, byte[] pictureData)
     {
         var existingFile = FindCachedFileByHash(contentHash);
         if (existingFile != null)
@@ -128,8 +116,12 @@ public class ImageSharpProcessor : IImageProcessor
         var safeDark = darkHex ?? "000000";
         var baseFileName = $"{contentHash}.{safeLight}.{safeDark}";
 
-        return (await ImageStorageHelper.SaveImageBytesAsync(_fileSystem, _albumArtStoragePath,
-            baseFileName, CachedImageKind.Fetched, await EncodeCachedJpegAsync(image).ConfigureAwait(false)).ConfigureAwait(false))!;
+        return await ImageStorageHelper.SaveImageAsync(_fileSystem, _albumArtStoragePath,
+            baseFileName, CachedImageKind.Fetched, async path =>
+            {
+                await using var output = new BufferedStream(_fileSystem.CreateFile(path), 32 * 1024);
+                EncodeCachedJpeg(image, output);
+            }).ConfigureAwait(false);
     }
 
     private (string? lightHex, string? darkHex) ExtractColorsFromLoadedImage(Image<Bgra32> originalImage)
@@ -142,11 +134,11 @@ public class ImageSharpProcessor : IImageProcessor
                 Mode = ResizeMode.Max
             }));
 
-            var pixels = new uint[colorImage.Width * colorImage.Height];
+            using var pixels = colorImage.Configuration.MemoryAllocator.Allocate<uint>(colorImage.Width * colorImage.Height);
             // Read as little-endian integers, BGRA bytes are MaterialColorUtilities' ARGB values.
-            colorImage.CopyPixelDataTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(pixels.AsSpan()));
+            colorImage.CopyPixelDataTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(pixels.Memory.Span));
 
-            var corePalette = CorePalette.ContentOf(CoverColorQuantizer.SeedColor(pixels));
+            var corePalette = CorePalette.ContentOf(CoverColorQuantizer.SeedColor(pixels.Memory.Span));
             var lightScheme = new LightSchemeMapper().Map(corePalette);
             var darkScheme = new DarkSchemeMapper().Map(corePalette);
 
@@ -173,7 +165,9 @@ public class ImageSharpProcessor : IImageProcessor
                 return imageData;
 
             using var image = await LoadImageAsync(imageData, CachedImageMaxDimension).ConfigureAwait(false);
-            var resized = await EncodeCachedJpegAsync(image).ConfigureAwait(false);
+            using var output = new MemoryStream();
+            EncodeCachedJpeg(image, output);
+            var resized = output.ToArray();
             _logger.LogDebug("Resized image from {OrigWidth}x{OrigHeight} to {Width}x{Height}",
                 imageInfo.Width, imageInfo.Height, image.Width, image.Height);
             return resized;
@@ -185,7 +179,7 @@ public class ImageSharpProcessor : IImageProcessor
         }
     }
 
-    private static async Task<byte[]> EncodeCachedJpegAsync(Image<Bgra32> image)
+    private static void EncodeCachedJpeg(Image<Bgra32> image, Stream output)
     {
         // The decoder's target size is only a hint, and some formats still decode at full size.
         if (image.Width > CachedImageMaxDimension || image.Height > CachedImageMaxDimension)
@@ -197,9 +191,7 @@ public class ImageSharpProcessor : IImageProcessor
             }));
         }
 
-        using var memoryStream = new MemoryStream();
-        await image.SaveAsJpegAsync(memoryStream, CachedJpegEncoder).ConfigureAwait(false);
-        return memoryStream.ToArray();
+        image.SaveAsJpeg(output, CachedJpegEncoder);
     }
 
     private static async Task<Image<Bgra32>> LoadImageAsync(byte[] imageData, int maxDimension)

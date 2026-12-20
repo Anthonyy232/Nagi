@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Nagi.Core.Model;
 
-public class SongArtist
+public class SongArtist : IArtistCredit
 {
     public Guid SongId { get; set; }
 

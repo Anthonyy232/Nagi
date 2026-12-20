@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - src/Nagi.Core/**
+      - src/Nagi.Presentation/Player/PlaybackQueueCollection.cs
+      - src/Nagi.Presentation/Player/QueueEntry.cs
       - benchmarks/**
+      - tools/romanization-packs/src/**
       - Directory.Build.props
       - Directory.Packages.props
       - global.json
@@ -42,7 +45,7 @@ jobs:
 
       - uses: ./.github/actions/setup-ffmpeg
 
-      - run: dotnet run -c Release --project benchmarks/Nagi.Benchmarks/Nagi.Benchmarks.csproj -- --filter *Library* --job Short --iterationCount 7 --warmupCount 2 --launchCount 1 --exporters json
+      - run: dotnet run -c Release --project benchmarks/Nagi.Benchmarks/Nagi.Benchmarks.csproj -- --filter '*' --job Short --iterationCount 7 --warmupCount 2 --launchCount 1 --exporters json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -59,7 +62,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          foreach ($run in gh run list --workflow benchmark.yml --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId') {
+          $results = (Get-Content BenchmarkDotNet.Artifacts/results/*.json -Raw | ConvertFrom-Json).Benchmarks
+          if (-not $results) { throw "No benchmark results were produced." }
+          foreach ($result in $results) {
+            if ($null -eq $result.Statistics.Mean -or $null -eq $result.Memory.BytesAllocatedPerOperation) {
+              throw "Missing measurements for $($result.FullName)"
+            }
+          }
+          foreach ($run in gh run list --workflow benchmark.yml --branch main --status success --limit 10 --json databaseId --jq '.[].databaseId') {
             gh run download $run --name Benchmark-Results --dir previous 2>$null
             if ($LASTEXITCODE -eq 0) { break }
           }
@@ -67,11 +77,13 @@ jobs:
 
           $before = @{}
           (Get-Content previous/*.json -Raw | ConvertFrom-Json).Benchmarks | ForEach-Object { $before[$_.FullName] = $_ }
-          $worse = (Get-Content BenchmarkDotNet.Artifacts/results/*.json -Raw | ConvertFrom-Json).Benchmarks | ForEach-Object {
+          $worse = $results | ForEach-Object {
             $old = $before[$_.FullName]
             if (-not $old) { return }
-            $time = $_.Statistics.Mean / $old.Statistics.Mean
-            $allocated = $_.Memory.BytesAllocatedPerOperation / $old.Memory.BytesAllocatedPerOperation
+            $time = if ($old.Statistics.Mean -gt 0) { $_.Statistics.Mean / $old.Statistics.Mean } else { 1 }
+            $allocated = if ($old.Memory.BytesAllocatedPerOperation -gt 0) {
+              $_.Memory.BytesAllocatedPerOperation / $old.Memory.BytesAllocatedPerOperation
+            } elseif ($_.Memory.BytesAllocatedPerOperation -gt 0) { [double]::PositiveInfinity } else { 1 }
             $line = '{0}: {1:n2}x the time, {2:n2}x the allocation' -f $_.FullName, $time, $allocated
             "- $line" | Tee-Object $env:GITHUB_STEP_SUMMARY -Append | Write-Host
             if ($time -gt 3 -or $allocated -gt 1.1) { $line }

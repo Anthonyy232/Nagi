@@ -13,43 +13,7 @@
           Padding="0,0,12,0"
           Background="Transparent">
         <Grid.ContextFlyout>
-            <MenuFlyout Opening="SongMenu_Opening">
-                <MenuFlyoutItem Command="{x:Bind ViewModel.PlaySelectedSongsCommand, Mode=OneWay}" Text="{x:Bind resources:Strings.Generic_Play}" />
-                <MenuFlyoutItem Command="{x:Bind ViewModel.PlaySelectedSongsNextCommand, Mode=OneWay}" Text="{x:Bind resources:Strings.SongList_Context_PlayNext}" />
-                <MenuFlyoutItem Command="{x:Bind ViewModel.AddSelectedSongsToQueueCommand, Mode=OneWay}" Text="{x:Bind resources:Strings.SongList_Context_AddToQueue}" />
-                <MenuFlyoutItem x:Name="FavoriteItem" Command="{x:Bind ViewModel.ToggleSelectedFavoriteCommand, Mode=OneWay}" />
-                <MenuFlyoutSubItem x:Name="FavoritesSubMenu" Text="{x:Bind resources:Strings.Listening_Favorites}">
-                    <MenuFlyoutItem Command="{x:Bind ViewModel.SetSelectedFavoritesCommand, Mode=OneWay}" Text="{x:Bind resources:Strings.Listening_AddFavorite}">
-                        <MenuFlyoutItem.CommandParameter>
-                            <x:Boolean>True</x:Boolean>
-                        </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutItem Command="{x:Bind ViewModel.SetSelectedFavoritesCommand, Mode=OneWay}" Text="{x:Bind resources:Strings.Listening_RemoveFavorite}">
-                        <MenuFlyoutItem.CommandParameter>
-                            <x:Boolean>False</x:Boolean>
-                        </MenuFlyoutItem.CommandParameter>
-                    </MenuFlyoutItem>
-                </MenuFlyoutSubItem>
-                <MenuFlyoutSubItem x:Name="AddToPlaylistSubMenu" Text="{x:Bind resources:Strings.SongList_Context_AddToPlaylist}" />
-                <MenuFlyoutSeparator x:Name="SingleSongSeparator" />
-                <MenuFlyoutItem x:Name="GoToAlbumItem"
-                                Command="{x:Bind ViewModel.GoToAlbumCommand, Mode=OneWay}"
-                                CommandParameter="{x:Bind Song, Mode=OneWay}"
-                                Text="{x:Bind resources:Strings.SongList_Context_GoToAlbum}" />
-                <MenuFlyoutSubItem x:Name="GoToArtistSubMenu" Text="{x:Bind resources:Strings.SongList_Context_GoToArtist}" />
-                <MenuFlyoutItem x:Name="ShowInExplorerItem"
-                                Command="{x:Bind ViewModel.ShowInFolderCommand, Mode=OneWay}"
-                                CommandParameter="{x:Bind Song, Mode=OneWay}"
-                                Text="{x:Bind resources:Strings.SongList_Context_ShowInExplorer}" />
-                <MenuFlyoutItem x:Name="SongInfoItem"
-                                Command="{x:Bind ViewModel.ShowSongInfoCommand, Mode=OneWay}"
-                                CommandParameter="{x:Bind Song, Mode=OneWay}"
-                                Text="{x:Bind resources:Strings.SongList_Context_SongInfo}" />
-                <MenuFlyoutSeparator x:Name="RemoveFromPlaylistSeparator" />
-                <MenuFlyoutItem x:Name="RemoveFromPlaylistItem"
-                                Command="{x:Bind ViewModel.RemoveSelectionCommand, Mode=OneWay}"
-                                Text="{x:Bind resources:Strings.SongList_Context_RemoveFromPlaylist}" />
-            </MenuFlyout>
+            <MenuFlyout Closed="SongMenu_Closed" Opening="SongMenu_Opening" />
         </Grid.ContextFlyout>
 
         <Grid.ColumnDefinitions>
@@ -94,7 +58,6 @@
         <local:ArtistLinks x:Name="ArtistCell"
                            Grid.Column="3"
                            Margin="12,0,0,0"
-                           ArtistName="{x:Bind Song.ArtistName, Mode=OneWay}"
                            Command="{x:Bind ViewModel.GoToArtistCommand, Mode=OneWay}"
                            Song="{x:Bind Song, Mode=OneWay}"
                            Style="{StaticResource SongListArtistLinksStyle}" />

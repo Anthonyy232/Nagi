@@ -2,6 +2,10 @@
 
 public class PathConfiguration : IPathConfiguration
 {
+    public const string ProfileName = "Nagi3";
+
+    public static PathConfiguration ForLocalFolder(string localFolder) => new(Path.Combine(localFolder, ProfileName));
+
     public PathConfiguration(string appDataRoot)
     {
         AppDataRoot = appDataRoot;

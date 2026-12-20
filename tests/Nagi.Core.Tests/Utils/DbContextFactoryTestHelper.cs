@@ -1,5 +1,6 @@
 ﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Data;
 using Nagi.Core.Model;
 
@@ -9,22 +10,21 @@ public class DbContextFactoryTestHelper : IDisposable
 {
     private readonly SqliteConnection? _connection;
     private readonly string? _databasePath;
+    private readonly ServiceProvider _services;
 
     public DbContextFactoryTestHelper(bool useFileDatabase = false)
     {
-        DbContextOptions<MusicDbContext> options;
+        string connectionString;
         if (useFileDatabase)
         {
             _databasePath = Path.Combine(Path.GetTempPath(), $"nagi-tests-{Guid.NewGuid():N}.db");
-            options = new DbContextOptionsBuilder<MusicDbContext>()
-                .UseSqlite(new SqliteConnectionStringBuilder { DataSource = _databasePath, Pooling = false }.ToString())
-                .Options;
+            connectionString = new SqliteConnectionStringBuilder { DataSource = _databasePath, Pooling = false }.ToString();
         }
         else
         {
             // A connection per context, as in the app: EF registers its SQL functions on each, which SQLite refuses
             // during another context's query. This connection keeps the database alive.
-            var connectionString = new SqliteConnectionStringBuilder
+            connectionString = new SqliteConnectionStringBuilder
             {
                 DataSource = $"nagi-tests-{Guid.NewGuid():N}",
                 Mode = SqliteOpenMode.Memory,
@@ -32,17 +32,12 @@ public class DbContextFactoryTestHelper : IDisposable
             }.ToString();
             _connection = new SqliteConnection(connectionString);
             _connection.Open();
-            options = new DbContextOptionsBuilder<MusicDbContext>()
-                .UseSqlite(connectionString)
-                .Options;
         }
 
-        using (var context = new MusicDbContext(options))
-        {
-            context.Database.EnsureCreated();
-        }
-
-        ContextFactory = new TestDbContextFactory(options);
+        _services = new ServiceCollection().AddMusicDatabase(_ => connectionString).BuildServiceProvider();
+        ContextFactory = _services.GetRequiredService<IDbContextFactory<MusicDbContext>>();
+        using var context = ContextFactory.CreateDbContext();
+        context.Database.EnsureCreated();
     }
 
     public IDbContextFactory<MusicDbContext> ContextFactory { get; }
@@ -68,6 +63,7 @@ public class DbContextFactoryTestHelper : IDisposable
 
     public void Dispose()
     {
+        _services.Dispose();
         _connection?.Dispose();
         if (_databasePath is not null)
         {
@@ -75,10 +71,5 @@ public class DbContextFactoryTestHelper : IDisposable
             File.Delete($"{_databasePath}-wal");
             File.Delete($"{_databasePath}-shm");
         }
-    }
-
-    private sealed class TestDbContextFactory(DbContextOptions<MusicDbContext> options) : IDbContextFactory<MusicDbContext>
-    {
-        public MusicDbContext CreateDbContext() => new(options);
     }
 }

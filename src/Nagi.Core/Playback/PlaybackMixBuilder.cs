@@ -1,54 +1,82 @@
+using System.Runtime.InteropServices;
+
 namespace Nagi.Core.Playback;
 
 internal static class PlaybackMixBuilder
 {
-    public static List<Guid> Build(IEnumerable<MixCandidate> candidates, ShuffleMode mode, DateTime now,
-        TimeSpan? duration = null, int avoidRecentDays = PlaybackLimits.DefaultAvoidRecentDays, Random? random = null)
+    public static List<Guid> Build(IEnumerable<MixCandidate> candidates, ShuffleMode mode, TimeSpan? duration = null,
+        Random? random = null)
     {
         random ??= Random.Shared;
-        var eligible = candidates.Where(c => mode switch
-        {
-            ShuffleMode.Unheard => c.PlayCount == 0,
-            ShuffleMode.Rediscover => c.PlayCount > 0 && c.LastPlayedDate < now.AddDays(-Math.Max(30, avoidRecentDays)),
-            ShuffleMode.MoreVariety => c.LastPlayedDate is null || c.LastPlayedDate < now.AddDays(-avoidRecentDays),
-            _ => true
-        }).DistinctBy(c => c.Id).ToArray();
-        random.Shuffle(eligible);
-
-        IEnumerable<MixCandidate> ordered = eligible;
-        if (mode != ShuffleMode.Random)
-            ordered = SpaceArtists(eligible);
-
-        var result = new List<Guid>();
+        var capacity = candidates.TryGetNonEnumeratedCount(out var count) ? count : 0;
+        var seen = new HashSet<Guid>(capacity);
+        var eligible = mode == ShuffleMode.Random ? new List<MixCandidate>(capacity) : null;
+        var artists = new Dictionary<string, List<MixCandidate>>(StringComparer.OrdinalIgnoreCase);
         var remaining = duration?.Ticks;
-        foreach (var candidate in ordered)
+        var shortest = long.MaxValue;
+        foreach (var candidate in candidates)
         {
-            if (remaining.HasValue)
+            if (remaining.HasValue && (candidate.DurationTicks <= 0 || candidate.DurationTicks > remaining.Value)) continue;
+            if (!seen.Add(candidate.Id)) continue;
+            if (eligible is not null)
+                eligible.Add(candidate);
+            else
+                (CollectionsMarshal.GetValueRefOrAddDefault(artists, candidate.Artist, out _) ??= []).Add(candidate);
+            shortest = Math.Min(shortest, candidate.DurationTicks);
+        }
+        if (seen.Count == 0) return [];
+        var result = new List<Guid>(duration.HasValue ? 0 : seen.Count);
+        if (eligible is not null)
+        {
+            random.Shuffle(CollectionsMarshal.AsSpan(eligible));
+            foreach (var candidate in eligible)
             {
-                if (candidate.DurationTicks <= 0 || candidate.DurationTicks > remaining.Value) continue;
-                remaining -= candidate.DurationTicks;
+                TryAppend(candidate);
+                if (remaining < shortest) break;
             }
-            result.Add(candidate.Id);
+            return result;
+        }
+
+        var shuffled = artists.Values.ToArray();
+        random.Shuffle(shuffled);
+        var groups = new PriorityQueue<List<MixCandidate>, int>(shuffled.Length);
+        foreach (var tracks in shuffled) groups.Enqueue(tracks, -tracks.Count);
+
+        List<MixCandidate>? previous = null;
+        while (groups.TryPeek(out var tracks, out _))
+        {
+            var requeue = tracks;
+            if (TryAppend(TakeRandom(tracks)))
+            {
+                if (remaining < shortest) return result;
+                requeue = previous;
+                previous = tracks;
+            }
+            if (requeue is { Count: > 0 }) groups.DequeueEnqueue(requeue, -requeue.Count);
+            else groups.Dequeue();
+        }
+        while (previous is { Count: > 0 })
+        {
+            TryAppend(TakeRandom(previous));
+            if (remaining < shortest) break;
         }
         return result;
-    }
 
-    private static IEnumerable<MixCandidate> SpaceArtists(IEnumerable<MixCandidate> candidates)
-    {
-        var groups = new PriorityQueue<Queue<MixCandidate>, int>();
-        foreach (var group in candidates.GroupBy(c => c.Artist, StringComparer.OrdinalIgnoreCase))
+        bool TryAppend(MixCandidate candidate)
         {
-            var queue = new Queue<MixCandidate>(group);
-            groups.Enqueue(queue, -queue.Count);
+            if (candidate.DurationTicks > remaining) return false;
+            remaining -= candidate.DurationTicks;
+            result.Add(candidate.Id);
+            return true;
         }
 
-        Queue<MixCandidate>? previous = null;
-        while (groups.TryDequeue(out var next, out _))
+        MixCandidate TakeRandom(List<MixCandidate> tracks)
         {
-            yield return next.Dequeue();
-            if (previous is { Count: > 0 }) groups.Enqueue(previous, -previous.Count);
-            previous = next;
+            var index = random.Next(tracks.Count);
+            var track = tracks[index];
+            tracks[index] = tracks[^1];
+            tracks.RemoveAt(tracks.Count - 1);
+            return track;
         }
-        while (previous is { Count: > 0 }) yield return previous.Dequeue();
     }
 }

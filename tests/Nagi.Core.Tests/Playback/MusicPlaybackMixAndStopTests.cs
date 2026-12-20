@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using NSubstitute;
@@ -17,7 +18,8 @@ public partial class MusicPlaybackServiceTests
         await _service.PlayAsync(Ids(_testSongs));
         var lookup = new TaskCompletionSource<IReadOnlyList<MixCandidate>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(call =>
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<ShuffleMode>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>()).Returns(call =>
         {
             started.SetResult(call.Arg<CancellationToken>());
             return lookup.Task;
@@ -25,7 +27,7 @@ public partial class MusicPlaybackServiceTests
         var mixing = _service.PlayMixAsync(_testSongs.Select(s => s.Id), ShuffleMode.Unheard);
         var request = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await _service.NextAsync();
-        lookup.SetResult(empty ? [] : _testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1, 0, null)).ToArray());
+        lookup.SetResult(empty ? [] : _testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1)).ToArray());
 
         (await mixing).Should().BeTrue();
         request.IsCancellationRequested.Should().BeTrue();
@@ -38,7 +40,8 @@ public partial class MusicPlaybackServiceTests
     {
         await _service.InitializeAsync();
         await _service.PlayAsync(Ids(_testSongs));
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<ShuffleMode>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>())
             .Returns(Array.Empty<MixCandidate>());
         _audioPlayer.ClearReceivedCalls();
 
@@ -50,11 +53,38 @@ public partial class MusicPlaybackServiceTests
         await _audioPlayer.DidNotReceive().LoadAsync(Arg.Any<Song>());
     }
 
+    [Theory]
+    [InlineData(ShuffleMode.Unheard, true)]
+    [InlineData(ShuffleMode.MoreVariety, true)]
+    [InlineData(ShuffleMode.Rediscover, false)]
+    [InlineData(ShuffleMode.Random, true)]
+    public async Task Mix_ExternalTracksHaveNoListeningHistory(ShuffleMode mode, bool eligible)
+    {
+        const string path = "C:\\temp\\mix.mp3";
+        _metadataService.ExtractMetadataAsync(path).Returns(Extracted(new SongFileMetadata
+        {
+            Title = "External",
+            Duration = TimeSpan.FromSeconds(90)
+        }));
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), mode, 60, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<MixCandidate>());
+        await _service.InitializeAsync();
+        await _service.AddTransientFilesToQueueAsync([path]);
+        var transientId = _service.PlayOrder.Single();
+
+        (await _service.PlayMixAsync([transientId, transientId], mode, avoidRecentDays: 60)).Should().Be(eligible);
+
+        _service.PlayOrder.Should().Equal(transientId);
+        await _library.Listening.Received(1).GetMixCandidatesAsync(
+            Arg.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { transientId })), mode, 60, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task ClearQueueAsync_AfterAMix_ResetsTheShuffleModeAndSaysSo()
     {
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(_testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1, 0, null)).ToArray());
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<ShuffleMode>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>())
+            .Returns(_testSongs.Select(s => new MixCandidate(s.Id, "Artist", 1)).ToArray());
         await _service.InitializeAsync();
         (await _service.PlayMixAsync(_testSongs.Select(s => s.Id), ShuffleMode.Unheard)).Should().BeTrue();
         var tracker = new EventTracker(_service);
@@ -69,8 +99,9 @@ public partial class MusicPlaybackServiceTests
     public async Task TimedMix_KeepsItsGeneratedOrderAndStopsAtQueueEndDespiteRepeat()
     {
         var candidates = _testSongs.Select((song, index) => new MixCandidate(song.Id, $"Artist {index}",
-            TimeSpan.FromMinutes(2).Ticks, 0, null)).ToArray();
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(candidates);
+            TimeSpan.FromMinutes(2).Ticks)).ToArray();
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<ShuffleMode>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>()).Returns(candidates);
         await _service.InitializeAsync();
 
         (await _service.PlayMixAsync(_testSongs.Select(s => s.Id), ShuffleMode.Unheard, TimeSpan.FromMinutes(4))).Should().BeTrue();
@@ -92,8 +123,9 @@ public partial class MusicPlaybackServiceTests
     public async Task TimedMix_PlaysThroughOnceAndKeepsTheSavedRepeatMode()
     {
         var candidates = _testSongs.Select((song, index) => new MixCandidate(song.Id, $"Artist {index}",
-            TimeSpan.FromMinutes(2).Ticks, 0, null)).ToArray();
-        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(candidates);
+            TimeSpan.FromMinutes(2).Ticks)).ToArray();
+        _library.Listening.GetMixCandidatesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<ShuffleMode>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>()).Returns(candidates);
         await _service.InitializeAsync();
         await _service.SetRepeatModeAsync(RepeatMode.RepeatOne);
 

@@ -21,12 +21,14 @@ public sealed class WindowService : IWindowService, IDisposable
     private MiniPlayerWindow? _miniPlayerWindow;
     private bool _isDisposed;
     private bool? _lastEfficiencyMode;
+    private OverlappedPresenterState? _lastPresenterState;
 
     public WindowService(MainWindow mainWindow, Func<MiniPlayerWindow> createMiniPlayerWindow,
         IDispatcherService dispatcherService, ILogger<WindowService> logger)
     {
         _mainWindow = mainWindow;
         _appWindow = mainWindow.AppWindow;
+        _lastPresenterState = PresenterState;
         _createMiniPlayerWindow = createMiniPlayerWindow;
         _dispatcherService = dispatcherService;
         _logger = logger;
@@ -46,10 +48,9 @@ public sealed class WindowService : IWindowService, IDisposable
 
     public bool IsMiniPlayerActive => _miniPlayerWindow is not null;
 
-    public bool IsMinimized => _appWindow.Presenter is OverlappedPresenter
-    {
-        State: OverlappedPresenterState.Minimized
-    };
+    private OverlappedPresenterState? PresenterState => (_appWindow.Presenter as OverlappedPresenter)?.State;
+
+    public bool IsMinimized => PresenterState == OverlappedPresenterState.Minimized;
 
     public bool IsFullScreen => _mainWindow.IsFullScreen;
 
@@ -194,8 +195,13 @@ public sealed class WindowService : IWindowService, IDisposable
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidPresenterChange && _appWindow.Presenter is OverlappedPresenter presenter)
-            switch (presenter.State)
+        if (!args.DidVisibilityChange && !args.DidPresenterChange && !args.DidSizeChange) return;
+
+        var state = PresenterState;
+        if (_lastPresenterState != state)
+        {
+            _lastPresenterState = state;
+            switch (state)
             {
                 case OverlappedPresenterState.Minimized:
                     Minimized?.Invoke();
@@ -206,8 +212,10 @@ public sealed class WindowService : IWindowService, IDisposable
                     HideMiniPlayer();
                     break;
             }
+        }
+        else if (!args.DidVisibilityChange && !args.DidPresenterChange) return;
 
-        if (args.DidVisibilityChange || args.DidPresenterChange) UIStateChanged?.Invoke();
+        UIStateChanged?.Invoke();
     }
 
     private void HideMiniPlayer()

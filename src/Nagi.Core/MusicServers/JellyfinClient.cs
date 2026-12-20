@@ -26,6 +26,8 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     private readonly string _userId;
     private readonly string _accessToken;
     private readonly string _authorizationParameters;
+    private ServerSongPageCache _songPages = new();
+    private ServerPlaylistCache _playlistCache = new();
 
     public JellyfinClient(HttpClient httpClient, string baseUrl, string userId, string accessToken,
         JellyfinClientIdentity identity)
@@ -65,21 +67,28 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     public async IAsyncEnumerable<IReadOnlyList<ServerSongMetadata>> GetSongsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var previous = _songPages;
+        var updated = new ServerSongPageCache();
         foreach (var libraryId in await GetMusicLibraryIdsAsync(cancellationToken).ConfigureAwait(false))
         {
             for (var start = 0; ; start += PageSize)
             {
-                var page = await SendAsync(JellyfinJson.Default.ItemsResult,
+                var key = (libraryId, start);
+                var cached = previous.Find(key);
+                var page = await SendCoreAsync(HttpMethod.Get,
                     $"/Items?userId={_userId}&parentId={libraryId}&includeItemTypes=Audio&recursive=true" +
                     $"&fields={SongFields}&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1" +
                     $"&sortBy=SortName&startIndex={start.ToString(CultureInfo.InvariantCulture)}" +
                     $"&limit={PageSize.ToString(CultureInfo.InvariantCulture)}&enableTotalRecordCount=false",
-                    cancellationToken).ConfigureAwait(false);
+                    (response, token) => updated.ReadAsync(key, response, cached, JellyfinJson.Default.ItemsResult,
+                        (message, ct) => ReadRequiredEndpointAsync(message, JellyfinJson.Default.ItemsResult, _baseUrl, ct), token),
+                    cancellationToken, cached?.Tag).ConfigureAwait(false);
 
                 yield return page.Items.Select(ToMetadata).ToList();
                 if (page.Items.Count < PageSize) break;
             }
         }
+        _songPages = updated;
     }
 
     public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken)
@@ -87,62 +96,78 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         var listed = await SendAsync(JellyfinJson.Default.ItemsResult,
             $"/Items?userId={_userId}&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&fields=DateCreated&enableUserData=false",
             cancellationToken).ConfigureAwait(false);
-        var playlists = new List<ServerPlaylist>();
-        foreach (var playlist in listed.Items)
+        var playlists = new List<ServerPlaylist>(listed.Items.Count);
+        var previous = _playlistCache;
+        var updated = new ServerPlaylistCache();
+        foreach (var summary in listed.Items)
         {
-            using var response = await SendCoreAsync(HttpMethod.Get,
-                $"/Playlists/{Uri.EscapeDataString(playlist.Id)}/Items?userId={_userId}&enableImages=false&enableUserData=false",
-                cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotFound) continue;
-            var songs = await ReadAsync(response, JellyfinJson.Default.ItemsResult, _baseUrl, cancellationToken).ConfigureAwait(false);
-            playlists.Add(new ServerPlaylist(playlist.Id, playlist.Name ?? string.Empty, playlist.DateCreated?.UtcDateTime,
-                songs.Items.Select(song => song.Id).ToList()));
+            var playlist = await GetPlaylistAsync(summary, previous.Find(summary.Id), updated, cancellationToken)
+                .ConfigureAwait(false);
+            if (playlist is not null) playlists.Add(playlist);
         }
 
+        _playlistCache = updated;
         return playlists;
     }
 
-    public async Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken)
-    {
-        using var response = await SendCoreAsync(HttpMethod.Get,
+    private Task<ServerPlaylist?> GetPlaylistAsync(JellyfinItem summary, ServerPlaylistCache.Entry? previous,
+        ServerPlaylistCache updated, CancellationToken cancellationToken) =>
+        SendCoreAsync<ServerPlaylist?>(HttpMethod.Get,
+            $"/Playlists/{Uri.EscapeDataString(summary.Id)}/Items?userId={_userId}&enableImages=false&enableUserData=false",
+            async (response, token) =>
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound) return null;
+                IReadOnlyList<string> ids;
+                if (response.StatusCode == HttpStatusCode.NotModified && previous is not null)
+                {
+                    ids = previous.Playlist.SongIds;
+                }
+                else
+                {
+                    var songs = await ReadAsync(response, JellyfinJson.Default.PlaylistItems, _baseUrl, token).ConfigureAwait(false);
+                    ids = songs.Items.ConvertAll(song => song.Id).AsReadOnly();
+                }
+
+                var playlist = new ServerPlaylist(summary.Id, summary.Name ?? string.Empty, summary.DateCreated?.UtcDateTime, ids);
+                updated.Remember(playlist, response, previous);
+                return playlist;
+            }, cancellationToken, previous?.Tag);
+
+    public Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken) =>
+        SendCoreAsync(HttpMethod.Get,
             $"/Items/{Uri.EscapeDataString(coverArtId)}/Images/Primary?maxWidth={CoverSize.ToString(CultureInfo.InvariantCulture)}&quality=90",
-            cancellationToken).ConfigureAwait(false);
+            ReadCoverArtAsync, cancellationToken);
+
+    private async Task<byte[]?> ReadCoverArtAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        EnsureSuccess(response);
+        EnsureSuccess(response, _baseUrl);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public Uri GetStreamUri(string songId) =>
         new($"{_baseUrl}/Audio/{Uri.EscapeDataString(songId)}/stream?static=true&ApiKey={Uri.EscapeDataString(_accessToken)}");
 
-    public async Task CheckSongAsync(string songId, CancellationToken cancellationToken)
-    {
-        using var response = await SendCoreAsync(HttpMethod.Get, $"/Items/{Uri.EscapeDataString(songId)}?userId={_userId}",
-            cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response);
-    }
+    public Task CheckSongAsync(string songId, CancellationToken cancellationToken) =>
+        SendForStatusAsync(HttpMethod.Get, $"/Items/{Uri.EscapeDataString(songId)}?userId={_userId}", cancellationToken);
 
     public async Task<string?> GetLyricsAsync(string songId, CancellationToken cancellationToken)
     {
-        using var response = await SendCoreAsync(HttpMethod.Get, $"/Audio/{Uri.EscapeDataString(songId)}/Lyrics",
-            cancellationToken).ConfigureAwait(false);
-        // Jellyfin answers 404 for a song without lyrics.
-        if (response.StatusCode == HttpStatusCode.NotFound) return null;
-
-        var lines = (await ReadAsync(response, JellyfinJson.Default.LyricsResult, _baseUrl, cancellationToken).ConfigureAwait(false)).Lyrics;
+        var result = await GetOptionalAsync(JellyfinJson.Default.LyricsResult,
+            $"/Audio/{Uri.EscapeDataString(songId)}/Lyrics", cancellationToken).ConfigureAwait(false);
+        var lines = result?.Lyrics;
         return lines is null
             ? null
             : LyricsFormatter.Format(lines.Select(line =>
                 (line.Start is { } ticks ? TimeSpan.FromTicks(ticks) : (TimeSpan?)null, line.Text)).ToList());
     }
 
-    public async Task ReportPlayedAsync(string songId, DateTime playedUtc, CancellationToken cancellationToken)
+    public Task ReportPlayedAsync(string songId, DateTime playedUtc, CancellationToken cancellationToken)
     {
         var datePlayed = playedUtc.ToString("O", CultureInfo.InvariantCulture);
-        using var response = await SendCoreAsync(HttpMethod.Post,
+        return SendForStatusAsync(HttpMethod.Post,
             $"/UserPlayedItems/{Uri.EscapeDataString(songId)}?userId={_userId}&datePlayed={Uri.EscapeDataString(datePlayed)}",
-            cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response);
+            cancellationToken);
     }
 
     public async Task SetFavoriteAsync(IReadOnlyCollection<string> songIds, bool isFavorite, CancellationToken cancellationToken)
@@ -150,19 +175,14 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         var method = isFavorite ? HttpMethod.Post : HttpMethod.Delete;
         foreach (var songId in songIds)
         {
-            using var response = await SendCoreAsync(method,
-                $"/UserFavoriteItems/{Uri.EscapeDataString(songId)}?userId={_userId}", cancellationToken)
+            await SendForStatusAsync(method,
+                $"/UserFavoriteItems/{Uri.EscapeDataString(songId)}?userId={_userId}", cancellationToken, allowMissing: true)
                 .ConfigureAwait(false);
-            if (response.StatusCode != HttpStatusCode.NotFound) EnsureSuccess(response);
         }
     }
 
-    public async Task SignOutAsync(CancellationToken cancellationToken)
-    {
-        using var response = await SendCoreAsync(HttpMethod.Post, "/Sessions/Logout", cancellationToken)
-            .ConfigureAwait(false);
-        EnsureSuccess(response);
-    }
+    public Task SignOutAsync(CancellationToken cancellationToken) =>
+        SendForStatusAsync(HttpMethod.Post, "/Sessions/Logout", cancellationToken);
 
     private async Task<List<string>> GetMusicLibraryIdsAsync(CancellationToken cancellationToken)
     {
@@ -172,22 +192,34 @@ internal sealed partial class JellyfinClient : IMusicServerClient
             .Select(view => view.Id).ToList();
     }
 
-    private async Task<T> SendAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken)
-    {
-        using var response = await SendCoreAsync(HttpMethod.Get, pathAndQuery, cancellationToken).ConfigureAwait(false);
-        return await ReadApiAsync(response, answer, _baseUrl, cancellationToken).ConfigureAwait(false);
-    }
+    private Task SendForStatusAsync(HttpMethod method, string pathAndQuery, CancellationToken cancellationToken,
+        bool allowMissing = false) =>
+        SendCoreAsync(method, pathAndQuery, (response, _) =>
+        {
+            if (!allowMissing || response.StatusCode != HttpStatusCode.NotFound) EnsureSuccess(response, _baseUrl);
+            return Task.FromResult(response.StatusCode);
+        }, cancellationToken);
 
-    private static async Task<T> SendAnonymousAsync<T>(HttpClient httpClient, HttpRequestMessage request,
+    private Task<T> SendAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken) =>
+        SendCoreAsync(HttpMethod.Get, pathAndQuery, (response, token) => ReadRequiredEndpointAsync(response, answer, _baseUrl, token),
+            cancellationToken);
+
+    private Task<T?> GetOptionalAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken)
+        where T : class =>
+        SendCoreAsync(HttpMethod.Get, pathAndQuery, async (response, token) =>
+            response.StatusCode == HttpStatusCode.NotFound
+                ? null
+                : await ReadAsync(response, answer, _baseUrl, token).ConfigureAwait(false), cancellationToken);
+
+    private static Task<T> SendAnonymousAsync<T>(HttpClient httpClient, HttpRequestMessage request,
         JsonTypeInfo<T> answer, string baseUrl, JellyfinClientIdentity identity)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("MediaBrowser", AuthorizationParameters(identity));
-        using var response = await MusicServerHttp.SendAsync(httpClient, request, baseUrl, CancellationToken.None).ConfigureAwait(false);
-        return await ReadApiAsync(response, answer, baseUrl, CancellationToken.None).ConfigureAwait(false);
+        return MusicServerHttp.SendAsync(httpClient, request, baseUrl,
+            (response, token) => ReadRequiredEndpointAsync(response, answer, baseUrl, token), CancellationToken.None);
     }
 
-    // An API every Jellyfin server has answers 404 only when the address isn't a Jellyfin server.
-    private static Task<T> ReadApiAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
+    private static Task<T> ReadRequiredEndpointAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> answer, string baseUrl,
         CancellationToken cancellationToken) =>
         response.StatusCode == HttpStatusCode.NotFound
             ? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{baseUrl} has no Jellyfin API.")
@@ -208,15 +240,15 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         }
     }
 
-    private async Task<HttpResponseMessage> SendCoreAsync(HttpMethod method, string pathAndQuery,
-        CancellationToken cancellationToken)
+    private async Task<T> SendCoreAsync<T>(HttpMethod method, string pathAndQuery,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken cancellationToken,
+        EntityTagHeaderValue? ifNoneMatch = null)
     {
         using var request = new HttpRequestMessage(method, _baseUrl + pathAndQuery);
         request.Headers.Authorization = new AuthenticationHeaderValue("MediaBrowser", _authorizationParameters);
-        return await MusicServerHttp.SendAsync(_httpClient, request, _baseUrl, cancellationToken).ConfigureAwait(false);
+        if (ifNoneMatch is not null) request.Headers.IfNoneMatch.Add(ifNoneMatch);
+        return await MusicServerHttp.SendAsync(_httpClient, request, _baseUrl, read, cancellationToken).ConfigureAwait(false);
     }
-
-    private void EnsureSuccess(HttpResponseMessage response) => EnsureSuccess(response, _baseUrl);
 
     private static void EnsureSuccess(HttpResponseMessage response, string baseUrl)
     {
@@ -248,16 +280,21 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     private static ServerSongMetadata ToMetadata(JellyfinItem item)
     {
         var source = item.MediaSources?.FirstOrDefault();
-        var audio = source?.MediaStreams?.FirstOrDefault(stream => stream.Type == "Audio");
+        var audio = source?.MediaStreams?.Find(stream => stream.Type == "Audio");
         return new ServerSongMetadata
         {
             RemoteId = item.Id,
             // The file's own extension; the container name is vaguer, such as "ogg" for Opus or "asf" for WMA.
-            FileExtension = NullIfEmpty(Path.GetExtension(item.Path)?.TrimStart('.')),
+            FileExtension = NullIfEmpty(Path.GetExtension(item.Path.AsSpan()).TrimStart('.').ToString()),
             Title = item.Name ?? string.Empty,
             Album = item.Album,
             Artists = item.Artists ?? [],
-            AlbumArtists = item.AlbumArtists?.Select(artist => artist.Name).OfType<string>().ToList() ?? [],
+            AlbumArtists = item.AlbumArtists switch
+            {
+                null or [] => [],
+                [{ Name: { } name }] => [name],
+                var artists => artists.Select(artist => artist.Name).OfType<string>().ToList()
+            },
             Genres = item.Genres ?? [],
             Duration = TimeSpan.FromTicks(item.RunTimeTicks ?? 0),
             TrackNumber = item.IndexNumber,
@@ -266,8 +303,12 @@ internal sealed partial class JellyfinClient : IMusicServerClient
             Bitrate = source?.Bitrate / 1000,
             SampleRate = audio?.SampleRate,
             Channels = audio?.Channels,
-            Composer = NullIfEmpty(string.Join(", ",
-                item.People?.Where(person => person.Type == "Composer").Select(person => person.Name) ?? [])),
+            Composer = item.People switch
+            {
+                null or [] => null,
+                [var person] => person.Type == "Composer" ? NullIfEmpty(person.Name) : null,
+                var people => NullIfEmpty(string.Join(", ", people.Where(p => p.Type == "Composer").Select(p => p.Name)))
+            },
             // Jellyfin normalizes toward -18 LUFS, the reference ReplayGain 2.0 uses, so its gain carries over unchanged.
             ReplayGainTrackGain = item.NormalizationGain,
             MusicBrainzTrackId = ProviderId(item, "MusicBrainzRecording") ?? ProviderId(item, "MusicBrainzTrack"),
@@ -295,6 +336,10 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     private sealed record JellyfinUser(string Id);
 
     private sealed record ItemsResult(List<JellyfinItem> Items);
+
+    private sealed record PlaylistItems(List<PlaylistEntry> Items);
+
+    private readonly record struct PlaylistEntry(string Id);
 
     private sealed record NamedItem(string? Name);
 
@@ -335,11 +380,12 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         public UserItemData? UserData { get; init; }
     }
 
-    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonSerializable(typeof(PublicSystemInfo))]
     [JsonSerializable(typeof(AuthenticateByName))]
     [JsonSerializable(typeof(AuthenticationResult))]
     [JsonSerializable(typeof(ItemsResult))]
+    [JsonSerializable(typeof(PlaylistItems))]
     [JsonSerializable(typeof(LyricsResult))]
     private sealed partial class JellyfinJson : JsonSerializerContext;
 }

@@ -14,7 +14,7 @@ namespace Nagi.Core.MusicServers;
 public sealed class MusicServerService : IMusicServerService, IListenSubmitter, IDisposable
 {
     internal const string HttpClientName = "MusicServer";
-    private const string CredentialResourcePrefix = "Nagi/MusicServer/";
+    private const string CredentialResourcePrefix = "MusicServer/";
     private static readonly TimeSpan PeriodicSyncInterval = TimeSpan.FromMinutes(30);
 
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
@@ -196,7 +196,9 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         await _playsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await using var context = await _contextFactory.CreateDbContextAsync(CancellationToken.None).ConfigureAwait(false);
+            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            if (folderId == null && !await context.MusicServers.AnyAsync(cancellationToken).ConfigureAwait(false)) return;
+
             var pending = await context.ListenHistory
                 .Where(lh => lh.Song.RemoteId != null && (folderId == null || lh.Song.FolderId == folderId)
                              && lh.IsEligibleForScrobbling && !lh.IsSubmittedToServer)

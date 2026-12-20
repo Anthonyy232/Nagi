@@ -362,7 +362,7 @@
                         <controls:SettingsExpander.ItemTemplate>
                             <DataTemplate x:DataType="lists:SongListColumnSetting">
                                 <controls:SettingsCard Header="{x:Bind DisplayName}">
-                                    <ToggleSwitch IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                                    <ToggleSwitch AutomationProperties.Name="{x:Bind DisplayName}" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
                                 </controls:SettingsCard>
                             </DataTemplate>
                         </controls:SettingsExpander.ItemTemplate>

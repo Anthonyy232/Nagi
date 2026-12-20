@@ -29,6 +29,7 @@ public partial class PlayerViewModelTests : IDisposable
 
     public PlayerViewModelTests()
     {
+        _window.IsVisible.Returns(true);
         _playback.PlayOrder.Returns(Array.Empty<Guid>());
         _settings.Set(PlayerSettings.PlayerButtons, new[] { "Volume", "Shuffle", "Previous", "PlayPause", "Next", "Repeat", "Separator", "Lyrics", "Queue" }
             .Select(id => new PlayerButtonSetting { Id = id, DisplayName = id, IsEnabled = true }).ToList());
@@ -108,18 +109,18 @@ public partial class PlayerViewModelTests : IDisposable
 
         _viewModel.SetCompactQueueShown(true);
         _viewModel.SetCompactQueueShown(true);
-        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(first);
+        _viewModel.Queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { first.Id, first.Title });
 
         _viewModel.SetCompactQueueShown(false);
         _playback.UpcomingQueue.Returns(new[] { next.Id });
         _playback.QueueChanged += Raise.Event<Action>();
-        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(next);
+        _viewModel.Queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { next.Id, next.Title });
 
         _viewModel.IsQueuePanelOpen = true;
         _viewModel.SetCompactQueueShown(false);
         _playback.UpcomingQueue.Returns(new[] { first.Id });
         _playback.QueueChanged += Raise.Event<Action>();
-        _viewModel.Queue.Should().ContainSingle().Which.Song.Should().BeSameAs(first);
+        _viewModel.Queue.Should().ContainSingle().Which.Should().BeEquivalentTo(new { first.Id, first.Title });
 
         _viewModel.IsQueuePanelOpen = false;
         _playback.ClearReceivedCalls();
@@ -146,6 +147,63 @@ public partial class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Position_FollowsVisiblePlayersAndCatchesUpAfterBeingHidden()
+    {
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10));
+        _playback.PositionChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(10);
+
+        _window.IsMinimized.Returns(true);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(25));
+        _playback.ClearReceivedCalls();
+        _playback.PositionChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(10);
+        _ = _playback.DidNotReceive().CurrentPosition;
+
+        _window.IsMiniPlayerActive.Returns(true);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(25);
+        _viewModel.SetTrayPopupVisible(true);
+        _window.IsMiniPlayerActive.Returns(false);
+        _window.IsVisible.Returns(false);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(30));
+        _playback.PositionChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(30);
+
+        _viewModel.SetTrayPopupVisible(false);
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(75));
+        _playback.PositionChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(30);
+        _viewModel.SetTrayPopupVisible(true);
+        _viewModel.CurrentPosition.Should().Be(75);
+        _viewModel.SetTrayPopupVisible(false);
+
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(90));
+        _window.IsMinimized.Returns(false);
+        _window.IsVisible.Returns(true);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(90);
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Fact]
+    public void Position_WhenTheTrackChangesBetweenReads_DoesNotSeekIntoTheNextSong()
+    {
+        _playback.CurrentPosition.Returns(TimeSpan.FromMinutes(4), TimeSpan.Zero);
+        _playback.ClearReceivedCalls();
+
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        _viewModel.CurrentPosition.Should().Be(240);
+        _ = _playback.Received(1).CurrentPosition;
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+        _playback.TrackChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(0);
+    }
+
+    [Fact]
     public void TrackChange_NeverSeeks()
     {
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10));
@@ -162,6 +220,77 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.PositionChanged += Raise.Event<Action>();
 
         _viewModel.CurrentPosition.Should().Be(0);
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShorterDuration_DoesNotTurnASliderClampIntoASeek(bool trackChanged)
+    {
+        _playback.Duration.Returns(TimeSpan.FromSeconds(2210));
+        _playback.DurationChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(1998));
+        _playback.PositionChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(1998);
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerViewModel.TotalDuration) && _viewModel.CurrentPosition > _viewModel.TotalDuration)
+                _viewModel.CurrentPosition = _viewModel.TotalDuration;
+        };
+
+        _playback.Duration.Returns(TimeSpan.FromSeconds(221));
+        if (trackChanged)
+        {
+            _playback.CurrentTrack.Returns(new Song { Title = "Shorter song" });
+            _playback.TrackChanged += Raise.Event<Action>();
+        }
+        else
+        {
+            _playback.DurationChanged += Raise.Event<Action>();
+        }
+
+        _viewModel.TotalDuration.Should().Be(221);
+        _viewModel.CurrentPosition.Should().Be(trackChanged ? 0 : 221);
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Theory]
+    [InlineData(10.35)]
+    [InlineData(10.75)]
+    [InlineData(10.0)]
+    public void SeekSlider_WhilePaused_AppliesSmallMoves(double target)
+    {
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10.25));
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        _viewModel.CurrentPosition = target;
+
+        _playback.Received(1).SeekAsync(TimeSpan.FromSeconds(target));
+    }
+
+    [Fact]
+    public void Position_WhilePaused_ReportsFineSeeksWithoutSeekingBack()
+    {
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10.25));
+        _playback.PositionChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10.28));
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        _viewModel.CurrentPosition.Should().Be(10.28);
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Fact]
+    public void SeekSlider_WhilePlaying_IgnoresSmallDifferencesFromThePlaybackClock()
+    {
+        _playback.IsPlaying.Returns(true);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10.25));
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        _viewModel.CurrentPosition = 10.75;
+
         _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
     }
 

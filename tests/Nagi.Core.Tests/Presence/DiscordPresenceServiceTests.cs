@@ -38,18 +38,37 @@ public class DiscordPresenceServiceTests
 
         service.Start();
         clients.Should().Be(0);
+        VerifyNoPlaybackReads();
         var first = discord.AcceptAsync();
         _settings.Set(PresenceSettings.DiscordRichPresence, true);
         await first;
         _settings.Set(PresenceSettings.DiscordRichPresence, false);
         await discord.WaitForCloseAsync();
+        VerifyNoPlaybackReads();
+        _playback.CurrentTrack.Returns(new Song { Title = "While disconnected", Duration = TimeSpan.FromMinutes(3) });
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(45));
         var second = discord.AcceptAsync();
         _settings.Set(PresenceSettings.DiscordRichPresence, true);
         await second;
 
         clients.Should().Be(2);
+        var activity = JsonElement.Parse(await discord.ReadActivityAsync());
+        activity.GetProperty("details").GetString().Should().Be("While disconnected");
+        activity.GetProperty("state").GetString().Should().Contain("0:45");
         service.Stop();
         await discord.WaitForCloseAsync();
+        VerifyNoPlaybackReads();
+
+        void VerifyNoPlaybackReads()
+        {
+            _playback.ClearReceivedCalls();
+            _playback.TrackChanged += Raise.Event<Action>();
+            _playback.PlaybackStateChanged += Raise.Event<Action>();
+            _playback.PositionChanged += Raise.Event<Action>();
+            _ = _playback.DidNotReceive().CurrentTrack;
+            _ = _playback.DidNotReceive().CurrentPosition;
+            _ = _playback.DidNotReceive().Duration;
+        }
     }
 
     [Fact]

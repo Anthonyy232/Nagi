@@ -35,6 +35,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private bool _isDisposed;
 
     private double _lastReportedPosition;
+    private bool _followingPlayback;
+    private bool _trayPopupVisible;
+    private bool _updatingPosition;
     private int _lastDisplayedSecond = -1;
     private const double PositionThrottleSeconds = 0.1;
 
@@ -400,7 +403,35 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     public void ExitFullScreen() => _windowService.SetFullScreen(false);
 
-    private void OnWindowStateChanged() => RunOnUIThread(() => IsFullScreen = _windowService.IsFullScreen);
+    private void OnWindowStateChanged() => RunOnUIThread(() =>
+    {
+        IsFullScreen = _windowService.IsFullScreen;
+        UpdatePositionSubscription();
+    });
+
+    public void SetTrayPopupVisible(bool visible)
+    {
+        _trayPopupVisible = visible;
+        UpdatePositionSubscription();
+    }
+
+    private void UpdatePositionSubscription()
+    {
+        if (_isDisposed) return;
+        var visible = _trayPopupVisible || _windowService.IsMiniPlayerActive ||
+                      (_windowService.IsVisible && !_windowService.IsMinimized);
+        if (visible == _followingPlayback) return;
+        _followingPlayback = visible;
+        if (visible)
+        {
+            _playbackService.PositionChanged += OnPlaybackService_PositionChanged;
+            if (!IsUserDraggingSlider) ShowPosition(_playbackService.CurrentPosition.TotalSeconds);
+        }
+        else
+        {
+            _playbackService.PositionChanged -= OnPlaybackService_PositionChanged;
+        }
+    }
 
     partial void OnIsFullScreenChanged(bool value) =>
         UpdateButtonState(PlayerButtonIds.FullScreen, FullScreenIcon, FullScreenButtonToolTip);
@@ -435,7 +466,15 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             CurrentTimeText = DurationFormatter.Format(TimeSpan.FromSeconds(value));
         }
 
-        if (!IsUserDraggingSlider) SeekIfMoved();
+        if (!_updatingPosition && !IsUserDraggingSlider) SeekIfMoved();
+    }
+
+    private void ShowPosition(double seconds)
+    {
+        _lastReportedPosition = seconds;
+        _updatingPosition = true;
+        try { CurrentPosition = seconds; }
+        finally { _updatingPosition = false; }
     }
 
     partial void OnIsUserDraggingSliderChanged(bool value)
@@ -445,8 +484,10 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     private void SeekIfMoved()
     {
-        if (Math.Abs(_playbackService.CurrentPosition.TotalSeconds - CurrentPosition) > SeekThresholdSeconds)
-            _ = ApplySliderChangeAsync(() => _playbackService.SeekAsync(TimeSpan.FromSeconds(CurrentPosition)));
+        var target = TimeSpan.FromSeconds(CurrentPosition);
+        var position = _playbackService.CurrentPosition;
+        if (target == position || (IsPlaying && Math.Abs((target - position).TotalSeconds) <= SeekThresholdSeconds)) return;
+        _ = ApplySliderChangeAsync(() => _playbackService.SeekAsync(target));
     }
 
     private async Task ApplySliderChangeAsync(Func<Task> change)
@@ -457,6 +498,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnTotalDurationChanged(double value)
     {
+        if (CurrentPosition > value) ShowPosition(value);
         TotalDurationText = DurationFormatter.Format(TimeSpan.FromSeconds(value));
     }
 
@@ -511,7 +553,6 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         _playbackService.ShuffleModeChanged += OnPlaybackService_ShuffleModeChanged;
         _playbackService.RepeatModeChanged += OnPlaybackService_RepeatModeChanged;
         _playbackService.QueueChanged += OnPlaybackService_QueueChanged;
-        _playbackService.PositionChanged += OnPlaybackService_PositionChanged;
         _playbackService.DurationChanged += OnPlaybackService_DurationChanged;
     }
 
@@ -538,7 +579,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             IsShuffleEnabled = _playbackService.IsShuffleEnabled;
             CurrentRepeatMode = _playbackService.CurrentRepeatMode;
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
-            CurrentPosition = _playbackService.CurrentPosition.TotalSeconds;
+            UpdatePositionSubscription();
         });
     }
 
@@ -575,10 +616,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         RunOnUIThread(() =>
         {
             _lastDisplayedSecond = -1;
+            ShowPosition(0);
             UpdateTrackDetails(_playbackService.CurrentTrack);
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
-            _lastReportedPosition = _playbackService.CurrentPosition.TotalSeconds;
-            CurrentPosition = _lastReportedPosition;
             Queue.Refresh();
         });
     }
@@ -634,14 +674,16 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     private void OnPlaybackService_PositionChanged()
     {
-        RunOnUIThread(() =>
-        {
-            if (IsUserDraggingSlider) return;
-            var newPosition = _playbackService.CurrentPosition.TotalSeconds;
-            if (Math.Abs(newPosition - _lastReportedPosition) < PositionThrottleSeconds) return;
-            _lastReportedPosition = newPosition;
-            CurrentPosition = newPosition;
-        });
+        if (_dispatcherService.HasThreadAccess) UpdatePosition();
+        else _dispatcherService.TryEnqueue(UpdatePosition);
+    }
+
+    private void UpdatePosition()
+    {
+        if (_isDisposed || !_followingPlayback || IsUserDraggingSlider) return;
+        var seconds = _playbackService.CurrentPosition.TotalSeconds;
+        if (!IsPlaying || Math.Abs(seconds - _lastReportedPosition) >= PositionThrottleSeconds)
+            ShowPosition(seconds);
     }
 
     private void OnPlaybackService_DurationChanged()

@@ -37,6 +37,14 @@
   <img src=".github/readme/feature-insights-light.png" alt="04. Every play, remembered. The Insights page with listening time, top songs and top artists.">
 </picture>
 
+## Moving to Nagi 3
+
+**Nagi 3 starts with an empty library.** Before updating, save a 2.x backup outside the app and export any playlists you want to keep as M3U files. A 2.x backup requires a compatible 2.x installation. Windows can remove both profiles when you uninstall or reset the package.
+
+Nagi 3 leaves your previous local database, settings and saved sign-ins in place. It does not import your playlists, listening history, favorites, queue, preferences or downloaded packs. Your music files stay where they are. Add your folders again, reconnect your servers and ListenBrainz, and choose your settings. Playlists stored on a server can sync again when you reconnect it.
+
+Use a Nagi 3 backup to restore your new library and settings. Back up your music separately. Nagi backups exclude audio files and sign-in credentials.
+
 ## Adding your music
 
 On first launch Nagi asks where your music is: add one or more folders and it scans them into the library, then keeps it up to date as files change. It plays MP3, FLAC, AAC, OGG, WAV, AIFF, APE, DSD, M4A, WMA, WavPack and more. Add or remove folders later, or connect your own Navidrome, OpenSubsonic or Jellyfin (10.11 or later) server, on the Folders page.

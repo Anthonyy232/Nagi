@@ -20,6 +20,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Nagi.Core.Tests" />
+        <InternalsVisibleTo Include="Nagi.Benchmarks" />
         <InternalsVisibleTo Include="Nagi.RomanizationPackTool" />
         <EmbeddedResource Update="Resources\Strings.resx">
             <StronglyTypedLanguage>C#</StronglyTypedLanguage>

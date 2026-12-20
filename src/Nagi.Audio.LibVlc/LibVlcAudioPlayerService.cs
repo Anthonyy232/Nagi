@@ -13,6 +13,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private readonly IAppInfoService _appInfoService;
     private readonly IDispatcherService _dispatcherService;
+    private readonly Action _reportPosition;
     private readonly SettingsService _settingsService;
     private readonly ILogger<LibVlcAudioPlayerService> _logger;
     private readonly CancellationTokenSource _disposeCts = new();
@@ -44,6 +45,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
     private float _playbackRate = 1f;
 
     private volatile bool _isPausing;
+    private long _pausedSeekTicks = -1;
 
     // LibVLC 4 keeps reporting Playing while it opens the next song, so opening is tracked from Play until the
     // song first reports a position.
@@ -57,6 +59,10 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         ILogger<LibVlcAudioPlayerService> logger)
     {
         _dispatcherService = dispatcherService;
+        _reportPosition = () =>
+        {
+            if (!_isDisposed) PositionChanged?.Invoke();
+        };
         _appInfoService = appInfoService;
         _settingsService = settingsService;
         _logger = logger;
@@ -94,7 +100,6 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
         LibVLCSharp.Core.Initialize();
 
-        // LibVLC explicitly does not guarantee compatibility for constructor options.
         var vlcOptions = new List<string> { "--no-video", "--no-volume-save" };
         if (useWasapiExclusive && OperatingSystem.IsWindows()) vlcOptions.Add("--wasapi-exclusive");
 
@@ -179,21 +184,31 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     public event Action? PlaybackEnded, PositionChanged, StateChanged, VolumeChanged, MediaOpened, DurationChanged, ErrorOccurred;
 
-    public bool IsPlaying => !_isPausing && ReadNative(() => _mediaPlayer?.State == VLCState.Playing, false);
+    private bool IsAwaitingFirstPlay => _currentMedia is not null && _isExplicitStop && !_hasCurrentMediaStarted;
+
+    public bool IsPlaying => !_isPausing && ReadNative(static player => player.State == VLCState.Playing, false);
     public bool IsOpening => _isOpening;
-    public TimeSpan CurrentPosition => ReadNative(() => FromVlcMicroseconds(_mediaPlayer?.Time ?? 0), TimeSpan.Zero);
-    public TimeSpan Duration => ReadNative(() => FromVlcMicroseconds(_mediaPlayer?.Length ?? 0), TimeSpan.Zero);
+    public TimeSpan CurrentPosition
+    {
+        get
+        {
+            var seek = Volatile.Read(ref _pausedSeekTicks);
+            return seek >= 0 ? TimeSpan.FromTicks(seek) : ReadNative(static player => FromVlcMicroseconds(player.Time), TimeSpan.Zero);
+        }
+    }
+
+    public TimeSpan Duration => ReadNative(static player => FromVlcMicroseconds(player.Length), TimeSpan.Zero);
     public double Volume => _isDisposed || !_isInitialized ? 0 : _userVolume;
-    public bool IsMuted => ReadNative(() => _mediaPlayer?.Mute ?? false, false);
+    public bool IsMuted => ReadNative(static player => player.Mute, false);
 
-    public string AudioOutputDeviceId => ReadNative(() => _mediaPlayer?.OutputDevice ?? string.Empty, string.Empty);
+    public string AudioOutputDeviceId => ReadNative(static player => player.OutputDevice ?? string.Empty, string.Empty);
 
-    private T ReadNative<T>(Func<T> read, T unavailable)
+    private T ReadNative<T>(Func<MediaPlayer, T> read, T unavailable)
     {
         if (_isDisposed || !_isInitialized || !_nativeLifetimeLock.TryEnterReadLock(0)) return unavailable;
         try
         {
-            return _isDisposed ? unavailable : read();
+            return !_isDisposed && _mediaPlayer is { } player ? read(player) : unavailable;
         }
         finally
         {
@@ -317,11 +332,15 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
                 }
 
                 // LibVLC 4 queues the start command and returns immediately.
+                var startTicks = IsAwaitingFirstPlay ? Volatile.Read(ref _pausedSeekTicks) : -1;
                 _isExplicitStop = false;
                 _mediaPlayer.SetRate(_playbackRate);
                 if (!_hasCurrentMediaStarted) SetOpening(true);
                 if (_mediaPlayer.Play())
                 {
+                    if (startTicks > 0 && !_mediaPlayer.SeekTo(TimeSpan.FromTicks(startTicks), false))
+                        _logger.LogWarning("Could not seek to the requested start position.");
+
                     startFadeIn = fadeOnPlay;
                 }
                 else
@@ -458,6 +477,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private void DisposeCurrentMedia(string context)
     {
+        Volatile.Write(ref _pausedSeekTicks, -1);
         var media = _currentMedia;
         _currentMedia = null;
         if (media is null) return;
@@ -486,11 +506,22 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         try
         {
             if (_isDisposed || _mediaPlayer is null) return;
+            if (IsAwaitingFirstPlay)
+            {
+                Volatile.Write(ref _pausedSeekTicks, position.Ticks);
+                return;
+            }
+
             // Precise: a fast seek plays from wherever the demuxer landed, which can be before the position.
-            if (_mediaPlayer.IsSeekable)
-                _mediaPlayer.SeekTo(position, false);
+            if (_mediaPlayer.IsSeekable && _mediaPlayer.SeekTo(position, false))
+            {
+                var paused = _isPausing || _mediaPlayer.State == VLCState.Paused;
+                Volatile.Write(ref _pausedSeekTicks, paused ? position.Ticks : -1);
+            }
             else
-                _logger.LogWarning("Seek command received, but media is not seekable.");
+            {
+                _logger.LogWarning("The player could not seek to {Position}.", position);
+            }
         }
         finally
         {

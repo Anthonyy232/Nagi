@@ -4,7 +4,7 @@ namespace Nagi.Core.Metadata;
 
 public static class FileExtensions
 {
-    public static readonly IReadOnlySet<string> MusicFileExtensions = new HashSet<string>(new[]
+    private static readonly HashSet<string> Music = new(new[]
     {
         ".aa", ".aac", ".aiff", ".ape", ".dsf", ".flac",
         ".m4a", ".m4b", ".mp3", ".mpc", ".mpp", ".ogg",
@@ -13,10 +13,19 @@ public static class FileExtensions
         ".mpeg", ".mpg", ".mpe"
     }, StringComparer.OrdinalIgnoreCase);
 
-    public static readonly IReadOnlySet<string> ImageFileExtensions = new HashSet<string>(new[]
+    private static readonly HashSet<string> Images = new(new[]
     {
         ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".tif", ".ico"
     }, StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlySet<string> MusicFileExtensions => Music;
+    public static IReadOnlySet<string> ImageFileExtensions => Images;
+
+    public static bool IsMusicFile(string path) =>
+        Music.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Path.GetExtension(path.AsSpan()));
+
+    public static bool IsImageFile(string path) =>
+        Images.GetAlternateLookup<ReadOnlySpan<char>>().Contains(Path.GetExtension(path.AsSpan()));
 
     private static readonly FrozenDictionary<string, int> CoverArtPriorities =
         new Dictionary<string, int>

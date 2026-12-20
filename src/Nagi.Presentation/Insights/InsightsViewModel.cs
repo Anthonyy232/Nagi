@@ -104,56 +104,64 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
 
         Songs = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopSongs, SortMetric.PlayCount,
-            async (range, metric, offset, limit, searchTerm, ct) => ToItems(
-                await _statisticsService.GetTopSongsAsync(range, metric, offset, limit, searchTerm, ct),
-                song => new TopSongItem
-                {
-                    Rank = song.GlobalRank,
-                    Title = song.Song.Title,
-                    Artist = song.Song.ArtistName,
-                    ArtworkUri = song.Song.AlbumArtUriFromTrack,
-                    StatText = FormatStat(metric, song.TotalPlays, song.TotalDuration)
-                }), logger);
+            async (range, metric, offset, limit, searchTerm, ct) => SongItems(
+                await _statisticsService.GetTopSongsAsync(range, metric, offset, limit, searchTerm, ct), metric), logger);
         Artists = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopArtists, SortMetric.Duration,
-            async (range, metric, offset, limit, searchTerm, ct) => ToItems(
-                await _statisticsService.GetTopArtistsAsync(range, metric, offset, limit, searchTerm, ct),
-                artist => new TopArtistItem
-                {
-                    ArtistId = artist.Artist.Id,
-                    Rank = artist.GlobalRank,
-                    Name = artist.Artist.Name,
-                    ImageUri = artist.Artist.ImageUri,
-                    StatText = FormatStat(metric, artist.TotalPlays, artist.TotalDuration),
-                    Command = GoToArtistCommand
-                }), logger);
+            async (range, metric, offset, limit, searchTerm, ct) => ArtistItems(
+                await _statisticsService.GetTopArtistsAsync(range, metric, offset, limit, searchTerm, ct), metric), logger);
         Albums = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopAlbums, SortMetric.PlayCount,
-            async (range, metric, offset, limit, searchTerm, ct) => ToItems(
-                await _statisticsService.GetTopAlbumsAsync(range, metric, offset, limit, searchTerm, ct),
-                album => new TopAlbumItem
-                {
-                    AlbumId = album.Album.Id,
-                    Rank = album.GlobalRank,
-                    Title = album.Album.Title,
-                    ArtistName = album.Album.ArtistName,
-                    ArtworkUri = album.Album.CoverArtUri,
-                    StatText = FormatStat(metric, album.TotalPlays, album.TotalDuration),
-                    Command = GoToAlbumCommand
-                }), logger);
+            async (range, metric, offset, limit, searchTerm, ct) => AlbumItems(
+                await _statisticsService.GetTopAlbumsAsync(range, metric, offset, limit, searchTerm, ct), metric), logger);
         Genres = new InsightsCategoryViewModel(this, Strings.InsightsPage_TopGenres, SortMetric.PlayCount,
-            async (range, metric, offset, limit, searchTerm, ct) => ToItems(
-                await _statisticsService.GetTopGenresAsync(range, metric, offset, limit, searchTerm, ct),
-                genre => new TopGenreItem
-                {
-                    GenreId = genre.Genre.Id,
-                    Rank = genre.GlobalRank,
-                    Name = genre.Genre.Name,
-                    StatText = FormatStat(metric, genre.TotalPlays, genre.TotalDuration),
-                    Command = GoToGenreCommand
-                }), logger);
+            async (range, metric, offset, limit, searchTerm, ct) => GenreItems(
+                await _statisticsService.GetTopGenresAsync(range, metric, offset, limit, searchTerm, ct), metric), logger);
         Categories = [Songs, Artists, Albums, Genres];
         SeeAll = new InsightsSeeAllViewModel(BuildTimeRange, libraryNotifier, settingsService, dispatcherService,
             logger);
     }
+
+    private static StatisticsPage<InsightsRankedItem> SongItems(StatisticsPage<SongStats> page, SortMetric metric) =>
+        ToItems(page, song => new TopSongItem
+        {
+            Rank = song.GlobalRank,
+            Title = song.Song.Title,
+            Artist = song.Song.ArtistName,
+            ArtworkUri = song.Song.AlbumArtUriFromTrack,
+            StatText = FormatStat(metric, song.TotalPlays, song.TotalDuration)
+        });
+
+    private StatisticsPage<InsightsRankedItem> ArtistItems(StatisticsPage<ArtistStats> page, SortMetric metric) =>
+        ToItems(page, artist => new TopArtistItem
+        {
+            ArtistId = artist.Artist.Id,
+            Rank = artist.GlobalRank,
+            Name = artist.Artist.Name,
+            ImageUri = artist.Artist.ImageUri,
+            StatText = FormatStat(metric, artist.TotalPlays, artist.TotalDuration),
+            Command = GoToArtistCommand
+        });
+
+    private StatisticsPage<InsightsRankedItem> AlbumItems(StatisticsPage<AlbumStats> page, SortMetric metric) =>
+        ToItems(page, album => new TopAlbumItem
+        {
+            AlbumId = album.Album.Id,
+            Rank = album.GlobalRank,
+            Title = album.Album.Title,
+            ArtistName = album.Album.ArtistName,
+            ArtworkUri = album.Album.CoverArtUri,
+            StatText = FormatStat(metric, album.TotalPlays, album.TotalDuration),
+            Command = GoToAlbumCommand
+        });
+
+    private StatisticsPage<InsightsRankedItem> GenreItems(StatisticsPage<GenreStats> page, SortMetric metric) =>
+        ToItems(page, genre => new TopGenreItem
+        {
+            GenreId = genre.Genre.Id,
+            Rank = genre.GlobalRank,
+            Name = genre.Genre.Name,
+            StatText = FormatStat(metric, genre.TotalPlays, genre.TotalDuration),
+            Command = GoToGenreCommand
+        });
 
     public static IReadOnlyList<InsightsTimeRange> TimeRanges { get; } =
     [
@@ -226,25 +234,25 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         {
             var range = BuildTimeRange();
 
-            var totalTimeTask = _statisticsService.GetTotalListenTimeAsync(range, ct);
-            var listeningPatternsTask = _statisticsService.GetListeningPatternsAsync(range, ct);
-            var topItemTasks = Categories.ToDictionary(category => category,
-                category => category.LoadAsync(range, 0, TopCount, null, ct));
-            var sourcesTask = _statisticsService.GetPlaybackSourceDistributionAsync(range, ct);
-
-            await Task.WhenAll(topItemTasks.Values.Append<Task>(totalTimeTask).Append(listeningPatternsTask).Append(sourcesTask));
-
+            var metrics = new RankingMetrics(Songs.Sort.Current, Artists.Sort.Current, Albums.Sort.Current, Genres.Sort.Current);
+            var overview = await Task.Run(() => _statisticsService.GetOverviewAsync(range, metrics, TopCount, ct), ct);
             ct.ThrowIfCancellationRequested();
 
-            TotalListenTimeText = FormatListenTime(totalTimeTask.Result);
-            UniqueSongsPlayed = topItemTasks[Songs].Result.TotalCount;
-            PeakHourText = FormatHour(listeningPatternsTask.Result.PeakHour);
-            MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(listeningPatternsTask.Result.MostActiveDay);
+            TotalListenTimeText = FormatListenTime(overview.TotalListenTime);
+            UniqueSongsPlayed = overview.Songs.TotalCount;
+            PeakHourText = FormatHour(overview.Patterns.PeakHour);
+            MostActiveDayText = CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(overview.Patterns.MostActiveDay);
 
-            foreach (var (category, items) in topItemTasks)
-                category.TopItems.ReplaceRange(items.Result.Items);
+            if (Songs.Sort.Current == metrics.Songs)
+                Songs.TopItems.ReplaceRange(SongItems(overview.Songs, metrics.Songs).Items);
+            if (Artists.Sort.Current == metrics.Artists)
+                Artists.TopItems.ReplaceRange(ArtistItems(overview.Artists, metrics.Artists).Items);
+            if (Albums.Sort.Current == metrics.Albums)
+                Albums.TopItems.ReplaceRange(AlbumItems(overview.Albums, metrics.Albums).Items);
+            if (Genres.Sort.Current == metrics.Genres)
+                Genres.TopItems.ReplaceRange(GenreItems(overview.Genres, metrics.Genres).Items);
 
-            var sources = sourcesTask.Result.ToList();
+            var sources = overview.Sources;
             var totalCount = sources.Sum(s => s.Count);
             SourceSegments = new ObservableRangeCollection<SourceSegment>(totalCount > 0
                 ? sources
@@ -315,7 +323,8 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         var ct = category.RestartReload();
         try
         {
-            var result = await category.LoadAsync(BuildTimeRange(), 0, TopCount, null, ct);
+            var range = BuildTimeRange();
+            var result = await Task.Run(() => category.LoadAsync(range, 0, TopCount, null, ct), ct);
             ct.ThrowIfCancellationRequested();
             category.TopItems.ReplaceRange(result.Items);
         }

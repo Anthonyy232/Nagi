@@ -23,6 +23,22 @@ public class DenormalizationInterceptor : SaveChangesInterceptor
     {
         if (context == null) return;
 
+        var tracker = context.ChangeTracker;
+        var detectChanges = tracker.AutoDetectChangesEnabled;
+        if (detectChanges) tracker.DetectChanges();
+        tracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            SyncFields(context);
+        }
+        finally
+        {
+            tracker.AutoDetectChangesEnabled = detectChanges;
+        }
+    }
+
+    private static void SyncFields(DbContext context)
+    {
         var songs = context.ChangeTracker.Entries<Song>().ToDictionary(e => e.Entity.Id);
         foreach (var entry in songs.Values)
         {

@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Playback;
+using Nagi.Core.Tests.Utils;
 using Xunit;
 
 namespace Nagi.Core.Tests.Playback;
@@ -68,7 +68,7 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
     public async Task CorruptAudio_WithLargeErrorOutput_ReportsFailureWithoutStalling()
     {
         var path = Path.Combine(_directory.FullName, "corrupt.aac");
-        await RunFFmpegAsync("-f", "lavfi", "-i", "sine=sample_rate=48000",
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "sine=sample_rate=48000",
             "-t", "8", "-c:a", "aac", "-bsf:a", "noise=amount=4", path);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
@@ -100,8 +100,8 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
     {
         var quietPath = Path.Combine(_directory.FullName, "quiet.wav");
         var loudPath = Path.Combine(_directory.FullName, "loud.wav");
-        await RunFFmpegAsync("-f", "lavfi", "-i", "aevalsrc=0.125892541*sin(2*PI*997*t)|0.125892541*sin(2*PI*997*t):s=48000:d=3", "-c:a", "pcm_f32le", quietPath);
-        await RunFFmpegAsync("-f", "lavfi", "-i", "aevalsrc=0.5*sin(2*PI*440*t)|0.5*sin(2*PI*440*t):s=48000:d=3", "-c:a", "pcm_f32le", loudPath);
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "aevalsrc=0.125892541*sin(2*PI*997*t)|0.125892541*sin(2*PI*997*t):s=48000:d=3", "-c:a", "pcm_f32le", quietPath);
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "aevalsrc=0.5*sin(2*PI*440*t)|0.5*sin(2*PI*440*t):s=48000:d=3", "-c:a", "pcm_f32le", loudPath);
 
         var quietTask = _analyzer.AnalyzeAsync(quietPath);
         var loudTask = _analyzer.AnalyzeAsync(loudPath);
@@ -117,33 +117,8 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
     private async Task<string> GenerateAsync(string source, string codec = "pcm_f32le")
     {
         var path = Path.Combine(_directory.FullName, codec == "flac" ? "audio sample.flac" : "audio sample.wav");
-        await RunFFmpegAsync("-f", "lavfi", "-i", source, "-c:a", codec, path);
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", source, "-c:a", codec, path);
         return path;
-    }
-
-    private static async Task RunFFmpegAsync(params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo("ffmpeg")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true
-        };
-        startInfo.ArgumentList.Add("-v");
-        startInfo.ArgumentList.Add("error");
-        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-        using var process = Process.Start(startInfo)!;
-        var errors = process.StandardError.ReadToEndAsync();
-        try
-        {
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
-            process.ExitCode.Should().Be(0, await errors);
-        }
-        finally
-        {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
-        }
     }
 
     public void Dispose() => _directory.Delete(recursive: true);

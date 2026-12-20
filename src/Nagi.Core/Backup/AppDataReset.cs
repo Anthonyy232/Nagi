@@ -15,13 +15,14 @@ public sealed class AppDataReset : IAppDataReset
     private readonly IAutoLaunchService _autoLaunch;
     private readonly ILibraryReset _libraryReset;
     private readonly ISettingsStore _settingsStore;
+    private readonly ICredentialLockerService _credentials;
     private readonly IPathConfiguration _paths;
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<AppDataReset> _logger;
 
     public AppDataReset(IMusicPlaybackService playback, SettingsService settings, IListenBrainzAccount listenBrainzAccount,
         IAutoLaunchService autoLaunch, ILibraryReset libraryReset, ISettingsStore settingsStore, IPathConfiguration paths,
-        IFileSystemService fileSystem, ILogger<AppDataReset> logger)
+        IFileSystemService fileSystem, ICredentialLockerService credentials, ILogger<AppDataReset> logger)
     {
         _playback = playback;
         _settings = settings;
@@ -29,6 +30,7 @@ public sealed class AppDataReset : IAppDataReset
         _autoLaunch = autoLaunch;
         _libraryReset = libraryReset;
         _settingsStore = settingsStore;
+        _credentials = credentials;
         _paths = paths;
         _fileSystem = fileSystem;
         _logger = logger;
@@ -43,12 +45,21 @@ public sealed class AppDataReset : IAppDataReset
             _listenBrainzAccount.Disconnect();
             _settings.ResetToDefaults();
             await _libraryReset.ClearAllLibraryDataAsync();
-            await _autoLaunch.SetEnabledAsync(false);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Resetting through the services failed. Deleting the data files instead.");
             DeleteFilesDirectly();
+        }
+
+        _credentials.ClearProfile();
+        try
+        {
+            await _autoLaunch.SetEnabledAsync(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not disable launch at sign-in.");
         }
 
         TryDelete(_paths.PlaybackStateFilePath);

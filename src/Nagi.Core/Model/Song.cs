@@ -5,7 +5,7 @@ namespace Nagi.Core.Model;
 
 public class Song
 {
-    [Key] public Guid Id { get; set; } = Guid.NewGuid();
+    [Key] public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public static string UnknownTitle { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Title);
 
@@ -118,10 +118,10 @@ public class Song
     public string? Tags { get; set; }
 
     public virtual EmbeddedLyrics? EmbeddedLyrics { get; set; }
-    public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();
-    public virtual ICollection<Genre> Genres { get; set; } = new List<Genre>();
-    public virtual ICollection<PlaylistSong> PlaylistSongs { get; set; } = new List<PlaylistSong>();
-    public virtual ICollection<ListenHistory> ListenHistory { get; set; } = new List<ListenHistory>();
+    public virtual ICollection<SongArtist> SongArtists { get => field ??= []; set; }
+    public virtual ICollection<Genre> Genres { get => field ??= []; set; }
+    public virtual ICollection<PlaylistSong> PlaylistSongs { get => field ??= []; set; }
+    public virtual ICollection<ListenHistory> ListenHistory { get => field ??= []; set; }
 
     [StringLength(Artist.MaxCreditLength)]
     public string ArtistName { get; set; } = Artist.UnknownArtistName;

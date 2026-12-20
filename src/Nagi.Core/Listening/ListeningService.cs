@@ -1,9 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
+using System.Text.Json;
 
 namespace Nagi.Core.Listening;
 
@@ -42,40 +45,37 @@ public sealed class ListeningService : IListeningService
     public async Task<long?> StartListenSessionAsync(Guid songId, PlaybackContext context)
     {
         await using var dbContext = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        if (!await dbContext.Songs.AnyAsync(s => s.Id == songId).ConfigureAwait(false)) return null;
-
-        var historyEntry = new ListenHistory
-        {
-            SongId = songId,
-            ListenTimestampUtc = UtcNow,
-            ContextType = context.Type,
-            ContextId = context.ContextId,
-            EndReason = ListenRules.UnfinishedEndReason
-        };
-
-        dbContext.ListenHistory.Add(historyEntry);
-        await dbContext.SaveChangesAsync().ConfigureAwait(false);
-        return historyEntry.Id;
+        var ids = await dbContext.Database.SqlQuery<long>($"""
+            INSERT INTO ListenHistory (SongId, ListenTimestampUtc, ContextType, ContextId, EndReason, ListenDurationTicks,
+                                       IsEligibleForScrobbling, IsSubmittedToListenBrainz, IsSubmittedToServer)
+            SELECT Id, {UtcNow}, {context.Type.ToString()}, {context.ContextId}, {ListenRules.UnfinishedEndReason.ToString()}, 0, 0, 0, 0
+            FROM Songs WHERE Id = {songId}
+            RETURNING Id
+            """).ToListAsync().ConfigureAwait(false);
+        return ids.Count == 0 ? null : ids[0];
     }
 
     public async Task FinalizeListenSessionAsync(long listenHistoryId, TimeSpan finalDuration, PlaybackEndReason endReason)
     {
         await using var dbContext = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
         await using var transaction = await dbContext.Database.BeginTransactionAsync().ConfigureAwait(false);
-        var historyEntry = await dbContext.ListenHistory
-            .Include(lh => lh.Song)
+        var historyEntry = await dbContext.ListenHistory.AsNoTracking()
             .FirstOrDefaultAsync(lh => lh.Id == listenHistoryId)
             .ConfigureAwait(false);
 
-        if (historyEntry is null) return;
+        if (historyEntry is null || (historyEntry.ListenDurationTicks == finalDuration.Ticks && historyEntry.EndReason == endReason))
+            return;
 
         var wasSkip = ListenRules.CountsAsSkip(historyEntry);
-        historyEntry.Song.TotalListenTimeTicks += finalDuration.Ticks - historyEntry.ListenDurationTicks;
-        historyEntry.ListenDurationTicks = finalDuration.Ticks;
+        var durationChange = finalDuration.Ticks - historyEntry.ListenDurationTicks;
         historyEntry.EndReason = endReason;
-        historyEntry.Song.SkipCount += SkipCountChange(wasSkip, historyEntry);
-
-        await dbContext.SaveChangesAsync().ConfigureAwait(false);
+        var skipChange = SkipCountChange(wasSkip, historyEntry);
+        await dbContext.Database.ExecuteSqlAsync($"""
+            UPDATE Songs SET TotalListenTimeTicks = TotalListenTimeTicks + {durationChange}, SkipCount = SkipCount + {skipChange}
+            WHERE Id = {historyEntry.SongId};
+            UPDATE ListenHistory SET ListenDurationTicks = {finalDuration.Ticks}, EndReason = {endReason.ToString()}
+            WHERE Id = {listenHistoryId};
+            """).ConfigureAwait(false);
         await transaction.CommitAsync().ConfigureAwait(false);
     }
 
@@ -83,8 +83,7 @@ public sealed class ListeningService : IListeningService
     {
         await using var dbContext = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
         await using var transaction = await dbContext.Database.BeginTransactionAsync().ConfigureAwait(false);
-        var historyEntry = await dbContext.ListenHistory
-            .Include(lh => lh.Song)
+        var historyEntry = await dbContext.ListenHistory.AsNoTracking()
             .FirstOrDefaultAsync(lh => lh.Id == listenHistoryId)
             .ConfigureAwait(false);
 
@@ -94,10 +93,12 @@ public sealed class ListeningService : IListeningService
         {
             var wasSkip = ListenRules.CountsAsSkip(historyEntry);
             historyEntry.IsEligibleForScrobbling = true;
-            historyEntry.Song.PlayCount++;
-            historyEntry.Song.LastPlayedDate = UtcNow;
-            historyEntry.Song.SkipCount += SkipCountChange(wasSkip, historyEntry);
-            await dbContext.SaveChangesAsync().ConfigureAwait(false);
+            var skipChange = SkipCountChange(wasSkip, historyEntry);
+            await dbContext.Database.ExecuteSqlAsync($"""
+                UPDATE Songs SET PlayCount = PlayCount + 1, LastPlayedDate = {UtcNow}, SkipCount = SkipCount + {skipChange}
+                WHERE Id = {historyEntry.SongId};
+                UPDATE ListenHistory SET IsEligibleForScrobbling = 1 WHERE Id = {listenHistoryId};
+                """).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync().ConfigureAwait(false);
@@ -141,12 +142,53 @@ public sealed class ListeningService : IListeningService
             .FirstOrDefaultAsync(token).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<MixCandidate>> GetMixCandidatesAsync(IEnumerable<Guid> songIds, CancellationToken token = default)
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    public async Task<IReadOnlyList<MixCandidate>> GetMixCandidatesAsync(IEnumerable<Guid> songIds, ShuffleMode mode = ShuffleMode.Random,
+        int avoidRecentDays = PlaybackLimits.DefaultAvoidRecentDays, CancellationToken token = default)
     {
-        var ids = songIds.ToArray();
+        token.ThrowIfCancellationRequested();
+        var ids = songIds as HashSet<Guid> ?? songIds.ToHashSet();
+        if (ids.Count == 0) return [];
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        return await context.Songs.AsNoTracking().Where(s => ids.Contains(s.Id))
-            .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks, s.PlayCount, s.LastPlayedDate))
-            .ToListAsync(token).ConfigureAwait(false);
+        var scan = await SongQuery.PreferScanAsync(context, ids.Count, token).ConfigureAwait(false);
+        var songs = context.Songs.AsNoTracking();
+        if (mode == ShuffleMode.Unheard)
+            songs = songs.Where(s => s.PlayCount == 0);
+        else if (mode == ShuffleMode.Rediscover)
+        {
+            var cutoff = UtcNow.AddDays(-Math.Max(30, avoidRecentDays));
+            songs = songs.Where(s => s.LastPlayedDate != null && s.LastPlayedDate < cutoff && s.PlayCount > 0);
+        }
+        else if (mode == ShuffleMode.MoreVariety)
+        {
+            var cutoff = UtcNow.AddDays(-avoidRecentDays);
+            var recent = songs.Where(s => s.LastPlayedDate >= cutoff).Select(s => s.Id);
+            songs = scan
+                ? songs.Where(s => !recent.Contains(s.Id))
+                : songs.Where(s => s.LastPlayedDate == null || s.LastPlayedDate < cutoff);
+        }
+
+        if (!scan)
+        {
+            var json = JsonSerializer.SerializeToUtf8Bytes(ids, CoreJsonContext.Default.HashSetGuid);
+            var selected = context.Database.SqlQuery<Guid>($"SELECT upper(value) AS Value FROM json_each(CAST({json} AS TEXT))");
+            songs = from id in selected join song in songs on id equals song.Id select song;
+        }
+
+        await context.Database.OpenConnectionAsync(token).ConfigureAwait(false);
+        await using var command = songs.Select(s => new { s.Id, s.PrimaryArtistName, s.DurationTicks }).CreateDbCommand();
+        await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        var candidates = new List<MixCandidate>(mode is ShuffleMode.Random or ShuffleMode.MoreVariety ? ids.Count : 0);
+        var buffer = new char[256];
+        string? artist = null;
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+        {
+            var id = reader.ReadGuid(0);
+            if (scan && !ids.Contains(id)) continue;
+            var name = reader.ReadText(1, buffer);
+            if (artist is null || !name.SequenceEqual(artist)) artist = name.ToString();
+            candidates.Add(new MixCandidate(id, artist, reader.GetInt64(2)));
+        }
+        return candidates;
     }
 }

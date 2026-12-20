@@ -35,38 +35,39 @@ public class M3uPlaylistExportService : IPlaylistExportService
             var m3uDirectory = Path.GetDirectoryName(Path.GetFullPath(filePath))!;
 
             var matchedSongIds = new List<Guid>();
+            var seen = new HashSet<Guid>();
             var unmatchedCount = 0;
 
-            await foreach (var line in File.ReadLinesAsync(filePath, Encoding.UTF8).ConfigureAwait(false))
+            var entries = File.ReadLinesAsync(filePath, Encoding.UTF8)
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0 && !line.StartsWith('#'));
+            await foreach (var batch in entries.Chunk(512).ConfigureAwait(false))
             {
-                var trimmedLine = line.Trim();
-
-                if (string.IsNullOrEmpty(trimmedLine) ||
-                    trimmedLine.StartsWith('#'))
+                var paths = new List<string>(batch.Length);
+                foreach (var entry in batch)
                 {
-                    continue;
+                    if (ResolveSongPath(entry, m3uDirectory) is { } path)
+                        paths.Add(path);
+                    else
+                        unmatchedCount++;
                 }
 
-                var songPath = ResolveSongPath(trimmedLine, m3uDirectory);
-                if (songPath is null)
+                if (paths.Count == 0) continue;
+                var ids = await _libraryReader.GetSongIdsByFilePathsAsync(paths).ConfigureAwait(false);
+                for (var i = 0; i < ids.Count; i++)
                 {
-                    unmatchedCount++;
-                    continue;
-                }
-
-                var song = await _libraryReader.GetSongByFilePathAsync(songPath).ConfigureAwait(false);
-                if (song is not null)
-                {
-                    matchedSongIds.Add(song.Id);
-                }
-                else
-                {
-                    unmatchedCount++;
-                    _logger.LogDebug("Could not match path to library: {Path}", songPath);
+                    if (ids[i] is { } id)
+                    {
+                        if (seen.Add(id)) matchedSongIds.Add(id);
+                    }
+                    else
+                    {
+                        unmatchedCount++;
+                        _logger.LogDebug("Could not match path to library: {Path}", paths[i]);
+                    }
                 }
             }
 
-            matchedSongIds = matchedSongIds.Distinct().ToList();
             if (matchedSongIds.Count == 0)
             {
                 _logger.LogWarning("No songs matched during import of {FilePath}", filePath);
@@ -148,9 +149,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
             foreach (var playlist in playlistList)
             {
-                var songs = (await _playlistService.GetSongsInPlaylistOrderedAsync(playlist.Id).ConfigureAwait(false))
-                    .Where(song => !song.IsFromServer)
-                    .ToList();
+                var songs = await _playlistService.GetSongsForExportAsync(playlist.Id).ConfigureAwait(false);
 
                 if (songs.Count == 0)
                 {
@@ -181,7 +180,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
     private async Task<bool> ExportLoadedPlaylistAsync(
         Playlist playlist,
-        IReadOnlyList<Song> songs,
+        IReadOnlyList<PlaylistExportSong> songs,
         string filePath)
     {
         try
@@ -199,13 +198,13 @@ public class M3uPlaylistExportService : IPlaylistExportService
         }
     }
 
-    private static IEnumerable<string> GetPlaylistLines(Playlist playlist, IEnumerable<Song> songs)
+    private static IEnumerable<string> GetPlaylistLines(Playlist playlist, IEnumerable<PlaylistExportSong> songs)
     {
         yield return "#EXTM3U";
         yield return $"#PLAYLIST:{playlist.Name.ReplaceLineEndings(" ")}";
         foreach (var song in songs)
         {
-            yield return $"#EXTINF:{(int)song.Duration.TotalSeconds},{song.ArtistName.ReplaceLineEndings(" ")} - {song.Title.ReplaceLineEndings(" ")}";
+            yield return $"#EXTINF:{song.DurationTicks / TimeSpan.TicksPerSecond},{song.ArtistName.ReplaceLineEndings(" ")} - {song.Title.ReplaceLineEndings(" ")}";
             yield return song.FilePath;
         }
     }

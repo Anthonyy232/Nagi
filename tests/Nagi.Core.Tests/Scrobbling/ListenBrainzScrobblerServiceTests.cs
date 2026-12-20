@@ -112,14 +112,14 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         req.Headers.Authorization.Parameter.Should().Be(Token);
 
         _capturedRequestBody.Should().NotBeNull();
-        var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(_capturedRequestBody!, TestJson.Reflection);
-        body.Should().NotBeNull();
-        body!.ListenType.Should().Be("single");
-        body.Payload.Should().HaveCount(1);
-        body.Payload[0].ListenedAt.Should().Be(1776859200L);
-        body.Payload[0].TrackMetadata.ArtistName.Should().Be("Test Artist");
-        body.Payload[0].TrackMetadata.TrackName.Should().Be("Test Title");
-        body.Payload[0].TrackMetadata.ReleaseName.Should().Be("Test Album");
+        var body = JsonElement.Parse(_capturedRequestBody!);
+        body.GetProperty("listen_type").GetString().Should().Be("single");
+        var listen = body.GetProperty("payload").EnumerateArray().Single();
+        listen.GetProperty("listened_at").GetInt64().Should().Be(1776859200L);
+        var metadata = listen.GetProperty("track_metadata");
+        metadata.GetProperty("artist_name").GetString().Should().Be("Test Artist");
+        metadata.GetProperty("track_name").GetString().Should().Be("Test Title");
+        metadata.GetProperty("release_name").GetString().Should().Be("Test Album");
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
         _httpMessageHandler.Requests.Should().BeEmpty();
         _logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
-            .Select(call => (LogLevel)call.GetArguments()[0]!).Should().OnlyContain(level => level < LogLevel.Warning);
+            .Select(call => (LogLevel)call.GetArguments()[0]!).Should().NotContain(level => level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -243,6 +243,59 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SubmitPendingAsync_RetriesOnlyUnacknowledgedBatchesInTimeOrderAfterHistoryChanges()
+    {
+        var start = new DateTime(2026, 4, 22, 12, 0, 0, DateTimeKind.Utc);
+        await SeedPendingListensAsync(Enumerable.Range(1, 205).Select(i => ((long)i, start.AddMinutes(-i))).ToArray());
+        var batches = new List<long[]>();
+        _httpMessageHandler.SendAsyncFunc = async (request, token) =>
+        {
+            var json = await request.Content!.ReadAsStringAsync(token);
+            var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(json, TestJson.Reflection)!;
+            batches.Add(body.Payload.Select(p => p.ListenedAt!.Value).ToArray());
+            if (batches.Count == 1)
+            {
+                await using var context = _dbHelper.ContextFactory.CreateDbContext();
+                await context.ListenHistory.Where(lh => lh.Id == 101).ExecuteDeleteAsync(token);
+            }
+            return new HttpResponseMessage(batches.Count == 2 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
+        };
+        var service = CreateService();
+
+        await service.SubmitPendingAsync(CancellationToken.None);
+
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        (await verify.ListenHistory.CountAsync(lh => lh.IsSubmittedToListenBrainz)).Should().Be(100);
+        batches.Should().HaveCount(2);
+
+        await service.SubmitPendingAsync(CancellationToken.None);
+
+        batches.Select(batch => batch.Length).Should().Equal(100, 100, 100, 4);
+        batches[2].Should().Equal(batches[1]);
+        batches[0].Concat(batches[2]).Concat(batches[3]).Should().Equal(
+            Enumerable.Range(1, 205).Reverse().Where(i => i != 101).Select(i => new DateTimeOffset(start.AddMinutes(-i)).ToUnixTimeSeconds()));
+        (await verify.ListenHistory.AllAsync(lh => lh.IsSubmittedToListenBrainz)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SubmitPendingAsync_StopsBetweenBatchesWhenScrobblingIsDisabled()
+    {
+        var start = DateTime.UtcNow.AddHours(-2);
+        await SeedPendingListensAsync(Enumerable.Range(1, 101).Select(i => ((long)i, start)).ToArray());
+        _httpMessageHandler.SendAsyncFunc = (_, _) =>
+        {
+            _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, false);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        };
+
+        await CreateService().SubmitPendingAsync(CancellationToken.None);
+
+        _httpMessageHandler.Requests.Should().ContainSingle();
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        (await verify.ListenHistory.SingleAsync(lh => !lh.IsSubmittedToListenBrainz)).Id.Should().Be(101);
+    }
+
+    [Fact]
     public async Task SubmitPendingAsync_SkipsListensBeforeEnabledSince()
     {
         var cutoff = DateTime.UtcNow;
@@ -271,9 +324,10 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    public async Task SubmitPendingAsync_RecoverableBatchFailurePreservesListensForRetry(HttpStatusCode status)
+    [InlineData(HttpStatusCode.InternalServerError, 1)]
+    [InlineData(HttpStatusCode.Unauthorized, 1)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, 2)]
+    public async Task SubmitPendingAsync_RecoverableBatchFailurePreservesListensForRetry(HttpStatusCode status, int requests)
     {
         SetupHttpResponse(status, "{}");
 
@@ -286,11 +340,61 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         (await verify.ListenHistory.FindAsync(100L))!.IsSubmittedToListenBrainz.Should().BeFalse();
         (await verify.ListenHistory.FindAsync(101L))!.IsSubmittedToListenBrainz.Should().BeFalse();
         (await verify.ListenHistory.FindAsync(102L))!.IsSubmittedToListenBrainz.Should().BeFalse();
-        _httpMessageHandler.Requests.Should().ContainSingle();
+        _httpMessageHandler.Requests.Should().HaveCount(requests);
 
         SetupHttpResponse(HttpStatusCode.OK, "{}");
         await sut.SubmitPendingAsync(CancellationToken.None);
         (await verify.ListenHistory.AllAsync(listen => listen.IsSubmittedToListenBrainz)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, 1, 21)]
+    [InlineData(HttpStatusCode.BadRequest, 8, 21)]
+    [InlineData(HttpStatusCode.BadRequest, 100, 103)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge, 0, 11)]
+    public async Task SubmitPendingAsync_RejectedBatch_RetriesOnlySmallerGroupsInOrder(
+        HttpStatusCode reason, int rejectedCount, int maxRequests)
+    {
+        var start = new DateTime(2026, 4, 22, 12, 0, 0, DateTimeKind.Utc);
+        var listens = Enumerable.Range(1, 100).Select(i => (Id: (long)i, Timestamp: start.AddMinutes(i))).ToArray();
+        await SeedPendingListensAsync(listens);
+        var expected = listens.Select(l => new DateTimeOffset(l.Timestamp).ToUnixTimeSeconds()).ToList();
+        var rejected = expected.Skip(rejectedCount == 100 ? 0 : 41).Take(rejectedCount).ToHashSet();
+        var accepted = new List<long>();
+        _httpMessageHandler.SendAsyncFunc = async (request, token) =>
+        {
+            var json = await request.Content!.ReadAsStringAsync(token);
+            var body = JsonSerializer.Deserialize<ListenBrainzSubmitPayload>(json, TestJson.Reflection)!;
+            var times = body.Payload.Select(p => p.ListenedAt!.Value).ToList();
+            if (rejectedCount > 0 ? times.Any(rejected.Contains) : times.Count > 10)
+                return new HttpResponseMessage(reason);
+            accepted.AddRange(times);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        };
+
+        await CreateService().SubmitPendingAsync(CancellationToken.None);
+
+        accepted.Should().Equal(expected.Where(timestamp => !rejected.Contains(timestamp)));
+        _httpMessageHandler.Requests.Count.Should().BeLessThanOrEqualTo(maxRequests);
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        (await verify.ListenHistory.CountAsync(l => l.IsSubmittedToListenBrainz)).Should().Be(100);
+    }
+
+    [Fact]
+    public async Task SubmitPendingAsync_WhenScrobblingStopsDuringRejection_DoesNotSendRetries()
+    {
+        await SeedPendingListensAsync((1, DateTime.UtcNow.AddMinutes(-2)), (2, DateTime.UtcNow.AddMinutes(-1)));
+        _httpMessageHandler.SendAsyncFunc = (_, _) =>
+        {
+            _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, false);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        };
+
+        await CreateService().SubmitPendingAsync(CancellationToken.None);
+
+        _httpMessageHandler.Requests.Should().ContainSingle();
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        (await verify.ListenHistory.AnyAsync(l => l.IsSubmittedToListenBrainz)).Should().BeFalse();
     }
 
     [Fact]
@@ -356,7 +460,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     private void SetToken(string? token) =>
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(token is null ? null : ("token", token));
+        _credentials.RetrieveCredential("ListenBrainz").Returns(token is null ? null : ("token", token));
 
     private void SetupHttpResponse(HttpStatusCode statusCode, string body)
     {

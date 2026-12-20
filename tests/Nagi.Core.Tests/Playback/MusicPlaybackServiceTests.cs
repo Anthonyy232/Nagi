@@ -67,6 +67,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         }
         _library.Reader.GetExistingSongIdsAsync(Arg.Any<IEnumerable<Guid>>()).Returns(call =>
             (IReadOnlySet<Guid>)call.Arg<IEnumerable<Guid>>().Intersect(Ids(_testSongs)).ToHashSet());
+        _library.Reader.GetSongIdsByFilePathsAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => new Guid?[call.Arg<IReadOnlyList<string>>().Count]);
         _library.Reader.GetQueueSongsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var ids = call.Arg<IEnumerable<Guid>>().ToHashSet();
@@ -222,6 +224,21 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _service.PlayNextAsync([_testSongs[4].Id, _testSongs[2].Id, _testSongs[3].Id]);
 
         _service.PlayOrder.Should().Equal(Ids([_testSongs[0], _testSongs[4], _testSongs[2], _testSongs[3], _testSongs[1]]));
+    }
+
+    [Fact]
+    public async Task PlayNextAsync_WhenTheQueueIsUnchanged_DoesNotRaiseAnotherEvent()
+    {
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        var tracker = new EventTracker(_service);
+        Guid[] selection = [_testSongs[4].Id, _testSongs[2].Id];
+
+        await _service.PlayNextAsync(selection);
+        await _service.PlayNextAsync(selection);
+        await _service.PlayNextAsync([Guid.Empty, _testSongs[0].Id]);
+
+        tracker.QueueChangedCount.Should().Be(1);
     }
 
     [Fact]
@@ -409,6 +426,26 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddTransientFilesToQueueAsync_MatchesLibraryFilesInOneBatchAndKeepsInputOrder()
+    {
+        const string external = @"C:\temp\external.mp3";
+        string[] paths = [_testSongs[1].FilePath, external, _testSongs[0].FilePath];
+        _library.Reader.GetSongIdsByFilePathsAsync(Arg.Is<IReadOnlyList<string>>(p => p.SequenceEqual(paths)), Arg.Any<CancellationToken>())
+            .Returns(new Guid?[] { _testSongs[1].Id, null, _testSongs[0].Id });
+        _metadataService.ExtractMetadataAsync(external).Returns(Extracted(new SongFileMetadata { Title = "External" }));
+        await _service.InitializeAsync();
+
+        await _service.AddTransientFilesToQueueAsync(paths);
+
+        var ids = _service.PlayOrder;
+        ids.Should().HaveCount(3);
+        ids[0].Should().Be(_testSongs[1].Id);
+        ids[2].Should().Be(_testSongs[0].Id);
+        (await _service.GetQueueSongsAsync(ids))[ids[1]].Title.Should().Be("External");
+        await _metadataService.Received(1).ExtractMetadataAsync(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task AddTransientFilesToQueueAsync_WhenStoppedWithAQueue_PlaysTheDroppedFile()
     {
         const string path = "C:\\temp\\dropped.mp3";
@@ -502,7 +539,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _settingsService.Set(PlaybackSettings.IsShuffleEnabled, true);
         _playbackStateStore.LoadAsync().Returns(new PlaybackState
         {
-            PlaybackQueueTrackIds = [a, removed, b, c],
+            PlaybackQueueTrackIds = [a, removed, b, c, b, Guid.Empty],
             ShuffledQueueTrackIds = [c, removed, a, b],
             PositionId = removed,
             IsLoaded = true
@@ -599,24 +636,6 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _audioPlayer.Received(1).SetMuteAsync(true);
         _service.IsShuffleEnabled.Should().BeTrue();
         _service.CurrentRepeatMode.Should().Be(RepeatMode.RepeatAll);
-    }
-
-    [Fact]
-    public void VolumeOnLibVlcScale_ReadsTheKeyVersionsUpTo280SavedItUnder()
-    {
-        PlaybackSettings.VolumeOnLibVlcScale.Key.Should().Be("AppVolume");
-    }
-
-    [Fact]
-    public async Task InitializeAsync_MovesAVolumeSavedOnLibVlcsScaleToTheMixersAtTheSameLoudness()
-    {
-        _settingsService.Set(PlaybackSettings.VolumeOnLibVlcScale, 0.5);
-
-        await _service.InitializeAsync();
-
-        await _audioPlayer.Received(1).SetVolumeAsync(0.125);
-        _settingsService.Get(PlaybackSettings.Volume).Should().Be(0.125);
-        _settingsService.Get(PlaybackSettings.VolumeOnLibVlcScale).Should().BeNull();
     }
 
     [Fact]
@@ -1052,7 +1071,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             Folder = new Folder { Path = "C:\\temp" }
         };
 
-        _library.Reader.GetSongByFilePathAsync(filePath).Returns(mappedSong);
+        _library.Reader.GetSongIdsByFilePathsAsync(Arg.Is<IReadOnlyList<string>>(paths => paths.Single() == filePath),
+            Arg.Any<CancellationToken>()).Returns(new Guid?[] { mappedSong.Id });
         _library.Reader.GetSongByIdAsync(mappedSong.Id).Returns(mappedSong);
         _library.Listening.StartListenSessionAsync(mappedSong.Id, Arg.Any<PlaybackContext>()).Returns(777L);
 
@@ -1462,6 +1482,16 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Duration_UsesOneConsistentPlayerReading()
+    {
+        await _service.InitializeAsync();
+        await _service.PlayAsync(_testSongs[0].Id);
+        _audioPlayer.Duration.Returns(TimeSpan.FromMinutes(4), TimeSpan.Zero);
+
+        _service.Duration.Should().Be(TimeSpan.FromMinutes(4));
+    }
+
+    [Fact]
     public async Task SeekAsync_ReportsTheRequestedPositionWithTheTaggedDurationBeforeThePlayerKnowsTheLength()
     {
         _testSongs[0].Duration = TimeSpan.FromMinutes(3);
@@ -1475,6 +1505,25 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SeekAsync_WhilePaused_RefreshesThePositionWithoutCountingPlayback()
+    {
+        _library.Listening.StartListenSessionAsync(_testSongs[0].Id, Arg.Any<PlaybackContext>()).Returns(1L);
+        await _service.PlayAsync(_testSongs[0].Id);
+        _audioPlayer.Duration.Returns(TimeSpan.FromMinutes(3));
+        _audioPlayer.IsPlaying.Returns(false);
+        var target = TimeSpan.FromSeconds(120);
+        _audioPlayer.CurrentPosition.Returns(target);
+        var reports = new List<TimeSpan>();
+        _service.PositionChanged += () => reports.Add(_service.CurrentPosition);
+
+        await _service.SeekAsync(target);
+        await _service.AwaitPendingOperationsAsync();
+
+        reports.Should().Equal(target);
+        await _library.Listening.DidNotReceive().MarkListenAsEligibleForScrobblingAsync(Arg.Any<long>());
+    }
+
+    [Fact]
     public async Task SeekAsync_FinishingAfterATrackChange_DoesNotReportItsPosition()
     {
         await _service.InitializeAsync();
@@ -1484,9 +1533,12 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
 
         var seekTask = _service.SeekAsync(TimeSpan.FromSeconds(90));
         await _service.NextAsync();
+        var positionChanges = 0;
+        _service.PositionChanged += () => positionChanges++;
         seek.SetResult();
         await seekTask;
 
+        positionChanges.Should().Be(0);
         _mediaControls.DidNotReceive().SetTimeline(TimeSpan.FromSeconds(90), Arg.Any<TimeSpan>());
     }
 
@@ -1840,6 +1892,19 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
 
         await _playbackStateStore.Received().SaveAsync(Arg.Is<PlaybackState>(state =>
             !state.IsLoaded && state.PositionId == _testSongs[3].Id));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task InitializeAsync_WithoutSessionRestore_SkipsReadingTheSavedQueue(bool restoreLastSession, bool enabled)
+    {
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, enabled);
+
+        await _service.InitializeAsync(restoreLastSession);
+
+        await _playbackStateStore.DidNotReceive().LoadAsync();
+        await _audioPlayer.Received(1).SetVolumeAsync(Arg.Any<double>());
     }
 
     [Fact]

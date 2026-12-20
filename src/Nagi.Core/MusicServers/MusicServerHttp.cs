@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 
 namespace Nagi.Core.MusicServers;
 
@@ -10,6 +11,14 @@ internal static class MusicServerHttp
     public static string ServerName(string? name, string baseUrl) => string.IsNullOrWhiteSpace(name) ? new Uri(baseUrl).Host : name;
 
     public static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    public static EntityTagHeaderValue? CacheTag(HttpResponseMessage response, EntityTagHeaderValue? previous)
+    {
+        var tag = response.Headers.ETag;
+        if (response.StatusCode == HttpStatusCode.NotModified) tag ??= previous;
+        return tag is null || tag.Tag == "*" || response.Headers.CacheControl?.NoStore == true ||
+               response.Headers.Vary.Contains("*") ? null : tag;
+    }
 
     public static string NormalizeAddress(string address)
     {
@@ -27,21 +36,25 @@ internal static class MusicServerHttp
     public static bool IsServerDown(HttpStatusCode status) =>
         status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
 
-    public static async Task<HttpResponseMessage> SendAsync(HttpClient httpClient, HttpRequestMessage request,
-        string baseUrl, CancellationToken cancellationToken)
+    public static async Task<T> SendAsync<T>(HttpClient httpClient, HttpRequestMessage request, string baseUrl,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(httpClient.Timeout);
         try
         {
-            return await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            return await read(response, timeout.Token).ConfigureAwait(false);
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            var error = ex.HttpRequestError == HttpRequestError.SecureConnectionError
+            var error = ex is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError }
                 ? MusicServerError.SecureConnectionFailed
                 : MusicServerError.Unreachable;
             throw new MusicServerException(error, $"Couldn't reach {baseUrl}.", ex);
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new MusicServerException(MusicServerError.Unreachable, $"{baseUrl} didn't answer in time.", ex);
         }

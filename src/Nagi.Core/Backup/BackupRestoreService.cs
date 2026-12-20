@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Nagi.Core.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
@@ -12,6 +13,7 @@ namespace Nagi.Core.Backup;
 public class BackupRestoreService : IBackupRestoreService
 {
     private static readonly string[] SqliteSidecarSuffixes = ["-wal", "-shm", "-journal"];
+    private const string ArchiveRoot = PathConfiguration.ProfileName + "/";
     private const string SettingsFileName = "settings.json";
 
     private readonly IPathConfiguration _pathConfiguration;
@@ -43,68 +45,36 @@ public class BackupRestoreService : IBackupRestoreService
     {
         try
         {
-            var stagingPath = Directory.CreateTempSubdirectory("NagiBackupStaging_").FullName;
-
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
+            var pendingArchivePath = Path.Combine(destinationFolderPath, $".Nagi_Backup_{Guid.NewGuid():N}.tmp");
             try
             {
-                await _libraryReset.RunWhileQuietAsync("backup", async () =>
+                await WriteArchiveAsync(Path.GetFullPath(pendingArchivePath)).ConfigureAwait(false);
+                for (var suffix = 2; ; suffix++)
                 {
-                    var databasePath = _pathConfiguration.DatabasePath;
-                    if (File.Exists(databasePath))
+                    try
                     {
-                        // SQLite takes a consistent snapshot, including committed WAL data.
-                        // A checkpoint followed by a file copy can lose writes or race a writer.
-                        var target = Path.Combine(stagingPath, DatabaseFileName);
-                        await Task.Run(() => BackupDatabase(databasePath, target)).ConfigureAwait(false);
+                        File.Move(pendingArchivePath, zipFilePath);
+                        break;
                     }
-
-                    foreach (var folder in _pathConfiguration.LibraryCacheFolders.Append(_pathConfiguration.RomanizationPacksPath))
-                        if (Directory.Exists(folder))
-                            await CopyDirectoryAsync(folder, Path.Combine(stagingPath, Path.GetFileName(folder))).ConfigureAwait(false);
-                }).ConfigureAwait(false);
-
-                await File.WriteAllTextAsync(Path.Combine(stagingPath, SettingsFileName),
-                    _settingsService.Export()).ConfigureAwait(false);
-
-                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                var zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp}.zip");
-                var pendingArchivePath = Path.Combine(destinationFolderPath, $".Nagi_Backup_{Guid.NewGuid():N}.tmp");
-                try
-                {
-                    await ZipFile.CreateFromDirectoryAsync(stagingPath, pendingArchivePath).ConfigureAwait(false);
-                    for (var suffix = 2; ; suffix++)
+                    catch (IOException) when (File.Exists(zipFilePath))
                     {
-                        try
-                        {
-                            File.Move(pendingArchivePath, zipFilePath);
-                            break;
-                        }
-                        catch (IOException) when (File.Exists(zipFilePath))
-                        {
-                            zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp} ({suffix}).zip");
-                        }
+                        zipFilePath = Path.Combine(destinationFolderPath, $"Nagi_Backup_{timestamp} ({suffix}).zip");
                     }
                 }
-                finally
-                {
-                    if (File.Exists(pendingArchivePath)) File.Delete(pendingArchivePath);
-                }
-
-                var fileInfo = new FileInfo(zipFilePath);
-                var sizeMb = fileInfo.Length / (1024.0 * 1024.0);
-
-                _logger.LogInformation("Backup created successfully at {Path}. Size: {Size} MB", zipFilePath, sizeMb);
-
-                return new BackupResult(true, zipFilePath, sizeMb);
             }
             finally
             {
-
-                if (Directory.Exists(stagingPath))
-                {
-                    Directory.Delete(stagingPath, true);
-                }
+                if (File.Exists(pendingArchivePath)) File.Delete(pendingArchivePath);
             }
+
+            var fileInfo = new FileInfo(zipFilePath);
+            var sizeMb = fileInfo.Length / (1024.0 * 1024.0);
+
+            _logger.LogInformation("Backup created successfully at {Path}. Size: {Size} MB", zipFilePath, sizeMb);
+
+            return new BackupResult(true, zipFilePath, sizeMb);
         }
         catch (Exception ex)
         {
@@ -117,7 +87,8 @@ public class BackupRestoreService : IBackupRestoreService
     {
         try
         {
-            if (!await ValidateBackupAsync(backupFilePath).ConfigureAwait(false))
+            await using var archive = await ZipFile.OpenAsync(backupFilePath, ZipArchiveMode.Read).ConfigureAwait(false);
+            if (!IsCurrentBackup(archive))
             {
                 return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
             }
@@ -131,21 +102,21 @@ public class BackupRestoreService : IBackupRestoreService
             var transactionPath = Path.Combine(
                 destinationParent,
                 $".{destinationDirectory.Name}.restore-{Guid.NewGuid():N}");
-            var incomingPath = Path.Combine(transactionPath, "incoming");
+            var stagingPath = Path.Combine(transactionPath, "incoming");
+            var incomingPath = Path.Combine(stagingPath, PathConfiguration.ProfileName);
             var rollbackPath = Path.Combine(transactionPath, "rollback");
             var preserveTransaction = false;
 
             try
             {
-                Directory.CreateDirectory(incomingPath);
                 Directory.CreateDirectory(rollbackPath);
-                await ZipFile.ExtractToDirectoryAsync(backupFilePath, incomingPath).ConfigureAwait(false);
+                await archive.ExtractToDirectoryAsync(stagingPath).ConfigureAwait(false);
 
                 var incomingSettings = Path.Combine(incomingPath, SettingsFileName);
-                string? settingsSnapshot = null;
+                Action? importSettings = null;
                 if (File.Exists(incomingSettings))
                 {
-                    settingsSnapshot = await File.ReadAllTextAsync(incomingSettings).ConfigureAwait(false);
+                    importSettings = _settingsService.PrepareImport(await File.ReadAllTextAsync(incomingSettings).ConfigureAwait(false));
                     File.Delete(incomingSettings);
                 }
 
@@ -171,8 +142,9 @@ public class BackupRestoreService : IBackupRestoreService
                     check.CommandText = "PRAGMA quick_check;";
                     if (check.ExecuteScalar() is not "ok")
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
-                    check.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'Songs';";
-                    if (check.ExecuteScalar() is null)
+                    using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options);
+                    if (!context.Database.GetAppliedMigrations().SequenceEqual(context.Database.GetMigrations()) ||
+                        !HasRequiredSchema(context, database))
                         return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
@@ -200,6 +172,7 @@ public class BackupRestoreService : IBackupRestoreService
                         ? new FileStream(existingDatabase, FileMode.Open, FileAccess.Read, FileShare.Delete)
                         : null;
 
+                    Action? rollbackSettings = null;
                     try
                     {
                         if (incomingDatabaseLock is not null)
@@ -234,10 +207,19 @@ public class BackupRestoreService : IBackupRestoreService
                             MoveEntry(incomingItem, destinationItem);
                             restoredCount++;
                         }
+
+                        if (importSettings is not null)
+                        {
+                            var priorSettings = _settingsService.PrepareRollback();
+                            File.WriteAllText(Path.Combine(rollbackPath, SettingsFileName), priorSettings.Snapshot);
+                            rollbackSettings = priorSettings.Restore;
+                            importSettings();
+                            restoredCount++;
+                        }
                     }
                     catch (Exception restoreException)
                     {
-                        var rollbackErrors = RollbackRestore(journal);
+                        var rollbackErrors = RollbackRestore(journal, rollbackSettings);
                         if (rollbackErrors.Count > 0)
                         {
                             preserveTransaction = true;
@@ -256,19 +238,6 @@ public class BackupRestoreService : IBackupRestoreService
                     }
                 }).ConfigureAwait(false);
                 if (failure is not null) return failure;
-
-                if (settingsSnapshot is not null)
-                {
-                    try
-                    {
-                        _settingsService.Import(settingsSnapshot);
-                        restoredCount++;
-                    }
-                    catch (JsonException ex)
-                    {
-                        _logger.LogWarning(ex, "Skipped settings in an unsupported format; the library was restored.");
-                    }
-                }
 
                 _logger.LogInformation("Restore completed successfully. {Count} items restored.", restoredCount);
                 return new RestoreResult(true);
@@ -295,9 +264,37 @@ public class BackupRestoreService : IBackupRestoreService
         }
     }
 
-    private List<Exception> RollbackRestore(List<RestoreJournalEntry> journal)
+    private static bool HasRequiredSchema(MusicDbContext context, SqliteConnection database)
+    {
+        using var command = database.CreateCommand();
+        command.CommandText = """
+            SELECT c.name FROM sqlite_schema AS t, pragma_table_info(t.name) AS c
+            WHERE t.type = 'table' AND t.name = $table COLLATE NOCASE
+            """;
+        var name = command.Parameters.Add("$table", SqliteType.Text);
+        foreach (var table in context.Model.GetRelationalModel().Tables)
+        {
+            name.Value = table.Name;
+            using var reader = command.ExecuteReader();
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read()) columns.Add(reader.GetString(0));
+            if (!table.Columns.All(column => columns.Contains(column.Name))) return false;
+        }
+        return true;
+    }
+
+    private List<Exception> RollbackRestore(List<RestoreJournalEntry> journal, Action? rollbackSettings)
     {
         var errors = new List<Exception>();
+        try
+        {
+            rollbackSettings?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            errors.Add(ex);
+            _logger.LogError(ex, "Failed to roll back settings.");
+        }
 
         foreach (var entry in journal.AsEnumerable().Reverse())
         {
@@ -351,52 +348,77 @@ public class BackupRestoreService : IBackupRestoreService
 
     private sealed record RestoreJournalEntry(string DestinationPath, string? OriginalPath);
 
-    public Task<bool> ValidateBackupAsync(string backupFilePath)
+    private bool IsCurrentBackup(ZipArchive archive) =>
+        archive.GetEntry(ArchiveRoot + DatabaseFileName) is not null || archive.GetEntry(ArchiveRoot + SettingsFileName) is not null;
+
+    public async Task<bool> ValidateBackupAsync(string backupFilePath)
     {
-        return Task.Run(() =>
+        try
         {
-            try
-            {
-                if (!File.Exists(backupFilePath)) return false;
-
-                using var archive = ZipFile.OpenRead(backupFilePath);
-
-                var hasDb = archive.Entries.Any(e => e.FullName.Equals(DatabaseFileName, StringComparison.OrdinalIgnoreCase));
-                var hasSettings = archive.Entries.Any(e => e.FullName.Equals(SettingsFileName, StringComparison.OrdinalIgnoreCase));
-
-                return hasDb || hasSettings;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Backup validation failed for {Path}", backupFilePath);
-                return false;
-            }
-        });
+            await using var archive = await ZipFile.OpenAsync(backupFilePath, ZipArchiveMode.Read).ConfigureAwait(false);
+            return IsCurrentBackup(archive);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Backup validation failed for {Path}", backupFilePath);
+            return false;
+        }
     }
 
-    private static async Task CopyFileAsync(string source, string dest)
+    private async Task WriteArchiveAsync(string archivePath)
     {
-        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var destStream = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None);
-        await sourceStream.CopyToAsync(destStream).ConfigureAwait(false);
+        var staging = Directory.CreateTempSubdirectory("NagiBackupStaging_");
+        try
+        {
+            await using var archive = await ZipFile.OpenAsync(archivePath, ZipArchiveMode.Create).ConfigureAwait(false);
+            var snapshot = Path.Combine(staging.FullName, DatabaseFileName);
+            await _libraryReset.RunWhileQuietAsync("backup", async () =>
+            {
+                var databasePath = _pathConfiguration.DatabasePath;
+                // SQLite takes a consistent snapshot, including committed WAL data.
+                // A checkpoint followed by a file copy can lose writes or race a writer.
+                if (File.Exists(databasePath))
+                    await Task.Run(() => BackupDatabase(databasePath, snapshot)).ConfigureAwait(false);
+
+                foreach (var folder in _pathConfiguration.LibraryCacheFolders.Append(_pathConfiguration.RomanizationPacksPath))
+                {
+                    if (!Directory.Exists(folder)) continue;
+                    var directory = new DirectoryInfo(folder);
+                    await AddDirectoryAsync(archive, directory, ArchiveRoot + directory.Name, archivePath).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+
+            if (File.Exists(snapshot))
+                await archive.CreateEntryFromFileAsync(snapshot, ArchiveRoot + DatabaseFileName).ConfigureAwait(false);
+            await using var settings = await archive.CreateEntry(ArchiveRoot + SettingsFileName).OpenAsync().ConfigureAwait(false);
+            await settings.WriteAsync(System.Text.Encoding.UTF8.GetBytes(_settingsService.Export())).ConfigureAwait(false);
+        }
+        finally
+        {
+            staging.Delete(true);
+        }
     }
 
-    private static async Task CopyDirectoryAsync(string sourceDir, string destinationDir)
+    private static async Task AddDirectoryAsync(ZipArchive archive, DirectoryInfo directory, string prefix, string archivePath)
     {
-        var dir = new DirectoryInfo(sourceDir);
-        Directory.CreateDirectory(destinationDir);
-
-        foreach (var file in dir.EnumerateFiles())
+        var empty = true;
+        foreach (var item in directory.EnumerateFileSystemInfos())
         {
-            string targetFilePath = Path.Combine(destinationDir, file.Name);
-            await CopyFileAsync(file.FullName, targetFilePath).ConfigureAwait(false);
-        }
+            if (string.Equals(item.FullName, archivePath, StringComparison.OrdinalIgnoreCase)) continue;
+            empty = false;
+            var name = $"{prefix}/{item.Name}";
+            if (item is DirectoryInfo child)
+            {
+                await AddDirectoryAsync(archive, child, name, archivePath).ConfigureAwait(false);
+                continue;
+            }
 
-        foreach (var subDir in dir.EnumerateDirectories())
-        {
-            string newDestinationDir = Path.Combine(destinationDir, subDir.Name);
-            await CopyDirectoryAsync(subDir.FullName, newDestinationDir).ConfigureAwait(false);
+            await using var source = new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
+                4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var target = await archive.CreateEntry(name).OpenAsync().ConfigureAwait(false);
+            await source.CopyToAsync(target).ConfigureAwait(false);
         }
+        if (empty) archive.CreateEntry($"{prefix}/");
     }
 
     private static void BackupDatabase(string sourcePath, string destinationPath)

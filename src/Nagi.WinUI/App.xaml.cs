@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Nagi.Core.Data;
+using Nagi.Core.Platform;
 using Nagi.Presentation.Logging;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Helpers;
@@ -24,6 +25,7 @@ public partial class App : Application
     private readonly SingleInstanceManager _singleInstanceManager;
     private readonly string? _launchFilePath;
     private readonly LaunchCommand _launchCommand;
+    private readonly Task<IServiceProvider> _serviceProvider;
     private string? _logsDirectory;
     private MainWindow? _window;
 
@@ -32,44 +34,51 @@ public partial class App : Application
         _singleInstanceManager = singleInstanceManager;
         _launchFilePath = launchFilePath;
         _launchCommand = launchCommand;
+        _serviceProvider = Task.Run(BuildServices);
         InitializeComponent();
 
         UnhandledException += OnAppUnhandledException;
     }
 
-    private static IServiceProvider? Services { get; set; }
+    private IServiceProvider? ActiveServices => _serviceProvider.IsCompletedSuccessfully ? _serviceProvider.Result : null;
 
-    private bool IsExiting => Services?.GetService<IWindowService>()?.IsExiting == true;
+    private bool IsExiting => ActiveServices?.GetService<IWindowService>()?.IsExiting == true;
+
+    private IServiceProvider BuildServices()
+    {
+        var paths = PathConfiguration.ForLocalFolder(Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+        _logsDirectory = paths.LogsDirectory;
+        AppLogging.Configure(_logsDirectory);
+
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true)
+            .Build();
+        return new ServiceCollection().AddNagiApp(configuration, paths).BuildServiceProvider();
+    }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _logsDirectory = PackagedAppData.CreatePathConfiguration().LogsDirectory;
-        AppLogging.Configure(_logsDirectory);
-
         try
         {
-            var configuration = new ConfigurationBuilder()
-                .SetBasePath(AppContext.BaseDirectory)
-                .AddJsonFile("appsettings.json", optional: true)
-                .Build();
-            Services = new ServiceCollection().AddNagiApp(configuration).BuildServiceProvider();
+            var services = await _serviceProvider;
             var databaseReady = Task.Run(() => MusicDbContext.ApplyPendingMigrationsAsync(
-                Services.GetRequiredService<IDbContextFactory<MusicDbContext>>()));
-            ViewModelPage.Initialize(Services.GetRequiredService<IServiceScopeFactory>());
-            Services.GetRequiredService<ILogger<App>>().LogInformation("Application starting up.");
+                services.GetRequiredService<IDbContextFactory<MusicDbContext>>()));
+            ViewModelPage.Initialize(services.GetRequiredService<IServiceScopeFactory>());
+            services.GetRequiredService<ILogger<App>>().LogInformation("Application starting up.");
 
-            _window = Services.GetRequiredService<MainWindow>();
+            _window = services.GetRequiredService<MainWindow>();
             _window.Closed += OnWindowClosed;
             _window.SetContent(new SplashPage());
-            Services.GetRequiredService<TaskbarService>().Start();
+            services.GetRequiredService<TaskbarService>().Start();
 
-            var launch = Services.GetRequiredService<LaunchCoordinator>();
+            var launch = services.GetRequiredService<LaunchCoordinator>();
             var (filePath, command) = ReadActivation(args.UWPLaunchActivatedEventArgs);
             if (filePath is not null || command != LaunchCommand.None) launch.Activate(filePath, command);
             _singleInstanceManager.StartListening(launch.Activate);
 
             await launch.StartAsync(databaseReady);
-            Services.GetRequiredService<JumpListService>().Start();
+            services.GetRequiredService<JumpListService>().Start();
         }
         catch (Exception ex) when (IsExiting)
         {
@@ -92,7 +101,7 @@ public partial class App : Application
     {
         args.Handled = true;
         _window!.Closed -= OnWindowClosed;
-        var services = Services!;
+        var services = await _serviceProvider;
         var lifecycle = services.GetRequiredService<ApplicationLifecycle>();
 
         try
@@ -153,7 +162,7 @@ public partial class App : Application
         Log.Fatal(ex, "A critical error occurred. Logs are in {LogsDirectory}", _logsDirectory);
         try
         {
-            if (Services is not null && !await Services.GetRequiredService<CrashReporter>().ReportAsync(ex)) return;
+            if (ActiveServices is { } services && !await services.GetRequiredService<CrashReporter>().ReportAsync(ex)) return;
         }
         catch (Exception reportEx)
         {

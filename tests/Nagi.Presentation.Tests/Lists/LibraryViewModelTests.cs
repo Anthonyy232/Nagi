@@ -94,6 +94,118 @@ public class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task SearchPages_LoadTheOrderOnceForBothPagingAndPlayback()
+    {
+        var library = new LibraryFakes();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        var songs = Enumerable.Range(0, 120).Select(i => new Song { Id = Guid.NewGuid(), Title = $"Song {i}" }).ToList();
+        var ids = songs.Select(song => song.Id).ToList();
+        library.Reader.GetSongsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), 1, 50, Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<Song> { PageNumber = 1, PageSize = 50, TotalCount = songs.Count, Items = songs.Take(50).ToList() });
+        library.Reader.GetSongIdsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
+            .Returns(ids);
+        library.Reader.TryGetSongPageByIdsAsync(Arg.Is<IReadOnlyList<Guid>>(order => order.SequenceEqual(ids)),
+            Arg.Any<int>(), 50, Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var page = call.ArgAt<int>(1);
+            return new PagedResult<Song>
+            {
+                PageNumber = page,
+                PageSize = 50,
+                TotalCount = songs.Count,
+                Items = songs.Skip((page - 1) * 50).Take(50).ToList()
+            };
+        });
+        using var viewModel = CreateSearchViewModel(library, playback);
+
+        viewModel.SearchTerm = "Song";
+        await viewModel.SearchAsync();
+        viewModel.Songs.Should().Equal(songs.Take(50));
+        await library.Reader.DidNotReceiveWithAnyArgs().GetSongIdsAsync(default!, default, default);
+        await viewModel.NextPageAsync();
+        viewModel.Songs.Should().Equal(songs.Skip(50).Take(50));
+        await viewModel.NextPageAsync();
+        viewModel.Songs.Should().Equal(songs.Skip(100));
+        await viewModel.PreviousPageAsync();
+        viewModel.Songs.Should().Equal(songs.Skip(50).Take(50));
+        await viewModel.PlayAllSongsCommand.ExecuteAsync(null);
+        await playback.Received().PlayAsync(Arg.Is<IEnumerable<Guid>>(order => order.SequenceEqual(ids)), 0, null,
+            Arg.Any<PlaybackContext>());
+        await library.Reader.Received(1).GetSongIdsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SearchPage_WhenASongDisappears_ReloadsAndDropsTheStalePlaybackOrder()
+    {
+        var library = new LibraryFakes();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        var first = Enumerable.Range(0, 50).Select(i => new Song { Id = Guid.NewGuid(), Title = $"Song {i}" }).ToList();
+        var last = new Song { Id = Guid.NewGuid(), Title = "Last" };
+        var ids = first.Select(song => song.Id).Append(Guid.NewGuid()).ToList();
+        var updated = ids.Take(50).Append(last.Id).ToList();
+        library.Reader.GetSongsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), 1, 50, Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<Song> { PageNumber = 1, PageSize = 50, TotalCount = 51, Items = first });
+        library.Reader.GetSongsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), 2, 50, Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<Song> { PageNumber = 2, PageSize = 50, TotalCount = 51, Items = [last] });
+        library.Reader.GetSongIdsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
+            .Returns(ids, updated);
+        library.Reader.TryGetSongPageByIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), 2, 50, Arg.Any<CancellationToken>())
+            .Returns((PagedResult<Song>?)null);
+        using var viewModel = CreateSearchViewModel(library, playback);
+
+        viewModel.SearchTerm = "Song";
+        await viewModel.SearchAsync();
+        await viewModel.NextPageAsync();
+        viewModel.Songs.Should().Equal(last);
+        await viewModel.PlayAllSongsCommand.ExecuteAsync(null);
+        await playback.Received().PlayAsync(Arg.Is<IEnumerable<Guid>>(order => order.SequenceEqual(updated)), 0, null,
+            Arg.Any<PlaybackContext>());
+    }
+
+    [Fact]
+    public async Task ChangingSearchDuringPageLoad_CancelsTheOldOrderAndPlaysOnlyTheNewMatches()
+    {
+        var library = new LibraryFakes();
+        var playback = Substitute.For<IMusicPlaybackService>();
+        var match = new Song { Id = Guid.NewGuid(), Title = "Other" };
+        var loading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        library.Reader.GetSongsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), 1, 50, Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<Song> { PageNumber = 1, PageSize = 50, TotalCount = 51, Items = [new Song { Title = "Song" }] });
+        library.Reader.GetSongIdsAsync(SongScope.Library, "Song", Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var token = call.Arg<CancellationToken>();
+                loading.SetResult(token);
+                await Task.Delay(Timeout.Infinite, token);
+                return new List<Guid>();
+            });
+        library.Reader.GetSongsAsync(SongScope.Library, "Other", Arg.Any<SongSortOrder>(), 1, 50, Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<Song> { PageNumber = 1, PageSize = 50, TotalCount = 1, Items = [match] });
+        using var viewModel = CreateSearchViewModel(library, playback);
+
+        viewModel.SearchTerm = "Song";
+        await viewModel.SearchAsync();
+        var pending = viewModel.NextPageAsync();
+        var token = await loading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.SearchTerm = "Other";
+        token.IsCancellationRequested.Should().BeTrue();
+        await pending;
+        await viewModel.SearchAsync();
+
+        viewModel.HasLoadError.Should().BeFalse();
+        viewModel.Songs.Should().Equal(match);
+        await viewModel.PlayAllSongsCommand.ExecuteAsync(null);
+        await playback.Received().PlayAsync(Arg.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { match.Id })), 0, null,
+            Arg.Any<PlaybackContext>());
+    }
+
+    private static LibraryViewModel CreateSearchViewModel(LibraryFakes library, IMusicPlaybackService playback) =>
+        new(library.Reader, library.Listening, library.Notifier, library.Playlists, playback,
+            Substitute.For<IMusicNavigationService>(), new ImmediateDispatcher(), TestSettings.Create(),
+            Substitute.For<IUIService>(), NullLogger<LibraryViewModel>.Instance);
+
+    [Fact]
     public async Task Open_AfterQueryFailure_LoadsAgainOnTheNextVisit()
     {
         var library = new LibraryFakes();

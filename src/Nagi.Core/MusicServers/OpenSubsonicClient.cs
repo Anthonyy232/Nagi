@@ -2,6 +2,7 @@ using Nagi.Core.Model;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,6 +25,8 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
     private readonly string _secret;
     private readonly bool _usesApiKey;
     private readonly string _clientName;
+    private ServerSongPageCache _songPages = new();
+    private ServerPlaylistCache _playlistCache = new();
 
     public OpenSubsonicClient(HttpClient httpClient, string baseUrl, string userName, string secret, bool usesApiKey,
         string clientName)
@@ -49,58 +52,89 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             userName = (await client.SendAsync("tokenInfo", [], CancellationToken.None).ConfigureAwait(false)).TokenInfo?.Username
                        ?? throw new MusicServerException(MusicServerError.UnsupportedServer, $"{server.BaseUrl} didn't name the API key's user.");
 
-        // Every request carries the password or API key itself, so that is what is kept.
         return new ServerSignIn(ServerName(ToDisplayName(response.Type), server.BaseUrl), userName, null, secret);
     }
 
     public async IAsyncEnumerable<IReadOnlyList<ServerSongMetadata>> GetSongsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var previous = _songPages;
+        var updated = new ServerSongPageCache();
         // OpenSubsonic requires search3 to return every song for an empty query, so clients can sync the library.
         for (var offset = 0; ; offset += PageSize)
         {
-            var response = await SendAsync("search3",
+            var key = (string.Empty, offset);
+            var cached = previous.Find(key);
+            var response = await GetAsync(BuildUri("search3",
             [
                 ("query", ""),
                 ("songCount", PageSize.ToString(CultureInfo.InvariantCulture)),
                 ("songOffset", offset.ToString(CultureInfo.InvariantCulture)),
                 ("artistCount", "0"),
-                ("albumCount", "0")
-            ], cancellationToken).ConfigureAwait(false);
+                ("albumCount", "0"),
+                ("f", "json")
+            ]), (message, token) => updated.ReadAsync(key, message, cached, OpenSubsonicJson.Default.SubsonicResponse,
+                ReadResponseAsync, token), cancellationToken, cached?.Tag).ConfigureAwait(false);
 
             var songs = response.SearchResult3?.Song ?? [];
             yield return songs.Where(song => song.IsVideo != true).Select(ToMetadata).ToList();
-            if (songs.Count < PageSize) yield break;
+            if (songs.Count < PageSize) break;
         }
+        _songPages = updated;
     }
 
     public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken)
     {
         var listed = (await SendAsync("getPlaylists", [], cancellationToken).ConfigureAwait(false)).Playlists?.Playlist ?? [];
-        var playlists = new List<ServerPlaylist>();
+        var playlists = new List<ServerPlaylist>(listed.Count);
+        var previous = _playlistCache;
+        var updated = new ServerPlaylistCache();
         foreach (var summary in listed)
         {
             try
             {
-                if ((await SendAsync("getPlaylist", [("id", summary.Id)], cancellationToken).ConfigureAwait(false)).Playlist is { } playlist)
-                    playlists.Add(new ServerPlaylist(playlist.Id, playlist.Name ?? string.Empty, playlist.Created?.UtcDateTime,
-                        playlist.Entry?.Select(entry => entry.Id).ToList() ?? []));
+                var playlist = await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
+                    .ConfigureAwait(false);
+                if (playlist is not null) playlists.Add(playlist);
             }
             catch (MusicServerException ex) when (ex.Error == MusicServerError.NotFound)
             {
             }
         }
 
+        _playlistCache = updated;
         return playlists;
     }
 
-    public async Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken)
-    {
-        using var response = await GetAsync(
+    private Task<ServerPlaylist?> GetPlaylistAsync(string id, ServerPlaylistCache.Entry? previous,
+        ServerPlaylistCache updated, CancellationToken cancellationToken) =>
+        GetAsync<ServerPlaylist?>(BuildUri("getPlaylist", [("id", id), ("f", "json")]), async (response, token) =>
+        {
+            ServerPlaylist playlist;
+            if (response.StatusCode == HttpStatusCode.NotModified && previous is not null)
+            {
+                playlist = previous.Playlist;
+            }
+            else
+            {
+                var result = await ReadResponseAsync(response, token).ConfigureAwait(false);
+                if (result.Playlist is not { } item) return null;
+                playlist = new ServerPlaylist(item.Id, item.Name ?? string.Empty, item.Created?.UtcDateTime,
+                    (item.Entry?.ConvertAll(entry => entry.Id) ?? []).AsReadOnly());
+            }
+
+            updated.Remember(playlist, response, previous);
+            return playlist;
+        }, cancellationToken, previous?.Tag);
+
+    public Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken) =>
+        GetAsync(
             BuildUri("getCoverArt",
                 [("id", coverArtId), ("size", CoverSize.ToString(CultureInfo.InvariantCulture)), ("f", "json")]),
-            cancellationToken)
-            .ConfigureAwait(false);
+            ReadCoverArtAsync, cancellationToken);
+
+    private async Task<byte[]?> ReadCoverArtAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         if (response.IsSuccessStatusCode &&
             response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true)
             return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
@@ -124,7 +158,6 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
 
     public async Task<string?> GetLyricsAsync(string songId, CancellationToken cancellationToken)
     {
-        // Servers return a set per language and timing; timed lyrics follow along with the song.
         var sets = (await SendAsync("getLyricsBySongId", [("id", songId)], cancellationToken).ConfigureAwait(false))
             .LyricsList?.StructuredLyrics;
         var lyrics = sets?.FirstOrDefault(set => set.Synced) ?? sets?.FirstOrDefault();
@@ -152,16 +185,11 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
                 .ConfigureAwait(false);
     }
 
-    // Every request carries the password or API key itself, so there's no session to end.
     public Task SignOutAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private async Task<SubsonicResponse> SendAsync(string endpoint, IEnumerable<(string Name, string Value)> parameters,
-        CancellationToken cancellationToken)
-    {
-        using var response = await GetAsync(BuildUri(endpoint, parameters.Append(("f", "json"))), cancellationToken)
-            .ConfigureAwait(false);
-        return await ReadResponseAsync(response, cancellationToken).ConfigureAwait(false);
-    }
+    private Task<SubsonicResponse> SendAsync(string endpoint, IEnumerable<(string Name, string Value)> parameters,
+        CancellationToken cancellationToken) =>
+        GetAsync(BuildUri(endpoint, parameters.Append(("f", "json"))), ReadResponseAsync, cancellationToken);
 
     private async Task<SubsonicResponse> ReadResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
@@ -202,10 +230,12 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         throw new MusicServerException(error, $"{_baseUrl} reported error {code}: {result.Error?.Message}");
     }
 
-    private async Task<HttpResponseMessage> GetAsync(Uri uri, CancellationToken cancellationToken)
+    private async Task<T> GetAsync<T>(Uri uri, Func<HttpResponseMessage, CancellationToken, Task<T>> read,
+        CancellationToken cancellationToken, EntityTagHeaderValue? ifNoneMatch = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        return await MusicServerHttp.SendAsync(_httpClient, request, _baseUrl, cancellationToken).ConfigureAwait(false);
+        if (ifNoneMatch is not null) request.Headers.IfNoneMatch.Add(ifNoneMatch);
+        return await MusicServerHttp.SendAsync(_httpClient, request, _baseUrl, read, cancellationToken).ConfigureAwait(false);
     }
 
     private Uri BuildUri(string endpoint, IEnumerable<(string Name, string Value)> parameters)
@@ -263,9 +293,11 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         Bpm = Positive(song.Bpm),
         Comment = NullIfEmpty(song.Comment),
         Composer = NullIfEmpty(song.DisplayComposer),
-        Conductor = NullIfEmpty(string.Join(", ", song.Contributors?.Where(contributor => contributor.Role == "conductor")
-            .Select(contributor => contributor.Artist?.Name) ?? [])),
-        Grouping = NullIfEmpty(string.Join(", ", song.Groupings ?? [])),
+        Conductor = song.Contributors is { Count: > 0 } contributors
+            ? NullIfEmpty(string.Join(", ", contributors.Where(contributor => contributor.Role == "conductor")
+                .Select(contributor => contributor.Artist?.Name)))
+            : null,
+        Grouping = song.Groupings is { Count: > 0 } groups ? NullIfEmpty(string.Join(", ", groups)) : null,
         MusicBrainzTrackId = NullIfEmpty(song.MusicBrainzId),
         ReplayGainTrackGain = song.ReplayGain?.TrackGain,
         ReplayGainTrackPeak = song.ReplayGain?.TrackPeak,
@@ -276,11 +308,19 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         AddedUtc = song.Created?.UtcDateTime
     };
 
-    private static List<string> Names(List<SubsonicName>? names, string? fallback)
+    private static IReadOnlyList<string> Names(List<SubsonicName>? names, string? fallback)
     {
-        var list = names?.Select(n => n.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!).ToList() ?? [];
-        if (list.Count == 0 && !string.IsNullOrWhiteSpace(fallback)) list.Add(fallback);
-        return list;
+        if (names is [{ Name: { } name }] && !string.IsNullOrWhiteSpace(name)) return [name];
+        if (names is { Count: > 1 })
+        {
+            var values = new List<string>(names.Count);
+            foreach (var item in names)
+                if (!string.IsNullOrWhiteSpace(item.Name))
+                    values.Add(item.Name);
+            if (values.Count > 0) return values;
+        }
+
+        return string.IsNullOrWhiteSpace(fallback) ? [] : [fallback];
     }
 
     private static int? Positive(int? value) => value > 0 ? value : null;
@@ -308,7 +348,7 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
 
     private sealed record SubsonicPlaylist(string Id, string? Name, DateTimeOffset? Created, List<SubsonicPlaylistEntry>? Entry);
 
-    private sealed record SubsonicPlaylistEntry(string Id);
+    private readonly record struct SubsonicPlaylistEntry(string Id);
 
     private sealed record SubsonicName(string? Name);
 
@@ -355,7 +395,7 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         public DateTimeOffset? Created { get; init; }
     }
 
-    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonSerializable(typeof(SubsonicEnvelope))]
     private sealed partial class OpenSubsonicJson : JsonSerializerContext;
 }

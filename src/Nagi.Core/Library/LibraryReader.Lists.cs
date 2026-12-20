@@ -1,4 +1,5 @@
 using Nagi.Core.Model;
+using System.Text.Json;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Nagi.Core.Data;
@@ -13,6 +14,41 @@ public partial class LibraryReader
     {
         var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
         return ReadSongsAsync(scope, searchTerm, sortOrder, start, pageSize, pageNumber, token);
+    }
+
+    public async Task<PagedResult<Song>?> TryGetSongPageByIdsAsync(IReadOnlyList<Guid> orderedIds, int pageNumber, int pageSize,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var offset = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
+        var ids = orderedIds.Skip(offset).Take(pageSize).ToList();
+        var items = new List<Song>(ids.Count);
+        if (ids.Count > 0)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            IQueryable<Song> songs;
+            if (ids.Count >= 500)
+            {
+                var json = JsonSerializer.SerializeToUtf8Bytes(ids, CoreJsonContext.Default.ListGuid);
+                songs = context.Songs.FromSql($"""
+                    SELECT * FROM Songs WHERE Id IN (SELECT upper(value) FROM json_each(CAST({json} AS TEXT)))
+                    """).AsNoTracking();
+            }
+            else
+            {
+                songs = context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id));
+            }
+
+            var rows = await SongQuery.ExcludeHeavyFields(context, songs).ToDictionaryAsync(song => song.Id, token)
+                .ConfigureAwait(false);
+            foreach (var id in ids)
+            {
+                if (!rows.TryGetValue(id, out var row)) return null;
+                items.Add(row);
+            }
+        }
+
+        return new PagedResult<Song> { Items = items, TotalCount = orderedIds.Count, PageNumber = pageNumber, PageSize = pageSize };
     }
 
     public async Task<DirectoryPage> GetDirectoryPageAsync(SongScope.Directory directory, string? searchTerm,
@@ -51,14 +87,28 @@ public partial class LibraryReader
         CancellationToken token = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        return await SortSongs(SongsIn(context, scope, searchTerm), scope, sortOrder).Select(s => s.Id)
-            .ToListAsync(token).ConfigureAwait(false);
+        if (scope is SongScope.Playlist playlist && sortOrder == SongSortOrder.PlaylistOrder && string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var entries = SongQuery.PlaylistEntries(context, playlist.PlaylistId).Select(entry => entry.SongId);
+            return await SongQuery.ReadIdsAsync(context, entries, token).ConfigureAwait(false);
+        }
+
+        var scanLibrary = scope is SongScope.LibraryScope && (string.IsNullOrWhiteSpace(searchTerm)
+            ? sortOrder is SongSortOrder.AlbumAsc or SongSortOrder.AlbumDesc or SongSortOrder.TrackNumberAsc or SongSortOrder.TrackNumberDesc
+            : sortOrder is SongSortOrder.PlayCountAsc or SongSortOrder.PlayCountDesc or SongSortOrder.YearAsc or SongSortOrder.YearDesc
+                or SongSortOrder.DateAddedAsc or SongSortOrder.DateAddedDesc);
+        var songs = scanLibrary
+            ? context.Songs.FromSqlRaw("SELECT * FROM Songs NOT INDEXED").AsNoTracking()
+            : (await SongsInAsync(context, scope, token).ConfigureAwait(false)).Songs;
+        var ids = SortSongs(SongQuery.Matching(context, songs, searchTerm), scope, sortOrder, IgnoreArticles).Select(s => s.Id);
+        return await SongQuery.ReadIdsAsync(context, ids, token).ConfigureAwait(false);
     }
 
     public async Task<TimeSpan> GetSongsDurationAsync(SongScope scope, string? searchTerm, CancellationToken token = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        var ticks = await SongsIn(context, scope, searchTerm).SumAsync(s => s.DurationTicks, token).ConfigureAwait(false);
+        var (songs, _) = await SongsInAsync(context, scope, token).ConfigureAwait(false);
+        var ticks = await SongQuery.Matching(context, songs, searchTerm).SumAsync(s => s.DurationTicks, token).ConfigureAwait(false);
         return TimeSpan.FromTicks(ticks);
     }
 
@@ -72,7 +122,7 @@ public partial class LibraryReader
             query = query.Where(a => LikePatternHelper.Matches(a.Name, term));
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
-        var items = await SortArtists(context, query, sortOrder)
+        var items = start >= totalCount ? [] : await SortArtists(context, query, sortOrder)
             .Skip(start).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
         return new PagedResult<Artist> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
@@ -84,13 +134,19 @@ public partial class LibraryReader
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
         var query = context.Albums.AsNoTracking();
         if (LikePatternHelper.SearchPattern(searchTerm) is { } term)
+        {
+            var artists = context.Artists.Where(artist => LikePatternHelper.Matches(artist.Name, term))
+                .Select(artist => artist.Id);
+            var creditedAlbums = context.AlbumArtists.Where(credit => artists.Contains(credit.ArtistId))
+                .Select(credit => credit.AlbumId);
             query = query.Where(al => LikePatternHelper.Matches(al.Title, term)
                                       || LikePatternHelper.Matches(al.ArtistName, term)
-                                      || al.AlbumArtists.Any(aa => LikePatternHelper.Matches(aa.Artist.Name, term)));
+                                      || creditedAlbums.Contains(al.Id));
+        }
 
         var totalCount = await query.CountAsync(token).ConfigureAwait(false);
-        var items = await SortAlbums(query.Include(al => al.AlbumArtists).ThenInclude(aa => aa.Artist), sortOrder)
-            .Skip(start).Take(pageSize).AsSplitQuery().ToListAsync(token).ConfigureAwait(false);
+        var items = start >= totalCount ? [] : await SortAlbums(query.Include(al => al.AlbumArtists).ThenInclude(aa => aa.Artist), sortOrder)
+            .Skip(start).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
         return new PagedResult<Album> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
 
@@ -113,20 +169,25 @@ public partial class LibraryReader
         int skip, int take, int pageNumber, CancellationToken token)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        var songs = SongsIn(context, scope, searchTerm);
-        var totalCount = await songs.CountAsync(token).ConfigureAwait(false);
-
-        List<Song> items = [];
-        if (take > 0 && totalCount > 0)
-            items = await SongQuery.ExcludeHeavyFields(context, SortSongs(songs, scope, sortOrder))
-                .Skip(skip).Take(take).AsSplitQuery().ToListAsync(token).ConfigureAwait(false);
-
-        return new PagedResult<Song> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = take };
+        var (songs, count) = await SongsInAsync(context, scope, token).ConfigureAwait(false);
+        return await SongQuery.ReadPageAsync(context, songs, scope, searchTerm, sortOrder,
+            IgnoreArticles, (pageNumber, skip, take), token, unfilteredCount: count).ConfigureAwait(false);
     }
 
-    private static IQueryable<Song> SongsIn(MusicDbContext context, SongScope scope, string? searchTerm)
+    private static async ValueTask<(IQueryable<Song> Songs, int? Count)> SongsInAsync(MusicDbContext context,
+        SongScope scope, CancellationToken token)
     {
         var songs = context.Songs.AsNoTracking();
+        if (scope is SongScope.Genre genre)
+        {
+            var ids = SongQuery.GenreSongIds(context, genre.GenreId);
+            var count = await ids.CountAsync(token).ConfigureAwait(false);
+            if (!await SongQuery.PreferScanAsync(context, count, token).ConfigureAwait(false))
+                return (songs.Where(song => ids.Contains(song.Id)), count);
+
+            return (songs.Where(song => ids.Any(id => id == song.Id)), count);
+        }
+
         songs = scope switch
         {
             SongScope.LibraryScope => songs,
@@ -135,15 +196,13 @@ public partial class LibraryReader
             // IN rather than SongArtists.Any(), whose correlated EXISTS scans every song.
             SongScope.Artist artist => songs.Where(s => context.SongArtists.Where(sa => sa.ArtistId == artist.ArtistId)
                 .Select(sa => sa.SongId).Contains(s.Id)),
-            SongScope.Genre genre => songs.Where(s => s.Genres.Any(g => g.Id == genre.GenreId)),
-            SongScope.Playlist playlist => context.PlaylistSongs.Where(ps => ps.PlaylistId == playlist.PlaylistId)
-                .Select(ps => ps.Song),
+            SongScope.Playlist playlist => SongQuery.PlaylistEntries(context, playlist.PlaylistId).Select(ps => ps.Song),
             SongScope.Folder folder => songs.Where(s => s.FolderId == folder.RootFolderId),
             SongScope.Directory directory => InDirectory(songs, directory.RootFolderId, directory.Path, false),
             SongScope.DirectoryTree tree => InDirectory(songs, tree.RootFolderId, tree.Path, true),
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null)
         };
-        return SongQuery.Matching(context, songs, searchTerm);
+        return (songs, null);
     }
 
     private static IQueryable<Song> InDirectory(IQueryable<Song> songs, Guid rootFolderId, string directoryPath,
@@ -154,7 +213,7 @@ public partial class LibraryReader
             return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath == path);
 
         var childPrefix = path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        return songs.Where(s => s.FolderId == rootFolderId &&
+        return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath.StartsWith(path) &&
                                 (s.DirectoryPath == path || s.DirectoryPath.StartsWith(childPrefix)));
     }
 
@@ -168,8 +227,10 @@ public partial class LibraryReader
 
     private bool IgnoreArticles => _settingsService.Get(LibrarySettings.IgnoreLeadingArticlesOnSort);
 
-    private IOrderedQueryable<Song> SortSongs(IQueryable<Song> query, SongScope scope, SongSortOrder sortOrder) =>
-        SongQuery.Sort(query, sortOrder, IgnoreArticles, (scope as SongScope.Playlist)?.PlaylistId);
+    private static IQueryable<Song> SortSongs(IQueryable<Song> query, SongScope scope, SongSortOrder sortOrder, bool ignoreArticles) =>
+        scope is SongScope.Playlist && sortOrder == SongSortOrder.PlaylistOrder
+            ? query
+            : SongQuery.Sort(query, sortOrder, ignoreArticles);
 
     private IOrderedQueryable<Artist> SortArtists(MusicDbContext context, IQueryable<Artist> query, ArtistSortOrder sortOrder)
     {

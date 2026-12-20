@@ -4,6 +4,7 @@ using Nagi.Core.Model;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
@@ -68,16 +69,22 @@ public class AtlMetadataServiceTests : IDisposable
     private string CreateTestAudioFile(string fileName, Action<Track> trackSetup)
     {
         var filePath = Path.Combine(_tempDirectory, fileName);
-        File.WriteAllBytes(filePath, ValidMp3Bytes);
-
-        var track = new Track(filePath);
-        trackSetup(track);
-        track.Save();
+        WriteTaggedFile(filePath, ValidMp3Bytes, trackSetup);
 
         _fileSystem.GetFileInfo(filePath).Returns(new FileInfo(filePath));
         _fileSystem.FileExists(filePath).Returns(true);
 
         return filePath;
+    }
+
+    private static void WriteTaggedFile(string path, byte[] audio, Action<Track> setup)
+    {
+        using var input = new MemoryStream(audio, writable: false);
+        var track = new Track(input, Path.GetExtension(path), new ReadWriteOptions { DisplayValueSeparator = Separate });
+        setup(track);
+        using var output = new MemoryStream();
+        track.SaveTo(output).Should().BeTrue();
+        File.WriteAllBytes(path, output.GetBuffer().AsSpan(0, (int)output.Length));
     }
 
     [Fact]
@@ -157,6 +164,16 @@ public class AtlMetadataServiceTests : IDisposable
         result.MusicBrainzReleaseGroupId.Should().Be("55555555-5555-5555-5555-555555555555");
         result.MusicBrainzArtistIds.Should().Equal(first, second);
         result.MusicBrainzAlbumArtistIds.Should().Equal(first);
+    }
+
+    [Fact]
+    public async Task ExtractMetadataAsync_ReadsTheNativeContentGroup()
+    {
+        var path = CreateTestAudioFile("group.mp3", track => track.Group = "Suite");
+
+        var result = await _metadataService.ExtractMetadataAsync(path);
+
+        result.Grouping.Should().Be("Suite");
     }
 
     [Fact]
@@ -311,7 +328,7 @@ public class AtlMetadataServiceTests : IDisposable
         });
         var audioFileTime = new DateTime(2023, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(audioFilePath, audioFileTime);
-        var cachePath = LrcCache.CachedPath(LrcCachePath, audioFilePath, "Cache Artist", null, "Cached Song");
+        var cachePath = new LrcCache(LrcCachePath, audioFilePath).CachedPath("Cache Artist", null, "Cached Song");
         _fileSystem.FileExists(cachePath).Returns(true);
         _fileSystem.GetLastWriteTimeUtc(cachePath).Returns(audioFileTime.AddHours(cacheAgeHours));
 
@@ -320,22 +337,58 @@ public class AtlMetadataServiceTests : IDisposable
         result.LrcFilePath.Should().Be(usesCache ? cachePath : null);
     }
 
-    [Fact]
-    public async Task ExtractMetadataAsync_LrcOverrideWinsOverASidecarAndAFreshCache()
+    [Theory]
+    [InlineData("sidecar")]
+    [InlineData("synced")]
+    [InlineData("missing")]
+    public async Task ExtractMetadataAsync_EmptyLyricsCacheNeedsNoPerSongFileChecks(string source)
+    {
+        var path = CreateTestAudioFile("example.mp3", track =>
+        {
+            if (source == "synced")
+                track.Lyrics.Add(new LyricsInfo { SynchronizedLyrics = [new LyricsInfo.LyricsPhrase(1000, "Line")] });
+        });
+        var sidecar = Path.ChangeExtension(path, ".lrc");
+        if (source == "sidecar") _fileSystem.GetFiles(_tempDirectory, "*.*").Returns([sidecar]);
+        _fileSystem.EnumerateFiles(LrcCachePath, "*.lrc").Returns([]);
+        var media = new MediaFileFinder(_fileSystem, NullLogger.Instance);
+        media.ListCachedLyrics(LrcCachePath, 200);
+
+        var metadata = await _metadataService.ExtractMetadataAsync(path, mediaFiles: media);
+
+        metadata.Failure.Should().BeNull();
+        if (source == "sidecar") metadata.LrcFilePath.Should().Be(sidecar);
+        else if (source == "synced") metadata.LrcFilePath.Should().StartWith(LrcCachePath);
+        else metadata.LrcFilePath.Should().BeNull();
+        _fileSystem.DidNotReceive().FileExists(Arg.Is<string>(p =>
+            p.StartsWith(LrcCachePath, StringComparison.OrdinalIgnoreCase) && p.EndsWith(".lrc", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtractMetadataAsync_LrcOverrideWinsOverASidecarAndAFreshCache(bool listCache)
     {
         var audioFilePath = CreateTestAudioFile("override.mp3", track =>
         {
             track.Title = "Override Song";
             track.Artist = "Override Artist";
         });
-        var overridePath = LrcCache.OverridePath(LrcCachePath, audioFilePath);
-        var cachePath = LrcCache.CachedPath(LrcCachePath, audioFilePath, "Override Artist", null, "Override Song");
+        var overridePath = new LrcCache(LrcCachePath, audioFilePath).OverridePath;
+        var cachePath = new LrcCache(LrcCachePath, audioFilePath).CachedPath("Override Artist", null, "Override Song");
         _fileSystem.FileExists(overridePath).Returns(true);
         _fileSystem.FileExists(cachePath).Returns(true);
         _fileSystem.GetLastWriteTimeUtc(cachePath).Returns(DateTime.UtcNow.AddDays(1));
         _fileSystem.GetFiles(_tempDirectory, "*.*").Returns([Path.Combine(_tempDirectory, "override.lrc")]);
 
-        var result = await _metadataService.ExtractMetadataAsync(audioFilePath);
+        var media = new MediaFileFinder(_fileSystem, NullLogger.Instance);
+        if (listCache)
+        {
+            _fileSystem.EnumerateFiles(LrcCachePath, "*.lrc").Returns([overridePath.ToLowerInvariant(), cachePath]);
+            media.ListCachedLyrics(LrcCachePath, 200);
+        }
+
+        var result = await _metadataService.ExtractMetadataAsync(audioFilePath, mediaFiles: media);
 
         result.LrcFilePath.Should().Be(overridePath);
     }
@@ -369,6 +422,91 @@ public class AtlMetadataServiceTests : IDisposable
         result.Artists.Should().Equal(Artist.UnknownArtistName);
         result.AlbumArtists.Should().Equal(Artist.UnknownArtistName);
         result.Album.Should().Be(Album.UnknownAlbumName);
+    }
+
+    [Fact]
+    public async Task ExtractMetadataAsync_WithIncorrectFileExtension_StillRecognizesTheAudio()
+    {
+        var mp3 = CreateTestAudioFile("original.mp3", track => track.Title = "Still here");
+        var path = Path.ChangeExtension(mp3, ".flac");
+        File.Copy(mp3, path);
+        _fileSystem.GetFileInfo(path).Returns(new FileInfo(path));
+
+        var metadata = await _metadataService.ExtractMetadataAsync(path);
+
+        metadata.Failure.Should().BeNull();
+        metadata.Title.Should().Be("Still here");
+    }
+
+    [Theory]
+    [InlineData(".Mp3")]
+    [InlineData(".FLAC")]
+    public async Task ExtractMetadataAsync_ReadsFilesWithAndWithoutEmbeddedArtwork(string extension)
+    {
+        var path = Path.Combine(_tempDirectory, "No title" + extension);
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.25",
+            "-metadata", "artist=Test Artist", path);
+        _fileSystem.GetFileInfo(path).Returns(_ => new FileInfo(path));
+
+        var withoutArt = await _metadataService.ExtractMetadataAsync(path);
+        withoutArt.Failure.Should().BeNull();
+        withoutArt.Title.Should().Be("No title");
+        withoutArt.Artists.Should().Equal("Test Artist");
+        withoutArt.CoverArtUri.Should().BeNull();
+        await _imageProcessor.DidNotReceive().SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>());
+
+        using var image = new Image<Rgb24>(4, 4);
+        using var png = new MemoryStream();
+        image.SaveAsPng(png);
+        var bytes = png.ToArray();
+        WriteTaggedFile(path, await File.ReadAllBytesAsync(path), track =>
+            track.EmbeddedPictures.Add(PictureInfo.fromBinaryData(bytes)));
+
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Is<byte[]>(data => data.SequenceEqual(bytes)))
+            .Returns(("embedded.jpg", "light", "dark"));
+
+        var withArt = await _metadataService.ExtractMetadataAsync(path);
+        withArt.Failure.Should().BeNull();
+        withArt.CoverArtUri.Should().Be("embedded.jpg");
+    }
+
+    private const string FlacCoverPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+    [Theory]
+    [InlineData("CoVeRaRt", FlacCoverPng)]
+    [InlineData("METADATA_BLOCK_PICTURE", "AAAAAwAAAAlpbWFnZS9wbmcAAAAAAAAAAQAAAAEAAAAQAAAAAAAAAESJUE5HDQoaCgAAAA1JSERSAAAAAQAAAAEIBAAAALUcDAIAAAALSURBVHjaY2T4DwABBQEBJxjjZgAAAABJRU5ErkJggg==")]
+    public async Task FlacPictureComments_OnlyDecodeMetadataBlockPictures(string field, string picture)
+    {
+        var path = Path.Combine(_tempDirectory, "comment.flac");
+        await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.25",
+            "-metadata", $"{field}={picture}", path);
+        _fileSystem.GetFileInfo(path).Returns(new FileInfo(path));
+        var expected = field == "METADATA_BLOCK_PICTURE" ? Convert.FromBase64String(FlacCoverPng) : null;
+
+        var result = await _metadataService.ExtractMetadataAsync(path);
+
+        result.Failure.Should().BeNull();
+        if (expected is null)
+            await _imageProcessor.DidNotReceive().SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>());
+        else
+            await _imageProcessor.Received(1).SaveCoverArtAndExtractColorsAsync(Arg.Is<byte[]>(data => data.SequenceEqual(expected)));
+    }
+
+    [Fact]
+    public async Task ExtractMetadataAsync_UnreadableFolderCoverUsesTheEmbeddedImage()
+    {
+        byte[] bytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        var path = CreateTestAudioFile("fallback.mp3", track => track.EmbeddedPictures.Add(PictureInfo.fromBinaryData(bytes)));
+        var cover = Path.Combine(_tempDirectory, "cover.jpg");
+        _fileSystem.GetFiles(_tempDirectory, "*.*").Returns([cover]);
+        _fileSystem.ReadAllBytesAsync(cover).ThrowsAsync(new IOException("unreadable"));
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Is<byte[]>(data => data.SequenceEqual(bytes)))
+            .Returns(("embedded.jpg", "light", "dark"));
+
+        var result = await _metadataService.ExtractMetadataAsync(path);
+
+        result.Failure.Should().BeNull();
+        result.CoverArtUri.Should().Be("embedded.jpg");
     }
 
     [Fact]
@@ -447,7 +585,7 @@ public class AtlMetadataServiceTests : IDisposable
 
         var result = await _metadataService.GetLyricsPathAsync(audioPath);
 
-        result.Should().Be(LrcCache.CachedPath(LrcCachePath, audioPath, "Own Artist", "Own Album", "Own Song"));
+        result.Should().Be(new LrcCache(LrcCachePath, audioPath).CachedPath("Own Artist", "Own Album", "Own Song"));
         await _imageProcessor.DidNotReceive().SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>());
     }
 
@@ -467,7 +605,7 @@ public class AtlMetadataServiceTests : IDisposable
                 ]
             });
         });
-        var expectedPath = LrcCache.CachedPath(LrcCachePath, audioPath, "Synced Artist", null, "Synced Song");
+        var expectedPath = new LrcCache(LrcCachePath, audioPath).CachedPath("Synced Artist", null, "Synced Song");
         string? writtenContent = null;
         _fileSystem.WriteAllTextAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(call =>
         {
@@ -566,7 +704,7 @@ public class AtlMetadataServiceTests : IDisposable
 
         _settingsService.Set(LibrarySettings.ArtistSplitCharacters, ";/\\");
 
-        var expectedCachePath = LrcCache.CachedPath(LrcCachePath, filePath, "Artist A", "Multi Album", "Multi Artist Song");
+        var expectedCachePath = new LrcCache(LrcCachePath, filePath).CachedPath("Artist A", "Multi Album", "Multi Artist Song");
 
         _fileSystem.FileExists(expectedCachePath).Returns(true);
         _fileSystem.GetLastWriteTimeUtc(expectedCachePath).Returns(DateTime.UtcNow.AddHours(1));

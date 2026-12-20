@@ -393,7 +393,7 @@
     <value>Confirm Reset</value>
   </data>
   <data name="Settings_Reset_Message" xml:space="preserve">
-    <value>Are you sure you want to reset all application data and settings? This action cannot be undone. The application will return to the initial setup.</value>
+    <value>Reset your Nagi 3 data and settings? This cannot be undone. Nagi will return to setup.</value>
   </data>
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Reset</value>
@@ -1013,7 +1013,7 @@ Do you want to continue?</value>
     <value>Add Music Folder</value>
   </data>
   <data name="OnboardingPage_Welcome_Description" xml:space="preserve">
-    <value>A calm, local-first home for your music. Setting up takes about a minute.</value>
+    <value>Nagi 3 starts with a new library. Add your folders and sign in again. Earlier playlists and history stay in your previous profile.</value>
   </data>
   <data name="OnboardingPage_GetStarted" xml:space="preserve">
     <value>Get Started</value>
@@ -1400,7 +1400,7 @@ Do you want to continue?</value>
     <value>Reset Application</value>
   </data>
   <data name="SettingsPage_ResetApp_Description" xml:space="preserve">
-    <value>This will delete all library data, playlists, and reset all settings to their defaults. The application will restart.</value>
+    <value>Delete your Nagi 3 library, playlists, history and settings. Your music files and earlier profiles are unaffected. Nagi will restart.</value>
   </data>
   <data name="SettingsPage_ResetButton_Content" xml:space="preserve">
     <value>Reset All Data</value>
@@ -1536,7 +1536,7 @@ Do you want to continue?</value>
     <value>Backup &amp; Restore</value>
   </data>
   <data name="SettingsPage_BackupRestore_Description" xml:space="preserve">
-    <value>Create a backup of your library data and settings, or restore a previous backup.</value>
+    <value>Back up or restore your Nagi 3 library and settings. Music files and sign-ins are excluded.</value>
   </data>
   <data name="SettingsPage_CreateBackup_Content" xml:space="preserve">
     <value>Create Backup</value>
@@ -1560,13 +1560,13 @@ Do you want to continue?</value>
     <value>Invalid Backup File</value>
   </data>
   <data name="Settings_Restore_Invalid_Message" xml:space="preserve">
-    <value>The selected file is not a valid Nagi backup.</value>
+    <value>Choose a backup created by Nagi 3. Earlier backups cannot be restored here.</value>
   </data>
   <data name="Settings_Restore_Confirm_Title" xml:space="preserve">
     <value>Restore Backup?</value>
   </data>
   <data name="Settings_Restore_Confirm_Message" xml:space="preserve">
-    <value>Restoring from backup will replace all current app data. This action cannot be undone. The app will restart after restore. Continue?</value>
+    <value>Restoring this backup replaces your current Nagi 3 library and settings. This cannot be undone. Nagi will restart. Continue?</value>
   </data>
   <data name="Settings_Restore_Confirm_Button" xml:space="preserve">
     <value>Restore</value>

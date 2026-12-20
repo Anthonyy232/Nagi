@@ -19,16 +19,36 @@ internal static class SmartPlaylistQueryBuilder
     public static IQueryable<Song> BuildCountQuery(MusicDbContext context, SmartPlaylist smartPlaylist, DateTime utcNow,
         string? searchTerm = null)
     {
-        return SongQuery.Matching(context, ApplyRuleFilters(context.Songs.AsNoTracking(), smartPlaylist, utcNow), searchTerm);
+        return SongQuery.Matching(context, ApplyRuleFilters(context, smartPlaylist, utcNow), searchTerm);
     }
 
-    private static IQueryable<Song> ApplyRuleFilters(IQueryable<Song> query, SmartPlaylist smartPlaylist, DateTime utcNow)
+    public static Task<int> CountAsync(MusicDbContext context, SmartPlaylist playlist, DateTime utcNow,
+        CancellationToken token = default)
     {
+        if (playlist.Rules.Count == 1 && playlist.Rules.First() is
+            { Field: SmartPlaylistField.Genre or SmartPlaylistField.Artist } rule &&
+            SmartPlaylistFields.Allows(rule.Field, rule.Operator) && !IsExclusion(rule) && TextPattern(rule) is { } pattern)
+        {
+            var matches = rule.Field == SmartPlaylistField.Genre
+                ? SongsWithGenre(context, pattern)
+                : SongQuery.ArtistSongIds(context, MatchingArtists(context, pattern));
+            return matches.Distinct().CountAsync(token);
+        }
+
+        return BuildCountQuery(context, playlist, utcNow).CountAsync(token);
+    }
+
+    private static IQueryable<Song> ApplyRuleFilters(MusicDbContext context, SmartPlaylist smartPlaylist, DateTime utcNow)
+    {
+        var query = context.Songs.AsNoTracking();
         if (smartPlaylist.MatchAllRules)
         {
+            var hasSongFilter = smartPlaylist.Rules.Any(rule =>
+                rule.Field is not (SmartPlaylistField.Artist or SmartPlaylistField.Genre));
             foreach (var rule in smartPlaylist.Rules)
             {
-                var predicate = BuildRulePredicate(rule, utcNow);
+                var checkPerSong = rule.Field == SmartPlaylistField.Genre ? smartPlaylist.Rules.Count > 1 : hasSongFilter;
+                var predicate = BuildRulePredicate(context, rule, utcNow, checkPerSong);
                 if (predicate != null)
                     query = query.Where(predicate);
             }
@@ -36,7 +56,7 @@ internal static class SmartPlaylistQueryBuilder
         else
         {
             var predicates = smartPlaylist.Rules
-                .Select(rule => BuildRulePredicate(rule, utcNow))
+                .Select(rule => BuildRulePredicate(context, rule, utcNow))
                 .OfType<Expression<Func<Song, bool>>>()
                 .ToList();
 
@@ -50,22 +70,23 @@ internal static class SmartPlaylistQueryBuilder
         return query;
     }
 
-    internal static Expression<Func<Song, bool>>? BuildRulePredicate(SmartPlaylistRule rule, DateTime utcNow)
+    internal static Expression<Func<Song, bool>>? BuildRulePredicate(MusicDbContext context, SmartPlaylistRule rule,
+        DateTime utcNow, bool checkPerSong = false)
     {
         if (!SmartPlaylistFields.Allows(rule.Field, rule.Operator)) return null;
 
         return rule.Field switch
         {
             SmartPlaylistField.Title => BuildTextPredicate(s => s.Title, rule),
-            SmartPlaylistField.Artist => BuildArtistPredicate(rule),
-            SmartPlaylistField.Album => BuildTextPredicate(s => s.Album != null ? s.Album.Title : null, rule),
+            SmartPlaylistField.Artist => BuildArtistPredicate(context, rule, checkPerSong),
+            SmartPlaylistField.Album => BuildAlbumPredicate(context, rule),
             SmartPlaylistField.Composer => BuildTextPredicate(s => s.Composer, rule),
             SmartPlaylistField.Comment => BuildTextPredicate(s => s.Comment, rule),
             SmartPlaylistField.Grouping => BuildTextPredicate(s => s.Grouping, rule),
             SmartPlaylistField.Tag when rule.TagName is { } tag =>
                 BuildTextPredicate(s => MusicDbContext.JsonExtract(s.Tags, SongTags.PathOf(tag)), rule),
 
-            SmartPlaylistField.Genre => BuildGenrePredicate(rule),
+            SmartPlaylistField.Genre => BuildGenrePredicate(context, rule, checkPerSong),
 
             SmartPlaylistField.PlayCount => BuildNumericPredicate(s => s.PlayCount, rule),
             SmartPlaylistField.SkipCount => BuildNumericPredicate(s => s.SkipCount, rule),
@@ -92,42 +113,63 @@ internal static class SmartPlaylistQueryBuilder
 
     private static Expression<Func<Song, bool>>? BuildTextPredicate(
         Expression<Func<Song, string?>> selector, SmartPlaylistRule rule) =>
-        BuildTextPredicate(rule, matches => CombineSelector(selector, matches));
+        BuildTextPredicate(rule, pattern => CombineSelector(selector, v => v != null && LikePatternHelper.Matches(v, pattern)));
 
-    private static Expression<Func<Song, bool>>? BuildGenrePredicate(SmartPlaylistRule rule) =>
-        BuildTextPredicate(rule, matches =>
+    private static Expression<Func<Song, bool>>? BuildGenrePredicate(MusicDbContext context, SmartPlaylistRule rule,
+        bool checkPerSong) =>
+        BuildTextPredicate(rule, pattern =>
         {
-            var genreMatches = CombineSelector((Genre g) => g.Name, matches);
-            return AnyOf(s => s.Genres, genreMatches);
+            var songs = SongsWithGenre(context, pattern);
+            return checkPerSong ? s => songs.Any(id => id == s.Id) : s => songs.Contains(s.Id);
         });
 
-    private static Expression<Func<Song, bool>>? BuildArtistPredicate(SmartPlaylistRule rule) =>
-        BuildTextPredicate(rule, matches =>
+    private static IQueryable<Guid> SongsWithGenre(MusicDbContext context, string pattern) =>
+        SongQuery.GenreSongIds(context, context.Genres.Where(g => LikePatternHelper.Matches(g.Name, pattern)).Select(g => g.Id));
+
+    private static IQueryable<Guid> MatchingArtists(MusicDbContext context, string pattern) =>
+        context.Artists.Where(a => LikePatternHelper.Matches(a.Name, pattern)).Select(a => a.Id);
+
+    private static Expression<Func<Song, bool>>? BuildArtistPredicate(MusicDbContext context, SmartPlaylistRule rule,
+        bool checkPerSong) =>
+        BuildTextPredicate(rule, pattern =>
         {
-            var artistMatches = CombineSelector((SongArtist sa) => sa.Artist.Name, matches);
-            return AnyOf(s => s.SongArtists, artistMatches);
+            var artists = MatchingArtists(context, pattern);
+            if (checkPerSong)
+                return s => s.SongArtists.Any(link => artists.Contains(EF.Functions.Collate(link.ArtistId, "NOCASE")));
+
+            var songs = SongQuery.ArtistSongIds(context, artists);
+            return s => songs.Contains(s.Id);
         });
 
-    private static Expression<Func<Song, bool>>? BuildTextPredicate(SmartPlaylistRule rule,
-        Func<Expression<Func<string?, bool>>, Expression<Func<Song, bool>>> songMatches)
+    private static Expression<Func<Song, bool>>? BuildAlbumPredicate(MusicDbContext context, SmartPlaylistRule rule) =>
+        BuildTextPredicate(rule, pattern =>
+        {
+            var albums = context.Albums.Where(a => LikePatternHelper.Matches(a.Title, pattern)).Select(a => a.Id);
+            return s => s.AlbumId.HasValue && albums.Contains(s.AlbumId.Value);
+        });
+
+    private static bool IsExclusion(SmartPlaylistRule rule) =>
+        rule.Operator is SmartPlaylistOperator.IsNot or SmartPlaylistOperator.DoesNotContain;
+
+    private static string? TextPattern(SmartPlaylistRule rule)
     {
-        var value = (rule.Value ?? string.Empty).ToLowerInvariant();
-
-        // ToLower() becomes SQLite lower(), which the connection interceptor makes Unicode-aware.
-        Expression<Func<string?, bool>>? matches = rule.Operator switch
+        var value = LikePatternHelper.Escape(rule.Value ?? string.Empty);
+        return rule.Operator switch
         {
-            SmartPlaylistOperator.Is or SmartPlaylistOperator.IsNot =>
-                v => v != null && v.ToLower() == value,
-            SmartPlaylistOperator.Contains or SmartPlaylistOperator.DoesNotContain =>
-                v => v != null && v.ToLower().Contains(value),
-            SmartPlaylistOperator.StartsWith => v => v != null && v.ToLower().StartsWith(value),
-            SmartPlaylistOperator.EndsWith => v => v != null && v.ToLower().EndsWith(value),
+            SmartPlaylistOperator.Is or SmartPlaylistOperator.IsNot => value,
+            SmartPlaylistOperator.Contains or SmartPlaylistOperator.DoesNotContain => $"%{value}%",
+            SmartPlaylistOperator.StartsWith => $"{value}%",
+            SmartPlaylistOperator.EndsWith => $"%{value}",
             _ => null
         };
-        if (matches == null) return null;
+    }
 
-        var predicate = songMatches(matches);
-        return rule.Operator is SmartPlaylistOperator.IsNot or SmartPlaylistOperator.DoesNotContain
+    private static Expression<Func<Song, bool>>? BuildTextPredicate(SmartPlaylistRule rule,
+        Func<string, Expression<Func<Song, bool>>> songMatches)
+    {
+        if (TextPattern(rule) is not { } pattern) return null;
+        var predicate = songMatches(pattern);
+        return IsExclusion(rule)
             ? Expression.Lambda<Func<Song, bool>>(Expression.Not(predicate.Body), predicate.Parameters)
             : predicate;
     }
@@ -241,12 +283,6 @@ internal static class SmartPlaylistQueryBuilder
             _ => null
         };
     }
-
-    private static Expression<Func<Song, bool>> AnyOf<T>(Expression<Func<Song, ICollection<T>>> collection,
-        Expression<Func<T, bool>> matches) =>
-        Expression.Lambda<Func<Song, bool>>(
-            Expression.Call(new Func<IEnumerable<T>, Func<T, bool>, bool>(Enumerable.Any).Method, collection.Body, matches),
-            collection.Parameters);
 
     private static Expression<Func<TSource, bool>> CombineSelector<TSource, T>(
         Expression<Func<TSource, T>> selector,

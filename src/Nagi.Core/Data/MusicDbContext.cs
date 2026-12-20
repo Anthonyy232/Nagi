@@ -20,7 +20,11 @@ public class MusicDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        base.OnConfiguring(optionsBuilder);
+        if (!optionsBuilder.Options.IsFrozen) Configure(optionsBuilder);
+    }
+
+    internal static void Configure(DbContextOptionsBuilder optionsBuilder)
+    {
         optionsBuilder.AddInterceptors(_interceptor, Interceptors.SqliteConnectionInterceptor.Instance);
         optionsBuilder.UseSqlite(sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter));
     }
@@ -69,25 +73,25 @@ public class MusicDbContext : DbContext
             entity.Property(s => s.FilePath).UseCollation("NOCASE");
             entity.Property(s => s.DirectoryPath).UseCollation("NOCASE");
 
-            entity.HasIndex(s => new { s.Title, s.PrimaryArtistName, s.Id });
-            entity.HasIndex(s => new { s.SortTitle, s.PrimaryArtistSortName, s.Id });
-            entity.HasIndex(s => s.ArtistName);
+            entity.HasIndex(s => new { s.Title, s.PrimaryArtistName, s.Id, s.DurationTicks });
+            entity.HasIndex(s => new { s.SortTitle, s.PrimaryArtistSortName, s.Id, s.Title, s.ArtistName, s.Year, s.AlbumId })
+                .HasDatabaseName("IX_Songs_TitleSearch");
             entity.HasIndex(s => s.PrimaryArtistName);
             entity.HasIndex(s => s.PrimaryArtistSortName);
             entity.HasIndex(s => s.FilePath).IsUnique();
-            entity.HasIndex(s => s.DirectoryPath);
-            entity.HasIndex(s => s.AlbumId);
-            entity.HasIndex(s => s.FolderId);
+            entity.HasIndex(s => s.FileCreatedDate);
+            entity.HasIndex(s => s.FileModifiedDate);
+            entity.HasIndex(s => s.DurationTicks);
             entity.HasIndex(s => s.DateAddedToLibrary);
-            entity.HasIndex(s => s.LastPlayedDate);
-            entity.HasIndex(s => s.PlayCount);
-            entity.HasIndex(s => s.IsLoved);
+            entity.HasIndex(s => new { s.LastPlayedDate, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.PlayCount, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.Bpm, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.PlayCount, s.IsLoved }).HasFilter("\"IsLoved\"");
             entity.HasIndex(s => s.Year);
-            entity.HasIndex(s => s.TotalListenTimeTicks);
-
             entity.HasIndex(s => new { s.AlbumId, s.DiscNumber, s.TrackNumber });
-
             entity.HasIndex(s => new { s.FolderId, s.DirectoryPath });
+            entity.HasIndex(s => s.FolderId).HasDatabaseName("IX_Songs_PendingFavorites").HasFilter("\"IsLovedSyncPending\"");
+            entity.HasIndex(s => s.Id).IsUnique().HasDatabaseName("IX_Songs_ServerSongs").HasFilter("\"RemoteId\" IS NOT NULL");
 
             entity.HasOne(s => s.Folder)
                 .WithMany(f => f.Songs)
@@ -141,11 +145,15 @@ public class MusicDbContext : DbContext
 
         modelBuilder.Entity<ListenHistory>(entity =>
         {
-            entity.HasIndex(lh => lh.SongId);
             entity.HasIndex(lh => lh.ListenTimestampUtc);
-            entity.HasIndex(lh => new { lh.ContextType, lh.ContextId });
-
-            entity.HasIndex(lh => new { lh.ListenTimestampUtc, lh.SongId });
+            entity.HasIndex(lh => new { lh.SongId, lh.IsEligibleForScrobbling, lh.EndReason, lh.ListenDurationTicks })
+                .HasDatabaseName("IX_ListenHistory_SongStats");
+            entity.HasIndex(lh => new { lh.ContextType, lh.ContextId, lh.IsEligibleForScrobbling, lh.EndReason })
+                .HasDatabaseName("IX_ListenHistory_ContextStats");
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingServer")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingListenBrainz")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
         });
 
         modelBuilder.Entity<Folder>(entity =>
@@ -208,13 +216,24 @@ public class MusicDbContext : DbContext
             {
                 var (text, pattern) = (arguments[0], arguments[1]);
                 var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
-                var intMapping = new IntTypeMapping("INTEGER");
-                var notAscii = new SqlBinaryExpression(ExpressionType.NotEqual,
-                    new SqlFunctionExpression("length", [text], true, [true], typeof(int), intMapping),
-                    new SqlFunctionExpression("octet_length", [text], true, [true], typeof(int), intMapping),
-                    typeof(bool), new BoolTypeMapping("INTEGER"));
+                var boolMapping = new BoolTypeMapping("INTEGER");
+                SqlFunctionExpression Filter(bool alternate) =>
+                    new("nagi_lower_filter", [pattern, new SqlConstantExpression(alternate, boolMapping)],
+                        true, [false, false], typeof(string), pattern.TypeMapping);
+
+                SqlFunctionExpression Contains(SqlExpression filter) =>
+                    new("glob", [filter, text], true, [true, true], typeof(bool), boolMapping);
+
+                SqlUnaryExpression Available(SqlExpression filter) =>
+                    new(ExpressionType.NotEqual, filter, typeof(bool), boolMapping);
+
+                var filter = Filter(false);
+                var alternate = Filter(true);
+                var second = new SqlBinaryExpression(ExpressionType.AndAlso, Available(alternate), Contains(alternate), typeof(bool), boolMapping);
+                var found = new SqlBinaryExpression(ExpressionType.OrElse, Contains(filter), second, typeof(bool), boolMapping);
+                var fold = new SqlBinaryExpression(ExpressionType.AndAlso, Available(filter), found, typeof(bool), boolMapping);
                 var lowered = new SqlFunctionExpression("lower", [text], true, [true], typeof(string), text.TypeMapping);
-                return new CaseExpression([new CaseWhenClause(notAscii, new LikeExpression(lowered, pattern, escape, null))],
+                return new CaseExpression([new CaseWhenClause(fold, new LikeExpression(lowered, pattern, escape, null))],
                     new LikeExpression(text, pattern, escape, null));
             });
 
@@ -248,7 +267,6 @@ public class MusicDbContext : DbContext
                 .HasForeignKey(sa => sa.ArtistId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(sa => new { sa.SongId, sa.Order });
             entity.HasIndex(sa => sa.ArtistId);
         });
 
@@ -266,7 +284,6 @@ public class MusicDbContext : DbContext
                 .HasForeignKey(aa => aa.ArtistId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(aa => new { aa.AlbumId, aa.Order });
             entity.HasIndex(aa => aa.ArtistId);
         });
 

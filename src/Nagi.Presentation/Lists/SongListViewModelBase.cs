@@ -27,13 +27,10 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     public bool HasLoadedPlaylists { get; private set; }
 
     private readonly Lock _fullSongIdsLock = new();
-    private List<Guid> _fullSongIdList = new();
-    private Task<List<Guid>>? _fullSongIdLoadTask;
+    private Task<ReadOnlyCollection<Guid>>? _fullSongIdLoadTask;
     private int _fullSongIdGeneration;
 
-    protected virtual bool PrefetchSongIds => false;
-
-    private readonly Dictionary<Guid, Album> _loadedAlbums = [];
+    private readonly Dictionary<Guid, Song> _firstTracksByAlbum = [];
 
     protected SongListViewModelBase(
         ILibraryReader libraryReader,
@@ -173,66 +170,49 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         return LoadSongsPagedAsync(pageNumber, pageSize, Sort.Current, token);
     }
 
-    protected override async Task OnAuxiliaryLoadAsync(CancellationToken token)
+    protected override Task OnAuxiliaryLoadAsync(CancellationToken token)
     {
-        var generation = ClearFullSongIds();
-        if (IsSearchActive || !PrefetchSongIds)
-        {
-            return;
-        }
-
-        var ids = await LoadAllSongIdsAsync(Sort.Current, token);
-        token.ThrowIfCancellationRequested();
-        StoreFullSongIds(ids, generation);
+        ClearFullSongIds();
+        return Task.CompletedTask;
     }
 
-    protected int ClearFullSongIds()
+    private bool HasSongIds()
+    {
+        lock (_fullSongIdsLock) return _fullSongIdLoadTask is not null;
+    }
+
+    protected void ClearFullSongIds()
     {
         lock (_fullSongIdsLock)
         {
-            _fullSongIdList = new List<Guid>();
             _fullSongIdLoadTask = null;
-            return ++_fullSongIdGeneration;
+            _fullSongIdGeneration++;
         }
     }
 
-    private void StoreFullSongIds(List<Guid> ids, int generation)
+    protected async Task<ReadOnlyCollection<Guid>> GetFullSongIdsAsync(CancellationToken token = default)
     {
-        lock (_fullSongIdsLock)
-        {
-            if (_isDisposed || generation != _fullSongIdGeneration) return;
-            _fullSongIdList = ids;
-            _fullSongIdLoadTask = Task.FromResult(ids);
-        }
-    }
-
-    protected async Task<List<Guid>> GetFullSongIdsAsync()
-    {
-        Task<List<Guid>> loadTask;
+        Task<ReadOnlyCollection<Guid>> loadTask;
         int generation;
 
         lock (_fullSongIdsLock)
         {
-            if (_isDisposed) return new List<Guid>();
+            if (_isDisposed) return ReadOnlyCollection<Guid>.Empty;
 
+            token.ThrowIfCancellationRequested();
             generation = _fullSongIdGeneration;
             var sortOrder = Sort.Current;
             loadTask = _fullSongIdLoadTask ??=
-                Task.Run(() => LoadAllSongIdsAsync(sortOrder, CancellationToken.None));
+                Task.Run(async () => (await LoadAllSongIdsAsync(sortOrder, token)).AsReadOnly(), token);
         }
 
         try
         {
-            var ids = await loadTask;
+            await loadTask;
             lock (_fullSongIdsLock)
             {
-                if (_isDisposed || generation != _fullSongIdGeneration)
-                    return new List<Guid>();
-
-                if (ReferenceEquals(_fullSongIdLoadTask, loadTask))
-                    _fullSongIdList = ids;
-
-                return _fullSongIdList.ToList();
+                return !_isDisposed && generation == _fullSongIdGeneration && _fullSongIdLoadTask is { IsCompletedSuccessfully: true } current
+                    ? current.Result : ReadOnlyCollection<Guid>.Empty;
             }
         }
         catch
@@ -240,7 +220,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
             lock (_fullSongIdsLock)
             {
                 if (_isDisposed || generation != _fullSongIdGeneration)
-                    return [];
+                    return ReadOnlyCollection<Guid>.Empty;
                 if (ReferenceEquals(_fullSongIdLoadTask, loadTask))
                     _fullSongIdLoadTask = null;
             }
@@ -249,13 +229,12 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
         }
     }
 
-    protected bool ReplaceCachedSongIds(IReadOnlyList<Guid> ids)
+    protected bool ReplaceCachedSongIds(IEnumerable<Guid> ids)
     {
         lock (_fullSongIdsLock)
         {
-            if (_fullSongIdList.SequenceEqual(ids)) return false;
-            _fullSongIdList = ids.ToList();
-            _fullSongIdLoadTask = Task.FromResult(_fullSongIdList);
+            if (_fullSongIdLoadTask is { IsCompletedSuccessfully: true } current && current.Result.SequenceEqual(ids)) return false;
+            _fullSongIdLoadTask = Task.FromResult((ids as List<Guid> ?? ids.ToList()).AsReadOnly());
             return true;
         }
     }
@@ -275,11 +254,22 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     protected virtual SongScope? Scope => null;
 
-    protected virtual Task<PagedResult<Song>> LoadSongsPagedAsync(int pageNumber, int pageSize, SongSortOrder sortOrder,
-        CancellationToken cancellationToken = default) =>
-        Scope is { } scope
-            ? _libraryReader.GetSongsAsync(scope, SearchTerm, sortOrder, pageNumber, pageSize, cancellationToken)
-            : Task.FromResult(new PagedResult<Song>());
+    protected virtual async Task<PagedResult<Song>> LoadSongsPagedAsync(int pageNumber, int pageSize, SongSortOrder sortOrder,
+        CancellationToken cancellationToken = default)
+    {
+        if (Scope is not { } scope) return new PagedResult<Song>();
+        if (IsSearchActive && sortOrder != SongSortOrder.Random &&
+            (pageNumber > 1 || !IsPaged && scope is SongScope.LibraryScope || HasSongIds()))
+        {
+            var ids = await GetFullSongIdsAsync(cancellationToken);
+            var page = await _libraryReader.TryGetSongPageByIdsAsync(ids, pageNumber, pageSize, cancellationToken);
+            if (page is not null) return page;
+            cancellationToken.ThrowIfCancellationRequested();
+            ClearFullSongIds();
+        }
+
+        return await _libraryReader.GetSongsAsync(scope, SearchTerm, sortOrder, pageNumber, pageSize, cancellationToken);
+    }
 
     protected virtual Task<List<Guid>> LoadAllSongIdsAsync(SongSortOrder sortOrder, CancellationToken token = default) =>
         Scope is { } scope
@@ -288,17 +278,34 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
 
     protected override void ApplyItemsToCollection(PagedResult<Song> result, bool append)
     {
-        if (!append) _loadedAlbums.Clear();
-        foreach (var song in result.Items)
-        {
-            if (song.Album is not { } album) continue;
-            if (_loadedAlbums.TryGetValue(album.Id, out var loaded)) song.Album = loaded;
-            else _loadedAlbums.Add(album.Id, album);
-        }
+        if (!append) _firstTracksByAlbum.Clear();
+        foreach (var song in result.Items) ShareRepeatedMetadata(song);
+        if (IsPaged || !result.HasNextPage) _firstTracksByAlbum.Clear();
 
         Songs.AppendOrReplace(result.Items, append);
+        if (result is not DirectoryPage && Songs.Count == result.TotalCount)
+            ReplaceCachedSongIds(Songs.Select(song => song.Id));
         UpdateSelectionStatus();
         NotifyPlayCommandsChanged();
+    }
+
+    private void ShareRepeatedMetadata(Song song)
+    {
+        if (song.SortTitle == song.Title) song.SortTitle = song.Title;
+        if (song.PrimaryArtistName == song.ArtistName) song.PrimaryArtistName = song.ArtistName;
+        if (song.PrimaryArtistSortName == song.PrimaryArtistName) song.PrimaryArtistSortName = song.PrimaryArtistName;
+
+        if (song.Album is not { } album || _firstTracksByAlbum.TryAdd(album.Id, song)) return;
+
+        var first = _firstTracksByAlbum[album.Id];
+        if (first.Album?.Id == album.Id) song.Album = first.Album;
+        if (song.DirectoryPath == first.DirectoryPath) song.DirectoryPath = first.DirectoryPath;
+        if (song.ArtistName == first.ArtistName) song.ArtistName = first.ArtistName;
+        if (song.PrimaryArtistName == first.PrimaryArtistName) song.PrimaryArtistName = first.PrimaryArtistName;
+        if (song.PrimaryArtistSortName == first.PrimaryArtistSortName) song.PrimaryArtistSortName = first.PrimaryArtistSortName;
+        if (song.AlbumArtUriFromTrack == first.AlbumArtUriFromTrack) song.AlbumArtUriFromTrack = first.AlbumArtUriFromTrack;
+        if (song.RemoteCoverArtId == first.RemoteCoverArtId) song.RemoteCoverArtId = first.RemoteCoverArtId;
+        if (song.MusicBrainzReleaseId == first.MusicBrainzReleaseId) song.MusicBrainzReleaseId = first.MusicBrainzReleaseId;
     }
 
     public async Task LoadAvailablePlaylistsAsync()
@@ -492,6 +499,7 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     public override void ResetState()
     {
         base.ResetState();
+        _firstTracksByAlbum.Clear();
         DeselectAll();
         ClearFullSongIds();
     }

@@ -6,6 +6,8 @@ Nagi is a music player designed with speed, simplicity, and user privacy in mind
 
 Nagi is primarily a local music player. Your music library, playlists, and playback history are stored locally on your device. The app does not upload your library to a Nagi account or cloud library.
 
+Nagi 3 uses a separate profile. Updating leaves earlier local data and saved credentials in place. Resetting data inside Nagi 3 applies only to its own profile. Use the account or server settings to revoke any earlier sessions you no longer need.
+
 ## Your Music Servers
 
 If you add a Navidrome, other OpenSubsonic, or Jellyfin server, Nagi connects only to the address you enter. It reads the server's song list, playlists, album art, and lyrics, streams the songs you play, and sends back the songs you favorite or unfavorite and the songs you play, with the time you played them. Requests include Nagi's name and version, and Jellyfin also receives your PC's name, which it shows in its list of devices. Your local library is not sent to the server.

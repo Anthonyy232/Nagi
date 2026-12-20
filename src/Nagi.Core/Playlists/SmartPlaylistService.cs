@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
@@ -198,7 +199,8 @@ public class SmartPlaylistService : ISmartPlaylistService
         {
             var shuffledIds = await GetShuffledIdsAsync(context, smartPlaylist, searchTerm, shuffleSeed, token).ConfigureAwait(false);
             var pageIds = shuffledIds.Skip(start).Take(pageSize).ToList();
-            var songsById = await SongQuery.ExcludeHeavyFields(context, context.Songs.AsNoTracking().Where(s => pageIds.Contains(s.Id)))
+            var songsById = pageIds.Count == 0 ? [] : await SongQuery.ExcludeHeavyFields(context,
+                    context.Songs.AsNoTracking().Where(s => pageIds.Contains(s.Id)))
                 .ToDictionaryAsync(s => s.Id, token).ConfigureAwait(false);
 
             return new PagedResult<Song>
@@ -210,35 +212,20 @@ public class SmartPlaylistService : ISmartPlaylistService
             };
         }
 
-        var utcNow = UtcNow;
-        var query = SongQuery.ExcludeHeavyFields(context, SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, utcNow, IgnoreArticles, searchTerm, sortOrder));
-        var totalCount = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, utcNow, searchTerm).CountAsync(token).ConfigureAwait(false);
-
-        var pagedData = await query
-            .Skip(start)
-            .Take(pageSize)
-            .ToListAsync(token).ConfigureAwait(false);
-
-        return new PagedResult<Song>
-        {
-            Items = pagedData,
-            TotalCount = totalCount,
-            PageNumber = pageNumber,
-            PageSize = pageSize
-        };
+        var query = SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, UtcNow);
+        return await SongQuery.ReadPageAsync(context, query, null, searchTerm, sortOrder ?? smartPlaylist.SortOrder,
+            IgnoreArticles, (pageNumber, start, pageSize), token, smartPlaylist.SortTag).ConfigureAwait(false);
     }
 
     // SQLite's random() can't be seeded, so the matching ids are put in a fixed order and shuffled here.
     private async Task<List<Guid>> GetShuffledIdsAsync(MusicDbContext context, SmartPlaylist smartPlaylist,
         string? searchTerm, int? shuffleSeed, CancellationToken token)
     {
-        var ids = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, UtcNow, searchTerm)
-            .Select(s => s.Id)
-            .ToListAsync(token).ConfigureAwait(false);
+        var matching = SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, UtcNow, searchTerm);
+        var ids = await SongQuery.ReadIdsAsync(context, matching.Select(s => s.Id), token).ConfigureAwait(false);
         ids.Sort();
-        var shuffled = ids.ToArray();
-        (shuffleSeed is { } seed ? new Random(seed) : Random.Shared).Shuffle(shuffled);
-        return shuffled.ToList();
+        (shuffleSeed is { } seed ? new Random(seed) : Random.Shared).Shuffle(CollectionsMarshal.AsSpan(ids));
+        return ids;
     }
 
     public async Task<int> GetMatchingSongCountAsync(SmartPlaylist smartPlaylist, CancellationToken token = default)
@@ -249,7 +236,7 @@ public class SmartPlaylistService : ISmartPlaylistService
             Rules = ToStoredRules(smartPlaylist.Rules, smartPlaylist.Id)
         };
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-        return await SmartPlaylistQueryBuilder.BuildCountQuery(context, stored, UtcNow).CountAsync(token).ConfigureAwait(false);
+        return await SmartPlaylistQueryBuilder.CountAsync(context, stored, UtcNow, token).ConfigureAwait(false);
     }
 
     public async Task<List<Guid>> GetMatchingSongIdsAsync(Guid smartPlaylistId, string? searchTerm = null, SongSortOrder? sortOrder = null, int? shuffleSeed = null, CancellationToken token = default)
@@ -265,9 +252,8 @@ public class SmartPlaylistService : ISmartPlaylistService
         if ((sortOrder ?? smartPlaylist.SortOrder) == SongSortOrder.Random)
             return await GetShuffledIdsAsync(context, smartPlaylist, searchTerm, shuffleSeed, token).ConfigureAwait(false);
 
-        return await SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, UtcNow, IgnoreArticles, searchTerm, sortOrder)
-            .Select(s => s.Id)
-            .ToListAsync(token).ConfigureAwait(false);
+        var matching = SmartPlaylistQueryBuilder.BuildQuery(context, smartPlaylist, UtcNow, IgnoreArticles, searchTerm, sortOrder);
+        return await SongQuery.ReadIdsAsync(context, matching.Select(s => s.Id), token).ConfigureAwait(false);
     }
 
     public async Task<Dictionary<Guid, int>> GetAllMatchingSongCountsAsync()
@@ -281,8 +267,8 @@ public class SmartPlaylistService : ISmartPlaylistService
         var utcNow = UtcNow;
         foreach (var smartPlaylist in smartPlaylists)
         {
-            counts[smartPlaylist.Id] = await SmartPlaylistQueryBuilder.BuildCountQuery(context, smartPlaylist, utcNow)
-                .CountAsync().ConfigureAwait(false);
+            counts[smartPlaylist.Id] = await SmartPlaylistQueryBuilder.CountAsync(context, smartPlaylist, utcNow)
+                .ConfigureAwait(false);
         }
         return counts;
     }

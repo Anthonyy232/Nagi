@@ -1,95 +1,107 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
-using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.Playback;
 
-public class PlaybackStateStoreTests
+public class PlaybackStateStoreTests : IDisposable
 {
+    private readonly PathConfiguration _paths = new(Directory.CreateTempSubdirectory("Nagi-playback-").FullName);
+    private readonly PlaybackStateStore _store;
+
+    public PlaybackStateStoreTests() => _store = new PlaybackStateStore(_paths, NullLogger<PlaybackStateStore>.Instance);
+
+    public void Dispose() => Directory.Delete(_paths.AppDataRoot, recursive: true);
+
     [Fact]
     public async Task FailedReplacementPreservesSavedQueueAndCleansTemporaryFile()
     {
-        var directory = Directory.CreateTempSubdirectory("Nagi-playback-");
-        try
-        {
-            var path = Path.Combine(directory.FullName, "playback_state.json");
-            var store = CreateStore(path);
-            var songId = Guid.NewGuid();
-            await store.SaveAsync(new PlaybackState { PositionId = songId, PlaybackQueueTrackIds = [songId] });
+        var songId = Guid.NewGuid();
+        await _store.SaveAsync(new PlaybackState { PositionId = songId, PlaybackQueueTrackIds = [songId] });
 
-            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                var failure = await Record.ExceptionAsync(() => store.SaveAsync(new PlaybackState()));
-                Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
-            }
-
-            var state = await store.LoadAsync();
-            state!.PositionId.Should().Be(songId);
-            state.PlaybackQueueTrackIds.Should().Equal(songId);
-            Directory.GetFiles(directory.FullName).Should().Equal(path);
-            store.Clear();
-            (await store.LoadAsync()).Should().BeNull();
-            File.Exists(path).Should().BeFalse();
-        }
-        finally
+        using (File.Open(_paths.PlaybackStateFilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            directory.Delete(recursive: true);
+            var failure = await Record.ExceptionAsync(() => _store.SaveAsync(new PlaybackState()));
+            Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
         }
+
+        var state = await _store.LoadAsync();
+        state!.PositionId.Should().Be(songId);
+        state.PlaybackQueueTrackIds.Should().Equal(songId);
+        Directory.GetFiles(_paths.AppDataRoot).Should().Equal(_paths.PlaybackStateFilePath);
+        _store.Clear();
+        (await _store.LoadAsync()).Should().BeNull();
+        File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
     }
 
     [Fact]
-    public async Task ReadFailurePreservesFileButMalformedJsonIsDiscarded()
+    public async Task ReadFailurePreservesFile()
     {
-        var directory = Directory.CreateTempSubdirectory("Nagi-playback-");
-        try
+        await _store.SaveAsync(new PlaybackState());
+        using (File.Open(_paths.PlaybackStateFilePath, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var path = Path.Combine(directory.FullName, "playback_state.json");
-            var store = CreateStore(path);
-            await store.SaveAsync(new PlaybackState());
-            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
-            {
-                (await store.LoadAsync()).Should().BeNull();
-                store.Clear();
-            }
-            File.Exists(path).Should().BeTrue();
+            (await _store.LoadAsync()).Should().BeNull();
+            _store.Clear();
+        }
+        File.Exists(_paths.PlaybackStateFilePath).Should().BeTrue();
+    }
 
-            await File.WriteAllTextAsync(path, "{broken");
-            (await store.LoadAsync()).Should().BeNull();
-            File.Exists(path).Should().BeFalse();
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
+    [Theory]
+    [InlineData("")]
+    [InlineData("{broken")]
+    [InlineData("""{"PlaybackQueueTrackIds":"AA=="}""")]
+    [InlineData("""{"ShuffledQueueTrackIds":"not base64"}""")]
+    public async Task MalformedStateIsDiscarded(string json)
+    {
+        await File.WriteAllTextAsync(_paths.PlaybackStateFilePath, json);
+
+        (await _store.LoadAsync()).Should().BeNull();
+        File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
     }
 
     [Fact]
-    public async Task SavesTheShuffleModeByNameAndReadsANumberAnOlderVersionSaved()
+    public async Task StartingWithAnArrayQueueClearsItAndAllowsANewSession()
     {
-        var directory = Directory.CreateTempSubdirectory("Nagi-playback-");
-        try
-        {
-            var path = Path.Combine(directory.FullName, "playback_state.json");
-            var store = CreateStore(path);
-            await store.SaveAsync(new PlaybackState { ShuffleMode = ShuffleMode.Rediscover });
-            (await File.ReadAllTextAsync(path)).Should().Contain("\"ShuffleMode\":\"Rediscover\"");
+        await File.WriteAllTextAsync(_paths.PlaybackStateFilePath, """
+            {"PlaybackQueueTrackIds":["0f8fad5b-d9cb-469f-a165-70867728950e"],"ShuffledQueueTrackIds":[],
+             "ShuffleMode":3,"PositionId":"0f8fad5b-d9cb-469f-a165-70867728950e","IsLoaded":true}
+            """);
 
-            await File.WriteAllTextAsync(path, """{"ShuffleMode":3}""");
-            (await store.LoadAsync())!.ShuffleMode.Should().Be(ShuffleMode.Unheard);
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
+        (await _store.LoadAsync()).Should().BeNull();
+        File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
+
+        var next = Guid.NewGuid();
+        await _store.SaveAsync(new PlaybackState { PlaybackQueueTrackIds = [next], PositionId = next });
+        (await _store.LoadAsync())!.PlaybackQueueTrackIds.Should().Equal(next);
     }
 
-    private static PlaybackStateStore CreateStore(string path)
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4097)]
+    public async Task SavesBothOrdersCompactlyAndRestoresTheSession(int count)
     {
-        var paths = Substitute.For<IPathConfiguration>();
-        paths.PlaybackStateFilePath.Returns(path);
-        return new PlaybackStateStore(paths, NullLogger<PlaybackStateStore>.Instance);
+        var ids = Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
+        var state = new PlaybackState
+        {
+            PlaybackQueueTrackIds = ids,
+            ShuffledQueueTrackIds = ids.AsEnumerable().Reverse().ToList(),
+            PositionId = count == 0 ? null : ids[^1],
+            ShuffleMode = ShuffleMode.Rediscover,
+            IsLoaded = count > 0
+        };
+
+        await _store.SaveAsync(state);
+
+        using var saved = JsonDocument.Parse(await File.ReadAllBytesAsync(_paths.PlaybackStateFilePath));
+        saved.RootElement.GetProperty("PlaybackQueueTrackIds").GetBytesFromBase64().Should().HaveCount(16 * count);
+        saved.RootElement.GetProperty("ShuffledQueueTrackIds").GetBytesFromBase64().Should().HaveCount(16 * count);
+        saved.RootElement.GetProperty("ShuffleMode").GetString().Should().Be("Rediscover");
+        var restored = await _store.LoadAsync();
+        restored.Should().BeEquivalentTo(state, options => options.WithStrictOrdering());
     }
 }

@@ -6,7 +6,7 @@ namespace Nagi.Core.Scrobbling;
 
 public sealed class ListenBrainzAccount : IListenBrainzAccount
 {
-    private const string TokenResource = "Nagi/ListenBrainz";
+    private const string TokenResource = "ListenBrainz";
     private const string TokenUserName = "token";
 
     private readonly SettingsService _settingsService;

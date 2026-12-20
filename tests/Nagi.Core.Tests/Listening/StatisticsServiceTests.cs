@@ -8,6 +8,7 @@ namespace Nagi.Core.Tests.Listening;
 
 public class StatisticsServiceTests : IDisposable
 {
+    private static readonly RankingMetrics ByPlays = new(SortMetric.PlayCount, SortMetric.PlayCount, SortMetric.PlayCount, SortMetric.PlayCount);
     private readonly DbContextFactoryTestHelper _dbHelper;
     private readonly StatisticsService _statisticsService;
 
@@ -187,6 +188,77 @@ public class StatisticsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetOverviewAsync_SharesSongTotalsAcrossCreditsAndRespectsEachMetric()
+    {
+        var time = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var folder = new Folder { Name = "F", Path = @"C:\Music" };
+        var lead = new Artist { Name = "Lead" };
+        var guest = new Artist { Name = "Guest" };
+        var album = new Album { Title = "A", ArtistName = lead.Name, PrimaryArtistName = lead.Name };
+        var genre = new Genre { Name = "Pop" };
+        var duet = CreateSong(folder, lead, "Duet", album, TimeSpan.FromMinutes(5));
+        var solo = CreateSong(folder, guest, "Solo", null, TimeSpan.FromMinutes(5));
+        var skipped = CreateSong(folder, lead, "Skipped", album, TimeSpan.FromMinutes(5));
+        duet.SongArtists.Add(new SongArtist { Artist = guest, Order = 1 });
+        duet.Genres.Add(genre);
+        duet.Genres.Add(new Genre { Name = "Rock" });
+        solo.Genres.Add(genre);
+
+        ListenHistory Play(Song song, int seconds) => new()
+        {
+            Song = song,
+            ListenTimestampUtc = time,
+            ListenDurationTicks = TimeSpan.FromSeconds(seconds).Ticks,
+            EndReason = PlaybackEndReason.Finished
+        };
+
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            var skip = Play(skipped, 20);
+            skip.EndReason = PlaybackEndReason.Skipped;
+            var earlier = Play(solo, 300);
+            earlier.ListenTimestampUtc = time.AddSeconds(-1);
+            var future = Play(solo, 240);
+            future.ListenTimestampUtc = time.AddSeconds(1);
+            context.ListenHistory.AddRange(Play(duet, 60), Play(duet, 90), Play(solo, 280), skip, earlier, future);
+            await context.SaveChangesAsync();
+        }
+
+        var byPlays = new RankingMetrics(SortMetric.PlayCount, SortMetric.Duration, SortMetric.PlayCount, SortMetric.Duration);
+        var range = new TimeRange(time, time);
+        var result = await _statisticsService.GetOverviewAsync(range, byPlays, 1);
+
+        result.TotalListenTime.Should().Be(TimeSpan.FromSeconds(450));
+        result.Sources.Should().ContainSingle().Which.Count.Should().Be(3);
+        result.Songs.TotalCount.Should().Be(2);
+        var song = result.Songs.Items.Should().ContainSingle().Subject;
+        song.Song.Id.Should().Be(duet.Id);
+        song.TotalPlays.Should().Be(2);
+        song.GlobalRank.Should().Be(1);
+        result.Artists.TotalCount.Should().Be(2);
+        var artist = result.Artists.Items.Should().ContainSingle().Subject;
+        artist.Artist.Id.Should().Be(guest.Id);
+        artist.TotalDuration.Should().Be(TimeSpan.FromSeconds(430));
+        result.Albums.TotalCount.Should().Be(1);
+        result.Albums.Items.Should().ContainSingle().Which.TotalDuration.Should().Be(TimeSpan.FromSeconds(170));
+        result.Genres.TotalCount.Should().Be(2);
+        result.Genres.Items.Should().ContainSingle().Which.Genre.Id.Should().Be(genre.Id);
+
+        var byDuration = await _statisticsService.GetOverviewAsync(range, byPlays with { Songs = SortMetric.Duration }, 1);
+        byDuration.Songs.Items.Should().ContainSingle().Which.Song.Id.Should().Be(solo.Id);
+        var throughNow = await _statisticsService.GetOverviewAsync(new TimeRange(null, time), byPlays, 1);
+        throughNow.TotalListenTime.Should().Be(TimeSpan.FromSeconds(750));
+        var all = await _statisticsService.GetOverviewAsync(new TimeRange(null, time.AddMinutes(1)), byPlays, 1);
+        all.TotalListenTime.Should().Be(TimeSpan.FromSeconds(990));
+        var empty = await _statisticsService.GetOverviewAsync(new TimeRange(time.AddDays(1), null), byPlays, 1);
+        empty.TotalListenTime.Should().Be(TimeSpan.Zero);
+        empty.Songs.TotalCount.Should().Be(0);
+        empty.Artists.Items.Should().BeEmpty();
+        empty.Albums.Items.Should().BeEmpty();
+        empty.Genres.Items.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task TopItems_WithDurationSortMetric_OrderByTotalDurationDescending()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
@@ -272,7 +344,7 @@ public class StatisticsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetTotalListenTimeAsync_SumsEveryListenWithinRange()
+    public async Task GetOverviewAsync_SumsEveryListenWithinRange()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
         var artist = new Artist { Name = "A" };
@@ -293,21 +365,21 @@ public class StatisticsServiceTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        var total = await _statisticsService.GetTotalListenTimeAsync(new TimeRange(start, null));
+        var overview = await _statisticsService.GetOverviewAsync(new TimeRange(start, null), ByPlays, 10);
 
-        total.Should().Be(TimeSpan.FromMinutes(10), "every listen in range counts regardless of end reason");
+        overview.TotalListenTime.Should().Be(TimeSpan.FromMinutes(10), "every listen in range counts regardless of end reason");
     }
 
     [Fact]
-    public async Task GetListeningPatternsAsync_WithNoHistory_ReturnsDefaults()
+    public async Task GetOverviewAsync_WithNoHistory_ReturnsDefaultPatterns()
     {
-        var result = await _statisticsService.GetListeningPatternsAsync(new TimeRange(null, null));
+        var overview = await _statisticsService.GetOverviewAsync(new TimeRange(null, null), ByPlays, 10);
 
-        result.Should().Be(new ListeningPatternStats(DayOfWeek.Monday, 12));
+        overview.Patterns.Should().Be(new ListeningPatternStats(DayOfWeek.Monday, 12));
     }
 
     [Fact]
-    public async Task GetListeningPatternsAsync_ComputesDayAndHourFromTheSameHistory()
+    public async Task GetOverviewAsync_ComputesDayAndHourFromTheSameHistory()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
         var artist = new Artist { Name = "A" };
@@ -334,14 +406,14 @@ public class StatisticsServiceTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        var result = await _statisticsService.GetListeningPatternsAsync(new TimeRange(null, null));
+        var overview = await _statisticsService.GetOverviewAsync(new TimeRange(null, null), ByPlays, 10);
 
-        result.MostActiveDay.Should().Be(DayOfWeek.Friday);
-        result.PeakHour.Should().Be(10);
+        overview.Patterns.MostActiveDay.Should().Be(DayOfWeek.Friday);
+        overview.Patterns.PeakHour.Should().Be(10);
     }
 
     [Fact]
-    public async Task GetPlaybackSourceDistributionAsync_CountsPlaysByContextType()
+    public async Task GetOverviewAsync_CountsPlaysByContextType()
     {
         var folder = new Folder { Name = "F", Path = "C:\\Music" };
         var artist = new Artist { Name = "A" };
@@ -362,13 +434,12 @@ public class StatisticsServiceTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        var result = (await _statisticsService.GetPlaybackSourceDistributionAsync(new TimeRange(null, null))).ToList();
+        var overview = await _statisticsService.GetOverviewAsync(new TimeRange(null, null), ByPlays, 10);
 
-        result.Should().HaveCount(2, "the search listen was abandoned");
-        var albumStat = result.Single(s => s.Type == PlaybackContextType.Album);
-        albumStat.Count.Should().Be(2);
-        var playlistStat = result.Single(s => s.Type == PlaybackContextType.Playlist);
-        playlistStat.Count.Should().Be(1);
+        overview.Sources.Should().BeEquivalentTo(new[]
+        {
+            new ContextStats(PlaybackContextType.Album, 2), new ContextStats(PlaybackContextType.Playlist, 1)
+        });
     }
 
     [Fact]

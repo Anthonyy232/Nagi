@@ -27,12 +27,12 @@ internal sealed partial class SingleInstanceManager : IDisposable
 
     internal static string GetMutexName(string instanceId) => $@"Local\NagiMusicPlayer-{instanceId}";
 
-    public bool TryAcquire()
+    public bool TryAcquire(TimeSpan timeout = default)
     {
         _mutex = new Mutex(false, _mutexName);
         try
         {
-            return _hasOwnership = _mutex.WaitOne(0);
+            return _hasOwnership = _mutex.WaitOne(timeout);
         }
         catch (AbandonedMutexException)
         {
