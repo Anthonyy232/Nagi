@@ -1477,6 +1477,19 @@ Esto analizará tu biblioteca de música y modificará directamente tus archivos
   <data name="SettingsPage_DiscordHideWhenPaused_Description" xml:space="preserve">
     <value>Borra tu estado de Discord mientras la música está en pausa o detenida.</value>
   </data>
+  <data name="SettingsPage_DiscordStatusText_Header" xml:space="preserve">
+    <value>Texto del estado de Discord</value>
+  </data>
+  <data name="SettingsPage_DiscordStatusText_Description" xml:space="preserve">
+    <value>Escribe tu propio estado con {0}, {1} y {2}. Deje una línea en blanco para usar el valor predeterminado. Mientras está en pausa, la segunda línea muestra su progreso.</value>
+    <comment>{0}, {1} and {2} are the fields {title}, {artist} and {album}, which users type as is.</comment>
+  </data>
+  <data name="SettingsPage_DiscordDetailsFormat_Header" xml:space="preserve">
+    <value>Línea superior</value>
+  </data>
+  <data name="SettingsPage_DiscordStateFormat_Header" xml:space="preserve">
+    <value>Segunda línea</value>
+  </data>
   <data name="SmartPlaylistSongViewPage_Header_Caption" xml:space="preserve">
     <value>Lista de reproducción inteligente</value>
   </data>
