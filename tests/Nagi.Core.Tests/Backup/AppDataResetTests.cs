@@ -33,6 +33,7 @@ public class AppDataResetTests : IDisposable
             store, _paths, new FileSystemService(), _credentials, NullLogger<AppDataReset>.Instance);
 
         File.WriteAllText(_paths.PlaybackStateFilePath, "{}");
+        File.WriteAllText(_paths.PlaybackPositionFilePath, "{}");
         foreach (var folder in _paths.LibraryCacheFolders.Append(_paths.RomanizationPacksPath))
             File.WriteAllText(Path.Combine(folder, "cached"), "data");
     }
@@ -61,6 +62,7 @@ public class AppDataResetTests : IDisposable
         });
         storedSettingCounts.Should().Equal(1, 0);
         File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
+        File.Exists(_paths.PlaybackPositionFilePath).Should().BeFalse();
         Directory.Exists(_paths.RomanizationPacksPath).Should().BeFalse();
     }
 

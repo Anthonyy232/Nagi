@@ -668,6 +668,52 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RestoreSeeksTheLoadedTrackWithoutStartingPlayback()
+    {
+        var song = _testSongs[1];
+        song.Duration = TimeSpan.FromMinutes(4);
+        var elapsed = TimeSpan.FromSeconds(83);
+        _playbackStateStore.LoadAsync().Returns(new PlaybackState
+        {
+            PlaybackQueueTrackIds = Ids(_testSongs).ToList(),
+            PositionId = song.Id,
+            IsLoaded = true,
+            Elapsed = elapsed
+        });
+
+        await _service.InitializeAsync();
+
+        Received.InOrder(() =>
+        {
+            _audioPlayer.LoadAsync(song);
+            _audioPlayer.SeekAsync(elapsed);
+        });
+        await _audioPlayer.DidNotReceive().PlayAsync();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(180)]
+    [InlineData(300)]
+    public async Task RestoreIgnoresOffsetsOutsideTheTrack(int seconds)
+    {
+        var song = _testSongs[0];
+        song.Duration = TimeSpan.FromMinutes(3);
+        _playbackStateStore.LoadAsync().Returns(new PlaybackState
+        {
+            PlaybackQueueTrackIds = [song.Id],
+            PositionId = song.Id,
+            IsLoaded = true,
+            Elapsed = TimeSpan.FromSeconds(seconds)
+        });
+
+        await _service.InitializeAsync();
+
+        _service.CurrentTrack.Should().Be(song);
+        await _audioPlayer.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Fact]
     public async Task InitializeAsync_WithSessionRestoreEnabled_RestoresStateSuccessfully()
     {
         var songIds = _testSongs.Select(s => s.Id).ToList();
@@ -1391,17 +1437,103 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task PlaybackAndPauseSaveTheLatestPositionWithoutClosingOrRewritingTheQueue()
+    {
+        _testSongs[1].Duration = TimeSpan.FromMinutes(4);
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        await _service.NextAsync();
+        await _service.SavePlaybackStateAsync();
+        _audioPlayer.IsPlaying.Returns(true);
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(20));
+        _audioPlayer.PositionChanged += Raise.Event<Action>();
+        await _service.AwaitPendingOperationsAsync();
+        await _playbackStateStore.Received().SavePositionAsync(Arg.Is<PlaybackPosition>(p =>
+            p.PositionId == _testSongs[1].Id && p.IsLoaded && p.Elapsed == TimeSpan.FromSeconds(20)));
+
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(23));
+        _audioPlayer.PositionChanged += Raise.Event<Action>();
+        await _playbackStateStore.DidNotReceive().SavePositionAsync(Arg.Is<PlaybackPosition>(p =>
+            p.Elapsed == TimeSpan.FromSeconds(23)));
+        await _service.PlayPauseAsync();
+        await _service.AwaitPendingOperationsAsync();
+        await _playbackStateStore.Received().SavePositionAsync(Arg.Is<PlaybackPosition>(p =>
+            p.PositionId == _testSongs[1].Id && p.Elapsed == TimeSpan.FromSeconds(23)));
+        await _playbackStateStore.Received(1).SaveAsync(Arg.Any<PlaybackState>());
+    }
+
+    [Fact]
+    public async Task SavingDuringALoadDoesNotCarryThePreviousSongsTimeIntoTheNextSong()
+    {
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _testSongs[1].Duration = TimeSpan.FromMinutes(4);
+        _audioPlayer.LoadAsync(_testSongs[1]).Returns(loading.Task);
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(80));
+
+        var next = _service.NextAsync();
+        await _service.SavePlaybackStateAsync();
+        loading.SetResult();
+        await next;
+
+        await _playbackStateStore.Received().SaveAsync(Arg.Is<PlaybackState>(state =>
+            state.PositionId == _testSongs[1].Id && state.Elapsed == TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task RapidTrackChangesSaveTheMostRecentSelectionWithoutWaitingForShutdown()
+    {
+        var saved = new TaskCompletionSource<PlaybackState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playbackStateStore.SaveAsync(Arg.Any<PlaybackState>()).Returns(call =>
+        {
+            saved.TrySetResult(call.Arg<PlaybackState>());
+            return Task.CompletedTask;
+        });
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        await _service.NextAsync();
+        await _service.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        var state = await saved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        state.PositionId.Should().Be(_testSongs[2].Id);
+        state.IsLoaded.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PausingWhileTheQueueIsSavingPersistsTheMostRecentTrackAfterTheWrite()
+    {
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playbackStateStore.SaveAsync(Arg.Any<PlaybackState>()).Returns(writing.Task);
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        var saving = _service.SavePlaybackStateAsync();
+        await _service.NextAsync();
+        _audioPlayer.IsPlaying.Returns(true);
+        await _service.PlayPauseAsync();
+        writing.SetResult();
+        await saving;
+        await _service.AwaitPendingOperationsAsync();
+        await _playbackStateStore.Received().SavePositionAsync(Arg.Is<PlaybackPosition>(p =>
+            p.PositionId == _testSongs[1].Id && p.IsLoaded));
+    }
+
+    [Fact]
     public async Task SavePlaybackStateAsync_WhenCalled_SavesCorrectState()
     {
         await _service.InitializeAsync();
 
         await _service.PlayAsync(Ids(_testSongs), 2);
 
+        _testSongs[2].Duration = TimeSpan.FromMinutes(4);
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(83));
         await _service.SavePlaybackStateAsync();
 
         await _playbackStateStore.Received(1).SaveAsync(Arg.Is<PlaybackState>(state =>
             state != null &&
-            state.PositionId == _testSongs[2].Id && state.IsLoaded &&
+            state.PositionId == _testSongs[2].Id && state.IsLoaded && state.Elapsed == TimeSpan.FromSeconds(83) &&
             state.PlaybackQueueTrackIds.SequenceEqual(_testSongs.Select(s => s.Id))
         ));
     }
@@ -2028,6 +2160,28 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         shown.Should().Be(1);
         _settingsService.Get(PlaybackSettings.Volume).Should().Be(0.33);
         _settingsService.Get(PlaybackSettings.IsMuted).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DisablingRestoreDuringASaveClearsTheCompletedWriteAndReenablingSavesAFreshQueue()
+    {
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playbackStateStore.SaveAsync(Arg.Any<PlaybackState>()).Returns(writing.Task);
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        var saving = _service.SavePlaybackStateAsync();
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, false);
+        _playbackStateStore.DidNotReceive().Clear();
+        writing.SetResult();
+        await saving;
+        await _service.AwaitPendingOperationsAsync();
+        _playbackStateStore.Received().Clear();
+
+        await _service.NextAsync();
+        _settingsService.Set(PlaybackSettings.RestorePlaybackState, true);
+        await _service.AwaitPendingOperationsAsync();
+        await _playbackStateStore.Received().SaveAsync(Arg.Is<PlaybackState>(s =>
+            s.PositionId == _testSongs[1].Id && s.PlaybackQueueTrackIds.Count == _testSongs.Count));
     }
 
     [Fact]

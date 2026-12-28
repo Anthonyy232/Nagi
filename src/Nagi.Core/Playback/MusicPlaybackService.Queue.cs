@@ -9,6 +9,8 @@ public partial class MusicPlaybackService
     private void CommitQueueChanges()
     {
         _transientTracks.RetainOnly(_queue);
+        _queueId = Guid.NewGuid();
+        ScheduleSave();
         QueueChanged?.Invoke();
         UpdateMediaControlsNavigation();
     }
@@ -219,6 +221,7 @@ public partial class MusicPlaybackService
 
         ClearQueuesInternal();
         CommitQueueChanges();
+        await SaveInBackground();
     }
 
     private void ClearQueuesInternal()

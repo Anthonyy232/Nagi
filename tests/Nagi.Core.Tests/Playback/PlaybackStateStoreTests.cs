@@ -17,6 +17,41 @@ public class PlaybackStateStoreTests : IDisposable
     public void Dispose() => Directory.Delete(_paths.AppDataRoot, recursive: true);
 
     [Fact]
+    public async Task PositionUpdatesLeaveTheQueueIntactAndCannotOverrideAReplacementQueue()
+    {
+        var first = Guid.NewGuid();
+        var next = Guid.NewGuid();
+        var queue = new PlaybackState { QueueId = Guid.NewGuid(), PlaybackQueueTrackIds = [first, next], PositionId = first };
+        await _store.SaveAsync(queue);
+        var elapsed = TimeSpan.FromSeconds(83);
+        using (File.OpenRead(_paths.PlaybackStateFilePath))
+            await _store.SavePositionAsync(new PlaybackPosition(queue.QueueId, next, true, elapsed));
+
+        var restored = await _store.LoadAsync();
+        restored!.PlaybackQueueTrackIds.Should().Equal(first, next);
+        restored.PositionId.Should().Be(next);
+        restored.IsLoaded.Should().BeTrue();
+        restored.Elapsed.Should().Be(elapsed);
+
+        await _store.SaveAsync(new PlaybackState { QueueId = Guid.NewGuid(), PlaybackQueueTrackIds = [next, first], PositionId = first });
+        var replacement = await _store.LoadAsync();
+        replacement!.PositionId.Should().Be(first);
+        replacement.Elapsed.Should().Be(TimeSpan.Zero);
+        _store.Clear();
+        Directory.GetFiles(_paths.AppDataRoot).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnUnreadablePositionDoesNotDiscardTheSavedQueue()
+    {
+        var song = Guid.NewGuid();
+        await _store.SaveAsync(new PlaybackState { QueueId = Guid.NewGuid(), PlaybackQueueTrackIds = [song], PositionId = song });
+        await File.WriteAllTextAsync(_paths.PlaybackPositionFilePath, "{broken");
+
+        (await _store.LoadAsync())!.PlaybackQueueTrackIds.Should().Equal(song);
+    }
+
+    [Fact]
     public async Task FailedReplacementPreservesSavedQueueAndCleansTemporaryFile()
     {
         var songId = Guid.NewGuid();

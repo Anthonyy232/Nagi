@@ -6,5 +6,7 @@ public interface IPlaybackStateStore
 
     Task SaveAsync(PlaybackState state);
 
+    Task SavePositionAsync(PlaybackPosition position);
+
     void Clear();
 }

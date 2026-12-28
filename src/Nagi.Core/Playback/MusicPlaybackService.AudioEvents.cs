@@ -43,6 +43,8 @@ public partial class MusicPlaybackService
     {
         PositionChanged?.Invoke();
         MaybeMarkEligibleForScrobbling();
+        if (!_sessionCleared && _pendingSave is null && _timeProvider.GetElapsedTime(_lastSave) >= TimeSpan.FromSeconds(15) && IsPlaying)
+            _ = SaveInBackground();
     }
 
     private void OnAudioPlayerDurationChanged()
@@ -133,5 +135,7 @@ public partial class MusicPlaybackService
     {
         if (setting == PlaybackSettings.VolumeNormalization)
             RunInBackground(ApplyReplayGainIfEnabledAsync, "ReplayGain settings change");
+        else if (setting == PlaybackSettings.RestorePlaybackState)
+            _ = SaveInBackground();
     }
 }

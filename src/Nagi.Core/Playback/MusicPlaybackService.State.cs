@@ -4,30 +4,93 @@ namespace Nagi.Core.Playback;
 
 public partial class MusicPlaybackService
 {
-    public async Task SavePlaybackStateAsync()
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
+    private CancellationTokenSource? _pendingSave;
+    private Guid _queueId = Guid.NewGuid();
+    private Guid? _savedQueueId;
+    private bool _sessionCleared;
+    private long _lastSave;
+    private bool _loadingTrack;
+
+    private void ScheduleSave()
     {
-        if (!_settingsService.Get(PlaybackSettings.RestorePlaybackState))
+        if (!_isInitialized || _isDisposed || _pendingSave != null || _sessionCleared) return;
+        _pendingSave = new CancellationTokenSource();
+        _ = SaveAfterChangesAsync(_pendingSave.Token);
+    }
+
+    private async Task SaveAfterChangesAsync(CancellationToken cancellation)
+    {
+        try
         {
-            _playbackStateStore.Clear();
+            await Task.Delay(TimeSpan.FromSeconds(1), _timeProvider, cancellation);
+        }
+        catch (OperationCanceledException)
+        {
             return;
         }
+        if (!cancellation.IsCancellationRequested) await SaveInBackground();
+    }
+
+    private Task SaveInBackground() => RunInBackground(SavePlaybackStateAsync, "Saving playback state");
+
+    public async Task SavePlaybackStateAsync()
+    {
+        _pendingSave?.Cancel();
+        _pendingSave = null;
+        await _saveLock.WaitAsync();
+        try
+        {
+            await SaveSessionAsync();
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+    }
+
+    private async Task SaveSessionAsync()
+    {
+        _lastSave = _timeProvider.GetTimestamp();
+        if (!_settingsService.Get(PlaybackSettings.RestorePlaybackState))
+        {
+            _savedQueueId = null;
+            if (!_sessionCleared) _playbackStateStore.Clear();
+            _sessionCleared = true;
+            return;
+        }
+        _sessionCleared = false;
         if (!_isInitialized) return;
 
         var position = _queue.CurrentId is { } id && !_transientTracks.ContainsKey(id) ? id : (Guid?)null;
+        var loaded = position is not null && CurrentTrack?.Id == position;
+        var elapsed = loaded && !_loadingTrack && !IsOpening ? ValidPosition(CurrentPosition, Duration) : TimeSpan.Zero;
+        if (_savedQueueId == _queueId)
+        {
+            await _playbackStateStore.SavePositionAsync(new PlaybackPosition(_queueId, position, loaded, elapsed));
+            return;
+        }
+
         var state = new PlaybackState
         {
+            QueueId = _queueId,
             PlaybackQueueTrackIds = SavedOrder(_queue.Order),
             ShuffledQueueTrackIds = IsShuffleEnabled ? SavedOrder(_queue.PlayOrder) : [],
             ShuffleMode = CurrentShuffleMode,
             PositionId = position,
-            IsLoaded = position is not null && CurrentTrack?.Id == position
+            IsLoaded = loaded,
+            Elapsed = elapsed
         };
         await _playbackStateStore.SaveAsync(state);
+        _savedQueueId = state.QueueId;
 
         List<Guid> SavedOrder(IReadOnlyList<Guid> order) => _transientTracks.IsEmpty
             ? order.ToList()
             : order.Where(id => !_transientTracks.ContainsKey(id)).ToList();
     }
+
+    private static TimeSpan ValidPosition(TimeSpan elapsed, TimeSpan duration) =>
+        elapsed > TimeSpan.Zero && elapsed < duration ? elapsed : TimeSpan.Zero;
 
     private async Task<bool> RestoreInternalPlaybackStateAsync(PlaybackState state, bool shuffle)
     {
@@ -54,6 +117,8 @@ public partial class MusicPlaybackService
         try
         {
             await _audioPlayer.LoadAsync(song, streamUri);
+            var elapsed = ValidPosition(state.Elapsed, song.Duration);
+            if (!_isDisposed && elapsed > TimeSpan.Zero) await _audioPlayer.SeekAsync(elapsed);
         }
         catch (Exception ex)
         {

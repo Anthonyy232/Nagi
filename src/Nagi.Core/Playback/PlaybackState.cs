@@ -6,8 +6,12 @@ using System.Text.Json.Serialization;
 
 namespace Nagi.Core.Playback;
 
+public sealed record PlaybackPosition(Guid QueueId, Guid? PositionId, bool IsLoaded, TimeSpan Elapsed);
+
 public class PlaybackState
 {
+    public Guid QueueId { get; init; }
+
     [JsonConverter(typeof(QueueIdsConverter))]
     public List<Guid> PlaybackQueueTrackIds { get; set; } = [];
 
@@ -20,6 +24,8 @@ public class PlaybackState
     public Guid? PositionId { get; set; }
 
     public bool IsLoaded { get; set; }
+
+    public TimeSpan Elapsed { get; set; }
 }
 
 internal sealed class QueueIdsConverter : JsonConverter<List<Guid>>

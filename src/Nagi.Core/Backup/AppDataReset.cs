@@ -63,6 +63,7 @@ public sealed class AppDataReset : IAppDataReset
         }
 
         TryDelete(_paths.PlaybackStateFilePath);
+        TryDelete(_paths.PlaybackPositionFilePath);
         TryDelete(_paths.RomanizationPacksPath);
     }
 

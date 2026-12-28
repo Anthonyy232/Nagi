@@ -226,6 +226,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (_audioPlayer.IsPlaying)
         {
             await _audioPlayer.PauseAsync();
+            if (!request.IsCancellationRequested) _ = SaveInBackground();
             return;
         }
 
@@ -256,6 +257,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _ = EndListenSession(PlaybackEndReason.PausedAndAbandoned);
 
         CurrentTrack = null;
+        ScheduleSave();
         TrackChanged?.Invoke();
         PositionChanged?.Invoke();
         _mediaControls.Clear();
@@ -316,7 +318,11 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         await _audioPlayer.SeekAsync(position);
         if (request.IsCancellationRequested) return;
         UpdateMediaControlsTimeline(position);
-        if (!IsPlaying) PositionChanged?.Invoke();
+        if (!IsPlaying)
+        {
+            PositionChanged?.Invoke();
+            ScheduleSave();
+        }
     }
 
     public async Task<bool> PlayScopeAsync(SongScope scope, bool? startShuffled = null)
@@ -441,6 +447,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         else if (context is not null) _currentContext = context;
         _ = EndListenSession(PlaybackEndReason.Skipped);
         BeginListen(listenId);
+        _loadingTrack = true;
         CurrentTrack = song;
         TrackChanged?.Invoke();
         _logger.LogDebug("Now playing '{SongTitle}' (position {Position} of {Count})",
@@ -448,6 +455,8 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         await _audioPlayer.LoadAsync(song, streamUri);
         if (request.IsCancellationRequested) return;
+        _loadingTrack = false;
+        ScheduleSave();
         await ApplyReplayGainIfEnabledAsync();
         if (!request.IsCancellationRequested) await _audioPlayer.PlayAsync();
     }
@@ -480,6 +489,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         if (_isDisposed) return;
         _isDisposed = true;
+        _pendingSave?.Cancel();
         _stopTimerCts?.Cancel();
         _requestCts.Cancel();
         _queueCts.Cancel();

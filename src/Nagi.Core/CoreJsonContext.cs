@@ -13,6 +13,7 @@ namespace Nagi.Core;
 [JsonSerializable(typeof(HashSet<Guid>))]
 [JsonSerializable(typeof(ServerSongMetadata))]
 [JsonSerializable(typeof(PlaybackState))]
+[JsonSerializable(typeof(PlaybackPosition))]
 [JsonSerializable(typeof(EqualizerSettings))]
 [JsonSerializable(typeof(List<ServiceProviderSetting>))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext;

@@ -10,6 +10,7 @@ public class PathConfiguration : IPathConfiguration
     {
         AppDataRoot = appDataRoot;
         PlaybackStateFilePath = Path.Combine(AppDataRoot, "playback_state.json");
+        PlaybackPositionFilePath = Path.Combine(AppDataRoot, "playback_position.json");
         AlbumArtCachePath = Path.Combine(AppDataRoot, "AlbumArt");
         ArtistImageCachePath = Path.Combine(AppDataRoot, "ArtistImages");
         PlaylistImageCachePath = Path.Combine(AppDataRoot, "PlaylistImages");
@@ -26,6 +27,8 @@ public class PathConfiguration : IPathConfiguration
     public string AppDataRoot { get; }
 
     public string PlaybackStateFilePath { get; }
+
+    public string PlaybackPositionFilePath { get; }
 
     public string AlbumArtCachePath { get; }
 

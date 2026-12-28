@@ -6,6 +6,8 @@ public interface IPathConfiguration
 
     string PlaybackStateFilePath { get; }
 
+    string PlaybackPositionFilePath { get; }
+
     string AlbumArtCachePath { get; }
 
     string ArtistImageCachePath { get; }
