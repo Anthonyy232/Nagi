@@ -61,9 +61,7 @@ jobs:
           CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # GitHub holds CI on PRs opened with GITHUB_TOKEN until someone approves the run,
-      # but a dispatch from the same token runs straight away and reports on the PR's commit.
-      # The held run creates no check runs, so the dispatched one satisfies the required check.
+      # Dispatch checks on the same commit while GitHub holds the token-created PR for approval.
       - name: Run CI on new translations
         env:
           GH_TOKEN: ${{ github.token }}
