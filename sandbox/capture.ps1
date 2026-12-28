@@ -1,5 +1,4 @@
-# Inside the sandbox, after setup.ps1: sets Nagi up on the demo library and saves the README screenshots to C:\Harness\.work\out\shots.
-# Run from logon.ps1; ui.ps1 must be dot-sourced first.
+# Run only in the sandbox after logon.ps1 loads ui.ps1.
 $shots = 'C:\Harness\.work\out\shots'
 New-Item -ItemType Directory -Force $shots | Out-Null
 
@@ -15,15 +14,14 @@ function Pause { Press 'Pause' }
 function Open-Album([string] $Album) { Go 'Albums'; Invoke-El (Find-Prefix $w $Album); Start-Sleep 2 }
 function Play-Song([string] $Album, [string] $Song) { Open-Album $Album; Click-El (Find-El $w -Name $Song -Id SongTitle) -Double; Start-Sleep 2 }
 
-# 1440x880 in physical pixels at 125%: the tallest wide window that fits the sandbox screen (1102 px with the
-# sandbox maximized on a 1440 px display). In a narrower window the player bar folds its buttons away.
+# At 125% scaling this is the tallest frame that fits the sandbox.
+# A narrower window collapses the player controls.
 function Size {
     Set-WindowFrame $w 0 0 1800 1100
     $f = Get-Frame $w
     if ($f.R - $f.L -ne 1800 -or $f.B - $f.T -ne 1100) { throw "Window is $($f.R - $f.L)x$($f.B - $f.T), not 1800x1100; is the display at 125% and the sandbox maximized?" }
     Start-Sleep 1
 }
-# The whole window; readme/build.cjs crops the panels from it.
 function Shot([string] $Name) {
     Park-Pointer
     # artwork decodes after a resize or page change
@@ -32,8 +30,7 @@ function Shot([string] $Name) {
     Save-Shot "$shots\$Name.png" $f.L $f.T ($f.R - $f.L) ($f.B - $f.T)
 }
 
-# First run: add the library and give it a month of listening. Seeded while Nagi runs: stopping it this early
-# leaves the song list without artwork on the next start.
+# Seed during the first run. Closing Nagi here leaves the next launch without artwork.
 . C:\Harness\onboard.ps1
 $w = Get-AppWindow
 . C:\Harness\seed.ps1
@@ -78,7 +75,7 @@ foreach ($theme in 'Light', 'Dark') {
     Shot "player-$t"
 }
 
-# Not README inputs: the mini-player, for a look after dependency updates.
+# The mini-player is captured for manual checks only.
 Go 'Settings'
 Toggle 'Minimize to Mini-Player' $true
 Invoke-El (Find-El $w -Name 'Minimize' -Type Button)

@@ -1,4 +1,4 @@
-# Makes the self-signed test certificate the sandbox package is signed with, as files only: no certificate store is touched.
+# Only the sandbox trusts this certificate. The host writes it to disk.
 # The subject is the manifest's Publisher, so the package builds unchanged.
 param([Parameter(Mandatory)] [string] $Manifest, [Parameter(Mandatory)] [string] $OutDir)
 

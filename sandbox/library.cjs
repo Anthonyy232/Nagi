@@ -1,5 +1,4 @@
-// node sandbox/library.cjs <out-dir> : writes the invented demo library (tagged MP3s with generated cover art, one synced .lrc).
-// Every artist, album, title and cover here is made up. Needs ffmpeg on PATH.
+// All titles and artwork are invented. Audio generation requires ffmpeg on PATH.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

@@ -1,4 +1,4 @@
-# The sandbox's logon command: installs Nagi, captures the screenshots, then shuts the sandbox down.
+# Sandbox only. Shuts Windows down after capture.
 $out = 'C:\Harness\.work\out'
 Start-Transcript "$out\logon.log"
 try {

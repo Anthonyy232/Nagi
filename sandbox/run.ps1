@@ -1,6 +1,4 @@
-# On the host: builds Nagi from a checkout, runs it in Windows Sandbox on the demo library and collects the screenshots.
-#   powershell -ExecutionPolicy Bypass -File sandbox\run.ps1 <nagi-checkout> [-Inputs]
-# -Inputs copies the screenshots over readme\inputs. Nothing is installed on the host.
+# Run on the host. -Inputs replaces readme\inputs with new sandbox captures.
 param([Parameter(Mandatory)] [string] $Nagi, [switch] $Inputs, [int] $TimeoutMinutes = 25)
 $ErrorActionPreference = 'Stop'
 $Nagi = (Resolve-Path $Nagi).Path
@@ -13,7 +11,6 @@ if (Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue) { thr
 & "$here\cert.ps1" -Manifest "$Nagi\src\Nagi.WinUI\Package.appxmanifest" -OutDir $work
 if (-not (Test-Path "$work\library")) { node "$here\library.cjs" "$work\library"; if ($LASTEXITCODE) { throw 'library.cjs failed' } }
 
-# x64 Release package signed with the test certificate, without the checkout's appsettings.json, so no online keys go in.
 $pkg = Join-Path $work 'pkg'
 if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }
 dotnet publish "$Nagi\src\Nagi.WinUI\Nagi.WinUI.csproj" -c Release -r win-x64 -p:Platform=x64 -nologo -v:q `

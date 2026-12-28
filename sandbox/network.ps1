@@ -1,6 +1,4 @@
-﻿# Inside the sandbox, after logon-network.ps1 has installed Nagi: drives everything that talks to the network, closes the
-# app while work is in flight, and writes one PASS/FAIL/INFO line per check to results.txt, with evidence beside it.
-# Run from logon-network.ps1; ui.ps1 must be dot-sourced first.
+﻿# Run only in the sandbox after logon-network.ps1 loads ui.ps1.
 $out = 'C:\Harness\.work\out-network'
 $shots = "$out\shots"
 $ev = "$out\evidence"
@@ -13,7 +11,6 @@ function Result([string] $Id, [string] $Status, [string] $Text) {
 function Check([string] $Id, [bool] $Ok, [string] $Text) { Result $Id $(if ($Ok) { 'PASS' } else { 'FAIL' }) $Text }
 function Shot([string] $Name) { Park-Pointer; Start-Sleep 2; Save-Screen "$shots\$Name.png" }
 function Texts { Find-El $w -Type Text -All -Timeout 2 | ForEach-Object { $_.Current.Name } | Where-Object { $_ } }
-# A failed scenario records the screen and the UI tree, then the run goes on with the next one.
 function Scenario([string] $Id, [scriptblock] $Body) {
     Write-Host "=== $Id $(Get-Date -Format T)"
     try { & $Body } catch {
@@ -53,7 +50,6 @@ function Start-Nagi([string] $Id) {
     Check $Id ($rows -gt 0) "relaunched, library list shows $rows song rows"
 }
 
-# Closes the main window as a user does: the process must leave within 15 s, with exit code 0 and no crash in the event log.
 function Close-Nagi([string] $Id) {
     $p = Get-Process Nagi | Select-Object -First 1
     $null = $p.Handle
@@ -73,7 +69,6 @@ function Close-Nagi([string] $Id) {
 function Card-Names { @(Find-El (Find-El $w -Id CollectionGrid) -Type ListItem -All -Timeout 3 | ForEach-Object { $_.Current.Name }) }
 function Server-Card([string] $Name) { Find-El (Find-El $w -Id CollectionGrid) -Type ListItem -All -Timeout 3 | Where-Object { $_.Current.Name -eq $Name } | Select-Object -First 1 }
 
-# Folders > Add > Music Server. Returns the new server's card name, or nothing if the dialog would not take it.
 function Add-Server([string] $Id, [string] $Kind, [string] $Url, [string] $User, [string] $Password) {
     Go 'Folders'
     $before = Card-Names
@@ -100,7 +95,6 @@ function Add-Server([string] $Id, [string] $Kind, [string] $Url, [string] $User,
     Invoke-El (Find-El $w -Name 'Cancel' -Type Button -Timeout 3)
 }
 
-# Waits for the server's card to show a song count, then plays its first song for ~20 s.
 function Sync-And-Play([string] $Id, [string] $Card, [int] $Wait) {
     $end = (Get-Date).AddSeconds($Wait)
     do {
@@ -181,7 +175,6 @@ Scenario 'lyrics' {
     do { Start-Sleep 4; $t = (Texts) -join "`n" } while ($t -notmatch '(?i)arrest this man' -and (Get-Date) -lt $end)
     Shot 'lyrics'
     Check 'lyrics' ($t -match '(?i)arrest this man') 'Karma Police lyrics fetched online and shown'
-    # with Hide When Paused, a pause clears the Discord activity and resuming sets it again
     Press 'Pause'; Start-Sleep 5
     Press 'Play'; Start-Sleep 5
 }
@@ -222,8 +215,7 @@ Scenario 'close-during-artist-fetch' {
     Close-Nagi 'close-during-artist-fetch'
 }
 
-# A second library folder, written straight into the database (UI Automation cannot type into the folder picker), and a
-# rescan of every folder that is still running when the window closes.
+# UI Automation cannot type into the folder picker. Seed a second folder directly.
 Scenario 'close-during-scan' {
     1..6 | ForEach-Object { Copy-Item C:\Harness\.work\library "C:\Big\Copy $_" -Recurse }
     Invoke-NagiSql "INSERT INTO Folders (Id, Name, Path, LastModifiedDate, ParentFolderId) VALUES ('$(([guid]::NewGuid()).ToString().ToUpper())', 'Big', 'C:\Big', NULL, NULL);"
@@ -263,8 +255,6 @@ Scenario 'final-close' {
     Close-Nagi 'final-close'
 }
 
-# Every frame Nagi wrote must parse, use snake_case keys and leave out nulls; there must be a handshake, an activity and a
-# cleared activity (the pause above, with Hide When Paused on).
 Scenario 'discord' {
     $problems = New-Object 'System.Collections.Generic.List[string]'
     function Walk($node, [string] $at) {

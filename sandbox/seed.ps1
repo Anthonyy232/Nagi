@@ -1,10 +1,7 @@
-# Writes an invented month of listening into Nagi's database so Insights has something to show.
-# The plays are a fixed function of each title, so every run matches.
 . $PSScriptRoot\db.ps1
 
 # winsqlite3 has no 'localtime', so local midnight comes in as UTC
 $midnight = [DateTime]::Today.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')
-# Favourites get many plays, everything else a few, spread over the 28 days before today between 9:00 and 23:00.
 $sql = @"
 DELETE FROM ListenHistory;
 WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 59),

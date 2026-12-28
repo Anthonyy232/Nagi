@@ -1,17 +1,15 @@
-// node releases/banner.cjs <nagi-checkout> [<tag> "<highlight, *accent* in asterisks>" [scene]] : release banners, 1280x640 at 2x, beside this file. Steps in the README.
-// With a tag it records the banner in banners.json and draws it; without, it redraws them all.
 const fs = require('fs');
 const path = require('path');
-const { base, themes, input, dataUrl, checkout, browser, open } = require('../lib.cjs');
+const { base, themes, input, dataUrl, checkout, launch, open } = require('../lib.cjs');
 
 const file = path.join(__dirname, 'banners.json');
 const banners = JSON.parse(fs.readFileSync(file, 'utf8'));
 const logo = dataUrl(path.join(checkout(), 'assets', 'logo.svg'), 'image/svg+xml');
 const [tag, headline, scene] = process.argv.slice(3);
-if (tag) {
-  banners[tag] = { headline, scene: scene || 'mark' };
-  fs.writeFileSync(file, JSON.stringify(banners, null, 2) + '\n');
+if (tag !== undefined && (!/^[\w.-]+$/.test(tag) || !headline?.trim())) {
+  throw new Error('Pass a release tag and a nonempty headline');
 }
+if (tag) banners[tag] = { headline, scene: scene || 'mark' };
 
 // Cards cut from the 1440x880 window screenshots in readme/inputs: [input, x, y, width, height] in image pixels.
 const player = [337, 919, 880, 165];
@@ -40,8 +38,8 @@ const html = (label, text, scene) => `${base}<style>
   .brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 600; }
   .brand img { width: 44px; height: 44px; }
   .label { margin-top: auto; font: 500 18px ui-monospace, 'Cascadia Code', Consolas, monospace; color: #5b625c; }
-  h1 { margin-top: 14px; font-size: 92px; line-height: 1; text-wrap: balance; }
-  h1 em { color: ${themes.light.accent}; }
+  h1 { margin-top: 14px; font-size: 76px; line-height: 1.06; text-wrap: balance; }
+  h1 em { font-style: normal; color: ${themes.light.accent}; }
   .stage { position: absolute; left: 620px; top: 40px; width: 620px; height: 560px; border-radius: 28px; background: ${themes.light.stage}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
   .card { border-radius: 10px; outline: 1px solid ${themes.light.edge}; }
   .mark { width: 280px; height: 280px; }
@@ -49,21 +47,21 @@ const html = (label, text, scene) => `${base}<style>
 <div class="copy">
   <div class="brand"><img src="${logo}" alt="">Nagi</div>
   <div class="label">${label}</div>
-  <h1 class="serif">${text.replace(/\*(.+?)\*/g, '<em>$1</em>')}</h1>
+  <h1 class="headline">${text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replace(/\*(.+?)\*/g, '<em>$1</em>')}</h1>
 </div>
 ${stage(scene)}`;
 
 (async () => {
-  const b = await browser();
+  const b = await launch();
   for (const [t, banner] of tag ? [[tag, banners[tag]]] : Object.entries(banners)) {
     const p = await open(b, html(banner.label || `Release ${t.replace(/^v/, '')}`, banner.headline, banner.scene), 1280, 640, 2);
-    // a long highlight shrinks until it fits three lines' worth of space
     await p.evaluate(() => {
       const h1 = document.querySelector('h1');
-      for (let size = 92; size > 48 && (h1.offsetHeight > 290 || h1.scrollWidth > h1.clientWidth); size -= 4) h1.style.fontSize = `${size}px`;
+      for (let size = 76; size > 48 && (h1.offsetHeight > 290 || h1.scrollWidth > h1.clientWidth); size -= 4) h1.style.fontSize = `${size}px`;
     });
     await p.screenshot({ path: path.join(__dirname, `${t}.png`) });
     await p.close();
   }
   await b.close();
+  if (tag) fs.writeFileSync(file, JSON.stringify(banners, null, 2) + '\n');
 })();

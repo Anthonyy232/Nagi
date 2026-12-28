@@ -1,6 +1,4 @@
-# Inside the sandbox: a stand-in for Discord's IPC pipe. Answers the handshake with READY and every frame with its nonce,
-# and records each frame Nagi sends: one JSON line per frame in $Out.jsonl (opcode plus the payload as sent) and the
-# raw bytes, header included, in $Out.bin.
+# The sandbox records Discord IPC frames as JSON lines and preserves their headers in the binary log.
 param([string] $Out = 'C:\Harness\.work\out-network\discord-frames', [string] $Pipe = 'discord-ipc-0')
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object Text.UTF8Encoding $false

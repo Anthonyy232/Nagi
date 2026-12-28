@@ -1,5 +1,4 @@
-﻿# On the host: quiet tones tagged as real, well-known songs, so online artist, album art and lyrics lookups return data.
-# No embedded cover art, so album art has to come from the online providers.
+﻿# Real tags and no embedded artwork exercise online lookups with synthetic audio.
 param([Parameter(Mandatory)] [string] $Out)
 $ErrorActionPreference = 'Stop'
 $songs = @(

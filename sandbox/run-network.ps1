@@ -1,6 +1,4 @@
-# On the host: builds Nagi from a checkout with its appsettings.json, runs it in Windows Sandbox with networking on against
-# real services and collects the results.
-#   powershell -ExecutionPolicy Bypass -File sandbox\run-network.ps1 <nagi-checkout>
+# Run on the host. This passes appsettings.json into a network-enabled sandbox.
 param([Parameter(Mandatory)] [string] $Nagi, [int] $TimeoutMinutes = 60)
 $ErrorActionPreference = 'Stop'
 $Nagi = (Resolve-Path $Nagi).Path
@@ -14,7 +12,6 @@ if (Get-Process WindowsSandboxRemoteSession, WindowsSandboxServer -ErrorAction S
 if (-not (Test-Path "$work\library")) { node "$here\library.cjs" "$work\library"; if ($LASTEXITCODE) { throw 'library.cjs failed' } }
 if (-not (Test-Path "$work\real-library")) { & "$here\real-library.ps1" -Out "$work\real-library" }
 
-# The same x64 Release package as run.ps1, but with the checkout's appsettings.json, which holds the online keys.
 if (-not (Test-Path "$Nagi\src\Nagi.WinUI\appsettings.json")) { throw 'The checkout has no src\Nagi.WinUI\appsettings.json; online metadata needs it.' }
 $pkg = Join-Path $work 'pkg-network'
 if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }

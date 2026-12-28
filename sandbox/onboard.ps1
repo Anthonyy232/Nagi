@@ -1,4 +1,3 @@
-# Starts Nagi for the first time, adds C:\Music through the folder picker and skips the rest of setup.
 $fam = (Get-AppxPackage 48743Nagi.Nagi).PackageFamilyName
 Start-Process "shell:AppsFolder\$fam!App"
 $w = Get-AppWindow

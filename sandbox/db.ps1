@@ -35,7 +35,6 @@ function Invoke-NagiSql([string] $Sql) {
     }
 }
 
-# The first column of the first row, as a number.
 function Get-NagiNumber([string] $Sql) {
     Use-NagiDatabase {
         param($db)

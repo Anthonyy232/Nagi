@@ -1,5 +1,4 @@
-﻿# The sandbox's logon command for run-network.ps1: installs Nagi with its online keys, adds the real-tagged songs to the
-# demo library, runs network.ps1, collects the app's logs, database and the event log, then shuts the sandbox down.
+﻿# Sandbox only. Installs the network build and shuts Windows down after collecting results.
 $work = 'C:\Harness\.work'
 $out = "$work\out-network"
 Start-Transcript "$out\logon.log"

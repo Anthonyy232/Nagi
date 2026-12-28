@@ -1,4 +1,3 @@
-# UI Automation, input and screen-capture helpers for driving Nagi inside the sandbox. Dot-source it.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -73,8 +72,7 @@ function Click-At([int] $X, [int] $Y, [switch] $Double) {
     Park-Pointer
 }
 
-# Rests the pointer on the empty middle of Nagi's title bar, so nothing under it shows a hover state or tooltip.
-# Moving it off the window instead leaves the last hovered item highlighted.
+# Moving off the window leaves the last item highlighted. Park over empty title bar space.
 function Park-Pointer {
     $p = Get-Process Nagi -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
     if (-not $p) { return }
@@ -118,7 +116,6 @@ function Save-Screen([string] $Path) {
     Save-Shot $Path 0 0 $s.Width $s.Height
 }
 
-# First element whose name starts with $Prefix.
 function Find-Prefix($Root, [string] $Prefix, [string] $Type = 'ListItem', [int] $Timeout = 15) {
     $end = (Get-Date).AddSeconds($Timeout)
     do {

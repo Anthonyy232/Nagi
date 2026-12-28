@@ -1,8 +1,6 @@
-// node store/build.cjs <nagi> : the Microsoft Store logos and screenshots in store/
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
-const { checkout, themes, dataUrl } = require('../lib.cjs');
+const { launch, checkout, themes, dataUrl } = require('../lib.cjs');
 
 const logo = fs.readFileSync(path.join(checkout(), 'assets', 'logo.svg'), 'utf8').replace(/<title>.*?<\/title>/, '');
 const t = themes.dark;
@@ -12,11 +10,10 @@ const page = (w, h, share) => `<!doctype html><meta charset="utf-8"><style>
   body { margin: 0; width: ${w}px; height: ${h}px; display: grid; place-items: center; background: radial-gradient(70% 55% at 50% 45%, ${t.stage} 0%, ${t.bg} 100%); }
   svg { width: ${Math.round(Math.min(w, h) * share)}px; }
 </style>${logo}`;
-// The README panels on a 16:9 page of their own background, so the listing matches the README and the site.
 const shots = ['hero-dark', 'feature-library-dark', 'feature-lyrics-light', 'feature-color-dark', 'feature-insights-light'];
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [name, [width, height, share]] of Object.entries(logos)) {
     const p = await browser.newPage({ viewport: { width, height } });
     await p.setContent(page(width, height, share));
