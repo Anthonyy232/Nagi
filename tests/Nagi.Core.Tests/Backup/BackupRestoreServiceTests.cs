@@ -480,6 +480,23 @@ public class BackupRestoreServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("-wal")]
+    [InlineData("-shm")]
+    [InlineData("-journal")]
+    public async Task Restore_RejectsDatabaseWithUntrustedSidecarsBeforeClearingPlayback(string suffix)
+    {
+        var archive = CreateDatabaseBackup("Replacement", ("nagi.db" + suffix, "stale"));
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+
+        var result = await _service.RestoreFromBackupAsync(archive);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        await _playback.DidNotReceive().ClearQueueAsync();
+    }
+
+    [Theory]
     [InlineData("nagi.db")]
     [InlineData("nagi.db-wal")]
     [InlineData("nagi.db-shm")]

@@ -655,9 +655,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AutomaticRefresh_WhenFolderPathIsMissing_KeepsTheFolderAndItsSongs(bool background)
+    [InlineData("manual")]
+    [InlineData("background")]
+    [InlineData("all")]
+    public async Task Refresh_WhenFolderPathIsMissing_KeepsTheFolderAndItsSongs(string scan)
     {
         var folder = new Folder { Id = Guid.NewGuid(), Path = "Z:\\Offline", Name = "Offline" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -668,9 +669,12 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(false);
 
-        var changed = background
-            ? await _library.Folders.RefreshFolderInBackgroundAsync(folder.Id)
-            : await _library.Folders.RefreshAllFoldersAsync();
+        var changed = scan switch
+        {
+            "manual" => await _library.Folders.RescanFolderForMusicAsync(folder.Id),
+            "background" => await _library.Folders.RefreshFolderInBackgroundAsync(folder.Id),
+            _ => await _library.Folders.RefreshAllFoldersAsync()
+        };
 
         changed.Should().BeFalse();
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();

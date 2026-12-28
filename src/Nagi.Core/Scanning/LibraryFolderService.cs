@@ -279,7 +279,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         if (!_fileSystem.DirectoryExists(folder.Path))
         {
-            if (kind != ScanKind.Manual)
+            await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            if (kind != ScanKind.Manual || await context.Songs.AnyAsync(s => s.FolderId == folderId, token).ConfigureAwait(false))
                 return Fail(new DirectoryNotFoundException($"Library folder was not found: {folder.Path}"), Resources.Strings.Status_ScanFailed);
 
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_ScanFailed, Percentage = 100 });
@@ -297,10 +298,13 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 changes.Added.Count, changes.Updated.Count, changes.Removed.Count);
         token.ThrowIfCancellationRequested();
 
-        if (changes.Removed.Count > 0)
+        var removed = 0;
+        if (changes.Removed.Count > 0 &&
+            !_importer.IsSuspiciousDrop(folderId, changes.ExistingCount, changes.Removed.Count, changes.Added.Count))
+        {
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_CleaningUpLibrary, IsIndeterminate = true });
-        var removed = await _importer.DeleteSongsAsync(folderId, changes.Removed, changes.ExistingCount, changes.Added.Count, token)
-            .ConfigureAwait(false);
+            removed = await _importer.DeleteSongsAsync(folderId, changes.Removed, token).ConfigureAwait(false);
+        }
 
         var clearedArtistImages = await _libraryArtwork.ClearMissingArtistImagesAsync(folderId, token).ConfigureAwait(false);
 

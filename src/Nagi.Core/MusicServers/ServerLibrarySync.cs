@@ -165,7 +165,17 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             received += page.Count;
             progress?.Report(FetchingProgress(received));
         }
-        var playlists = await client.GetPlaylistsAsync(cancellationToken).ConfigureAwait(false);
+        var added = addedPaths.Count;
+        var missing = folder.Count - listed.Count;
+        if (received == 0 && folder.Count > 0)
+        {
+            _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
+                folderId, folder.Count);
+            return new ServerImport(0, 0, 0, 0, coverPaths, replacedCovers);
+        }
+        var playlists = _importer.IsSuspiciousDrop(folderId, folder.Count, missing, added)
+            ? null
+            : await client.GetPlaylistsAsync(cancellationToken).ConfigureAwait(false);
 
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -174,13 +184,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 throw new OperationCanceledException($"Server folder {folderId} was removed.");
 
             List<string> gone = [];
-            if (received == 0 && folder.Count > 0)
-                _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
-                    folderId, folder.Count);
-            else if (listed.Count < folder.Count)
+            if (playlists is not null && missing > 0)
                 gone = await GetMissingPathsAsync(folderId, listed, cancellationToken).ConfigureAwait(false);
 
-            var added = addedPaths.Count;
             var total = toImport.Count;
             if (total > 0)
             {
@@ -206,13 +212,14 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 replacedCovers.AddRange(import.ReplacedCovers);
             }
 
-            var removed = await _importer.DeleteSongsAsync(folderId, gone, folder.Count, added, cancellationToken)
+            var removed = await _importer.DeleteSongsAsync(folderId, gone, cancellationToken)
                 .ConfigureAwait(false);
             if (updatePaths.Count > 0 || removed > 0)
                 await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
 
-            await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
-            return new ServerImport(added, updatePaths.Count, removed, playlists.Count, coverPaths, replacedCovers);
+            if (playlists is not null)
+                await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
+            return new ServerImport(added, updatePaths.Count, removed, playlists?.Count ?? 0, coverPaths, replacedCovers);
         }
         finally
         {

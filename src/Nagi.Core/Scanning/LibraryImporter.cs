@@ -48,18 +48,18 @@ public sealed class LibraryImporter
         return new SongImport(context, folderId, storedPath, keepMediaAssets, _timeProvider);
     }
 
-    internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, int existingCount,
-        int addedCount, CancellationToken cancellationToken)
+    internal bool IsSuspiciousDrop(Guid folderId, int existingCount, int missingCount, int addedCount)
+    {
+        if (missingCount <= Math.Max(50, existingCount / 2) || addedCount >= missingCount / 10) return false;
+        _logger.LogError(
+            "Safety guard tripped for folder {FolderId}: proposed to delete {DeleteCount}/{ExistingCount} songs while only adding {AddCount}. Keeping them; the folder or server library is likely offline.",
+            folderId, missingCount, existingCount, addedCount);
+        return true;
+    }
+
+    internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, CancellationToken cancellationToken)
     {
         if (filePaths.Count == 0) return 0;
-        if (existingCount > 0 && filePaths.Count > Math.Max(50, existingCount / 2) && addedCount < filePaths.Count / 10)
-        {
-            _logger.LogError(
-                "Safety guard tripped for folder {FolderId}: proposed to delete {DeleteCount}/{ExistingCount} songs while only adding {AddCount}. Keeping them; the folder or server library is likely offline.",
-                folderId, filePaths.Count, existingCount, addedCount);
-            return 0;
-        }
-
         var paths = filePaths.ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var (deleted, files) = await DeleteSongRowsAsync(

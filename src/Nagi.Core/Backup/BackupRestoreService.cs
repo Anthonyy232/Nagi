@@ -125,8 +125,8 @@ public class BackupRestoreService : IBackupRestoreService
                 var incomingDatabase = Path.Combine(incomingPath, DatabaseFileName);
                 var existingDatabase = Path.Combine(destPath, DatabaseFileName);
                 var hasDatabase = File.Exists(incomingDatabase);
-                if (!hasDatabase && (Directory.Exists(incomingDatabase) ||
-                    SqliteSidecarSuffixes.Any(suffix => EntryExists(incomingDatabase + suffix))))
+                if (Directory.Exists(incomingDatabase) ||
+                    SqliteSidecarSuffixes.Any(suffix => EntryExists(incomingDatabase + suffix)))
                     return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
 
                 if (hasDatabase)

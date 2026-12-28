@@ -230,16 +230,19 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task SyncServerFolder_ServerThatListsNothing_KeepsItsSongs()
+    public async Task SyncServerFolder_ServerThatListsNothing_KeepsItsSongsAndPlaylists()
     {
         var folder = await AddServerAsync();
-        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Breakwater")));
+        var client = ServerWith(ServerSong("s1", "Breakwater"));
+        client.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p1", "Road Trip", null, ["s1"])]);
+        await _library.Servers.SyncAsync(folder.Id, client);
 
         var changed = await SyncChangesLibraryAsync(folder.Id, ServerWith());
 
         changed.Should().BeFalse();
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(1);
+        (await context.PlaylistSongs.Select(entry => entry.Song.Title).SingleAsync()).Should().Be("Breakwater");
     }
 
     [Fact]
@@ -247,12 +250,15 @@ public class ServerLibrarySyncTests : LibraryTestBase
     {
         var folder = await AddServerAsync();
         var songs = Enumerable.Range(0, 60).Select(i => ServerSong($"s{i}", $"Song {i}")).ToArray();
-        await _library.Servers.SyncAsync(folder.Id, ServerWith(songs));
+        var client = ServerWith(songs);
+        client.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p1", "Road Trip", null, ["s59"])]);
+        await _library.Servers.SyncAsync(folder.Id, client);
 
         await _library.Servers.SyncAsync(folder.Id, ServerWith(songs[0]));
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(60, "a library offline on the server mustn't take playlists and history with it");
+        (await context.PlaylistSongs.Select(entry => entry.Song.Title).SingleAsync()).Should().Be("Song 59");
     }
 
     [Fact]
