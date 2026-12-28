@@ -47,6 +47,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      - name: Check GitHub workflows
+        run: ruby .github/check-workflows.rb
+
       - name: Check the tag matches the manifest version
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh

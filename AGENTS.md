@@ -13,6 +13,8 @@ dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
 
 Some tests need `ffmpeg` on `PATH`.
 
+CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
+
 ## Nagi
 
 - A dev build shares the package identity, and so the data, of the owner's Store install. Never deploy over that install or touch its data or the owner's music library: run it in Windows Sandbox with the scripts on the `media` branch.
