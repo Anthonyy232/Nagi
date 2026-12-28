@@ -173,9 +173,10 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 folderId, folder.Count);
             return new ServerImport(0, 0, 0, 0, coverPaths, replacedCovers);
         }
-        var playlists = _importer.IsSuspiciousDrop(folderId, folder.Count, missing, added)
-            ? null
-            : await client.GetPlaylistsAsync(cancellationToken).ConfigureAwait(false);
+        var canRemoveMissing = !_importer.IsSuspiciousDrop(folderId, folder.Count, missing, added);
+        IReadOnlyList<ServerPlaylist> playlists = canRemoveMissing
+            ? await client.GetPlaylistsAsync(cancellationToken).ConfigureAwait(false)
+            : [];
 
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -183,9 +184,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (!await IsMusicServerFolderAsync(folderId, cancellationToken).ConfigureAwait(false))
                 throw new OperationCanceledException($"Server folder {folderId} was removed.");
 
-            List<string> gone = [];
-            if (playlists is not null && missing > 0)
-                gone = await GetMissingPathsAsync(folderId, listed, cancellationToken).ConfigureAwait(false);
+            List<string> gone = canRemoveMissing && missing > 0
+                ? await GetMissingPathsAsync(folderId, listed, cancellationToken).ConfigureAwait(false)
+                : [];
 
             var total = toImport.Count;
             if (total > 0)
@@ -217,9 +218,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (updatePaths.Count > 0 || removed > 0)
                 await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
 
-            if (playlists is not null)
+            if (canRemoveMissing)
                 await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
-            return new ServerImport(added, updatePaths.Count, removed, playlists?.Count ?? 0, coverPaths, replacedCovers);
+            return new ServerImport(added, updatePaths.Count, removed, playlists.Count, coverPaths, replacedCovers);
         }
         finally
         {

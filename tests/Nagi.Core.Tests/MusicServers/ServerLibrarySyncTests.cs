@@ -246,7 +246,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task SyncServerFolder_ServerThatListsFarFewerSongs_KeepsThem()
+    public async Task SyncServerFolder_PartialListingUpdatesVisibleSongsAndKeepsMissingOnes()
     {
         var folder = await AddServerAsync();
         var songs = Enumerable.Range(0, 60).Select(i => ServerSong($"s{i}", $"Song {i}")).ToArray();
@@ -254,10 +254,11 @@ public class ServerLibrarySyncTests : LibraryTestBase
         client.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p1", "Road Trip", null, ["s59"])]);
         await _library.Servers.SyncAsync(folder.Id, client);
 
-        await _library.Servers.SyncAsync(folder.Id, ServerWith(songs[0]));
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s0", "New title")));
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(60, "a library offline on the server mustn't take playlists and history with it");
+        (await context.Songs.SingleAsync(song => song.RemoteId == "s0")).Title.Should().Be("New title");
         (await context.PlaylistSongs.Select(entry => entry.Song.Title).SingleAsync()).Should().Be("Song 59");
     }
 
