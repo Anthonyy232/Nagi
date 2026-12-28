@@ -191,11 +191,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     public string VolumeButtonToolTip => IsMuted ? Strings.Tooltip_Unmute : Strings.Tooltip_Mute;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FullScreenIcon), nameof(FullScreenButtonToolTip))]
     public partial bool IsFullScreen { get; private set; }
 
-    private AppIcon FullScreenIcon => IsFullScreen ? AppIcon.ExitFullScreen : AppIcon.FullScreen;
+    public AppIcon FullScreenIcon => IsFullScreen ? AppIcon.ExitFullScreen : AppIcon.FullScreen;
 
-    private string FullScreenButtonToolTip => IsFullScreen
+    public string FullScreenButtonToolTip => IsFullScreen
         ? Strings.Player_ExitFullScreenButton_ToolTip
         : Strings.Player_FullScreenButton_ToolTip;
 

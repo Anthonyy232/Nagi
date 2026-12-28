@@ -328,6 +328,32 @@ public partial class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ArtworkFullScreenControlFollowsTheWindowWithTheToolbarButtonHidden()
+    {
+        var buttons = _settings.Get(PlayerSettings.PlayerButtons);
+        buttons.Single(button => button.Id == PlayerButtonIds.FullScreen).IsEnabled = false;
+        _settings.Set(PlayerSettings.PlayerButtons, buttons);
+        _playback.CurrentTrack.Returns(new Song { AlbumArtUriFromTrack = "cover.jpg" });
+        _playback.TrackChanged += Raise.Event<Action>();
+
+        var icon = _viewModel.FullScreenIcon;
+        var label = _viewModel.FullScreenButtonToolTip;
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerViewModel.FullScreenIcon)) icon = _viewModel.FullScreenIcon;
+            if (e.PropertyName == nameof(PlayerViewModel.FullScreenButtonToolTip)) label = _viewModel.FullScreenButtonToolTip;
+        };
+
+        _window.IsFullScreen.Returns(true);
+        _window.UIStateChanged += Raise.Event<Action>();
+        icon.Should().Be(AppIcon.ExitFullScreen);
+        label.Should().Be(Strings.Player_ExitFullScreenButton_ToolTip);
+
+        _viewModel.ToggleFullScreenCommand.Execute(null);
+        _window.Received().SetFullScreen(false);
+    }
+
+    [Fact]
     public void FullScreen_FollowsTheWindowAndEndsWhenNoSongIsLeft()
     {
         _playback.CurrentTrack.Returns(new Song());

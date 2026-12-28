@@ -80,6 +80,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
 
 
     private bool _isPointerOverPlayer;
+    private bool _isPointerOverArtwork;
     private readonly DispatcherTimer _hoverTimer = new();
     private bool _pendingPointerOverPlayer;
 
@@ -438,6 +439,28 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
         var stateName = isSettingsPage ? "PlayerHidden" : "PlayerVisible";
         VisualStateManager.GoToState(this, stateName, SystemVisualSettings.AnimationsEnabled);
         if (!SystemVisualSettings.AnimationsEnabled) PlayerVisibilityStates.CurrentState?.Storyboard?.SkipToFill();
+    }
+
+    private void PlayerArtwork_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerOverArtwork = !e.Pointer.IsInContact;
+        UpdateArtworkButton();
+    }
+
+    private void PlayerArtwork_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerOverArtwork = false;
+        UpdateArtworkButton();
+    }
+
+    private void PlayerArtwork_FocusChanged(object sender, RoutedEventArgs e) => UpdateArtworkButton();
+
+    private void UpdateArtworkButton()
+    {
+        var show = _isPointerOverArtwork || GoToAlbumButton.FocusState == FocusState.Keyboard ||
+                   ArtworkFullScreenButton.FocusState == FocusState.Keyboard;
+        ArtworkFullScreenButton.Opacity = show ? 1 : 0;
+        ArtworkFullScreenButton.IsHitTestVisible = show;
     }
 
     private void FloatingPlayerContainer_PointerEntered(object sender, PointerRoutedEventArgs e) =>
