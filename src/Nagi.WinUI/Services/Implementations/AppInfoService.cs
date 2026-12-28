@@ -42,9 +42,8 @@ public class AppInfoService : IAppInfoService, IDisposable
             if (_cachedAvailableLanguages != null)
                 return _cachedAvailableLanguages;
 
-            // ManifestLanguages only reflects WinRT (.resw) resources, but the UI strings live in .resx
-            // satellite assemblies, so look for those in the package's locale folders instead.
-            // StorageFolder is used because MSIX's VFS blocks Win32 enumeration of WindowsApps folders.
+            // ManifestLanguages misses the .resx satellites. MSIX blocks Win32 enumeration of WindowsApps,
+            // so use StorageFolder to find the locale folders.
             var satelliteName = typeof(Strings).Assembly.GetName().Name + ".resources.dll";
             var results = new List<string>();
 

@@ -41,8 +41,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private int _lastDisplayedSecond = -1;
     private const double PositionThrottleSeconds = 0.1;
 
-    // The slider writes its value back through the two-way binding and can round it to its step, so a position this
-    // close to the service's is an echo, not a seek.
+    // Two-way binding writes the rounded slider position back as an apparent seek.
     private const double SeekThresholdSeconds = 0.5;
 
     private int _compactQueueViews;

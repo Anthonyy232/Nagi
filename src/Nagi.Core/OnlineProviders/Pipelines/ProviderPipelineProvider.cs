@@ -14,8 +14,7 @@ public sealed class ProviderPipelineProvider : IAsyncDisposable
     private readonly Dictionary<string, Lazy<ProviderEntry>> _providers;
     private readonly Lock _initialization = new();
     private bool _disposed;
-    // TokenBucketRateLimiter owns a background replenishment timer; we must dispose every
-    // instance we created or the timers leak past the singleton's lifetime.
+    // Each limiter owns a replenishment timer that runs until disposal.
     private readonly List<TokenBucketRateLimiter> _rateLimiters = new();
 
     public ProviderPipelineProvider(

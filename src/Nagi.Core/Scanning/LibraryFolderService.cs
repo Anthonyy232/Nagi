@@ -221,8 +221,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
     }
 
-    // Reports on the scanning thread. Progress<T> would post each report to the thread pool, where a later one can
-    // overtake an earlier one.
+    // Progress<T> can reorder reports by posting them to the thread pool.
     private sealed class FolderProgress(IProgress<ScanProgress> progress, int folderIndex, int folderCount, string folderName)
         : IProgress<ScanProgress>
     {

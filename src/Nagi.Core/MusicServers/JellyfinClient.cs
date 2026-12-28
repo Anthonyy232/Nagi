@@ -12,10 +12,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Nagi.Core.MusicServers;
 
-/// <summary>
-///     Talks to Jellyfin 10.11 and later. Requests carry the <c>Authorization: MediaBrowser</c> header, and stream URLs
-///     the <c>ApiKey</c> parameter, because Jellyfin 12 turned the legacy ways of passing a token off.
-/// </summary>
+// Jellyfin 12 disables older token formats by default. Use MediaBrowser headers and ApiKey for streams.
 internal sealed partial class JellyfinClient : IMusicServerClient
 {
     private const string SongFields = "Genres,DateCreated,MediaSources,ProviderIds,Path,People";
@@ -404,8 +401,5 @@ internal sealed class JellyfinConnector(IAppInfoService appInfo) : MusicServerCo
         new(appInfo.GetAppName(), appInfo.GetAppVersion(), Environment.MachineName, server.FolderId.ToString("N"));
 }
 
-/// <summary>
-///     How Nagi introduces itself to Jellyfin, which keeps one sign-in per <paramref name="DeviceId" />, so the ID must
-///     stay the same for a server for as long as the server is in the library.
-/// </summary>
+// Jellyfin keeps one sign-in per device ID. Keep that ID stable for the lifetime of the server entry.
 internal sealed record JellyfinClientIdentity(string Name, string Version, string DeviceName, string DeviceId);

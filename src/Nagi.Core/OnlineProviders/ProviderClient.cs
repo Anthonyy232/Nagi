@@ -141,7 +141,7 @@ internal sealed class ProviderClient
         await _pipelines.ExecuteWithFallbackAsync<ProviderReply<TResult>>(ProviderId,
             async ct =>
             {
-                // A retry sends the request again, which needs a new message.
+                // HttpClient rejects a second send of the same request message.
                 using var message = request(keys);
                 _logger.LogDebug("Requesting {Operation} from {ProviderId}", operation, ProviderId);
                 return await _httpClient.SendAsync(message, ct).ConfigureAwait(false);

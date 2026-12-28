@@ -115,10 +115,7 @@ public sealed partial class LibVlcAudioPlayerService
     {
         if (_isDisposed) return;
 
-        // LibVLC 4 uses the Windows audio-session volume. A change made in Windows Settings
-        // therefore arrives here just like a change made through Nagi. Keep our user-volume
-        // snapshot in sync so the next track does not restore a stale value over the user's
-        // Windows mixer adjustment.
+        // LibVLC 4 also reports Windows mixer changes. Keep them across track changes.
         var reportedVolume = ReadNative(static player => player.Volume, -1);
         var isExternal = reportedVolume >= 0 && !IsOwnVlcVolume(reportedVolume);
         if (_isFading) return;

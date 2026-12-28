@@ -56,7 +56,7 @@ public sealed class ReorderableToggleList<T> : ObservableRangeCollection<T>, IDi
 
     protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
     {
-        // A reset doesn't name the items it replaced, so every change re-subscribes the whole list.
+        // Reset events omit the removed items.
         foreach (var item in _subscribedItems) item.PropertyChanged -= OnItemPropertyChanged;
         _subscribedItems = this.ToList();
         foreach (var item in _subscribedItems) item.PropertyChanged += OnItemPropertyChanged;

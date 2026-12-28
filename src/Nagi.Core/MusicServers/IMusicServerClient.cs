@@ -9,9 +9,8 @@ public interface IMusicServerClient
     Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     A URL that streams the original file. It carries the credentials itself because the player can't send
-    ///     headers, and it must carry them in its query and nowhere else: logs drop URL queries
-    ///     (<see cref="Nagi.Core.Platform.UrlRedaction" />), not paths.
+    ///     Returns the original file's stream URL. The player cannot send headers, so put credentials only in the query.
+    ///     <see cref="Nagi.Core.Platform.UrlRedaction" /> leaves paths visible in logs.
     /// </summary>
     Uri GetStreamUri(string songId);
 
