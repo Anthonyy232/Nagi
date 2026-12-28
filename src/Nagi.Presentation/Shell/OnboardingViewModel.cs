@@ -132,9 +132,14 @@ public partial class OnboardingViewModel : ObservableObject
 
         await BuildLibraryAsync(server.Name, async progress =>
         {
+            var import = new ServerImportProgress(progress);
             try
             {
-                await _musicServers.SyncAsync(server.Id, progress);
+                await _musicServers.SyncAsync(server.Id, import);
+            }
+            catch (Exception ex) when (import.Ready)
+            {
+                _logger.LogWarning(ex, "Artwork sync ended early for server folder {FolderId}", server.Id);
             }
             catch
             {
@@ -154,6 +159,24 @@ public partial class OnboardingViewModel : ObservableObject
         });
     }
 
+    private sealed class ServerImportProgress(IProgress<ScanProgress> progress) : IProgress<ScanProgress>
+    {
+        public bool Ready { get; private set; }
+
+        public void Report(ScanProgress report)
+        {
+            if (Ready) return;
+            Ready = report.LibraryReady;
+            progress.Report(report);
+        }
+    }
+
+    private void MarkLibraryReady()
+    {
+        LibraryState = OnboardingLibraryState.Ready;
+        ScanStatus = Strings.Onboarding_LibraryReady;
+    }
+
     private async Task BuildLibraryAsync(string source, Func<IProgress<ScanProgress>, Task<bool>> buildAsync)
     {
         LibrarySource = source;
@@ -166,6 +189,11 @@ public partial class OnboardingViewModel : ObservableObject
         var progress = new Progress<ScanProgress>(report =>
         {
             if (!IsScanning) return;
+            if (report.LibraryReady)
+            {
+                MarkLibraryReady();
+                return;
+            }
             ScanStatus = report.StatusText;
             ScanPercentage = report.Percentage;
             IsScanProgressIndeterminate = report.IsIndeterminate;
@@ -177,8 +205,7 @@ public partial class OnboardingViewModel : ObservableObject
             if (await buildAsync(progress))
             {
                 _logger.LogInformation("Onboarding library scan complete");
-                LibraryState = OnboardingLibraryState.Ready;
-                ScanStatus = Strings.Onboarding_LibraryReady;
+                MarkLibraryReady();
                 return;
             }
         }

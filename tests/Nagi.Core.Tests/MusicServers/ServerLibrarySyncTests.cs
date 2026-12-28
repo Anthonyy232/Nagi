@@ -376,6 +376,34 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task LibraryIsReadyBeforeTheFirstArtworkResponse()
+    {
+        var folder = await AddServerAsync();
+        var client = ServerWith(ServerSong("s1", "One", coverArtId: "al-1"));
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        var covers = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.GetCoverArtAsync("al-1", Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            requested.TrySetResult();
+            return covers.Task;
+        });
+
+        var sync = _library.Servers.SyncAsync(folder.Id, client, progress);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            progress.Received().Report(Arg.Is<ScanProgress>(report => report.LibraryReady));
+            sync.IsCompleted.Should().BeFalse();
+        }
+        finally
+        {
+            covers.SetResult(null);
+            await sync;
+        }
+    }
+
+    [Fact]
     public async Task SyncServerFolder_AnnouncesTheSongsAndThenTheirCovers()
     {
         var folder = await AddServerAsync();

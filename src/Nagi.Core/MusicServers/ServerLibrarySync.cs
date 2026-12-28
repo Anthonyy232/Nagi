@@ -93,6 +93,11 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             var importChanged = import.Added + import.Updated + import.Removed > 0;
             if (importChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
 
+            progress?.Report(new ScanProgress
+            {
+                LibraryReady = true,
+                StatusText = Resources.Strings.Status_DownloadingServerCovers
+            });
             var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;

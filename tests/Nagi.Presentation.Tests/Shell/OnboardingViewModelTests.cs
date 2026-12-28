@@ -69,6 +69,35 @@ public class OnboardingViewModelTests
     }
 
     [Fact]
+    public async Task ImportedServerCanBeUsedWhileArtworkIsPendingAndSurvivesArtworkFailure()
+    {
+        var server = new Folder { Name = "Navidrome", Path = "nagi-server:0123" };
+        _ui.ShowAddMusicServerDialogAsync().Returns(server);
+        var covers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _viewModel.FinishCommand.CanExecuteChanged += (_, _) =>
+        {
+            if (_viewModel.FinishCommand.CanExecute(null)) ready.TrySetResult();
+        };
+        _musicServers.SyncAsync(server.Id, Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.Arg<IProgress<ScanProgress>>().Report(new ScanProgress { LibraryReady = true });
+                return covers.Task;
+            });
+
+        var sync = _viewModel.ConnectServerCommand.ExecuteAsync(null);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await _viewModel.FinishCommand.ExecuteAsync(null);
+        _lifecycle.Received().ShowMainShell();
+        covers.SetException(new IOException("Artwork unavailable"));
+        await sync;
+
+        _viewModel.IsLibraryReady.Should().BeTrue();
+        await _musicServers.DidNotReceive().RemoveAsync(server.Id);
+    }
+
+    [Fact]
     public async Task ConnectingAServer_LetsSetupFinishWithoutAFolder()
     {
         _ui.ShowAddMusicServerDialogAsync().Returns(new Folder { Name = "Navidrome", Path = "nagi-server:0123" });
