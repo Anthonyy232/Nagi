@@ -12,7 +12,7 @@
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageVersion Include="H.NotifyIcon.WinUI" Version="2.5.0-dev.2" />
     <PackageVersion Include="ImageEx.WinUI" Version="5.0.0" />
-    <PackageVersion Include="MessageFormat" Version="8.0.0" />
+    <PackageVersion Include="MessageFormat" Version="8.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1" />
@@ -30,7 +30,7 @@
     <PackageVersion Include="Serilog.Sinks.Debug" Version="3.0.1" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="ModernLrc" Version="3.0.1" />
-    <PackageVersion Include="z440.atl.core" Version="8.1.0" />
+    <PackageVersion Include="z440.atl.core" Version="8.2.0" />
     <PackageVersion Include="MaterialColorUtilities" Version="0.3.0" />
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
