@@ -14,7 +14,7 @@ body:
     attributes:
       label: Nagi version
       description: Settings > About, and whether it came from the Microsoft Store or GitHub.
-      placeholder: 2.7.0, Microsoft Store
+      placeholder: x.y.z, Microsoft Store
     validations:
       required: true
   - type: input
