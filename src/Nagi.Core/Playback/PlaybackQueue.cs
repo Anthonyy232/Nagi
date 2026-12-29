@@ -70,7 +70,7 @@ internal sealed class PlaybackQueue
     public void SetShuffled(bool shuffle)
     {
         _shuffled = shuffle ? CreateShuffledOrder(_order) : null;
-        Reindex();
+        IndexRange(0, Count);
     }
 
     public void SetCurrent(Guid? songId)
@@ -105,28 +105,16 @@ internal sealed class PlaybackQueue
         return true;
     }
 
-    public void Remove(IReadOnlySet<Guid> songIds)
+    public bool Remove(Guid songId)
     {
-        if (CurrentId is { } current && songIds.Contains(current))
-            CurrentId = FindFromCurrent(id => !songIds.Contains(id), wrap: false)
-                        ?? ActiveOrder.LastOrDefault(id => !songIds.Contains(id));
-        if (CurrentId == Guid.Empty) CurrentId = null;
-        var start = Count;
-        foreach (var id in songIds)
-            if (_positions.Remove(id, out var index)) start = Math.Min(start, index);
-        if (start == Count) return;
-        if (songIds.Count == 1)
-        {
-            if (_shuffled is not null) _order.Remove(_shuffled[start]);
-            ActiveOrder.RemoveAt(start);
-        }
-        else
-        {
-            _order.RemoveAll(songIds.Contains);
-            _shuffled?.RemoveAll(songIds.Contains);
-        }
-        IndexRange(start, Count);
+        if (!_positions.Remove(songId, out var index)) return false;
+        if (_shuffled is not null) _order.Remove(songId);
+        ActiveOrder.RemoveAt(index);
+        if (CurrentId == songId)
+            CurrentId = Count == 0 ? null : ActiveOrder[Math.Min(index, Count - 1)];
+        IndexRange(index, Count);
         TrimIfSparse();
+        return true;
     }
 
     private void TrimIfSparse()
@@ -309,14 +297,6 @@ internal sealed class PlaybackQueue
         shuffled.AddRange(existing ?? order);
         if (existing is null) Random.Shared.Shuffle(CollectionsMarshal.AsSpan(shuffled));
         return shuffled;
-    }
-
-    private void Reindex()
-    {
-        _positions.Clear();
-        _positions.EnsureCapacity(ActiveOrder.Count);
-        IndexRange(0, ActiveOrder.Count);
-        if (CurrentId is { } id && !_positions.ContainsKey(id)) CurrentId = null;
     }
 
     private void IndexRange(int start, int end)

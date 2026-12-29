@@ -139,11 +139,17 @@ public class PlaybackQueueTests
     {
         var queue = Create(B, A, B, C, D);
 
-        queue.Remove(new HashSet<Guid> { B, C });
+        queue.Remove(B);
+        queue.Remove(C);
 
         queue.PlayOrder.Should().Equal(A, D);
         queue.CurrentId.Should().Be(D);
         queue.CurrentPosition.Should().Be(1);
+
+        queue.Remove(D);
+        queue.CurrentId.Should().Be(A);
+        queue.Remove(A);
+        queue.CurrentId.Should().BeNull();
     }
 
     [Fact]
@@ -220,9 +226,12 @@ public class PlaybackQueueTests
         queue.SetCurrent(A);
         queue.Upcoming(true).Should().Equal(A, B, C, D);
 
-        queue.Remove(new HashSet<Guid> { C });
+        queue.Remove(C);
         queue.SetCurrent(B);
-        queue.Upcoming(true).Should().Equal(B, D, A);
+        var beforeTailRemoval = queue.Upcoming(true);
+        queue.Remove(D);
+        queue.Upcoming(true).Should().Equal(B, A);
+        beforeTailRemoval.Should().Equal(B, D, A);
         atB.Should().Equal(B, C, D, A);
         atD.Should().Equal(D, A, B, C);
     }
@@ -239,7 +248,7 @@ public class PlaybackQueueTests
         queue.Upcoming(false).Should().Equal(A, B, C, D);
         queue.Move(D, B);
         queue.Upcoming(false).Should().Equal(A, D, B, C);
-        queue.Remove(new HashSet<Guid> { C });
+        queue.Remove(C);
         queue.Upcoming(false).Should().Equal(A, D, B);
         queue.Add([C]);
         queue.Upcoming(false).Should().Equal(A, D, B, C);
@@ -255,7 +264,7 @@ public class PlaybackQueueTests
         var ids = Enumerable.Range(0, 5000).Select(_ => Guid.NewGuid()).ToArray();
         var queue = new PlaybackQueue();
         queue.Replace(ids, true, null, ids.Reverse().ToArray());
-        queue.Remove(ids.Skip(3).ToHashSet());
+        for (var i = ids.Length - 1; i >= 3; i--) queue.Remove(ids[i]);
         queue.Order.Should().Equal(ids.Take(3));
         queue.PlayOrder.Should().Equal(ids.Take(3).Reverse());
         queue.CurrentId.Should().Be(ids[2]);
@@ -273,12 +282,17 @@ public class PlaybackQueueTests
     {
         var queue = new PlaybackQueue();
         queue.Replace([A, B, C, D], true, null, [C, A, D, B]);
-        queue.Remove(new HashSet<Guid> { A });
+        queue.Remove(A);
         queue.PlayOrder.Should().Equal(C, D, B);
         queue.Order.Should().Equal(B, C, D);
         queue.PositionOf(A).Should().Be(-1);
         queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
+        var shuffled = queue.Upcoming(false);
         queue.SetShuffled(false);
+        shuffled.Should().Equal(C, D, B);
+        queue.PlayOrder.Should().Equal(B, C, D);
+        queue.CurrentId.Should().Be(C);
+        queue.Upcoming(false).Should().Equal(C, D);
         queue.PlayOrder.Select(queue.PositionOf).Should().Equal(0, 1, 2);
     }
 

@@ -52,8 +52,7 @@ public partial class MusicPlaybackService
 
         var ids = await ResolveFilesAsync(paths, queueEdit);
         if (ids is null) return;
-        _queue.Add(ids);
-        CommitQueueChanges();
+        if (_queue.Add(ids)) CommitQueueChanges();
 
         if (CurrentTrack == null && !request.IsCancellationRequested)
             await RunPlaybackRequest(newRequest => PlayQueueItemInternalAsync(ids[0], newRequest,
@@ -189,25 +188,16 @@ public partial class MusicPlaybackService
 
     public Task RemoveFromQueueAsync(Guid songId)
     {
-        if (!_queue.Contains(songId)) return Task.CompletedTask;
-        if (CurrentTrack?.Id != songId)
-        {
-            RemoveQueuedTracks(songId);
-            return Task.CompletedTask;
-        }
+        var removingCurrent = CurrentTrack?.Id == songId;
+        var nextSongId = removingCurrent ? _queue.FindFromCurrent(id => id != songId, Wraps) : null;
+        if (!_queue.Remove(songId)) return Task.CompletedTask;
+        CommitQueueChanges();
 
-        var nextSongId = _queue.FindFromCurrent(id => id != songId, Wraps);
-        RemoveQueuedTracks(songId);
+        if (!removingCurrent) return Task.CompletedTask;
         if (nextSongId is { } next) return RunPlaybackRequest(request => PlayQueueItemInternalAsync(next, request));
 
         _ = EndListenSession(PlaybackEndReason.Skipped);
         return RunPlaybackRequest(StopInternalAsync);
-    }
-
-    private void RemoveQueuedTracks(Guid songId)
-    {
-        _queue.Remove(new HashSet<Guid> { songId });
-        CommitQueueChanges();
     }
 
     public Task ClearQueueAsync() =>

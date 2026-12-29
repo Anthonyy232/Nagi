@@ -428,8 +428,10 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             externalIds[0], Arg.Any<PlaybackContext>());
     }
 
-    [Fact]
-    public async Task AddTransientFilesToQueueAsync_MatchesLibraryFilesInOneBatchAndKeepsInputOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddTransientFilesToQueueAsync_MatchesLibraryFilesInOneBatchAndKeepsInputOrder(bool firstAlreadyQueued)
     {
         const string external = @"C:\temp\external.mp3";
         string[] paths = [_testSongs[1].FilePath, external, _testSongs[0].FilePath];
@@ -437,9 +439,12 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             .Returns(new Guid?[] { _testSongs[1].Id, null, _testSongs[0].Id });
         _metadataService.ExtractMetadataAsync(external).Returns(Extracted(new SongFileMetadata { Title = "External" }));
         await _service.InitializeAsync();
+        if (firstAlreadyQueued) await _service.AddRangeToQueueAsync([_testSongs[1].Id]);
+        var tracker = new EventTracker(_service);
 
         await _service.AddTransientFilesToQueueAsync(paths);
 
+        tracker.QueueChangedCount.Should().Be(1);
         var ids = _service.PlayOrder;
         ids.Should().HaveCount(3);
         ids[0].Should().Be(_testSongs[1].Id);
@@ -449,17 +454,44 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AddTransientFilesToQueueAsync_WhenStoppedWithAQueue_PlaysTheDroppedFile()
+    public async Task AddTransientFilesToQueueAsync_RepeatedDropWhilePlaying_KeepsTheSavedQueue()
+    {
+        const string path = @"C:\temp\dropped.mp3";
+        _metadataService.ExtractMetadataAsync(path).Returns(Extracted(new SongFileMetadata { Title = "Dropped" }));
+        await _service.InitializeAsync();
+        await _service.PlayAsync(Ids(_testSongs));
+        await _service.AddTransientFilesToQueueAsync([path]);
+        PlaybackState? saved = null;
+        _playbackStateStore.SaveAsync(Arg.Do<PlaybackState>(state => saved = state)).Returns(Task.CompletedTask);
+        await _service.SavePlaybackStateAsync();
+        var queueId = saved!.QueueId;
+        var tracker = new EventTracker(_service);
+
+        await _service.AddTransientFilesToQueueAsync([path]);
+        await _service.SavePlaybackStateAsync();
+
+        tracker.QueueChangedCount.Should().Be(0);
+        _service.CurrentTrack.Should().BeSameAs(_testSongs[0]);
+        await _playbackStateStore.Received().SavePositionAsync(Arg.Is<PlaybackPosition>(p => p.QueueId == queueId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddTransientFilesToQueueAsync_WhenStoppedWithAQueue_PlaysTheDroppedFile(bool alreadyQueued)
     {
         const string path = "C:\\temp\\dropped.mp3";
         _metadataService.ExtractMetadataAsync(path).Returns(Extracted(new SongFileMetadata { Title = "Dropped" }));
         await _service.InitializeAsync();
         await _service.PlayAsync(Ids(_testSongs));
+        if (alreadyQueued) await _service.AddTransientFilesToQueueAsync([path]);
         await _service.StopAsync();
+        var tracker = new EventTracker(_service);
 
         await _service.AddTransientFilesToQueueAsync([path]);
 
         _service.CurrentTrack!.FilePath.Should().Be(path);
+        tracker.QueueChangedCount.Should().Be(alreadyQueued ? 0 : 1);
     }
 
     [Fact]
