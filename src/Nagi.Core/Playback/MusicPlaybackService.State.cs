@@ -118,7 +118,11 @@ public partial class MusicPlaybackService
         {
             await _audioPlayer.LoadAsync(song, streamUri);
             var elapsed = ValidPosition(state.Elapsed, song.Duration);
-            if (!_isDisposed && elapsed > TimeSpan.Zero) await _audioPlayer.SeekAsync(elapsed);
+            if (!_isDisposed && elapsed > TimeSpan.Zero)
+            {
+                await _audioPlayer.SeekAsync(elapsed);
+                _restoredOffset = elapsed;
+            }
         }
         catch (Exception ex)
         {

@@ -47,16 +47,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _playbackStateStore.LoadAsync().Returns((PlaybackState?)null);
         _library.Listening.MarkListenAsEligibleForScrobblingAsync(Arg.Any<long>()).Returns(true);
 
-        _service = new MusicPlaybackService(
-            _settingsService, _playbackStateStore,
-            _audioPlayer,
-            _mediaControls,
-            _library.Reader, _smartPlaylists, _library.Listening,
-            _metadataService,
-            _fileSystem,
-            _musicServers,
-            _logger,
-            _clock);
+        _service = CreateService();
         _service.ScrobbleEligibilityReached += () => _eligibilityEvents++;
 
         _testSongs = CreateTestSongs(5);
@@ -75,6 +66,11 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             return (IReadOnlyDictionary<Guid, Song>)_testSongs.Where(s => ids.Contains(s.Id)).ToDictionary(s => s.Id);
         });
     }
+
+    private MusicPlaybackService CreateService() => new(
+        _settingsService, _playbackStateStore, _audioPlayer, _mediaControls,
+        _library.Reader, _smartPlaylists, _library.Listening, _metadataService,
+        _fileSystem, _musicServers, _logger, _clock);
 
     public ValueTask DisposeAsync() => _service.DisposeAsync();
 
@@ -1203,6 +1199,7 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _service.AwaitPendingOperationsAsync();
 
         await _library.Listening.DidNotReceiveWithAnyArgs().FinalizeListenSessionAsync(default, default, default);
+        await _library.Listening.DidNotReceive().StartListenSessionAsync(Arg.Any<Guid>(), Arg.Any<PlaybackContext>());
 
         _service.CurrentListenHistoryId.Should().Be(1000L);
         _service.CurrentTrack.Should().Be(_testSongs[1]);

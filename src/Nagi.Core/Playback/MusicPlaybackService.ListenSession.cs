@@ -6,6 +6,7 @@ namespace Nagi.Core.Playback;
 public partial class MusicPlaybackService
 {
     private bool _isEligibilityMarked;
+    private TimeSpan _restoredOffset;
 
     private async Task<long?> StartListenAsync(Song song, PlaybackContext context, CancellationToken request)
     {
@@ -25,10 +26,13 @@ public partial class MusicPlaybackService
         _isEligibilityMarked = false;
     }
 
+    private TimeSpan ListenDuration(TimeSpan position) =>
+        position > _restoredOffset ? position - _restoredOffset : TimeSpan.Zero;
+
     private Task EndListenSession(PlaybackEndReason reason, TimeSpan? position = null)
     {
         if (CurrentListenHistoryId is not { } sessionId) return Task.CompletedTask;
-        var listened = position ?? _audioPlayer.CurrentPosition;
+        var listened = ListenDuration(position ?? _audioPlayer.CurrentPosition);
         CurrentListenHistoryId = null;
         return RunInBackground(() => _listening.FinalizeListenSessionAsync(sessionId, listened, reason),
             "Finalizing a listen");
@@ -38,7 +42,7 @@ public partial class MusicPlaybackService
     {
         if (IsRequestPending || _isEligibilityMarked || !CurrentListenHistoryId.HasValue) return;
 
-        if (!ListenRules.IsEligible(Duration, _audioPlayer.CurrentPosition)) return;
+        if (!ListenRules.IsEligible(Duration, ListenDuration(_audioPlayer.CurrentPosition))) return;
 
         _isEligibilityMarked = true;
         var sessionId = CurrentListenHistoryId.Value;
