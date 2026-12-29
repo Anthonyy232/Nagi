@@ -52,7 +52,6 @@ public partial class PlayerViewModel
     {
         _playbackService.StopScheduleChanged += OnStopScheduleChanged;
         _libraryNotifier.Changed += OnFavoriteLibraryChanged;
-        _playbackService.TrackChanged += OnHistoryTrackChanged;
         OnStopScheduleChanged();
     }
 
@@ -62,15 +61,9 @@ public partial class PlayerViewModel
         History.Dispose();
         _playbackService.StopScheduleChanged -= OnStopScheduleChanged;
         _libraryNotifier.Changed -= OnFavoriteLibraryChanged;
-        _playbackService.TrackChanged -= OnHistoryTrackChanged;
     }
 
     partial void OnIsHistoryVisibleChanged(bool value) => UpdateActivePane();
-
-    private void OnHistoryTrackChanged() => RunOnUIThread(() =>
-    {
-        if (IsQueuePanelOpen && IsHistoryVisible) _ = History.RefreshAsync();
-    });
 
     private void OnFavoriteLibraryChanged(object? sender, LibraryChange change)
     {

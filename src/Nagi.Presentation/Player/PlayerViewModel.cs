@@ -147,12 +147,13 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         Queue.SetActive(IsQueueShown);
     }
 
+    private bool IsHistoryShown => IsQueuePanelOpen && IsHistoryVisible;
     private bool IsQueueShown => IsQueuePanelOpen && !IsHistoryVisible || _compactQueueViews > 0;
 
     private void UpdateActivePane()
     {
         Queue.SetActive(IsQueueShown);
-        History.SetActive(IsQueuePanelOpen && IsHistoryVisible);
+        History.SetActive(IsHistoryShown);
     }
 
     [ObservableProperty] public partial bool IsVolumeControlVisible { get; set; }
@@ -620,6 +621,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             UpdateTrackDetails(_playbackService.CurrentTrack);
             TotalDuration = Math.Max(0, _playbackService.Duration.TotalSeconds);
             Queue.Refresh();
+            if (IsHistoryShown) _ = History.RefreshAsync();
         });
     }
 
@@ -668,7 +670,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         RunOnUIThread(() =>
         {
             if (change.AffectsSongs) Queue.Refresh(reloadMetadata: true);
-            if (IsQueuePanelOpen && IsHistoryVisible) _ = History.SearchAsync();
+            if (IsHistoryShown) _ = History.SearchAsync();
         });
     }
 

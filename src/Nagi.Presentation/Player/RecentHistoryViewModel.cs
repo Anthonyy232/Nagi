@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
@@ -16,6 +15,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     private readonly TimeProvider _timeProvider;
     private readonly HistoryEntries _entries;
     private CancellationTokenSource? _loadCts;
+    private DateTime _headerReferenceDay;
     private bool _isDisposed;
     private bool _isActive;
     public ObservableRangeCollection<object> Entries => _entries;
@@ -40,12 +40,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     public partial bool HasLoadError { get; set; }
 
-    [ObservableProperty]
-    public partial bool HasMore { get; set; }
-
-    partial void OnIsLoadingChanged(bool value) => _entries.RefreshLoadingState();
-    partial void OnHasMoreChanged(bool value) => _entries.RefreshLoadingState();
-    partial void OnHasLoadErrorChanged(bool value) => _entries.RefreshLoadingState();
+    public bool HasMore { get; private set; }
 
     public string EmptyStateText => IsSearchActive ? Strings.Listening_HistoryNoMatches : Strings.Listening_HistoryEmpty;
 
@@ -56,7 +51,6 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     public void SetActive(bool active)
     {
         _isActive = active;
-        _entries.RefreshLoadingState();
         if (active) _ = SearchAsync();
         else
         {
@@ -88,9 +82,8 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
         var cts = _loadCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         var loadToken = cts.Token;
         var searchTerm = SearchTerm;
-        var loadedCount = Entries.OfType<RecentListenEntry>().Count();
-        var newestListenId = Entries.OfType<RecentListenEntry>().FirstOrDefault()?.Listen.Id;
-        var offset = reset ? 0 : loadedCount;
+        var newestListenId = preserveRows ? Entries.OfType<RecentListenEntry>().FirstOrDefault()?.Listen.Id : null;
+        var offset = reset ? 0 : Entries.OfType<RecentListenEntry>().Count();
         IsLoading = true;
         HasLoadError = false;
         try
@@ -112,9 +105,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
                 var day = LocalDay(listen);
                 if (previousDay != day)
                 {
-                    var title = day == today ? Strings.Listening_Today
-                        : day == today.AddDays(-1) ? Strings.Listening_Yesterday : day.ToString("D");
-                    rows.Add(new RecentListenDateHeader(day, title));
+                    rows.Add(new RecentListenDateHeader(day, HeaderTitle(day, today)));
                 }
                 rows.Add(new RecentListenEntry(listen, songs.GetValueOrDefault(listen.SongId)));
                 previousDay = day;
@@ -126,7 +117,9 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
                 for (var index = rows.Count - 1; index >= 0; index--) Entries.Insert(0, rows[index]);
             }
             else Entries.AppendOrReplace(rows, !reset);
-            if (!preserveRows || loadedCount == 0) HasMore = listens.Count == RecentListen.MaxPageSize;
+            if ((preserveRows || !reset) && today != _headerReferenceDay) RefreshHeaderTitles(today);
+            _headerReferenceDay = today;
+            if (newestListenId is null) HasMore = listens.Count == RecentListen.MaxPageSize;
             return rows.Count;
         }
         catch (OperationCanceledException) { }
@@ -148,6 +141,20 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
         return 0;
     }
 
+    private static string HeaderTitle(DateTime day, DateTime today) =>
+        day == today ? Strings.Listening_Today
+        : day == today.AddDays(-1) ? Strings.Listening_Yesterday : day.ToString("D");
+
+    private void RefreshHeaderTitles(DateTime today)
+    {
+        for (var index = 0; index < Entries.Count; index++)
+        {
+            if (Entries[index] is not RecentListenDateHeader header) continue;
+            var title = HeaderTitle(header.Date, today);
+            if (title != header.Title) Entries[index] = header with { Title = title };
+        }
+    }
+
     private DateTime LocalDay(RecentListen listen) =>
         TimeZoneInfo.ConvertTimeFromUtc(listen.TimestampUtc, _timeProvider.LocalTimeZone).Date;
 
@@ -165,7 +172,6 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     {
         private Task<int>? _loadTask;
         public bool HasMoreItems => owner._isActive && !owner._isDisposed && owner.HasMore && !owner.IsLoading && !owner.HasLoadError;
-        public void RefreshLoadingState() => OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasMoreItems)));
         public void ResetLoading() => _loadTask = null;
 
         public Task<int> LoadMoreItemsAsync()

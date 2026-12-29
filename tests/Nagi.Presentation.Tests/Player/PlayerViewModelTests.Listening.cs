@@ -41,6 +41,32 @@ public partial class PlayerViewModelTests
     }
 
     [Fact]
+    public async Task TrackChanged_PrependsTheLatestListenWhileHistoryIsVisible()
+    {
+        var original = new RecentListen(1, Guid.NewGuid(), "Original", "Artist", _time.GetUtcNow().UtcDateTime);
+        var latest = new RecentListen(2, Guid.NewGuid(), "Latest", "Artist", original.TimestampUtc.AddMinutes(1));
+        _library.Listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([original]);
+        _viewModel.IsQueuePanelOpen = true;
+        _viewModel.IsHistoryVisible = true;
+        var history = _viewModel.History;
+        await history.SearchAsync();
+        var retained = history.Entries.OfType<RecentListenEntry>().Single();
+        _library.Listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([latest, original]);
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        history.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(history.IsLoading) && !history.IsLoading) refreshed.TrySetResult();
+        };
+
+        _playback.TrackChanged += Raise.Event<Action>();
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var tracks = history.Entries.OfType<RecentListenEntry>().ToArray();
+        tracks[0].Listen.Should().Be(latest);
+        tracks[1].Should().BeSameAs(retained);
+    }
+
+    [Fact]
     public async Task HistoryPlayback_PreservesTheQueueAndSelectsTheRequestedTrackEvenWithRepeatOne()
     {
         var historical = Guid.NewGuid();

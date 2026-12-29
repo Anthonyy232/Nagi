@@ -106,7 +106,6 @@ public sealed class PlaybackQueueCollection(IMusicPlaybackService playbackServic
             _totalDuration = null;
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(TotalDurationText)));
         }
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasMoreItems)));
         if (!canReuse)
         {
             var cachedEntries = !_reloadMetadata ? this.ToDictionary(entry => entry.Id) : new Dictionary<Guid, QueueEntry>();
@@ -264,7 +263,6 @@ public sealed class PlaybackQueueCollection(IMusicPlaybackService playbackServic
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(ShowEmptyState)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(ShowInitialLoading)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(ShowMoreLoading)));
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasMoreItems)));
     }
 
     protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
