@@ -133,13 +133,24 @@ public partial class OnboardingViewModel : ObservableObject
         await BuildLibraryAsync(server.Name, async progress =>
         {
             var import = new ServerImportProgress(progress);
+            string? warning;
             try
             {
                 await _musicServers.SyncAsync(server.Id, import);
+                warning = import.Warning;
             }
             catch (Exception ex) when (import.Ready)
             {
                 _logger.LogWarning(ex, "Background sync ended early for server folder {FolderId}", server.Id);
+                warning = ex switch
+                {
+                    MusicServerException { Error: MusicServerError.SignInFailed } =>
+                        ResourceFormatter.Format(Strings.MusicServer_Error_SavedSignIn_Format, server.Name),
+                    MusicServerException error => MusicServerErrors.DescribeForServer(error.Error, server.Name)
+                                                  ?? Strings.MusicServer_Error_ServerError,
+                    OperationCanceledException => null,
+                    _ => ResourceFormatter.Format(Strings.Folders_Sync_Error_Failed, server.Name)
+                };
             }
             catch
             {
@@ -155,7 +166,7 @@ public partial class OnboardingViewModel : ObservableObject
                 throw;
             }
 
-            MarkLibraryReady(import.Warning);
+            MarkLibraryReady(warning);
             return true;
         });
     }

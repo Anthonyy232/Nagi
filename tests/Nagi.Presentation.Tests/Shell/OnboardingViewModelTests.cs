@@ -5,6 +5,7 @@ using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.MusicServers;
+using Nagi.Presentation.Resources;
 using Nagi.Presentation.Shell;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -94,6 +95,25 @@ public class OnboardingViewModelTests
         await sync;
 
         _viewModel.IsLibraryReady.Should().BeTrue();
+        await _musicServers.DidNotReceive().RemoveAsync(server.Id);
+    }
+
+    [Fact]
+    public async Task RejectedSignInDuringPlaylistSyncKeepsTheLibraryAndExplainsHowToReconnect()
+    {
+        var server = new Folder { Name = "Jellyfin", Path = "nagi-server:0123" };
+        _ui.ShowAddMusicServerDialogAsync().Returns(server);
+        _musicServers.SyncAsync(server.Id, Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.Arg<IProgress<ScanProgress>>().Report(new ScanProgress { LibraryReady = true });
+                return Task.FromException(new MusicServerException(MusicServerError.SignInFailed, "Unauthorized"));
+            });
+
+        await _viewModel.ConnectServerCommand.ExecuteAsync(null);
+
+        _viewModel.FinishCommand.CanExecute(null).Should().BeTrue();
+        _viewModel.ScanStatus.Should().Be(ResourceFormatter.Format(Strings.MusicServer_Error_SavedSignIn_Format, server.Name));
         await _musicServers.DidNotReceive().RemoveAsync(server.Id);
     }
 
