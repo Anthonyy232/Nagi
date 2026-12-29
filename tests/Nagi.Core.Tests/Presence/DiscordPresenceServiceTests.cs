@@ -180,8 +180,31 @@ public class DiscordPresenceServiceTests
         paused.GetProperty("state").GetString().Should().Contain("3:00").And.Contain("Kalimba").And.NotContain("Bloom");
     }
 
+    [Fact]
+    public async Task CustomStatusText_ExpandsOnlyFieldsInTheFormat()
+    {
+        await using var discord = new FakeDiscord();
+        using var service = await StartPlayingAsync(discord);
+        var song = _playback.CurrentTrack!;
+        song.Title = "My {artist}";
+        song.Album = new Album { ArtistName = "Alice & Bob" };
+        song.Genres = [new Genre { Name = "Soul" }, new Genre { Name = "Jazz" }];
+        song.Year = 1998;
+        song.DiscNumber = 2;
+        song.TrackNumber = 7;
+
+        _settings.Set(PresenceSettings.DiscordDetailsFormat, "{disc}.{track} {title} ({year})");
+        var details = JsonElement.Parse(await discord.ReadActivityAsync());
+        _settings.Set(PresenceSettings.DiscordStateFormat, "{albumArtist} / {genre} / {path}");
+        var playing = JsonElement.Parse(await discord.ReadActivityAsync());
+
+        details.GetProperty("details").GetString().Should().Be("2.7 My {artist} (1998)");
+        playing.GetProperty("state").GetString().Should().Be("Alice & Bob / Jazz, Soul / {path}");
+    }
+
     [Theory]
     [InlineData("   ")]
+    [InlineData("{year}{genre}{track}{disc}{albumArtist}")]
     [InlineData("{album}")]
     [InlineData("{album}!")]
     public async Task CustomStatusText_WhenBlankOrTooShortForDiscord_ShowsTheDefaultText(string format)

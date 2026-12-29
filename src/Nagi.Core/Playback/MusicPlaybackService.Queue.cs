@@ -119,6 +119,9 @@ public partial class MusicPlaybackService
                 AlbumArtists = albumArtists.Select((name, i) => new AlbumArtist { Artist = new Artist { Name = name }, Order = i }).ToList()
             },
             Duration = metadata.Duration,
+            Year = metadata.Year,
+            TrackNumber = metadata.TrackNumber,
+            DiscNumber = metadata.DiscNumber,
             Genres = metadata.Genres.Select(g => new Genre { Name = g }).ToList(),
             AlbumArtUriFromTrack = metadata.CoverArtUri,
             EmbeddedLyrics = metadata.Lyrics is { } lyrics ? new EmbeddedLyrics { Text = lyrics } : null,

@@ -121,7 +121,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         ResourceFormatter.Format(CoreStrings.Presence_ByArtist, PresenceSettings.ArtistField);
 
     public static string DiscordStatusTextDescription => ResourceFormatter.Format(Strings.SettingsPage_DiscordStatusText_Description,
-        PresenceSettings.TitleField, PresenceSettings.ArtistField, PresenceSettings.AlbumField);
+        string.Join(", ", PresenceSettings.FormatFields));
 
     [ObservableProperty] public partial bool IsAutoLaunchEnabled { get; set; }
     [ObservableProperty] public partial bool IsUpdatingAutoLaunch { get; set; }

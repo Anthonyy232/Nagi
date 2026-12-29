@@ -1469,8 +1469,8 @@ Do you want to continue?</value>
     <value>Discord Status Text</value>
   </data>
   <data name="SettingsPage_DiscordStatusText_Description" xml:space="preserve">
-    <value>Write your own status with {0}, {1} and {2}. Leave a line blank to use the default. While paused, the second line shows your progress.</value>
-    <comment>{0}, {1} and {2} are the fields {title}, {artist} and {album}, which users type as is.</comment>
+    <value>Both lines support {0}. Leave a line blank to use the default. While paused, the second line shows your progress.</value>
+    <comment>{0} lists the fields users can type, such as {title} and {albumArtist}.</comment>
   </data>
   <data name="SettingsPage_DiscordDetailsFormat_Header" xml:space="preserve">
     <value>Top Line</value>

@@ -222,9 +222,9 @@ public class DiscordPresenceService : IDisposable
                 (false, true) => string.Format(Resources.Strings.Presence_PausedProgress, progress, duration)
             };
 
-            var details = Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), song) ?? song.Title;
+            var details = PresenceSettings.Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), song) ?? song.Title;
             // Discord's clock stops while paused, so the paused text keeps the progress.
-            if (_isPlaying) stateText = Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), song) ?? stateText;
+            if (_isPlaying) stateText = PresenceSettings.Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), song) ?? stateText;
 
             var activity = new DiscordActivity
             {
@@ -239,24 +239,13 @@ public class DiscordPresenceService : IDisposable
                     _isPlaying ? Resources.Strings.Presence_Playing : Resources.Strings.Presence_Paused)
             };
 
-            _logger.LogDebug("Sending Discord Presence Update: {Details}", activity.Details);
+            _logger.LogDebug("Sending Discord presence update.");
             _ = client.SetActivityAsync(activity);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error building presence update.");
         }
-    }
-
-    // Null for a blank format, or a result too short for Discord, which rejects text under 2 characters.
-    private static string? Fill(string format, Song song)
-    {
-        var text = format
-            .Replace(PresenceSettings.TitleField, song.Title, StringComparison.Ordinal)
-            .Replace(PresenceSettings.ArtistField, song.ArtistName, StringComparison.Ordinal)
-            .Replace(PresenceSettings.AlbumField, song.Album?.Title, StringComparison.Ordinal)
-            .Trim();
-        return text.Length < 2 ? null : text;
     }
 
     private void OnPositionChanged()

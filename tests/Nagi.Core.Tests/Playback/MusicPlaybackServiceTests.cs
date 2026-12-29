@@ -380,6 +380,9 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
             Artists = new List<string> { "Artist 1", "Artist 2" },
             Album = "Transient Album",
             AlbumArtists = new List<string> { "Artist 1" },
+            Year = 1998,
+            TrackNumber = 7,
+            DiscNumber = 2,
             Duration = TimeSpan.FromMinutes(3)
         };
         _metadataService.ExtractMetadataAsync(filePath).Returns(metadata);
@@ -389,6 +392,9 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _service.CurrentTrack.Should().NotBeNull();
         _service.CurrentTrack!.ArtistName.Should().Be("Artist 1 & Artist 2");
         _service.CurrentTrack.PrimaryArtistName.Should().Be("Artist 1");
+        _service.CurrentTrack.Year.Should().Be(1998);
+        _service.CurrentTrack.TrackNumber.Should().Be(7);
+        _service.CurrentTrack.DiscNumber.Should().Be(2);
 
         _service.CurrentTrack.Album.Should().NotBeNull();
         _service.CurrentTrack.Album!.ArtistName.Should().Be("Artist 1");
