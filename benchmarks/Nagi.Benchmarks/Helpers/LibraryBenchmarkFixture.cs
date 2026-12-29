@@ -35,6 +35,7 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     public SmartPlaylistService SmartPlaylists { get; }
     public PlaylistService Playlists { get; }
     public ListeningService Listening { get; }
+    public LibraryWriteLock WriteLock => _services.GetRequiredService<LibraryWriteLock>();
     public SettingsService Settings => _services.GetRequiredService<SettingsService>();
 
     public LibraryBenchmarkFixture(IFileSystemService? fileSystem = null)

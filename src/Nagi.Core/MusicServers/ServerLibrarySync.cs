@@ -107,13 +107,13 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;
-            if (importChanged || covers > 0)
+            if (importChanged || covers > 0 || await HasMismatchedCoversAsync(folderId, operationToken).ConfigureAwait(false))
             {
                 await _writeLock.WaitAsync(operationToken).ConfigureAwait(false);
                 try
                 {
-                    var albumCovers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, false, operationToken)
-                        .ConfigureAwait(false);
+                    var albumCovers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, false,
+                        operationToken, server: true).ConfigureAwait(false);
                     coverUpdates += albumCovers.Albums + albumCovers.Tracks;
                 }
                 finally
@@ -180,7 +180,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     };
 
     private sealed record ServerImport(int Added, int Updated, int Removed, bool SyncPlaylists,
-        Dictionary<string, List<string>> CoverPaths, List<string> ReplacedCovers);
+        Dictionary<(string Id, string CacheKey), List<string>> CoverPaths, List<string> ReplacedCovers);
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<ServerImport> ImportSongsAsync(Guid folderId, IMusicServerClient client,
@@ -201,7 +201,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var addedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var toImport = new Queue<ServerSongMetadata>();
         Dictionary<string, IReadOnlyList<string>>? sharedNames = null;
-        var coverPaths = new Dictionary<string, List<string>>();
+        var coverPaths = new Dictionary<(string Id, string CacheKey), List<string>>();
         var replacedCovers = new List<string>();
         using var hasher = new ServerSongMetadata.Hasher();
         var received = 0;
@@ -298,16 +298,17 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 if (isNew ? !addedPaths.Add(song.FilePath) : !listed.Add(reader.ReadGuid(1))) continue;
                 song.FileCreatedDate = song.AddedUtc;
                 song.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
-                var changed = isNew || !hasher.Matches(song, reader.ReadText(2, buffer));
-                if (song.CoverArtId is { } coverId && cachedCovers is not null)
+                var changed = isNew || !hasher.Matches(song, reader.ReadText(2, buffer)) ||
+                              song.CoverArtId is null && !reader.IsDBNull(3);
+                if (song.CoverArt is { } art && cachedCovers is not null)
                 {
-                    if (!cachedCovers.TryGetValue(coverId, out var cover))
+                    if (!cachedCovers.TryGetValue(art.CacheKey, out var cover))
                     {
-                        if (!coverPaths.TryGetValue(coverId, out var files)) coverPaths.Add(coverId, files = []);
+                        if (!coverPaths.TryGetValue(art, out var files)) coverPaths.Add(art, files = []);
                         files.Add(song.FilePath);
                         if (!reader.IsDBNull(4)) replacedCovers.Add(reader.GetString(4));
                     }
-                    else if (!reader.ReadText(3, buffer).SequenceEqual(coverId) || reader.IsDBNull(4) ||
+                    else if (!reader.ReadText(3, buffer).SequenceEqual(art.CacheKey) || reader.IsDBNull(4) ||
                              (!reader.ReadText(4, buffer).Equals(cover.Path, StringComparison.OrdinalIgnoreCase) &&
                               !_fileSystem.FileExists(reader.GetString(4))))
                         changed = true;
@@ -340,8 +341,14 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             song.LastPlayedDate = remote.LastPlayedUtc;
             if (!song.IsLovedSyncPending) song.IsLoved = remote.IsFavorite;
             if (isNew && remote.AddedUtc is { } addedUtc) song.DateAddedToLibrary = addedUtc;
-            if (remote.CoverArtId is not { } id || cachedCovers is null || !cachedCovers.TryGetValue(id, out var cover)) return;
-            song.RemoteCoverArtId = id;
+            if (remote.CoverArt is not { } art)
+            {
+                song.RemoteCoverArtId = null;
+                return;
+            }
+
+            if (cachedCovers is null || !cachedCovers.TryGetValue(art.CacheKey, out var cover)) return;
+            song.RemoteCoverArtId = art.CacheKey;
             song.AlbumArtUriFromTrack = cover.Path;
             song.LightSwatchId = cover.LightSwatchId;
             song.DarkSwatchId = cover.DarkSwatchId;
@@ -380,7 +387,8 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     }
 
     private async Task<int> DownloadCoversAsync(Guid folderId, IMusicServerClient client,
-        Dictionary<string, List<string>> covers, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        Dictionary<(string Id, string CacheKey), List<string>> covers, IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
     {
         if (covers.Count == 0) return 0;
         const int maxConcurrentDownloads = 4;
@@ -410,9 +418,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 {
                     try
                     {
-                        var image = await client.GetCoverArtAsync(cover.Key, token).ConfigureAwait(false);
+                        var image = await client.GetCoverArtAsync(cover.Key.Id, token).ConfigureAwait(false);
                         if (image is not null)
-                            Interlocked.Add(ref updated, await ApplyCoverAsync(update, image, cover.Key, cover.Value, token)
+                            Interlocked.Add(ref updated, await ApplyCoverAsync(update, image, cover.Key.CacheKey, cover.Value, token)
                                 .ConfigureAwait(false));
                     }
                     catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable
@@ -424,7 +432,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                     }
                     catch (MusicServerException ex)
                     {
-                        _logger.LogDebug(ex, "Couldn't download cover {CoverArtId} for server folder {FolderId}.", cover.Key, folderId);
+                        _logger.LogDebug(ex, "Couldn't download cover {CoverArtId} for server folder {FolderId}.", cover.Key.Id, folderId);
                     }
 
                     progress?.Report(new ScanProgress
@@ -461,6 +469,13 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         {
             _writeLock.Release();
         }
+    }
+
+    private async Task<bool> HasMismatchedCoversAsync(Guid folderId, CancellationToken cancellationToken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await context.Songs.AnyAsync(s => s.FolderId == folderId && s.AlbumId != null &&
+            s.AlbumArtUriFromTrack != s.Album!.CoverArtUri, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<bool> IsMusicServerFolderAsync(Guid folderId, CancellationToken cancellationToken)

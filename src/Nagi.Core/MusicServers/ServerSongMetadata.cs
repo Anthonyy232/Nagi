@@ -2,6 +2,7 @@ using Nagi.Core.Metadata;
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nagi.Core.MusicServers;
 
@@ -12,6 +13,13 @@ public sealed class ServerSongMetadata : SongFileMetadata
     public string? FileExtension { get; init; }
 
     public string? CoverArtId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CoverArtTag { get; init; }
+
+    internal (string Id, string CacheKey)? CoverArt => CoverArtId is { } id
+        ? (id, CoverArtTag is null ? id : $"{Uri.EscapeDataString(id)}:{CoverArtTag}")
+        : null;
 
     public bool IsFavorite { get; init; }
 

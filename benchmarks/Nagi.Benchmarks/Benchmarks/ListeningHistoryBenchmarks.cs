@@ -29,8 +29,8 @@ public class ListeningHistoryBenchmarks : IDisposable
         await _fixture.CreateQueryLibraryAsync(100_000);
         _statistics = new StatisticsService(_fixture.ContextFactory);
         _servers = new MusicServerService(_fixture.ContextFactory, Substitute.For<IServerLibrarySync>(), new LibraryNotifier(),
-            Substitute.For<ICredentialLockerService>(), Substitute.For<IHttpClientFactory>(), Substitute.For<IAppInfoService>(),
-            NullLogger<MusicServerService>.Instance);
+            _fixture.WriteLock, Substitute.For<ICredentialLockerService>(), Substitute.For<IHttpClientFactory>(),
+            Substitute.For<IAppInfoService>(), NullLogger<MusicServerService>.Instance);
         await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
         _songId = await context.Songs.OrderBy(s => s.Title).Select(s => s.Id).FirstAsync();
         await context.Database.ExecuteSqlRawAsync("""

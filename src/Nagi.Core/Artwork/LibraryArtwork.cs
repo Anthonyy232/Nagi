@@ -200,18 +200,27 @@ public sealed class LibraryArtwork
     }
 
     internal async Task<(int Albums, int Tracks)> UpdateAlbumCoversAsync(Guid folderId, IEnumerable<string> replacedCovers,
-        bool keepAlbumCovers, CancellationToken cancellationToken)
+        bool keepAlbumCovers, CancellationToken cancellationToken, bool server = false)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var hasCovers = await context.Albums.AnyAsync(a => a.CoverArtUri != null, cancellationToken).ConfigureAwait(false);
-        var albums = !keepAlbumCovers && (hasCovers ||
+        var (albums, displaced) = !keepAlbumCovers && (hasCovers ||
             await context.Songs.AnyAsync(s => s.AlbumArtUriFromTrack != null, cancellationToken).ConfigureAwait(false))
-            ? await SyncAlbumCoversWithTracksAsync(context, folderId, cancellationToken).ConfigureAwait(false)
-            : 0;
-        var tracks = hasCovers || albums > 0
+            ? await SyncAlbumCoversWithTracksAsync(context, folderId, server, cancellationToken).ConfigureAwait(false)
+            : (0, Enumerable.Empty<string>());
+        var propagate = hasCovers || albums > 0;
+        if (server && propagate)
+        {
+            var trackCovers = await context.Songs
+                .Where(s => s.FolderId == folderId && s.RemoteId != null && s.RemoteCoverArtId == null && s.AlbumArtUriFromTrack != null &&
+                            s.Album!.CoverArtUri != null && s.AlbumArtUriFromTrack != s.Album.CoverArtUri)
+                .Select(s => s.AlbumArtUriFromTrack!).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+            displaced = displaced.Concat(trackCovers);
+        }
+        var tracks = propagate
             ? await ApplyAlbumCoversToTracksWithoutArtAsync(context, folderId, cancellationToken).ConfigureAwait(false)
             : 0;
-        await DeleteUnreferencedCoverArtAsync(replacedCovers, cancellationToken).ConfigureAwait(false);
+        await DeleteUnreferencedCoverArtAsync(replacedCovers.Concat(displaced), cancellationToken).ConfigureAwait(false);
         return (albums, tracks);
     }
 
@@ -266,27 +275,30 @@ public sealed class LibraryArtwork
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
-    private async Task<int> SyncAlbumCoversWithTracksAsync(MusicDbContext context, Guid folderId, CancellationToken cancellationToken)
+    private async Task<(int Updated, IEnumerable<string> Displaced)> SyncAlbumCoversWithTracksAsync(
+        MusicDbContext context, Guid folderId, bool server, CancellationToken cancellationToken)
     {
         var folderAlbumIds = FolderAlbumIds(context, folderId);
+        var sources = context.Songs.Where(s => s.AlbumArtUriFromTrack != null &&
+            (!server || s.RemoteId == null || s.RemoteCoverArtId != null));
         var candidates = context.Albums
             .Where(a => folderAlbumIds.Contains(a.Id) &&
-                        (a.CoverArtUri == null || !a.Songs.Any(s => s.AlbumArtUriFromTrack == a.CoverArtUri)))
+                        (a.CoverArtUri == null || !sources.Any(s => s.AlbumId == a.Id && s.AlbumArtUriFromTrack == a.CoverArtUri)))
             .Select(a => new
             {
                 Album = a,
-                TrackArt = a.Songs
-                    .Where(s => s.AlbumArtUriFromTrack != null)
+                TrackArt = sources.Where(s => s.AlbumId == a.Id)
                     .OrderBy(s => s.DiscNumber).ThenBy(s => s.TrackNumber).ThenBy(s => s.FilePath)
                     .Select(s => s.AlbumArtUriFromTrack)
                     .FirstOrDefault()
             });
-        var albums = await candidates.Where(a => a.Album.CoverArtUri != null || a.TrackArt != null)
+        var albums = await candidates
+            .Where(a => a.TrackArt != null || a.Album.CoverArtUri != null)
             .Select(a => new { a.Album.Id, a.Album.CoverArtUri, a.TrackArt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var changes = albums.Where(a => a.TrackArt != null || !_fileSystem.FileExists(a.CoverArtUri!)).ToList();
-        if (changes.Count == 0) return 0;
+        if (changes.Count == 0) return (0, []);
         var ids = changes.Select(a => a.Id).ToArray();
         var updatedCount = await candidates.Where(a => ids.Contains(a.Album.Id))
             .ExecuteUpdateAsync(setters => setters
@@ -294,11 +306,9 @@ public sealed class LibraryArtwork
                 .SetProperty(a => a.Album.CoverArtLastCheckedUtc, (DateTime?)null), cancellationToken)
             .ConfigureAwait(false);
 
-        await DeleteUnreferencedCoverArtAsync(changes.Select(a => a.CoverArtUri).OfType<string>(), cancellationToken)
-            .ConfigureAwait(false);
         if (updatedCount > 0)
             _logger.LogInformation("Updated the cover of {Count} albums to match their tracks.", updatedCount);
-        return updatedCount;
+        return (updatedCount, changes.Select(a => a.CoverArtUri).OfType<string>());
     }
 
     private async Task<int> ApplyAlbumCoversToTracksWithoutArtAsync(MusicDbContext context, Guid folderId, CancellationToken cancellationToken)
@@ -307,7 +317,14 @@ public sealed class LibraryArtwork
             WITH missing AS MATERIALIZED (
                 SELECT s.rowid AS Track, a.CoverArtUri AS Cover
                 FROM Songs s JOIN Albums a ON a.Id = s.AlbumId
-                WHERE s.FolderId = {folderId} AND s.AlbumArtUriFromTrack IS NULL
+                WHERE s.FolderId = {folderId}
+                  AND (s.AlbumArtUriFromTrack IS NULL OR
+                       (s.RemoteId IS NOT NULL AND s.RemoteCoverArtId IS NULL AND s.AlbumArtUriFromTrack <> a.CoverArtUri
+                        AND EXISTS (
+                            SELECT 1 FROM Songs owner
+                            WHERE owner.AlbumId = a.Id AND owner.AlbumArtUriFromTrack = a.CoverArtUri
+                              AND (owner.RemoteId IS NULL OR owner.RemoteCoverArtId IS NOT NULL)
+                        )))
                   AND a.CoverArtUri IS NOT NULL AND a.Title <> {Album.UnknownAlbumName}
             ), sources AS (
                 SELECT AlbumArtUriFromTrack AS Cover, MIN(rowid) AS Track

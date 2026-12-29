@@ -280,6 +280,8 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     {
         var source = item.MediaSources?.FirstOrDefault();
         var audio = source?.MediaStreams?.Find(stream => stream.Type == "Audio");
+        var albumCover = item.AlbumId is not null && item.AlbumPrimaryImageTag is not null;
+        var coverTag = albumCover ? item.AlbumPrimaryImageTag : item.ImageTags?.GetValueOrDefault("Primary");
         return new ServerSongMetadata
         {
             RemoteId = item.Id,
@@ -313,9 +315,8 @@ internal sealed partial class JellyfinClient : IMusicServerClient
             MusicBrainzTrackId = ProviderId(item, "MusicBrainzRecording") ?? ProviderId(item, "MusicBrainzTrack"),
             MusicBrainzReleaseId = ProviderId(item, "MusicBrainzAlbum"),
             MusicBrainzReleaseGroupId = ProviderId(item, "MusicBrainzReleaseGroup"),
-            CoverArtId = item.AlbumPrimaryImageTag is not null ? item.AlbumId
-                : item.ImageTags?.ContainsKey("Primary") == true ? item.Id
-                : null,
+            CoverArtId = albumCover ? item.AlbumId : coverTag is not null ? item.Id : null,
+            CoverArtTag = coverTag,
             IsFavorite = item.UserData?.IsFavorite ?? false,
             PlayCount = item.UserData?.PlayCount ?? 0,
             LastPlayedUtc = item.UserData?.LastPlayedDate?.UtcDateTime,

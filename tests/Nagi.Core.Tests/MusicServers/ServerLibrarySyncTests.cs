@@ -1,9 +1,13 @@
 using Nagi.Core.Model;
+using System.Net;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
+using Nagi.Core.Platform;
 using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -187,6 +191,67 @@ public class ServerLibrarySyncTests : LibraryTestBase
         song.PlayCount.Should().Be(3, "the server's details were imported");
         song.IsLoved.Should().BeTrue();
         song.IsLovedSyncPending.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncServerFolder_AfterFavoriteRetry_AcceptsAReversalMatchingThePendingRead(bool retryDuringImport)
+    {
+        var folder = await AddJellyfinAsync();
+        var writeStatus = HttpStatusCode.ServiceUnavailable;
+        _httpMessageHandler.SendAsyncFunc = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/UserFavoriteItems/s1" => new HttpResponseMessage(writeStatus),
+            _ => JellyfinListing(request, [new { Id = "s1", Name = "One", UserData = new { IsFavorite = false } }])
+        });
+        var credentials = Substitute.For<ICredentialLockerService>();
+        credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "test-token"));
+        var app = Substitute.For<IAppInfoService>();
+        app.GetAppName().Returns("Nagi");
+        app.GetAppVersion().Returns("2.6.0");
+        using var service = new MusicServerService(_dbHelper.ContextFactory, _library.Servers, _library.Notifier, _library.WriteLock,
+            credentials, _httpClientFactory, app, NullLogger<MusicServerService>.Instance, _time);
+        await service.SyncAsync(folder.Id);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var songs = context.Songs.AsNoTracking();
+        var original = await songs.SingleAsync();
+        await _library.Listening.SetSongsLovedAsync([original.Id], true);
+
+        if (retryDuringImport)
+        {
+            var listing = new ServerSongMetadata { RemoteId = "s1", Title = "One", FilePath = original.FilePath };
+            listing.NormalizeTags(string.Empty, string.Empty);
+            await _library.WriteLock.WaitAsync(default);
+            try
+            {
+                await using var import = await _library.Importer.BeginAsync(folder.Id, path => path, _ => true, default);
+                await import.WriteBatchAsync(new[] { listing }, default, (song, _, _) =>
+                {
+                    song.RemoteHash = original.RemoteHash;
+                    writeStatus = HttpStatusCode.NoContent;
+                    _library.Notifier.Raise(LibraryChangeKind.FavoritesChanged);
+                });
+            }
+            finally
+            {
+                _library.WriteLock.Release();
+            }
+        }
+        else
+        {
+            await service.SyncAsync(folder.Id);
+            var pending = await songs.SingleAsync();
+            pending.IsLoved.Should().BeTrue();
+            pending.IsLovedSyncPending.Should().BeTrue();
+            writeStatus = HttpStatusCode.NoContent;
+        }
+
+        await service.SyncAsync(folder.Id);
+
+        var synced = await songs.SingleAsync();
+        synced.IsLovedSyncPending.Should().BeFalse();
+        synced.IsLoved.Should().BeFalse();
     }
 
     [Fact]
@@ -438,6 +503,144 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var album = await context.Albums.SingleAsync();
         album.Title.Should().Be("Homeport", "the album the retag left empty is gone");
         album.CoverArtUri.Should().Be(@"C:\cache\albumart\cover.jpg");
+    }
+
+    [Theory]
+    [InlineData(true, "/Items/album%201/Images/Primary", false)]
+    [InlineData(false, "/Items/track%201/Images/Primary", false)]
+    [InlineData(false, "/Items/track%201/Images/Primary", true)]
+    public async Task SyncServerFolder_JellyfinReplacesAnImageOnTheSameItemOncePerTag(bool shared, string imagePath,
+        bool cancelAfterDownload)
+    {
+        var folder = await AddJellyfinAsync();
+        using var http = _httpClientFactory.CreateClient("Jellyfin");
+        var client = new JellyfinClient(http, "https://music.example.com", "user", "test-token",
+            new JellyfinClientIdentity("Nagi", "2.6.0", "Desk", "test"));
+        var tag = "A";
+        _httpMessageHandler.SendAsyncFunc = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath == imagePath
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(tag) }
+            : JellyfinListing(request, Enumerable.Range(1, 2).Select(i => new
+            {
+                Id = $"track {i}",
+                Name = $"Track {i}",
+                Album = "Waves",
+                AlbumId = "album 1",
+                Artists = new[] { "Band" },
+                AlbumPrimaryImageTag = shared ? tag : null,
+                ImageTags = shared || i == 1 ? new { Primary = shared ? "other" : tag } : null
+            })));
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
+            .Returns(call =>
+            {
+                var version = Encoding.UTF8.GetString(call.Arg<byte[]>());
+                return ($@"C:\cache\albumart\{version}.jpg", $"light-{version}", $"dark-{version}");
+            });
+        _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+
+        await _library.Servers.SyncAsync(folder.Id, client);
+        await CheckCoverAsync(@"C:\cache\albumart\A.jpg");
+        tag = "B";
+        if (cancelAfterDownload)
+        {
+            using var cancellation = new CancellationTokenSource();
+            var progress = Substitute.For<IProgress<ScanProgress>>();
+            progress.When(p => p.Report(Arg.Is<ScanProgress>(r =>
+                r.StatusText == Resources.Strings.Status_DownloadingServerCovers && r.Percentage == 100)))
+                .Do(_ => cancellation.Cancel());
+            var sync = () => _library.Servers.SyncAsync(folder.Id, client, progress, cancellation.Token);
+            await sync.Should().ThrowAsync<OperationCanceledException>();
+
+            await using var context = _dbHelper.ContextFactory.CreateDbContext();
+            (await context.Songs.SingleAsync(s => s.RemoteId == "track 1")).AlbumArtUriFromTrack.Should().Be(@"C:\cache\albumart\B.jpg");
+            (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(@"C:\cache\albumart\A.jpg");
+        }
+
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeTrue();
+        await CheckCoverAsync(@"C:\cache\albumart\B.jpg");
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeFalse();
+        _httpMessageHandler.Requests.Count(r => r.RequestUri!.AbsolutePath == imagePath).Should().Be(2);
+        _fileSystem.Received(1).DeleteFile(@"C:\cache\albumart\A.jpg");
+
+        async Task CheckCoverAsync(string path)
+        {
+            await using var context = _dbHelper.ContextFactory.CreateDbContext();
+            var tracks = await context.Songs.ToListAsync();
+            tracks.Should().HaveCount(2).And.OnlyContain(s => s.AlbumArtUriFromTrack == path &&
+                s.LightSwatchId == "light-" + tag && s.DarkSwatchId == "dark-" + tag);
+            (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(path);
+        }
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_RemovedServerArtRemainsAFallbackUntilAnotherTrackSuppliesACover()
+    {
+        var folder = await AddServerAsync();
+        var shared = ServerWith(ServerSong("one", "One", coverArtId: "A"), ServerSong("two", "Two", coverArtId: "A"));
+        var without = ServerWith(ServerSong("one", "One"), ServerSong("two", "Two"));
+        var replacement = ServerWith(ServerSong("one", "One", coverArtId: "B"), ServerSong("two", "Two"));
+        shared.GetCoverArtAsync("A", Arg.Any<CancellationToken>()).Returns(new byte[] { 1 });
+        replacement.GetCoverArtAsync("B", Arg.Any<CancellationToken>()).Returns(new byte[] { 2 });
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
+            .Returns((@"C:\cache\albumart\A.jpg", "light-A", "dark-A"), (@"C:\cache\albumart\B.jpg", "light-B", "dark-B"));
+        _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        await _library.Servers.SyncAsync(folder.Id, shared);
+
+        await _library.Servers.SyncAsync(folder.Id, without);
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            (await context.Songs.ToListAsync()).Should().OnlyContain(s => s.RemoteCoverArtId == null &&
+                s.AlbumArtUriFromTrack == @"C:\cache\albumart\A.jpg" && s.LightSwatchId == "light-A");
+        }
+
+        await _library.Servers.SyncAsync(folder.Id, replacement);
+        (await SyncChangesLibraryAsync(folder.Id, replacement)).Should().BeFalse();
+        await using var updated = _dbHelper.ContextFactory.CreateDbContext();
+        (await updated.Albums.SingleAsync()).CoverArtUri.Should().Be(@"C:\cache\albumart\B.jpg");
+        (await updated.Songs.SingleAsync(s => s.RemoteId == "two")).DarkSwatchId.Should().Be("dark-B");
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task SyncServerFolder_WithdrawnTrackCoverOnlyYieldsToAnAvailableAlbumSource(
+        bool keepAlbumSource, bool cachedAlbumImage, bool referencedElsewhere)
+    {
+        const string a = @"C:\cache\albumart\A.jpg";
+        const string b = @"C:\cache\albumart\B.jpg";
+        var folder = await AddServerAsync();
+
+        IMusicServerClient Listing(bool initial)
+        {
+            var songs = new List<ServerSongMetadata>
+            {
+                ServerSong("a", "One", coverArtId: initial || keepAlbumSource ? "A" : null),
+                ServerSong("b", "Two", coverArtId: initial ? "B" : null)
+            };
+            if (referencedElsewhere) songs.Add(ServerSong("c", "Three", "Other", coverArtId: "B"));
+            return ServerWith(songs.ToArray());
+        }
+
+        var first = Listing(true);
+        first.GetCoverArtAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Encoding.UTF8.GetBytes(call.Arg<string>()));
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
+            .Returns(call => call.Arg<byte[]>()[0] == 'A' ? (a, "light-A", "dark-A") : (b, "light-B", "dark-B"));
+        _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        await _library.Servers.SyncAsync(folder.Id, first);
+        _fileSystem.FileExists(a).Returns(cachedAlbumImage);
+
+        var changed = Listing(false);
+        await _library.Servers.SyncAsync(folder.Id, changed);
+        (await SyncChangesLibraryAsync(folder.Id, changed)).Should().BeFalse();
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var track = await context.Songs.Include(s => s.Album).SingleAsync(s => s.RemoteId == "b");
+        track.Album!.CoverArtUri.Should().Be(cachedAlbumImage ? a : null);
+        track.AlbumArtUriFromTrack.Should().Be(keepAlbumSource ? a : b);
+        track.LightSwatchId.Should().Be(keepAlbumSource ? "light-A" : "light-B");
+        _fileSystem.Received(keepAlbumSource && !referencedElsewhere ? 1 : 0).DeleteFile(b);
     }
 
     [Fact]
@@ -695,6 +898,30 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     private static readonly DateTime Created = new(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc);
+
+    private Task<Folder> AddJellyfinAsync() => _library.Servers.AddAsync(new MusicServer
+    {
+        FolderId = Guid.NewGuid(),
+        Kind = MusicServerKind.Jellyfin,
+        BaseUrl = "https://music.example.com",
+        UserName = "alex",
+        UserId = "user"
+    }, "Jellyfin");
+
+    private static HttpResponseMessage JellyfinListing(HttpRequestMessage request, IEnumerable<object> songs)
+    {
+        IEnumerable<object> items = request.RequestUri!.AbsolutePath switch
+        {
+            "/UserViews" => [new { Id = "lib", CollectionType = "music" }],
+            "/Items" when request.RequestUri.Query.Contains("includeItemTypes=Audio") => songs,
+            "/Items" => [],
+            _ => throw new InvalidOperationException(request.RequestUri.AbsolutePath)
+        };
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { Items = items }, TestJson.Reflection), Encoding.UTF8, "application/json")
+        };
+    }
 
     private Task<Folder> AddServerAsync() => _library.Servers.AddAsync(
         new MusicServer

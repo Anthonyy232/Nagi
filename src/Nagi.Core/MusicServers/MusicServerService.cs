@@ -20,6 +20,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly IServerLibrarySync _library;
     private readonly ILibraryNotifier _libraryNotifier;
+    private readonly LibraryWriteLock _writeLock;
     private readonly ICredentialLockerService _credentials;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IReadOnlyDictionary<MusicServerKind, MusicServerConnector> _connectors;
@@ -36,6 +37,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         IDbContextFactory<MusicDbContext> contextFactory,
         IServerLibrarySync library,
         ILibraryNotifier libraryNotifier,
+        LibraryWriteLock writeLock,
         ICredentialLockerService credentials,
         IHttpClientFactory httpClientFactory,
         IAppInfoService appInfo,
@@ -45,6 +47,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         _contextFactory = contextFactory;
         _library = library;
         _libraryNotifier = libraryNotifier;
+        _writeLock = writeLock;
         _credentials = credentials;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -438,9 +441,18 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
                         await client.SetFavoriteAsync(change.Select(song => song.RemoteId).ToList(), change.Key, cancellationToken)
                             .ConfigureAwait(false);
                         var ids = change.Select(song => song.Id).ToList();
-                        await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
-                            .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false), cancellationToken)
-                            .ConfigureAwait(false);
+                        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        try
+                        {
+                            await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
+                                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false)
+                                    .SetProperty(s => s.RemoteHash, (string?)null), cancellationToken)
+                                .ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            _writeLock.Release();
+                        }
                     }
                 }
                 catch (MusicServerException ex)

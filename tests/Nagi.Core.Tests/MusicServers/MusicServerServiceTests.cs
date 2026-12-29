@@ -7,6 +7,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
@@ -25,6 +26,7 @@ public class MusicServerServiceTests : IDisposable
     private readonly DbContextFactoryTestHelper _dbHelper = new(useFileDatabase: true);
     private readonly TestHttpMessageHandler _handler = new();
     private readonly IServerLibrarySync _serverLibrary = Substitute.For<IServerLibrarySync>();
+    private readonly LibraryWriteLock _writeLock = new(Substitute.For<ILogger<LibraryWriteLock>>());
     private readonly LibraryNotifier _notifier = new();
     private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
     private readonly FakeTimeProvider _time = new();
@@ -40,13 +42,14 @@ public class MusicServerServiceTests : IDisposable
         _serverLibrary.AddAsync(Arg.Any<MusicServer>(), Arg.Any<string>())
             .Returns(call => new Folder { Id = call.Arg<MusicServer>().FolderId, Name = call.Arg<string>() });
 
-        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _credentials, _handler.CreateFactory(),
-            appInfo, Substitute.For<ILogger<MusicServerService>>(), _time);
+        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _writeLock,
+            _credentials, _handler.CreateFactory(), appInfo, Substitute.For<ILogger<MusicServerService>>(), _time);
     }
 
     public void Dispose()
     {
         _service.Dispose();
+        _writeLock.Dispose();
         _handler.Dispose();
         _dbHelper.Dispose();
     }
