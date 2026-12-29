@@ -691,13 +691,13 @@
                                                    VerticalAlignment="Top"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Text="{x:Bind ViewModel.CurrentTimeText, Mode=OneWay, FallbackValue='0:00'}" />
+                                                   Text="{x:Bind ViewModel.CurrentTimeText, Mode=OneWay}" />
                                         <TextBlock Grid.Column="1"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Top"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Text="{x:Bind ViewModel.TotalDurationText, Mode=OneWay, FallbackValue='0:00'}" />
+                                                   Text="{x:Bind ViewModel.TotalDurationText, Mode=OneWay}" />
                                     </Grid>
                                 </Grid>
                             </Grid>
