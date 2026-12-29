@@ -6,7 +6,7 @@ namespace Nagi.Core.Playback;
 public partial class MusicPlaybackService
 {
     private bool _isEligibilityMarked;
-    private TimeSpan _restoredOffset;
+    private TimeSpan? _listenStartPosition;
 
     private async Task<long?> StartListenAsync(Song song, PlaybackContext context, CancellationToken request)
     {
@@ -23,11 +23,12 @@ public partial class MusicPlaybackService
     private void BeginListen(long? sessionId)
     {
         CurrentListenHistoryId = sessionId;
+        _listenStartPosition = null;
         _isEligibilityMarked = false;
     }
 
     private TimeSpan ListenDuration(TimeSpan position) =>
-        position > _restoredOffset ? position - _restoredOffset : TimeSpan.Zero;
+        _listenStartPosition is { } start && position > start ? position - start : TimeSpan.Zero;
 
     private Task EndListenSession(PlaybackEndReason reason, TimeSpan? position = null)
     {

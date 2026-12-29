@@ -38,7 +38,8 @@ public interface IAudioPlayer : IDisposable
 
     Task LoadAsync(Song song, Uri? streamUri = null);
 
-    Task PlayAsync();
+    /// <returns>The accepted start position on first play, or null on resume or failure.</returns>
+    Task<TimeSpan?> PlayAsync();
 
     Task PauseAsync();
 

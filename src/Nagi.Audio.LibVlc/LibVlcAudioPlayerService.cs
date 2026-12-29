@@ -45,6 +45,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
     private float _playbackRate = 1f;
 
     private volatile bool _isPausing;
+    private long _pendingStartTicks = -1;
     private long _pausedSeekTicks = -1;
 
     // LibVLC 4 keeps reporting Playing while it opens the next song, so opening is tracked from Play until the
@@ -184,15 +185,14 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     public event Action? PlaybackEnded, PositionChanged, StateChanged, VolumeChanged, MediaOpened, DurationChanged, ErrorOccurred;
 
-    private bool IsAwaitingFirstPlay => _currentMedia is not null && _isExplicitStop && !_hasCurrentMediaStarted;
-
     public bool IsPlaying => !_isPausing && ReadNative(static player => player.State == VLCState.Playing, false);
     public bool IsOpening => _isOpening;
     public TimeSpan CurrentPosition
     {
         get
         {
-            var seek = Volatile.Read(ref _pausedSeekTicks);
+            var seek = Volatile.Read(ref _pendingStartTicks);
+            if (seek < 0) seek = Volatile.Read(ref _pausedSeekTicks);
             return seek >= 0 ? TimeSpan.FromTicks(seek) : ReadNative(static player => FromVlcMicroseconds(player.Time), TimeSpan.Zero);
         }
     }
@@ -270,6 +270,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
                 _mediaPlayer!.Media = _currentMedia;
                 _hasCurrentMediaStarted = false;
+                Volatile.Write(ref _pendingStartTicks, 0);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -299,15 +300,16 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         }
     }
 
-    public async Task PlayAsync()
+    public async Task<TimeSpan?> PlayAsync()
     {
-        if (_isDisposed) return;
+        if (_isDisposed) return null;
         await EnsureInitializedAsync().ConfigureAwait(false);
-        if (_isDisposed || _mediaPlayer is null) return;
+        if (_isDisposed || _mediaPlayer is null) return null;
 
         var fadeOnPlay = _settingsService.Get(PlaybackSettings.FadeOnPlayPause);
         var fadeCt = ReplaceFade(fadeOnPlay);
         var startFadeIn = false;
+        TimeSpan? startedAt = null;
 
         _dispatcherService.TryEnqueue(() =>
         {
@@ -319,7 +321,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         {
             if (_currentMedia is not null)
             {
-                if (_isDisposed) return;
+                if (_isDisposed) return null;
 
                 if (fadeOnPlay)
                 {
@@ -332,14 +334,24 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
                 }
 
                 // LibVLC 4 queues the start command and returns immediately.
-                var startTicks = IsAwaitingFirstPlay ? Volatile.Read(ref _pausedSeekTicks) : -1;
+                var startTicks = Volatile.Read(ref _pendingStartTicks);
                 _isExplicitStop = false;
                 _mediaPlayer.SetRate(_playbackRate);
+                if (startTicks >= 0) Volatile.Write(ref _pausedSeekTicks, startTicks);
                 if (!_hasCurrentMediaStarted) SetOpening(true);
                 if (_mediaPlayer.Play())
                 {
-                    if (startTicks > 0 && !_mediaPlayer.SeekTo(TimeSpan.FromTicks(startTicks), false))
-                        _logger.LogWarning("Could not seek to the requested start position.");
+                    if (startTicks >= 0)
+                    {
+                        startedAt = TimeSpan.FromTicks(startTicks);
+                        if (startTicks > 0 && !_mediaPlayer.SeekTo(startedAt.Value, false))
+                        {
+                            Interlocked.CompareExchange(ref _pausedSeekTicks, 0, startTicks);
+                            startedAt = TimeSpan.Zero;
+                            _logger.LogWarning("Could not seek to the requested start position.");
+                        }
+                        Volatile.Write(ref _pendingStartTicks, -1);
+                    }
 
                     startFadeIn = fadeOnPlay;
                 }
@@ -365,6 +377,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
         if (startFadeIn)
             _ = FadeAsync(0, ToVlcVolume(_userVolume), TimeSpan.FromMilliseconds(_settingsService.Get(PlaybackSettings.FadeInDurationMs)), fadeCt);
+        return startedAt;
     }
 
     public async Task PauseAsync()
@@ -477,6 +490,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
 
     private void DisposeCurrentMedia(string context)
     {
+        Volatile.Write(ref _pendingStartTicks, -1);
         Volatile.Write(ref _pausedSeekTicks, -1);
         var media = _currentMedia;
         _currentMedia = null;
@@ -506,9 +520,9 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         try
         {
             if (_isDisposed || _mediaPlayer is null) return;
-            if (IsAwaitingFirstPlay)
+            if (Volatile.Read(ref _pendingStartTicks) >= 0)
             {
-                Volatile.Write(ref _pausedSeekTicks, position.Ticks);
+                Volatile.Write(ref _pendingStartTicks, position.Ticks);
                 return;
             }
 

@@ -16,6 +16,18 @@ public partial class MusicPlaybackServiceTests
     private void RetainSeeks()
     {
         _audioPlayer.CurrentPosition.Returns(_ => _position);
+        var firstPlay = false;
+        _audioPlayer.When(player => player.LoadAsync(Arg.Any<Song>(), Arg.Any<Uri?>())).Do(_ =>
+        {
+            _position = TimeSpan.Zero;
+            firstPlay = true;
+        });
+        _audioPlayer.PlayAsync().Returns(_ =>
+        {
+            TimeSpan? start = firstPlay ? _position : null;
+            firstPlay = false;
+            return start;
+        });
         _audioPlayer.When(player => player.SeekAsync(Arg.Any<TimeSpan>()))
             .Do(call => _position = call.Arg<TimeSpan>());
     }
@@ -91,6 +103,104 @@ public partial class MusicPlaybackServiceTests
             finalListenId, TimeSpan.FromSeconds(remainingSeconds), PlaybackEndReason.Finished);
     }
 
+    [Theory]
+    [InlineData(20, 120, 125, 5, 0)]
+    [InlineData(120, 20, 115, 95, 1)]
+    public async Task SeekBeforeFirstPlay_CountsFromTheChosenPosition(
+        int restored, int start, int end, int listened, int eligiblePlays)
+    {
+        await RestoreAtAsync(restored);
+        await _service.SeekAsync(TimeSpan.FromSeconds(start));
+        await _service.PlayPauseAsync();
+        _position = TimeSpan.FromSeconds(end);
+        RaisePositionChanged();
+        await _service.PlayAsync(_testSongs[1].Id);
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            52L, TimeSpan.FromSeconds(listened), PlaybackEndReason.Skipped);
+        await _library.Listening.Received(eligiblePlays).MarkListenAsEligibleForScrobblingAsync(52L);
+    }
+
+    [Fact]
+    public async Task SeekWhileLoadingGain_CountsFromWherePlaybackBegins()
+    {
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        await RestoreAtAsync(20);
+        var gain = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(gain.Task);
+
+        var play = _service.PlayPauseAsync();
+        await _service.SeekAsync(TimeSpan.FromSeconds(120));
+        gain.SetResult(_testSongs[0]);
+        await play;
+        _position = TimeSpan.FromSeconds(125);
+        await _service.StopAsync();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            52L, TimeSpan.FromSeconds(5), PlaybackEndReason.PausedAndAbandoned);
+    }
+
+    [Fact]
+    public async Task RejectedPlay_DoesNotCountTheSavedPositionAsListening()
+    {
+        await RestoreAtAsync(120);
+        _audioPlayer.PlayAsync().Returns((TimeSpan?)null);
+
+        await _service.PlayPauseAsync();
+        RaisePositionChanged();
+        await _service.StopAsync();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.DidNotReceive().MarkListenAsEligibleForScrobblingAsync(52L);
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            52L, TimeSpan.Zero, PlaybackEndReason.PausedAndAbandoned);
+    }
+
+    [Fact]
+    public async Task RejectedStartSeek_CountsFromThePositionThePlayerAccepted()
+    {
+        await RestoreAtAsync(120);
+        var start = new TaskCompletionSource<TimeSpan?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.PlayAsync().Returns(start.Task);
+
+        var playing = _service.PlayPauseAsync();
+        _position = TimeSpan.FromSeconds(2);
+        start.SetResult(TimeSpan.Zero);
+        await playing;
+        _position = TimeSpan.FromSeconds(5);
+        await _service.StopAsync();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            52L, TimeSpan.FromSeconds(5), PlaybackEndReason.PausedAndAbandoned);
+    }
+
+    [Fact]
+    public async Task QueuedSeekDuringLoad_DoesNotCountTheSkippedPartOfANewTrack()
+    {
+        RetainSeeks();
+        var song = _testSongs[0];
+        song.Duration = TimeSpan.FromMinutes(3);
+        _library.Listening.StartListenSessionAsync(song.Id, Arg.Any<PlaybackContext>()).Returns(52L);
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.LoadAsync(song).Returns(loaded.Task);
+
+        var play = _service.PlayAsync(song.Id);
+        await _service.SeekAsync(TimeSpan.FromSeconds(120));
+        loaded.SetResult();
+        await play;
+        _position = TimeSpan.FromSeconds(121);
+        RaisePositionChanged();
+        await _service.StopAsync();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.DidNotReceive().MarkListenAsEligibleForScrobblingAsync(Arg.Any<long>());
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            52L, TimeSpan.FromSeconds(1), PlaybackEndReason.PausedAndAbandoned);
+    }
+
     [Fact]
     public async Task Resume_AcrossPause_QualifiesAfterHalfTheTrackSinceRestore()
     {
@@ -118,7 +228,7 @@ public partial class MusicPlaybackServiceTests
     {
         await RestoreAtAsync(100);
         await _service.PlayPauseAsync();
-        await _service.SeekAsync(TimeSpan.FromSeconds(80));
+        _position = TimeSpan.FromSeconds(125);
         var next = _testSongs[1];
         next.Duration = TimeSpan.FromMinutes(3);
         _library.Listening.StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>()).Returns(53L);
@@ -127,7 +237,7 @@ public partial class MusicPlaybackServiceTests
         RaisePositionChanged();
         await _service.AwaitPendingOperationsAsync();
 
-        await _library.Listening.Received(1).FinalizeListenSessionAsync(52L, TimeSpan.Zero, PlaybackEndReason.Skipped);
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(52L, TimeSpan.FromSeconds(25), PlaybackEndReason.Skipped);
         await _library.Listening.Received(1).MarkListenAsEligibleForScrobblingAsync(53L);
     }
 

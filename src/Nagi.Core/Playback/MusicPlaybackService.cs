@@ -248,8 +248,17 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             if (request.IsCancellationRequested) return;
             BeginListen(listenId);
         }
+        await StartAudioAsync(request);
+    }
+
+    private async Task StartAudioAsync(CancellationToken request)
+    {
         await ApplyReplayGainIfEnabledAsync();
-        if (!request.IsCancellationRequested) await _audioPlayer.PlayAsync();
+        if (request.IsCancellationRequested) return;
+
+        var listenId = CurrentListenHistoryId;
+        var start = await _audioPlayer.PlayAsync();
+        if (CurrentListenHistoryId == listenId) _listenStartPosition ??= start;
     }
 
     internal Task StopAsync() =>
@@ -282,7 +291,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         {
             await SeekAsync(TimeSpan.Zero);
             if (request.IsCancellationRequested) return;
-            _restoredOffset = TimeSpan.Zero;
+            if (_listenStartPosition.HasValue) _listenStartPosition = TimeSpan.Zero;
             if (!_audioPlayer.IsPlaying) await ResumeLoadedTrackAsync(song, request);
             return;
         }
@@ -451,20 +460,18 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (replacement is not null) ReplaceQueue(replacement);
         else if (context is not null) _currentContext = context;
         _ = EndListenSession(PlaybackEndReason.Skipped);
-        _restoredOffset = TimeSpan.Zero;
         BeginListen(listenId);
-        _loadingTrack = true;
+        _loadingRequest = request;
         CurrentTrack = song;
         TrackChanged?.Invoke();
         _logger.LogDebug("Now playing '{SongTitle}' (position {Position} of {Count})",
             song.Title, _queue.CurrentPosition, _queue.Count);
 
         await _audioPlayer.LoadAsync(song, streamUri);
-        if (request.IsCancellationRequested) return;
-        _loadingTrack = false;
+        if (_loadingRequest != request) return;
+        _loadingRequest = null;
         ScheduleSave();
-        await ApplyReplayGainIfEnabledAsync();
-        if (!request.IsCancellationRequested) await _audioPlayer.PlayAsync();
+        if (!request.IsCancellationRequested) await StartAudioAsync(request);
     }
 
     private async Task StopAtAsync(Guid songId, QueueReplacement? replacement, CancellationToken request)
