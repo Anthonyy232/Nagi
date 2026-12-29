@@ -93,8 +93,11 @@ jobs:
       - name: Check the tree is clean
         shell: bash
         run: |
-          git status --porcelain
-          test -z "$(git status --porcelain)"
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
 
       - name: Upload test results
         if: failure()
