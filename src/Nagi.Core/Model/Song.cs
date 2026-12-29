@@ -139,14 +139,7 @@ public class Song
     public void SyncDenormalizedFields()
     {
         SortTitle = TaggedSortTitle ?? SortKeyHelper.Normalize(Title);
-
-        if (SongArtists.Count == 1 && SongArtists.First().Artist?.Name is { Length: > 0 } name)
-        {
-            (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = (name, name, SortKeyHelper.Normalize(name));
-            return;
-        }
-
-        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(GetCreditedArtists().Select(artist => artist.Name));
+        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(SongArtists);
     }
 
     public override string ToString()

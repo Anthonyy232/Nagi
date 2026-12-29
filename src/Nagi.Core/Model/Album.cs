@@ -38,14 +38,7 @@ public class Album
     public void SyncDenormalizedFields()
     {
         SortTitle = TaggedSortTitle ?? SortKeyHelper.Normalize(Title);
-
-        if (AlbumArtists.Count == 1 && AlbumArtists.First().Artist?.Name is { Length: > 0 } name)
-        {
-            (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = (name, name, SortKeyHelper.Normalize(name));
-            return;
-        }
-
-        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(AlbumArtists.OrderBy(aa => aa.Order).Select(aa => aa.Artist?.Name));
+        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(AlbumArtists);
     }
 
     public override string ToString()
