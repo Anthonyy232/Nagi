@@ -137,8 +137,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
             .ToList();
     }
 
-    protected override bool MatchesSearch(PlaylistViewModelItem playlist, string searchTerm) =>
-        playlist.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
+    protected override string SearchName(PlaylistViewModelItem item) => item.Name;
 
     protected override IEnumerable<PlaylistViewModelItem> Arrange(IEnumerable<PlaylistViewModelItem> items) => Sort.Current switch
     {

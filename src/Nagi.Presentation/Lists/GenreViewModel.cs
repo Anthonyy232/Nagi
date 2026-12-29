@@ -42,8 +42,7 @@ public partial class GenreViewModel : ClientFilteredListViewModelBase<GenreSumma
     protected override async Task<IEnumerable<GenreSummary>> LoadItemsAsync(CancellationToken token) =>
         await _libraryReader.GetGenreSummariesAsync(token);
 
-    protected override bool MatchesSearch(GenreSummary genre, string searchTerm) =>
-        genre.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
+    protected override string SearchName(GenreSummary item) => item.Name;
 
     protected override IEnumerable<GenreSummary> Arrange(IEnumerable<GenreSummary> items) => Sort.Current switch
     {

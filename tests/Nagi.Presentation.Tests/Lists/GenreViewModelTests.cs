@@ -15,6 +15,21 @@ namespace Nagi.Presentation.Tests.Lists;
 public class GenreViewModelTests
 {
     [Fact]
+    public async Task Search_IgnoresAccentsButPreservesDistinctKana()
+    {
+        var library = new LibraryFakes();
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new GenreSummary(Guid.NewGuid(), "ガラージ Café", 1), new GenreSummary(Guid.NewGuid(), "カラージ Cafe", 1) });
+        using var viewModel = CreateViewModel(library);
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        viewModel.SearchTerm = "ガラージ CAFE";
+        await viewModel.SearchAsync();
+
+        viewModel.Items.Should().ContainSingle().Which.Name.Should().Be("ガラージ Café");
+    }
+
+    [Fact]
     public async Task ChangeSortOrder_ReordersGenres()
     {
         var library = new LibraryFakes();

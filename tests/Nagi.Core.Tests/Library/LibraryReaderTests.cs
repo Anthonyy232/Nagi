@@ -415,7 +415,15 @@ public class LibraryReaderTests : IDisposable
     [InlineData("\U00010400eseret", "\U00010428eseret")]
     [InlineData("ÉTÉ_50%!", "été_50%!")]
     [InlineData("雪の夜", "の夜")]
-    public async Task Search_IgnoresCaseBeyondAscii(string stored, string searchTerm)
+    [InlineData("Björk", "JOR")]
+    [InlineData("STRAẞE", "raße")]
+    [InlineData("Κόσμος", "ΜΟΣ")]
+    [InlineData("Soren", "ØRÉ")]
+    [InlineData("Smørrebrød", "orre")]
+    [InlineData("Cafe\u0301 noir", "FE N")]
+    [InlineData("Raphael", "PHAE\u0308L")]
+    [InlineData("A=B", "=")]
+    public async Task Search_IgnoresCaseAndAccents(string stored, string searchTerm)
     {
         var root = new Folder { Name = "Music", Path = @"C:\Music" };
         var subFolder = new Folder { Name = stored, Path = $@"C:\Music\{stored}", ParentFolder = root };
@@ -428,7 +436,7 @@ public class LibraryReaderTests : IDisposable
             new Song { Album = album },
             new Song { Genres = [new Genre { Name = stored }] }
         };
-        var songs = matches.Append(new Song { Title = "Other" }).ToArray();
+        var songs = matches.Append(new Song { Title = "A≠B" }).ToArray();
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             for (var i = 0; i < songs.Length; i++)

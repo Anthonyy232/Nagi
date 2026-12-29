@@ -292,6 +292,7 @@ public class StatisticsServiceTests : IDisposable
 
     [Theory]
     [InlineData(null, 3, "Other")]
+    [InlineData("atc", 2, "MÄTCH A")]
     [InlineData("mätch", 2, "MÄTCH A")]
     [InlineData("mätch", 2, "MÄTCH A")]
     public async Task TopItemPages_FilterAndCountDistinctQualifyingEntitiesBeyondPageSize(

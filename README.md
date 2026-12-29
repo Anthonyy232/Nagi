@@ -49,6 +49,8 @@ Use a Nagi 3 backup to restore your new library and settings. Back up your music
 
 On first launch Nagi asks where your music is: add one or more folders and it scans them into the library, then keeps it up to date as files change. It plays MP3, FLAC, AAC, OGG, WAV, AIFF, APE, DSD, M4A, WMA, WavPack and more. Add or remove folders later, or connect your own Navidrome, OpenSubsonic or Jellyfin (10.11 or later) server, on the Folders page.
 
+You can search without accents. For example, typing `Bjork` finds Björk. Your tags and saved smart playlist rules stay the same.
+
 ## Online services
 
 Nagi stays offline unless you add a server or turn on an online service in Settings: ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.

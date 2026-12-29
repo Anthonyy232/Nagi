@@ -31,6 +31,26 @@ public class PlaylistViewModelTests
     }
 
     [Fact]
+    public async Task Search_MatchesRegularAndSmartPlaylistNamesWithoutChangingSpelling()
+    {
+        _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>())
+            .Returns(new[]
+            {
+                new Playlist { Name = "Björk 100% hits" },
+                new Playlist { Name = "Bjork 1000" },
+                new Playlist { Name = "Bjork 100%Mix" }
+            });
+        _smart.GetAllSmartPlaylistsAsync().Returns(new[] { new SmartPlaylist { Name = "Bjork 100% live" } });
+        using var viewModel = CreateViewModel();
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        viewModel.SearchTerm = "JØRK 100% ";
+        await viewModel.SearchAsync();
+
+        viewModel.Items.Select(item => item.Name).Should().BeEquivalentTo("Björk 100% hits", "Bjork 100% live");
+    }
+
+    [Fact]
     public async Task CreatePlaylist_AppliesCurrentSort()
     {
         _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(new[] { new Playlist { Name = "Zebra" } });

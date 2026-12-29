@@ -27,9 +27,8 @@ public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
     {
         if (connection is not SqliteConnection sqlite) return;
         sqlite.CreateFunction<string, string>("nagi_sort_key", SortKeyHelper.Normalize, isDeterministic: true);
-        // SQLite's built-in lower() folds only ASCII, so searches and smart playlist rules would miss accented capitals.
         sqlite.CreateFunction("lower", (string? value) => value?.ToLowerInvariant(), isDeterministic: true);
-        sqlite.CreateFunction<string?, bool, string?>("nagi_lower_filter", LikePatternHelper.LowercaseFilter,
+        sqlite.CreateFunction("nagi_search_key", (string? value) => value is null ? null : LibrarySearch.Fold(value),
             isDeterministic: true);
         using var cmd = connection.CreateCommand();
         cmd.CommandText =

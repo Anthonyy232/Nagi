@@ -237,6 +237,7 @@ public class SmartPlaylistQueryBuilderTests : IDisposable
     }
 
     [Theory]
+    [InlineData(SmartPlaylistOperator.Is, "mellow evening")]
     [InlineData(SmartPlaylistOperator.Is, "mellow évening", "Come Together")]
     [InlineData(SmartPlaylistOperator.IsNot, "upbeat", "Come Together", "Another Brick in the Wall", "Let It Be", "Fly Me to the Moon")]
     public void BuildQuery_TagRule_ReadsTheNamedTag(SmartPlaylistOperator ruleOperator, string value, params string[] expectedTitles)

@@ -113,7 +113,7 @@ internal static class SmartPlaylistQueryBuilder
 
     private static Expression<Func<Song, bool>>? BuildTextPredicate(
         Expression<Func<Song, string?>> selector, SmartPlaylistRule rule) =>
-        BuildTextPredicate(rule, pattern => CombineSelector(selector, v => v != null && LikePatternHelper.Matches(v, pattern)));
+        BuildTextPredicate(rule, pattern => CombineSelector(selector, v => v != null && LikePatternHelper.MatchesRule(v, pattern)));
 
     private static Expression<Func<Song, bool>>? BuildGenrePredicate(MusicDbContext context, SmartPlaylistRule rule,
         bool checkPerSong) =>
@@ -124,10 +124,10 @@ internal static class SmartPlaylistQueryBuilder
         });
 
     private static IQueryable<Guid> SongsWithGenre(MusicDbContext context, string pattern) =>
-        SongQuery.GenreSongIds(context, context.Genres.Where(g => LikePatternHelper.Matches(g.Name, pattern)).Select(g => g.Id));
+        SongQuery.GenreSongIds(context, context.Genres.Where(g => LikePatternHelper.MatchesRule(g.Name, pattern)).Select(g => g.Id));
 
     private static IQueryable<Guid> MatchingArtists(MusicDbContext context, string pattern) =>
-        context.Artists.Where(a => LikePatternHelper.Matches(a.Name, pattern)).Select(a => a.Id);
+        context.Artists.Where(a => LikePatternHelper.MatchesRule(a.Name, pattern)).Select(a => a.Id);
 
     private static Expression<Func<Song, bool>>? BuildArtistPredicate(MusicDbContext context, SmartPlaylistRule rule,
         bool checkPerSong) =>
@@ -144,7 +144,7 @@ internal static class SmartPlaylistQueryBuilder
     private static Expression<Func<Song, bool>>? BuildAlbumPredicate(MusicDbContext context, SmartPlaylistRule rule) =>
         BuildTextPredicate(rule, pattern =>
         {
-            var albums = context.Albums.Where(a => LikePatternHelper.Matches(a.Title, pattern)).Select(a => a.Id);
+            var albums = context.Albums.Where(a => LikePatternHelper.MatchesRule(a.Title, pattern)).Select(a => a.Id);
             return s => s.AlbumId.HasValue && albums.Contains(s.AlbumId.Value);
         });
 
@@ -153,7 +153,7 @@ internal static class SmartPlaylistQueryBuilder
 
     private static string? TextPattern(SmartPlaylistRule rule)
     {
-        var value = LikePatternHelper.Escape(rule.Value ?? string.Empty);
+        var value = LikePatternHelper.Escape(rule.Value?.ToLowerInvariant() ?? string.Empty);
         return rule.Operator switch
         {
             SmartPlaylistOperator.Is or SmartPlaylistOperator.IsNot => value,

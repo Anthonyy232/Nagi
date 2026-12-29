@@ -66,6 +66,8 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         _globalOperation.PropertyChanged += OnGlobalOperationPropertyChanged;
     }
 
+    protected override string SearchName(FolderViewModelItem item) => item.Name;
+
     protected override bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsFolders;
 
     protected override async Task<IEnumerable<FolderViewModelItem>> LoadItemsAsync(CancellationToken token) =>

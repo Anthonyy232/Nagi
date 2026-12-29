@@ -209,33 +209,10 @@ public class MusicDbContext : DbContext
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
 
-        // LIKE folds only ASCII. The Unicode-aware lower() SqliteConnectionInterceptor registers calls into .NET per row,
-        // so only text with more bytes than characters takes it.
         modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
-            .HasTranslation(arguments =>
-            {
-                var (text, pattern) = (arguments[0], arguments[1]);
-                var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
-                var boolMapping = new BoolTypeMapping("INTEGER");
-                SqlFunctionExpression Filter(bool alternate) =>
-                    new("nagi_lower_filter", [pattern, new SqlConstantExpression(alternate, boolMapping)],
-                        true, [false, false], typeof(string), pattern.TypeMapping);
-
-                SqlFunctionExpression Contains(SqlExpression filter) =>
-                    new("glob", [filter, text], true, [true, true], typeof(bool), boolMapping);
-
-                SqlUnaryExpression Available(SqlExpression filter) =>
-                    new(ExpressionType.NotEqual, filter, typeof(bool), boolMapping);
-
-                var filter = Filter(false);
-                var alternate = Filter(true);
-                var second = new SqlBinaryExpression(ExpressionType.AndAlso, Available(alternate), Contains(alternate), typeof(bool), boolMapping);
-                var found = new SqlBinaryExpression(ExpressionType.OrElse, Contains(filter), second, typeof(bool), boolMapping);
-                var fold = new SqlBinaryExpression(ExpressionType.AndAlso, Available(filter), found, typeof(bool), boolMapping);
-                var lowered = new SqlFunctionExpression("lower", [text], true, [true], typeof(string), text.TypeMapping);
-                return new CaseExpression([new CaseWhenClause(fold, new LikeExpression(lowered, pattern, escape, null))],
-                    new LikeExpression(text, pattern, escape, null));
-            });
+            .HasTranslation(arguments => TranslateLike(arguments, "nagi_search_key"));
+        modelBuilder.HasDbFunction(() => LikePatternHelper.MatchesRule(default, default!))
+            .HasTranslation(arguments => TranslateLike(arguments, "lower"));
 
         modelBuilder.Entity<SmartPlaylist>(entity =>
         {
@@ -294,4 +271,16 @@ public class MusicDbContext : DbContext
             property.SetValueConverter(utc);
     }
 
+    private static SqlExpression TranslateLike(IReadOnlyList<SqlExpression> arguments, string function)
+    {
+        var (text, pattern) = (arguments[0], arguments[1]);
+        var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
+        // UTF-8 ASCII has one byte per character. Let SQLite LIKE handle it without a managed callback.
+        SqlFunctionExpression Length(string name) => new(name, [text], true, [true], typeof(int), new IntTypeMapping("INTEGER"));
+        var ascii = new SqlBinaryExpression(ExpressionType.Equal, Length("length"), Length("octet_length"),
+            typeof(bool), new BoolTypeMapping("INTEGER"));
+        var folded = new SqlFunctionExpression(function, [text], true, [true], typeof(string), text.TypeMapping);
+        var key = new CaseExpression([new CaseWhenClause(ascii, text)], folded);
+        return new LikeExpression(key, pattern, escape, null);
+    }
 }

@@ -43,7 +43,7 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
 
     protected abstract bool ShouldReloadOnLibraryChange(LibraryChange change);
 
-    protected virtual bool MatchesSearch(TItem item, string searchTerm) => true;
+    protected abstract string SearchName(TItem item);
 
     protected abstract IEnumerable<TItem> Arrange(IEnumerable<TItem> items);
 
@@ -104,8 +104,9 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
 
     protected void ApplyFilter()
     {
-        var term = SearchTerm;
-        var matching = IsSearchActive ? AllItems.Where(item => MatchesSearch(item, term)) : AllItems;
+        var term = IsSearchActive ? LibrarySearch.Fold(SearchTerm) : string.Empty;
+        var matching = term.Length == 0 ? AllItems : AllItems.Where(item =>
+            LibrarySearch.Fold(SearchName(item)).Contains(term, StringComparison.Ordinal));
         Items.ReplaceRange(Arrange(matching));
     }
 
