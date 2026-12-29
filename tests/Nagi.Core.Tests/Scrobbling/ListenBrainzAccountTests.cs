@@ -11,14 +11,13 @@ namespace Nagi.Core.Tests.Scrobbling;
 
 public class ListenBrainzAccountTests
 {
-    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
+    private readonly ICredentialLockerService _credentials = TestSettings.ListenBrainzCredentials();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _account;
 
     public ListenBrainzAccountTests()
     {
-        _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(true);
         _settings = TestSettings.Create();
         _account = TestSettings.ListenBrainzAccount(_settings, _credentials, _time);
     }
@@ -45,7 +44,7 @@ public class ListenBrainzAccountTests
     [Fact]
     public void Connect_TokenTheCredentialStoreRefuses_ChangesNoSettings()
     {
-        _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(false);
+        _credentials.SaveCredential("ListenBrainz", Arg.Any<string>(), Arg.Any<string>()).Returns(false);
         var changes = 0;
         _account.Changed += () => changes++;
 

@@ -27,7 +27,7 @@ namespace Nagi.Presentation.Tests.Settings;
 
 public class SettingsViewModelTests : IDisposable
 {
-    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
+    private readonly ICredentialLockerService _credentials = TestSettings.ListenBrainzCredentials();
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();
@@ -51,7 +51,6 @@ public class SettingsViewModelTests : IDisposable
     {
         _settings = TestSettings.Create();
         _listenBrainzAccount = TestSettings.ListenBrainzAccount(_settings, _credentials);
-        _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
         _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
             new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
@@ -241,15 +240,40 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Accounts_SignedOutElsewhere_ShowAsDisconnected()
     {
-        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "lb-token"));
+        _listenBrainzAccount.Connect("lb-token");
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeTrue();
-        _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
 
         _listenBrainzAccount.Disconnect();
 
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzUserToken.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ListenBrainz_OnlySuccessfulValidationActivatesTheEditedDestination()
+    {
+        const string custom = "https://example.test/music";
+        _listenBrainzAccount.Connect("saved");
+        await _viewModel.LoadSettingsAsync();
+        var section = _viewModel.Scrobbling;
+        section.ListenBrainzServerUrl = custom;
+        section.ListenBrainzUserToken.Should().BeEmpty();
+        section.ListenBrainzIsConnected.Should().BeTrue();
+        _listenBrainz.ValidateTokenAsync("new", custom).Returns(
+            new ValidateTokenResult(false, null, "Invalid"), new ValidateTokenResult(true, "user", null));
+        section.ListenBrainzUserToken = "new";
+
+        await section.TestListenBrainzConnectionCommand.ExecuteAsync(null);
+
+        _settings.Get(ScrobblingSettings.ListenBrainzServerUrl).Should().BeNull();
+        _listenBrainzAccount.Connection!.Value.Token.Should().Be("saved");
+
+        await section.TestListenBrainzConnectionCommand.ExecuteAsync(null);
+
+        _settings.Get(ScrobblingSettings.ListenBrainzServerUrl).Should().Be(custom);
+        section.ListenBrainzIsConnected.Should().BeTrue();
+        _listenBrainzAccount.Connection!.Value.Token.Should().Be("new");
     }
 
     [Fact]
@@ -269,7 +293,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_ATokenThatFailsTheTest_LeavesTheSavedAccountConnected()
     {
-        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "saved"));
+        _listenBrainzAccount.Connect("saved");
         await _viewModel.LoadSettingsAsync();
         _listenBrainz.ValidateTokenAsync("mistyped", string.Empty).Returns(new ValidateTokenResult(false, null, "Invalid token"));
         _viewModel.Scrobbling.ListenBrainzUserToken = "mistyped";
@@ -297,12 +321,11 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_Disconnect_TurnsScrobblingAndNowPlayingOff()
     {
-        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", "saved"));
+        _listenBrainzAccount.Connect("saved");
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzScrobblingEnabled = true;
         _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled = true;
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
-        _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
 
         await _viewModel.Scrobbling.DisconnectListenBrainzCommand.ExecuteAsync(null);
 

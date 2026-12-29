@@ -32,7 +32,7 @@ public class ScrobblingBenchmarks : IDisposable
         _fixture.Settings.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
         _fixture.Settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         var account = Substitute.For<IListenBrainzAccount>();
-        account.Token.Returns("benchmark");
+        account.Connection.Returns(new ListenBrainzConnection("https://example.test", "benchmark", DateTime.UnixEpoch));
         _client = new HttpClient(_handler, disposeHandler: false);
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_client);

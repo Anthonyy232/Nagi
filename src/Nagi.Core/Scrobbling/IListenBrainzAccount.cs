@@ -1,12 +1,17 @@
 namespace Nagi.Core.Scrobbling;
 
+public readonly record struct ListenBrainzConnection(string BaseUrl, string Token, DateTime SinceUtc)
+{
+    public override string ToString() => BaseUrl;
+}
+
 public interface IListenBrainzAccount
 {
     event Action? Changed;
 
-    string? Token { get; }
+    ListenBrainzConnection? Connection { get; }
 
-    bool Connect(string token);
+    bool Connect(string token, string? serverUrl = null);
 
     void Disconnect();
 }

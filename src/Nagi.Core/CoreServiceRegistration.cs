@@ -137,6 +137,15 @@ public static class CoreServiceRegistration
                 return handler;
             });
 
+        services.AddHttpClient(ListenBrainzScrobblerService.HttpClientName)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() =>
+            {
+                var handler = CreateHandler();
+                handler.AllowAutoRedirect = false;
+                return handler;
+            });
+
         services.AddHttpClient(MusicServerService.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(CreateHandler)

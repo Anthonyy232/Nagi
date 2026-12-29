@@ -15,7 +15,7 @@ namespace Nagi.Core.Scrobbling;
 
 public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerService, IListenSubmitter
 {
-    private const string DefaultBaseUrl = "https://api.listenbrainz.org";
+    internal const string HttpClientName = "ListenBrainz";
     private const string SubmitListensPath = "/1/submit-listens";
     private const string ValidateTokenPath = "/1/validate-token";
     private const int BatchSize = 100;
@@ -38,7 +38,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         IAppInfoService appInfoService,
         ILogger<ListenBrainzScrobblerService> logger)
     {
-        _httpClient = httpClientFactory.CreateClient();
+        _httpClient = httpClientFactory.CreateClient(HttpClientName);
         _pipelines = pipelines;
         _contextFactory = contextFactory;
         _settingsService = settingsService;
@@ -57,13 +57,13 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
 
     public async Task UpdateNowPlayingAsync(Song song)
     {
-        if (!_settingsService.Get(ScrobblingSettings.ListenBrainzNowPlaying)) return;
+        if (!_settingsService.Get(ScrobblingSettings.ListenBrainzNowPlaying) || _account.Connection is not { } connection) return;
         try
         {
             var listen = CreateListen(song.PrimaryArtistName, song.Title, song.Album?.Title, song.DurationTicks,
                 song.TrackNumber, song.MusicBrainzTrackId, song.MusicBrainzReleaseId, song.MusicBrainzReleaseGroupId, null);
             if (listen is not null)
-                await PostPayloadAsync(new ListenBrainzSubmitPayload { ListenType = "playing_now", Payload = [listen] },
+                await PostPayloadAsync(connection, new ListenBrainzSubmitPayload { ListenType = "playing_now", Payload = [listen] },
                     CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -77,13 +77,14 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         if (!_settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) ||
             _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) is not { } enabledSince) return;
 
-        if (string.IsNullOrEmpty(_account.Token)) return;
+        if (_account.Connection is not { } connection) return;
+        var cutoff = enabledSince > connection.SinceUtc ? enabledSince : connection.SinceUtc;
         await using var ctx = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
         var pending = ctx.ListenHistory
             .Where(lh => lh.IsEligibleForScrobbling
                          && !lh.IsSubmittedToListenBrainz
-                         && lh.ListenTimestampUtc >= enabledSince)
+                         && lh.ListenTimestampUtc >= cutoff)
             .OrderBy(lh => lh.ListenTimestampUtc).ThenBy(lh => lh.Id)
             .Take(BatchSize)
             .Select(lh => new PendingListen(lh.Id, CreateListen(
@@ -95,7 +96,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         {
             var batch = await pending.ToListAsync(cancellationToken).ConfigureAwait(false);
             if (batch.Count == 0) return;
-            var result = await SubmitAndAcknowledgeAsync(ctx, batch, enabledSince, cancellationToken).ConfigureAwait(false);
+            var result = await SubmitAndAcknowledgeAsync(ctx, batch, connection, enabledSince, cancellationToken).ConfigureAwait(false);
             if (result == SubmissionOutcome.TransientFailure || batch.Count < BatchSize) return;
         }
     }
@@ -103,14 +104,15 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
     private readonly record struct PendingListen(long Id, ListenBrainzListen? Listen);
 
     private async Task<SubmissionOutcome> SubmitAndAcknowledgeAsync(MusicDbContext context, List<PendingListen> entries,
-        DateTime enabledSince, CancellationToken cancellationToken)
+        ListenBrainzConnection connection, DateTime enabledSince, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!_settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) ||
-            _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) != enabledSince)
+            _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) != enabledSince ||
+            _account.Connection != connection)
             return SubmissionOutcome.TransientFailure;
 
-        var outcome = await SubmitBatchAsync(entries, cancellationToken).ConfigureAwait(false);
+        var outcome = await SubmitBatchAsync(connection, entries, cancellationToken).ConfigureAwait(false);
         if (outcome == SubmissionOutcome.TransientFailure) return outcome;
         if (outcome == SubmissionOutcome.PermanentFailure && entries.Count > 1)
         {
@@ -120,7 +122,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
                 var grouped = entries.Count > RetryBatchSize && rejectedGroups < 2;
                 var size = grouped ? Math.Min(RetryBatchSize, entries.Count - start) : 1;
                 var group = entries.GetRange(start, size);
-                var result = await SubmitAndAcknowledgeAsync(context, group, enabledSince, cancellationToken).ConfigureAwait(false);
+                var result = await SubmitAndAcknowledgeAsync(context, group, connection, enabledSince, cancellationToken).ConfigureAwait(false);
                 if (result == SubmissionOutcome.TransientFailure) return result;
                 if (result == SubmissionOutcome.PermanentFailure) rejectedGroups++;
                 start += size;
@@ -142,18 +144,8 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         if (string.IsNullOrWhiteSpace(token))
             return new ValidateTokenResult(false, null, Resources.Strings.ListenBrainz_EmptyToken);
 
-        string baseUrl;
-        if (string.IsNullOrWhiteSpace(serverUrl))
-        {
-            baseUrl = DefaultBaseUrl;
-        }
-        else
-        {
-            var sanitized = SanitizeBaseUrl(serverUrl);
-            if (sanitized is null)
-                return new ValidateTokenResult(false, null, Resources.Strings.ListenBrainz_InvalidServerUrl);
-            baseUrl = sanitized;
-        }
+        if (ListenBrainzAccount.NormalizeBaseUrl(serverUrl) is not { } baseUrl)
+            return new ValidateTokenResult(false, null, Resources.Strings.ListenBrainz_InvalidServerUrl);
         var url = $"{baseUrl}{ValidateTokenPath}";
 
         try
@@ -191,12 +183,13 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         }
     }
 
-    private Task<SubmissionOutcome> SubmitBatchAsync(IReadOnlyList<PendingListen> entries, CancellationToken cancellationToken)
+    private Task<SubmissionOutcome> SubmitBatchAsync(ListenBrainzConnection connection,
+        IReadOnlyList<PendingListen> entries, CancellationToken cancellationToken)
     {
         var listens = entries.Select(entry => entry.Listen).OfType<ListenBrainzListen>().ToList();
         return listens.Count == 0
             ? Task.FromResult(SubmissionOutcome.Success)
-            : PostPayloadAsync(new ListenBrainzSubmitPayload
+            : PostPayloadAsync(connection, new ListenBrainzSubmitPayload
             {
                 ListenType = listens.Count == 1 ? "single" : "import",
                 Payload = listens
@@ -226,13 +219,9 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
     }
 
     private async Task<SubmissionOutcome> PostPayloadAsync(
-        ListenBrainzSubmitPayload payload, CancellationToken cancellationToken)
+        ListenBrainzConnection connection, ListenBrainzSubmitPayload payload, CancellationToken cancellationToken)
     {
-        var token = _account.Token;
-        if (string.IsNullOrEmpty(token)) return SubmissionOutcome.TransientFailure;
-
-        var baseUrl = ResolveBaseUrl();
-        var url = $"{baseUrl}{SubmitListensPath}";
+        var url = $"{connection.BaseUrl}{SubmitListensPath}";
         var appName = _appInfoService.GetAppName();
         var version = _appInfoService.GetAppVersion();
         foreach (var listen in payload.Payload)
@@ -248,7 +237,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
             async ct =>
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, url);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Token", token);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Token", connection.Token);
                 request.Content = JsonContent.Create(payload, ListenBrainzJson.Default.ListenBrainzSubmitPayload);
                 _logger.LogDebug("Calling ListenBrainz '{ListenType}' with {Count} listen(s).",
                     payload.ListenType, payload.Payload.Count);
@@ -273,28 +262,6 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
             _logger,
             $"submit '{payload.ListenType}'",
             cancellationToken).ConfigureAwait(false);
-    }
-
-    private string ResolveBaseUrl()
-    {
-        var configured = _settingsService.Get(ScrobblingSettings.ListenBrainzServerUrl);
-        var sanitized = SanitizeBaseUrl(configured);
-        if (sanitized is not null) return sanitized;
-
-        if (!string.IsNullOrWhiteSpace(configured))
-            _logger.LogWarning(
-                "Configured ListenBrainz server URL is not a valid http(s) URL; falling back to default.");
-        return DefaultBaseUrl;
-    }
-
-    private static string? SanitizeBaseUrl(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return null;
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
-        if (uri.Scheme != Uri.UriSchemeHttps &&
-            !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-            return null;
-        return uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
     }
 
     [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

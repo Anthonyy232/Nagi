@@ -5,6 +5,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
 using Nagi.Core.Platform;
@@ -33,18 +34,17 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
     public ListenBrainzScrobblerServiceTests()
     {
-        _credentials = Substitute.For<ICredentialLockerService>();
+        _credentials = TestSettings.ListenBrainzCredentials();
         _settingsService = TestSettings.Create();
         _httpMessageHandler = new TestHttpMessageHandler();
         _httpClientFactory = _httpMessageHandler.CreateFactory();
         _logger = Substitute.For<ILogger<ListenBrainzScrobblerService>>();
         _dbHelper = new DbContextFactoryTestHelper();
 
-        SetToken(Token);
+        TestSettings.ListenBrainzAccount(_settingsService, _credentials, new FakeTimeProvider()).Connect(Token);
         _appInfoService.GetAppName().Returns("Nagi");
         _settingsService.Set(ScrobblingSettings.ListenBrainzNowPlaying, true);
         _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
-        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         _pipelines = TestProviderPipeline.Build(ServiceProviderIds.ListenBrainz);
     }
@@ -125,7 +125,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     [Fact]
     public async Task UpdateNowPlayingAsync_WithoutAToken_IsOffRatherThanAFailure()
     {
-        SetToken(null);
+        _credentials.RemoveCredential("ListenBrainz");
 
         await CreateService().UpdateNowPlayingAsync(CreateTestSong());
 
@@ -164,17 +164,81 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://lb.example.com", "https://lb.example.com/1/submit-listens")]
+    [InlineData("https://LB.example.com:443/music/", "https://lb.example.com/music/1/submit-listens")]
     [InlineData("http://localhost:8100/", "http://localhost:8100/1/submit-listens")]
-    [InlineData("http://lb.example.com", "https://api.listenbrainz.org/1/submit-listens")]
-    public async Task SubmitPendingAsync_UsesACustomServerUnlessItWouldSendTheTokenInCleartext(string serverUrl, string expected)
+    public async Task SubmitPendingAsync_UsesTheConnectedCustomServer(string serverUrl, string expected)
     {
-        _settingsService.Set(ScrobblingSettings.ListenBrainzServerUrl, serverUrl);
+        var account = TestSettings.ListenBrainzAccount(_settingsService, _credentials, new FakeTimeProvider());
+        account.Connect(Token, serverUrl).Should().BeTrue();
         SetupHttpResponse(HttpStatusCode.OK, "{\"status\":\"ok\"}");
 
         await SubmitAsync(CreateTestSong(), DateTime.UtcNow);
 
         _httpMessageHandler.Requests.Should().ContainSingle().Which.RequestUri!.ToString().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("https://other.example.test")]
+    [InlineData("https://api.listenbrainz.org:8443")]
+    [InlineData("https://api.listenbrainz.org/other")]
+    [InlineData("http://lb.example.test")]
+    [InlineData("invalid")]
+    public async Task ChangedOrInvalidDestinationBlocksAnnouncementsAndPendingListensAfterImport(string serverUrl)
+    {
+        var running = CreateService();
+        await SeedPendingListensAsync((1, DateTime.UtcNow));
+        var restored = TestSettings.Create();
+        restored.PrepareImport(_settingsService.Export())();
+        restored.Set(ScrobblingSettings.ListenBrainzServerUrl, serverUrl);
+        _settingsService.PrepareImport(restored.Export())();
+
+        await running.UpdateNowPlayingAsync(CreateTestSong());
+        await CreateService().SubmitPendingAsync(CancellationToken.None);
+
+        _httpMessageHandler.Requests.Should().BeEmpty();
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.ListenHistory.SingleAsync()).IsSubmittedToListenBrainz.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReconnectingToAnotherServerOnlySubmitsItsOwnListensEvenAfterRestoringAnOlderCutoff()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 4, 22, 12, 0, 0, TimeSpan.Zero));
+        var account = TestSettings.ListenBrainzAccount(_settingsService, _credentials, time);
+        var now = time.GetUtcNow().UtcDateTime;
+        await SeedPendingListensAsync((1, now.AddMinutes(-1)), (2, now.AddMinutes(1)));
+        account.Connect("replacement", "https://example.test/music").Should().BeTrue();
+        _settingsService.Set(ScrobblingSettings.ListenBrainzServerUrl, "https://EXAMPLE.test:443/music/");
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, now.AddDays(-1));
+        SetupHttpResponse(HttpStatusCode.OK, "{}");
+
+        await CreateService().SubmitPendingAsync(CancellationToken.None);
+
+        var request = _httpMessageHandler.Requests.Should().ContainSingle().Which;
+        request.RequestUri!.AbsoluteUri.Should().Be("https://example.test/music/1/submit-listens");
+        request.Headers.Authorization!.Parameter.Should().Be("replacement");
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.ListenHistory.SingleAsync(row => row.IsSubmittedToListenBrainz)).Id.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task LegacyTokenHasNoKnownDestination()
+    {
+        _credentials.RetrieveCredential("ListenBrainz").Returns(("token", Token));
+
+        await CreateService().UpdateNowPlayingAsync(CreateTestSong());
+        await SubmitAsync(CreateTestSong(), DateTime.UtcNow);
+
+        _httpMessageHandler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ValidateTokenAsync_RejectsRemoteCleartextBeforeSendingTheToken()
+    {
+        var result = await CreateService().ValidateTokenAsync("new", "http://example.test");
+
+        result.IsValid.Should().BeFalse();
+        _httpMessageHandler.Requests.Should().BeEmpty();
     }
 
     [Fact]
@@ -208,11 +272,11 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("tok", false)]
-    [InlineData(null, true)]
-    public async Task SubmitPendingAsync_WithoutTheTokenOrScrobbling_SendsNothing(string? token, bool scrobbling)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task SubmitPendingAsync_WithoutTheTokenOrScrobbling_SendsNothing(bool hasToken, bool scrobbling)
     {
-        SetToken(token);
+        if (!hasToken) _credentials.RemoveCredential("ListenBrainz");
         _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, scrobbling);
         SetupHttpResponse(HttpStatusCode.OK, "{}");
 
@@ -277,14 +341,17 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         (await verify.ListenHistory.AllAsync(lh => lh.IsSubmittedToListenBrainz)).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task SubmitPendingAsync_StopsBetweenBatchesWhenScrobblingIsDisabled()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SubmitPendingAsync_StopsBetweenBatchesWhenDisabledOrDestinationChanges(bool disable)
     {
         var start = DateTime.UtcNow.AddHours(-2);
         await SeedPendingListensAsync(Enumerable.Range(1, 101).Select(i => ((long)i, start)).ToArray());
         _httpMessageHandler.SendAsyncFunc = (_, _) =>
         {
-            _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, false);
+            if (disable) _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, false);
+            else _settingsService.Set(ScrobblingSettings.ListenBrainzServerUrl, "https://other.example.test");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         };
 
@@ -458,9 +525,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         }));
         await context.SaveChangesAsync();
     }
-
-    private void SetToken(string? token) =>
-        _credentials.RetrieveCredential("ListenBrainz").Returns(token is null ? null : ("token", token));
 
     private void SetupHttpResponse(HttpStatusCode statusCode, string body)
     {

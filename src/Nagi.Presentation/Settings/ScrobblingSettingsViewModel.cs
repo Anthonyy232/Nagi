@@ -46,15 +46,14 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         set => Set(ScrobblingSettings.ListenBrainzNowPlaying, value);
     }
 
-    public string ListenBrainzServerUrl
+    [ObservableProperty] public partial string ListenBrainzServerUrl { get; set; } = string.Empty;
+
+    partial void OnListenBrainzServerUrlChanged(string oldValue, string newValue)
     {
-        get => Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
-        set
-        {
-            if (value == ListenBrainzServerUrl) return;
-            ++_listenBrainzConnectionVersion;
-            Set(ScrobblingSettings.ListenBrainzServerUrl, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
-        }
+        ++_listenBrainzConnectionVersion;
+        ListenBrainzConnectionStatus = null;
+        if (ListenBrainzAccount.NormalizeBaseUrl(oldValue) != ListenBrainzAccount.NormalizeBaseUrl(newValue))
+            ReadListenBrainzAccount();
     }
 
     [ObservableProperty] public partial string? ListenBrainzConnectionStatus { get; set; }
@@ -62,8 +61,10 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
     public void Load()
     {
+        if (_isDisposed) return;
+        ListenBrainzServerUrl = _settingsService.Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
         ReadListenBrainzAccount();
-        if (!_isDisposed) ListenBrainzConnectionStatus = null;
+        ListenBrainzConnectionStatus = null;
     }
 
     protected override void OnDisposing() => _listenBrainzAccount.Changed -= OnListenBrainzAccountChanged;
@@ -77,9 +78,11 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     private void ReadListenBrainzAccount()
     {
         if (_isDisposed) return;
-        var token = _listenBrainzAccount.Token;
-        ListenBrainzUserToken = token ?? string.Empty;
-        ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
+        var connection = _listenBrainzAccount.Connection;
+        ListenBrainzIsConnected = connection.HasValue;
+        ListenBrainzUserToken = connection is { } saved && saved.BaseUrl == ListenBrainzAccount.NormalizeBaseUrl(ListenBrainzServerUrl)
+            ? saved.Token
+            : string.Empty;
     }
 
     [RelayCommand]
@@ -90,9 +93,10 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         try
         {
             var token = ListenBrainzUserToken;
-            var result = await _listenBrainzScrobblerService.ValidateTokenAsync(token, ListenBrainzServerUrl);
+            var serverUrl = ListenBrainzServerUrl;
+            var result = await _listenBrainzScrobblerService.ValidateTokenAsync(token, serverUrl);
             if (_isDisposed || version != _listenBrainzConnectionVersion) return;
-            if (result.IsValid && !_listenBrainzAccount.Connect(token))
+            if (result.IsValid && !_listenBrainzAccount.Connect(token, serverUrl))
             {
                 ListenBrainzConnectionStatus = ResourceFormatter.Format(
                     Strings.SettingsPage_ListenBrainz_ConnectionFailed,
