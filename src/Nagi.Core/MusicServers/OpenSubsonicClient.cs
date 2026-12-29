@@ -83,14 +83,16 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         _songPages = updated;
     }
 
-    public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken, Action<int, int>? reportProgress = null)
     {
         var listed = (await SendAsync("getPlaylists", [], cancellationToken).ConfigureAwait(false)).Playlists?.Playlist ?? [];
         var playlists = new List<ServerPlaylist>(listed.Count);
         var previous = _playlistCache;
         var updated = new ServerPlaylistCache();
-        foreach (var summary in listed)
+        for (var index = 0; index < listed.Count; index++)
         {
+            reportProgress?.Invoke(index + 1, listed.Count);
+            var summary = listed[index];
             try
             {
                 var playlist = await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)

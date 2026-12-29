@@ -88,7 +88,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         _songPages = updated;
     }
 
-    public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken, Action<int, int>? reportProgress = null)
     {
         var listed = await SendAsync(JellyfinJson.Default.ItemsResult,
             $"/Items?userId={_userId}&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&fields=DateCreated&enableUserData=false",
@@ -96,8 +96,10 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         var playlists = new List<ServerPlaylist>(listed.Items.Count);
         var previous = _playlistCache;
         var updated = new ServerPlaylistCache();
-        foreach (var summary in listed.Items)
+        for (var index = 0; index < listed.Items.Count; index++)
         {
+            reportProgress?.Invoke(index + 1, listed.Items.Count);
+            var summary = listed.Items[index];
             var playlist = await GetPlaylistAsync(summary, previous.Find(summary.Id), updated, cancellationToken)
                 .ConfigureAwait(false);
             if (playlist is not null) playlists.Add(playlist);

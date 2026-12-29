@@ -4,7 +4,7 @@ public interface IMusicServerClient
 {
     IAsyncEnumerable<IReadOnlyList<ServerSongMetadata>> GetSongsAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken, Action<int, int>? reportProgress = null);
 
     Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken);
 

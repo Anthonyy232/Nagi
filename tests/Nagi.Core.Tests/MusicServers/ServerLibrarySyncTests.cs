@@ -463,18 +463,55 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task SyncServerFolder_FailedPlaylistListingLeavesSongChangesUncommitted()
+    public async Task SyncServerFolder_PlaylistTimeoutKeepsSongsAndPreviousPlaylistsUntilNextSync()
     {
         var folder = await AddServerAsync();
-        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "Original"), ServerSong("s2", "Keep")));
-        var client = ServerWith(ServerSong("s1", "Edited"), ServerSong("s3", "Added"));
-        client.GetPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(
-            Task.FromException<IReadOnlyList<ServerPlaylist>>(new MusicServerException(MusicServerError.Unreachable, "Offline")));
+        var initial = ServerWith(ServerSong("s1", "Original"), ServerSong("s2", "Keep"));
+        initial.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p1", "Trip", null, ["s1"])]);
+        await _library.Servers.SyncAsync(folder.Id, initial);
 
-        await Assert.ThrowsAsync<MusicServerException>(() => _library.Servers.SyncAsync(folder.Id, client));
+        var client = ServerWith(ServerSong("s1", "Edited"), ServerSong("s2", "Keep"), ServerSong("s3", "Added"));
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        var pending = new TaskCompletionSource<IReadOnlyList<ServerPlaylist>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.GetPlaylistsAsync(default).ReturnsForAnyArgs(_ =>
+        {
+            requested.SetResult();
+            return pending.Task;
+        }, _ => Task.FromResult<IReadOnlyList<ServerPlaylist>>([new ServerPlaylist("p1", "Trip", null, ["s3"])]));
+
+        var sync = _library.Servers.SyncAsync(folder.Id, client, progress);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        progress.Received().Report(Arg.Is<ScanProgress>(report => report.LibraryReady));
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.Select(s => s.Title).ToListAsync()).Should().BeEquivalentTo("Edited", "Keep", "Added");
+        pending.SetException(new MusicServerException(MusicServerError.Unreachable, "Timeout"));
+        await sync;
+
+        progress.Received().Report(Arg.Is<ScanProgress>(report => report.IsWarning));
+        (await context.PlaylistSongs.Select(ps => ps.Song.Title).SingleAsync()).Should().Be("Edited");
+
+        await _library.Servers.SyncAsync(folder.Id, client);
+        (await context.PlaylistSongs.Select(ps => ps.Song.Title).SingleAsync()).Should().Be("Added");
+    }
+
+    [Fact]
+    public async Task RemovingServerDuringPlaylistFetchPreventsStalePlaylistWrites()
+    {
+        var folder = await AddServerAsync();
+        var client = ServerWith(ServerSong("s1", "One"));
+        client.GetPlaylistsAsync(default).ReturnsForAnyArgs(_ => RemoveDuringFetchAsync());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _library.Servers.SyncAsync(folder.Id, client));
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
-        (await context.Songs.Select(s => s.Title).ToListAsync()).Should().BeEquivalentTo("Original", "Keep");
+        (await context.Playlists.AnyAsync()).Should().BeFalse();
+
+        async Task<IReadOnlyList<ServerPlaylist>> RemoveDuringFetchAsync()
+        {
+            await _library.Servers.RemoveAsync(folder.Id).WaitAsync(TimeSpan.FromSeconds(5));
+            return [new ServerPlaylist("p1", "Trip", null, ["s1"])];
+        }
     }
 
     [Fact]
@@ -693,7 +730,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
     {
         var client = Substitute.For<IMusicServerClient>();
         client.GetSongsAsync(Arg.Any<CancellationToken>()).Returns(_ => Pages(songs));
-        client.GetPlaylistsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        client.GetPlaylistsAsync(Arg.Any<CancellationToken>(), Arg.Any<Action<int, int>?>()).Returns([]);
         return client;
     }
 

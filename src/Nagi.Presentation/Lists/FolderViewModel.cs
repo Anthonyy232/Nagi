@@ -262,6 +262,8 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         using var syncCts = new CancellationTokenSource();
         using var operation = _globalOperation.TryBegin(ResourceFormatter.Format(Strings.Folders_Sync_InProgress, name), syncCts.Cancel);
         if (operation is null) return;
-        await _musicServers.SyncAsync(folderId, _globalOperation.CreateProgress(syncCts.Token), syncCts.Token);
+        var progress = new ServerImportProgress(_globalOperation.CreateProgress(syncCts.Token));
+        await _musicServers.SyncAsync(folderId, progress, syncCts.Token);
+        if (progress.Warning is { } warning) await _uiService.ShowMessageDialogAsync(name, warning);
     }
 }

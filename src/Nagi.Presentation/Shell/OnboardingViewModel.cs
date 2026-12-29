@@ -139,7 +139,7 @@ public partial class OnboardingViewModel : ObservableObject
             }
             catch (Exception ex) when (import.Ready)
             {
-                _logger.LogWarning(ex, "Artwork sync ended early for server folder {FolderId}", server.Id);
+                _logger.LogWarning(ex, "Background sync ended early for server folder {FolderId}", server.Id);
             }
             catch
             {
@@ -155,26 +155,15 @@ public partial class OnboardingViewModel : ObservableObject
                 throw;
             }
 
+            MarkLibraryReady(import.Warning);
             return true;
         });
     }
 
-    private sealed class ServerImportProgress(IProgress<ScanProgress> progress) : IProgress<ScanProgress>
-    {
-        public bool Ready { get; private set; }
-
-        public void Report(ScanProgress report)
-        {
-            if (Ready) return;
-            Ready = report.LibraryReady;
-            progress.Report(report);
-        }
-    }
-
-    private void MarkLibraryReady()
+    private void MarkLibraryReady(string? warning = null)
     {
         LibraryState = OnboardingLibraryState.Ready;
-        ScanStatus = Strings.Onboarding_LibraryReady;
+        ScanStatus = warning ?? Strings.Onboarding_LibraryReady;
     }
 
     private async Task BuildLibraryAsync(string source, Func<IProgress<ScanProgress>, Task<bool>> buildAsync)
@@ -186,9 +175,10 @@ public partial class OnboardingViewModel : ObservableObject
         if (CurrentStep == OnboardingStep.Library) CurrentStep++;
         LibraryState = OnboardingLibraryState.Scanning;
 
+        var completed = false;
         var progress = new Progress<ScanProgress>(report =>
         {
-            if (!IsScanning) return;
+            if (completed) return;
             if (report.LibraryReady)
             {
                 MarkLibraryReady();
@@ -205,7 +195,7 @@ public partial class OnboardingViewModel : ObservableObject
             if (await buildAsync(progress))
             {
                 _logger.LogInformation("Onboarding library scan complete");
-                MarkLibraryReady();
+                if (!IsLibraryReady) MarkLibraryReady();
                 return;
             }
         }
@@ -213,6 +203,10 @@ public partial class OnboardingViewModel : ObservableObject
         {
             _logger.LogError(ex, "Onboarding library scan failed");
             if (ex is MusicServerException serverError) advice = MusicServerErrors.DescribeForServer(serverError.Error, source);
+        }
+        finally
+        {
+            completed = true;
         }
 
         LibraryState = OnboardingLibraryState.Failed;

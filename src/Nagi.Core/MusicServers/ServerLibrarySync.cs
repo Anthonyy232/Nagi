@@ -89,15 +89,21 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         try
         {
             progress?.Report(FetchingProgress(0));
-            var import = await ImportLibraryAsync(folderId, client, progress, operationToken).ConfigureAwait(false);
+            var import = await ImportSongsAsync(folderId, client, progress, operationToken).ConfigureAwait(false);
             var importChanged = import.Added + import.Updated + import.Removed > 0;
             if (importChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
 
             progress?.Report(new ScanProgress
             {
                 LibraryReady = true,
-                StatusText = Resources.Strings.Status_DownloadingServerCovers
+                StatusText = import.SyncPlaylists ? Resources.Strings.Status_FetchingPlaylists : Resources.Strings.Status_DownloadingServerCovers,
+                IsIndeterminate = true
             });
+            var playlistCount = import.SyncPlaylists
+                ? await SyncPlaylistsAsync(folderId, client, progress, operationToken).ConfigureAwait(false)
+                : 0;
+            if (import.SyncPlaylists && import.CoverPaths.Count > 0)
+                progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_DownloadingServerCovers, IsIndeterminate = true });
             var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;
@@ -120,13 +126,50 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (importChanged) _ = _artwork.StartMetadataBackgroundFetchAsync();
 
             _logger.LogInformation("Synced server folder {FolderId}: +{Added} ~{Updated} -{Removed}, {Covers} songs got covers, {Playlists} playlists.",
-                folderId, import.Added, import.Updated, import.Removed, covers, import.PlaylistCount);
-            progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_SyncComplete, Percentage = 100 });
+                folderId, import.Added, import.Updated, import.Removed, covers, playlistCount);
+            progress?.Report(new ScanProgress
+            {
+                StatusText = playlistCount is null ? Resources.Strings.Status_PlaylistSyncIncomplete : Resources.Strings.Status_SyncComplete,
+                IsWarning = playlistCount is null,
+                Percentage = 100
+            });
         }
         catch (OperationCanceledException)
         {
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_ScanCancelled, Percentage = 100 });
             throw;
+        }
+    }
+
+    private async Task<int?> SyncPlaylistsAsync(Guid folderId, IMusicServerClient client, IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ServerPlaylist> playlists;
+        try
+        {
+            playlists = await client.GetPlaylistsAsync(cancellationToken, (index, total) => progress?.Report(new ScanProgress
+            {
+                StatusText = string.Format(Resources.Strings.Format_SyncingPlaylist, index, total),
+                Percentage = (index - 1) * 100.0 / total
+            })).ConfigureAwait(false);
+        }
+        catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable or MusicServerError.ServerError)
+        {
+            _logger.LogWarning(ex, "Keeping existing playlists for server folder {FolderId}.", folderId);
+            return null;
+        }
+
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await IsMusicServerFolderAsync(folderId, cancellationToken).ConfigureAwait(false))
+                throw new OperationCanceledException($"Server folder {folderId} was removed.");
+            await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
+            return playlists.Count;
+        }
+        finally
+        {
+            _writeLock.Release();
         }
     }
 
@@ -136,11 +179,11 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         IsIndeterminate = true
     };
 
-    private sealed record ServerImport(int Added, int Updated, int Removed, int PlaylistCount,
+    private sealed record ServerImport(int Added, int Updated, int Removed, bool SyncPlaylists,
         Dictionary<string, List<string>> CoverPaths, List<string> ReplacedCovers);
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
-    private async Task<ServerImport> ImportLibraryAsync(Guid folderId, IMusicServerClient client,
+    private async Task<ServerImport> ImportSongsAsync(Guid folderId, IMusicServerClient client,
         IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -176,12 +219,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         {
             _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
                 folderId, folder.Count);
-            return new ServerImport(0, 0, 0, 0, coverPaths, replacedCovers);
+            return new ServerImport(0, 0, 0, false, coverPaths, replacedCovers);
         }
         var canRemoveMissing = !_importer.IsSuspiciousDrop(folderId, folder.Count, missing, added);
-        IReadOnlyList<ServerPlaylist> playlists = canRemoveMissing
-            ? await client.GetPlaylistsAsync(cancellationToken).ConfigureAwait(false)
-            : [];
 
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -223,9 +263,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (updatePaths.Count > 0 || removed > 0)
                 await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
 
-            if (canRemoveMissing)
-                await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
-            return new ServerImport(added, updatePaths.Count, removed, playlists.Count, coverPaths, replacedCovers);
+            return new ServerImport(added, updatePaths.Count, removed, canRemoveMissing, coverPaths, replacedCovers);
         }
         finally
         {

@@ -221,7 +221,10 @@ public class JellyfinClientTests : IDisposable
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         });
 
-        var playlists = await Client().GetPlaylistsAsync(CancellationToken.None);
+        var progress = new List<(int, int)>();
+        var playlists = await Client().GetPlaylistsAsync(CancellationToken.None, (index, total) => progress.Add((index, total)));
+
+        progress.Should().Equal((1, 2), (2, 2));
 
         playlists.Should().ContainSingle();
         playlists[0].Should().BeEquivalentTo(new { RemoteId = "p1", Name = "Road Trip", CreatedUtc = new DateTime(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc) });

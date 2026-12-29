@@ -31,7 +31,7 @@ public class ServerLibraryBenchmarks : IDisposable
         }, "Server")).Id;
         _client = Substitute.For<IMusicServerClient>();
         _client.GetSongsAsync(Arg.Any<CancellationToken>()).Returns(_ => Pages());
-        _client.GetPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(
+        _client.GetPlaylistsAsync(Arg.Any<CancellationToken>(), Arg.Any<Action<int, int>?>()).Returns(
             [new ServerPlaylist("p", "Road trip", null, Enumerable.Range(0, 100).Select(i => $"s{i:D7}").ToArray())]);
         await InitialImport();
         await Refresh();

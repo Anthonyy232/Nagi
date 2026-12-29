@@ -98,6 +98,26 @@ public class OnboardingViewModelTests
     }
 
     [Fact]
+    public async Task PlaylistWarningLeavesSetupReadyWithAnExplanation()
+    {
+        var server = new Folder { Name = "Jellyfin", Path = "nagi-server:0123" };
+        _ui.ShowAddMusicServerDialogAsync().Returns(server);
+        _musicServers.SyncAsync(server.Id, Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var progress = call.Arg<IProgress<ScanProgress>>();
+                progress.Report(new ScanProgress { LibraryReady = true });
+                progress.Report(new ScanProgress { IsWarning = true, StatusText = "Playlists unavailable" });
+                return Task.CompletedTask;
+            });
+
+        await _viewModel.ConnectServerCommand.ExecuteAsync(null);
+
+        _viewModel.FinishCommand.CanExecute(null).Should().BeTrue();
+        _viewModel.ScanStatus.Should().Be("Playlists unavailable");
+    }
+
+    [Fact]
     public async Task ConnectingAServer_LetsSetupFinishWithoutAFolder()
     {
         _ui.ShowAddMusicServerDialogAsync().Returns(new Folder { Name = "Navidrome", Path = "nagi-server:0123" });

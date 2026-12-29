@@ -9,6 +9,7 @@ using Nagi.Core.OnlineProviders;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
+using Nagi.Presentation.MusicServers;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Shell;
 
@@ -136,10 +137,12 @@ public partial class LibrarySettingsViewModel : SettingsSectionViewModel
                 var progress = _globalOperation.CreateProgress(token);
                 await _libraryFolders.ForceRescanMetadataAsync(progress, token);
                 token.ThrowIfCancellationRequested();
-                await _musicServers.SyncAllAsync(progress, token);
+                var servers = new ServerImportProgress(progress);
+                await _musicServers.SyncAllAsync(servers, token);
                 token.ThrowIfCancellationRequested();
 
-                await _uiService.ShowMessageDialogAsync(Strings.Settings_Dialog_RescanComplete_Title, Strings.Settings_Dialog_RescanComplete_Content);
+                await _uiService.ShowMessageDialogAsync(Strings.Settings_Dialog_RescanComplete_Title,
+                    servers.Warning ?? Strings.Settings_Dialog_RescanComplete_Content);
             }
             catch (OperationCanceledException)
             {
