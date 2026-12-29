@@ -751,6 +751,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var removed = 0;
         foreach (var group in songs.GroupBy(s => _fileSystem.NormalizePath(s.FilePath), StringComparer.OrdinalIgnoreCase))
         {
+            if (group.Count() == 1 && group.First().FilePath == group.Key) continue;
+
             var survivor = group
                 .OrderByDescending(s => s.PlayCount)
                 .ThenByDescending(s => s.IsLoved)
@@ -779,27 +781,24 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 removed += await context.Songs.Where(s => duplicateIds.Contains(s.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
             }
 
-            if (duplicateIds.Length > 0 || survivor.FilePath != group.Key)
-            {
-                var directory = Path.GetDirectoryName(group.Key) ?? string.Empty;
-                var playCount = group.Sum(s => s.PlayCount);
-                var skipCount = group.Sum(s => s.SkipCount);
-                var listenTicks = group.Sum(s => s.TotalListenTimeTicks);
-                var loved = group.Any(s => s.IsLoved);
-                var rating = group.Max(s => s.Rating);
-                var added = group.Min(s => s.DateAddedToLibrary);
-                var lastPlayed = group.Max(s => s.LastPlayedDate);
-                await context.Songs.Where(s => s.Id == survivor.Id).ExecuteUpdateAsync(setters => setters
-                    .SetProperty(s => s.FilePath, group.Key)
-                    .SetProperty(s => s.DirectoryPath, directory)
-                    .SetProperty(s => s.PlayCount, playCount)
-                    .SetProperty(s => s.SkipCount, skipCount)
-                    .SetProperty(s => s.TotalListenTimeTicks, listenTicks)
-                    .SetProperty(s => s.IsLoved, loved)
-                    .SetProperty(s => s.Rating, rating)
-                    .SetProperty(s => s.DateAddedToLibrary, added)
-                    .SetProperty(s => s.LastPlayedDate, lastPlayed), ct).ConfigureAwait(false);
-            }
+            var directory = Path.GetDirectoryName(group.Key) ?? string.Empty;
+            var playCount = group.Sum(s => s.PlayCount);
+            var skipCount = group.Sum(s => s.SkipCount);
+            var listenTicks = group.Sum(s => s.TotalListenTimeTicks);
+            var loved = group.Any(s => s.IsLoved);
+            var rating = group.Max(s => s.Rating);
+            var added = group.Min(s => s.DateAddedToLibrary);
+            var lastPlayed = group.Max(s => s.LastPlayedDate);
+            await context.Songs.Where(s => s.Id == survivor.Id).ExecuteUpdateAsync(setters => setters
+                .SetProperty(s => s.FilePath, group.Key)
+                .SetProperty(s => s.DirectoryPath, directory)
+                .SetProperty(s => s.PlayCount, playCount)
+                .SetProperty(s => s.SkipCount, skipCount)
+                .SetProperty(s => s.TotalListenTimeTicks, listenTicks)
+                .SetProperty(s => s.IsLoved, loved)
+                .SetProperty(s => s.Rating, rating)
+                .SetProperty(s => s.DateAddedToLibrary, added)
+                .SetProperty(s => s.LastPlayedDate, lastPlayed), ct).ConfigureAwait(false);
         }
 
         return removed;

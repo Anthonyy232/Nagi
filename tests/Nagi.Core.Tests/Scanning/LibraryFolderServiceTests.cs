@@ -969,6 +969,24 @@ public class LibraryFolderServiceTests : LibraryTestBase
             .Be(isOverride ? lrcPath : readsThePathInOtherCase ? lrcPath.ToLowerInvariant() : null);
     }
 
+    [Fact]
+    public async Task DeduplicateLibraryAsync_NormalizesThePathOfASingleSong()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.Add(new Song { Folder = folder, FilePath = @"c:\Music\song.mp3", DirectoryPath = @"c:\Music" });
+            await context.SaveChangesAsync();
+        }
+
+        await _library.Folders.DeduplicateLibraryAsync();
+
+        await using var db = _dbHelper.ContextFactory.CreateDbContext();
+        var song = await db.Songs.SingleAsync();
+        song.FilePath.Should().Be(@"C:\Music\song.mp3");
+        song.DirectoryPath.Should().Be(folder.Path);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
