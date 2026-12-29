@@ -174,6 +174,48 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task Rescan_AfterAnInterruptedImport_RestoresTheUnchangedSongsFolderChainOnce()
+    {
+        var root = new Folder { Name = "Music", Path = @"C:\Music" };
+        var modified = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var song = new Song
+        {
+            Folder = root,
+            FilePath = @"C:\Music\Artist\Album\song.mp3",
+            DirectoryPath = @"C:\Music\Artist\Album",
+            FileModifiedDate = modified
+        };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.Add(song);
+            await context.SaveChangesAsync();
+        }
+        _fileSystem.DirectoryExists(root.Path).Returns(true);
+        _fileSystem.ListFolder(root.Path).Returns(new FolderListing([(song.FilePath, modified)], []));
+        var changes = new List<LibraryChange>();
+        _library.Notifier.Changed += (_, change) => changes.Add(change);
+
+        (await _library.Folders.RescanFolderForMusicAsync(root.Id)).Should().BeTrue();
+        await CheckTreeAsync();
+        (await _library.Folders.RescanFolderForMusicAsync(root.Id)).Should().BeFalse();
+        await CheckTreeAsync();
+        changes.Should().Equal(new LibraryChange(LibraryChangeKind.FolderRescanned, root.Id));
+        await _metadataService.DidNotReceiveWithAnyArgs().ExtractMetadataAsync(default!);
+
+        async Task CheckTreeAsync()
+        {
+            var artist = (await BrowseAsync(root.Path)).Folders.Single();
+            artist.Name.Should().Be("Artist");
+            var album = (await BrowseAsync(artist.Path)).Folders.Single();
+            album.Name.Should().Be("Album");
+            (await BrowseAsync(album.Path)).Items.Single().Id.Should().Be(song.Id);
+        }
+
+        Task<DirectoryPage> BrowseAsync(string path) =>
+            _libraryReader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, path), null, SongSortOrder.TitleAsc, 1, 10);
+    }
+
+    [Fact]
     public async Task RescanFolderForMusicAsync_CreatesIntermediateFoldersAndRepairsExistingParent()
     {
         var root = new Folder { Name = "Music", Path = @"C:\Music" };

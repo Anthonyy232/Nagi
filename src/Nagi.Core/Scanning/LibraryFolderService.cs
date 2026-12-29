@@ -315,8 +315,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var mediaTask = UpdateMediaFilesAsync(changes, mediaFiles, token);
         var artistImageTask = _libraryArtwork.UpdateMissingArtistImagesFromFoldersAsync(folder, mediaFiles, token);
-        await Task.WhenAll(mediaTask, artistImageTask,
-            EnsureSubFoldersExistAsync(folderId, folder.Path, import.Directories, token)).ConfigureAwait(false);
+        var folderTask = EnsureSubFoldersExistAsync(folderId, folder.Path, import.Directories, token);
+        await Task.WhenAll(mediaTask, artistImageTask, folderTask).ConfigureAwait(false);
         var onlyAdded = changes.Added.Count > 0 && changes.Updated.Count == 0 && removed == 0;
         var covers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, onlyAdded, token).ConfigureAwait(false);
 
@@ -336,7 +336,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         });
 
         var changed = removed > 0 || import.SongCount > 0 || lrcUpdates > 0 || coverArtUpdates > 0 ||
-                      artistImageUpdates > 0 || covers.Albums > 0 || clearedArtistImages > 0;
+                      artistImageUpdates > 0 || covers.Albums > 0 || clearedArtistImages > 0 || folderTask.Result;
         if (changed && kind is ScanKind.Manual or ScanKind.Background) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
         return changed;
 
@@ -805,12 +805,16 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return removed;
     }
 
-    private async Task EnsureSubFoldersExistAsync(Guid rootFolderId, string rootFolderPath,
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private async Task<bool> EnsureSubFoldersExistAsync(Guid rootFolderId, string rootFolderPath,
         HashSet<string> discoveredDirectories, CancellationToken cancellationToken)
     {
-        if (discoveredDirectories.Count == 0) return;
-
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var missing = context.Songs.Where(s => s.FolderId == rootFolderId).Select(s => s.DirectoryPath)
+            .Except(context.Folders.Select(f => f.Path));
+        discoveredDirectories.UnionWith(await missing.ToListAsync(cancellationToken).ConfigureAwait(false));
+        if (discoveredDirectories.Count == 0) return false;
+
         var folders = await context.Folders.ToListAsync(cancellationToken).ConfigureAwait(false);
         var foldersByPath = folders.ToDictionary(f => PathCanonicalizer.NormalizeDirectoryPath(f.Path), StringComparer.OrdinalIgnoreCase);
         var normalizedRootPath = PathCanonicalizer.NormalizeDirectoryPath(rootFolderPath);
@@ -854,7 +858,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             foldersByPath.Add(path, folder);
         }
 
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
     private async Task<(int Lyrics, int Covers)> UpdateMediaFilesAsync(FolderChanges changes,
