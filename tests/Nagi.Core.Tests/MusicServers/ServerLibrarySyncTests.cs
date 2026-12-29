@@ -626,9 +626,10 @@ public class ServerLibrarySyncTests : LibraryTestBase
         first.GetCoverArtAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => Encoding.UTF8.GetBytes(call.Arg<string>()));
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns(call => call.Arg<byte[]>()[0] == 'A' ? (a, "light-A", "dark-A") : (b, "light-B", "dark-B"));
+            .Returns(call => Encoding.UTF8.GetString(call.Arg<byte[]>()) == "A" ? (a, "light-A", "dark-A") : (b, "light-B", "dark-B"));
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
         await _library.Servers.SyncAsync(folder.Id, first);
+        (await _library.Covers.NeedsServerCoverSyncAsync(folder.Id, default)).Should().BeFalse();
         _fileSystem.FileExists(a).Returns(cachedAlbumImage);
 
         var changed = Listing(false);

@@ -107,7 +107,8 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;
-            if (importChanged || covers > 0 || await HasMismatchedCoversAsync(folderId, operationToken).ConfigureAwait(false))
+            if (importChanged || covers > 0 ||
+                await _libraryArtwork.NeedsServerCoverSyncAsync(folderId, operationToken).ConfigureAwait(false))
             {
                 await _writeLock.WaitAsync(operationToken).ConfigureAwait(false);
                 try
@@ -469,13 +470,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         {
             _writeLock.Release();
         }
-    }
-
-    private async Task<bool> HasMismatchedCoversAsync(Guid folderId, CancellationToken cancellationToken)
-    {
-        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await context.Songs.AnyAsync(s => s.FolderId == folderId && s.AlbumId != null &&
-            s.AlbumArtUriFromTrack != s.Album!.CoverArtUri, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<bool> IsMusicServerFolderAsync(Guid folderId, CancellationToken cancellationToken)

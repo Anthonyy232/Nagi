@@ -35,7 +35,13 @@ public class ImageSharpProcessorTests
         var pictureData = CreateTestImageBytes();
         var contentHash = GenerateContentHash(pictureData);
         var cachedPath = Path.Combine(AlbumArtPath, $"{contentHash}.abcdef.123456.fetched.jpg");
-        _fileSystem.GetFiles(AlbumArtPath, $"{contentHash}.*.fetched.jpg").Returns(new[] { cachedPath });
+        _fileSystem.EnumerateFiles(AlbumArtPath, $"{contentHash}.*.fetched.jpg").Returns(Matches());
+
+        IEnumerable<string> Matches()
+        {
+            yield return cachedPath;
+            throw new IOException("Listing interrupted after a matching cover.");
+        }
 
         var (uri, lightSwatch, darkSwatch) =
             await _imageProcessor.SaveCoverArtAndExtractColorsAsync(pictureData);
@@ -60,14 +66,14 @@ public class ImageSharpProcessorTests
         var saved = await first;
         saved.uri.Should().NotBeNull();
         (await second).Should().Be(saved);
-        _fileSystem.Received(1).GetFiles(AlbumArtPath, Arg.Any<string>());
+        _fileSystem.Received(1).EnumerateFiles(AlbumArtPath, Arg.Any<string>());
         _fileSystem.Received(1).CreateFile(Arg.Any<string>());
     }
 
     [Fact]
     public async Task SaveCoverArtAndExtractColorsAsync_WhenTheCacheCannotBeListed_SavesTheImage()
     {
-        _fileSystem.GetFiles(AlbumArtPath, Arg.Any<string>()).Returns(_ => throw new DirectoryNotFoundException());
+        _fileSystem.EnumerateFiles(AlbumArtPath, Arg.Any<string>()).Returns(_ => throw new DirectoryNotFoundException());
 
         var (uri, _, _) = await _imageProcessor.SaveCoverArtAndExtractColorsAsync(CreateTestImageBytes());
 

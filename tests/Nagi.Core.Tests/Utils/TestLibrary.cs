@@ -35,20 +35,20 @@ public sealed class TestLibrary : IDisposable
     {
         WriteLock = new LibraryWriteLock(NullLogger<LibraryWriteLock>.Instance);
         Reader = new LibraryReader(contextFactory, fileSystem, settingsService);
-        var libraryArtwork = new LibraryArtwork(contextFactory, fileSystem, pathConfig, imageProcessor, Notifier,
+        Covers = new LibraryArtwork(contextFactory, fileSystem, pathConfig, imageProcessor, Notifier,
             NullLogger<LibraryArtwork>.Instance);
         Artwork = new ArtworkService(contextFactory, fileSystem, pathConfig, imageProcessor, artistMetadataService,
-            albumCoverService, settingsService, httpClientFactory, pipelines, libraryArtwork, Notifier, WriteLock,
+            albumCoverService, settingsService, httpClientFactory, pipelines, Covers, Notifier, WriteLock,
             NullLogger<ArtworkService>.Instance);
-        Importer = new LibraryImporter(contextFactory, fileSystem, pathConfig, libraryArtwork, Notifier,
+        Importer = new LibraryImporter(contextFactory, fileSystem, pathConfig, Covers, Notifier,
             NullLogger<LibraryImporter>.Instance, time);
         Folders = new LibraryFolderService(contextFactory, fileSystem, metadataService, imageProcessor, pathConfig, replayGainService,
-            settingsService, Importer, Artwork, libraryArtwork, Notifier, WriteLock, NullLogger<LibraryFolderService>.Instance, time);
+            settingsService, Importer, Artwork, Covers, Notifier, WriteLock, NullLogger<LibraryFolderService>.Instance, time);
         Listening = new ListeningService(contextFactory, Notifier, NullLogger<ListeningService>.Instance, time);
         Playlists = new PlaylistService(contextFactory, fileSystem, imageProcessor, pathConfig, Notifier,
             NullLogger<PlaylistService>.Instance, time);
         Servers = new ServerLibrarySync(contextFactory, fileSystem, imageProcessor, settingsService, Importer, Artwork,
-            libraryArtwork, Playlists, Notifier, WriteLock, NullLogger<ServerLibrarySync>.Instance);
+            Covers, Playlists, Notifier, WriteLock, NullLogger<ServerLibrarySync>.Instance);
         MusicServers = Substitute.For<IMusicServerService>();
         Reset = new LibraryReset(contextFactory, fileSystem, pathConfig, MusicServers,
             Artwork, Notifier, WriteLock, NullLogger<LibraryReset>.Instance);
@@ -57,6 +57,7 @@ public sealed class TestLibrary : IDisposable
     public LibraryNotifier Notifier { get; } = new();
     public LibraryWriteLock WriteLock { get; }
     public LibraryReader Reader { get; }
+    public LibraryArtwork Covers { get; }
     public ArtworkService Artwork { get; }
     public LibraryImporter Importer { get; }
     public LibraryFolderService Folders { get; }

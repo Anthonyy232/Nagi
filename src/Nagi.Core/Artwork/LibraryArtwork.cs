@@ -199,6 +199,22 @@ public sealed class LibraryArtwork
         }
     }
 
+    internal async Task<bool> NeedsServerCoverSyncAsync(Guid folderId, CancellationToken cancellationToken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var mismatches = context.Songs
+            .Where(s => s.FolderId == folderId && s.AlbumId != null && s.AlbumArtUriFromTrack != s.Album!.CoverArtUri)
+            .Select(s => new { s.AlbumId, NeedsCover = s.AlbumArtUriFromTrack == null || s.RemoteCoverArtId == null })
+            .Distinct();
+        var sources = AlbumCoverSources(context, server: true);
+        var pending = from mismatch in mismatches
+                      join album in context.Albums on mismatch.AlbumId equals album.Id
+                      where mismatch.NeedsCover || album.CoverArtUri == null ||
+                            !sources.Any(s => s.AlbumId == album.Id && s.AlbumArtUriFromTrack == album.CoverArtUri)
+                      select album;
+        return await pending.AnyAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     internal async Task<(int Albums, int Tracks)> UpdateAlbumCoversAsync(Guid folderId, IEnumerable<string> replacedCovers,
         bool keepAlbumCovers, CancellationToken cancellationToken, bool server = false)
     {
@@ -255,6 +271,10 @@ public sealed class LibraryArtwork
     private static IQueryable<Guid> FolderArtistIds(MusicDbContext context, Guid folderId) =>
         context.SongArtists.Where(sa => sa.Song.FolderId == folderId).Select(sa => sa.ArtistId);
 
+    private static IQueryable<Song> AlbumCoverSources(MusicDbContext context, bool server) =>
+        context.Songs.Where(s => s.AlbumArtUriFromTrack != null &&
+            (!server || s.RemoteId == null || s.RemoteCoverArtId != null));
+
     private static IQueryable<Guid> FolderAlbumIds(MusicDbContext context, Guid folderId) =>
         context.Songs.Where(s => s.FolderId == folderId && s.AlbumId != null).Select(s => s.AlbumId!.Value);
 
@@ -279,8 +299,7 @@ public sealed class LibraryArtwork
         MusicDbContext context, Guid folderId, bool server, CancellationToken cancellationToken)
     {
         var folderAlbumIds = FolderAlbumIds(context, folderId);
-        var sources = context.Songs.Where(s => s.AlbumArtUriFromTrack != null &&
-            (!server || s.RemoteId == null || s.RemoteCoverArtId != null));
+        var sources = AlbumCoverSources(context, server);
         var candidates = context.Albums
             .Where(a => folderAlbumIds.Contains(a.Id) &&
                         (a.CoverArtUri == null || !sources.Any(s => s.AlbumId == a.Id && s.AlbumArtUriFromTrack == a.CoverArtUri)))

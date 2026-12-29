@@ -83,8 +83,7 @@ public class ImageSharpProcessor : IImageProcessor
         try
         {
             var searchPattern = $"{contentHash}.*{CachedImageKind.Fetched.Suffix()}.jpg";
-            var matches = _fileSystem.GetFiles(_albumArtStoragePath, searchPattern);
-            return matches.FirstOrDefault();
+            return _fileSystem.EnumerateFiles(_albumArtStoragePath, searchPattern).FirstOrDefault();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
