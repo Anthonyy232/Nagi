@@ -144,10 +144,15 @@ jobs:
             gh release upload "$RELEASE_TAG" --repo "$RELEASE_REPO" --clobber signed/Nagi.msixbundle signed/Nagi.appinstaller
           elif echo "$draft" | grep -q "release not found"; then
             previous=$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)
+            notice=""
+            if [[ "$previous" == v2.* && "$RELEASE_TAG" == v3.* ]]; then
+              notice="**Before updating from Nagi 2** — Save a backup outside the app and export your playlists as M3U files. Nagi 3 starts with an empty library and cannot restore a 2.x backup. Your music files stay in place. [Migration guide](https://github.com/$RELEASE_REPO/blob/$RELEASE_TAG/README.md#moving-to-nagi-3)"
+            fi
             cat > notes.md <<EOF
           ![$name]($banner)
 
-          <!-- One line per change, written for users: no internals, dependency lists or test counts. Delete empty sections. -->
+          $notice
+          <!-- Put any required steps under **Before updating** here. Describe each change in one line for users and remove empty sections. -->
 
           ### New
 

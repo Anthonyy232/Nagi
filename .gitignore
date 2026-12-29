@@ -50,3 +50,5 @@ tools/romanization-packs/dist/catalog.unsigned.json
 build_output.txt
 *_sub
 *.bak
+/site/logo.svg
+/site/logo-small.svg
