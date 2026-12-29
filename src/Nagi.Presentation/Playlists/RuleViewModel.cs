@@ -8,14 +8,13 @@ namespace Nagi.Presentation.Playlists;
 
 public class RuleViewModel : ObservableObject
 {
-    public static IReadOnlyList<FieldOption> AvailableFields { get; } = new List<FieldOption>
-    {
+    private static readonly IReadOnlyList<FieldOption> DefaultFields =
+    [
         new(SmartPlaylistField.Title, CoreStrings.Label_Title),
         new(SmartPlaylistField.Artist, CoreStrings.Label_Artist),
         new(SmartPlaylistField.Album, CoreStrings.Label_Album),
         new(SmartPlaylistField.Genre, CoreStrings.Label_Genre),
         new(SmartPlaylistField.Year, Strings.Label_Year),
-        new(SmartPlaylistField.Rating, Strings.Label_Rating),
         new(SmartPlaylistField.Duration, Strings.Label_Duration),
         new(SmartPlaylistField.Bpm, Strings.Label_Bpm),
         new(SmartPlaylistField.Comment, Strings.Label_Comment),
@@ -34,13 +33,13 @@ public class RuleViewModel : ObservableObject
         new(SmartPlaylistField.LastPlayed, Strings.Label_LastPlayed),
         new(SmartPlaylistField.FileCreatedDate, Strings.Label_DateCreated),
         new(SmartPlaylistField.FileModifiedDate, Strings.Label_DateModified)
-    };
+    ];
 
     private static readonly IReadOnlyDictionary<SmartPlaylistFieldKind, IReadOnlyList<OperatorOption>> OperatorsByKind =
         Enum.GetValues<SmartPlaylistFieldKind>().ToDictionary(kind => kind, kind => (IReadOnlyList<OperatorOption>)
             SmartPlaylistFields.OperatorsFor(kind).Select(op => new OperatorOption(op, GetLabel(op, kind))).ToList());
 
-    private FieldOption _selectedField = AvailableFields[0];
+    private FieldOption _selectedField = DefaultFields[0];
     private OperatorOption _selectedOperator;
     private string _tagName = string.Empty;
     private string _value = string.Empty;
@@ -54,6 +53,9 @@ public class RuleViewModel : ObservableObject
 
     public RuleViewModel(SmartPlaylistRule rule)
     {
+        if (rule.Field == SmartPlaylistField.Rating)
+            AvailableFields = [.. DefaultFields, new(SmartPlaylistField.Rating, Strings.Label_Rating)];
+
         _selectedField = AvailableFields.First(f => f.Field == rule.Field);
         AvailableOperators = OperatorsFor(rule.Field);
         _selectedOperator = AvailableOperators.First(o => o.Operator == rule.Operator);
@@ -61,6 +63,8 @@ public class RuleViewModel : ObservableObject
         _value = SmartPlaylistRuleValue.ToDisplayValue(rule.Field, rule.Operator, rule.Value);
         _secondValue = SmartPlaylistRuleValue.ToDisplayValue(rule.Field, rule.Operator, rule.SecondValue);
     }
+
+    public IReadOnlyList<FieldOption> AvailableFields { get; } = DefaultFields;
 
     public IReadOnlyList<OperatorOption> AvailableOperators { get; private set; }
 

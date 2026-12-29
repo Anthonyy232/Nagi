@@ -93,7 +93,7 @@ public class SmartPlaylistEditorViewModelTests : IDisposable
         _viewModel.Name = "Favourites";
         _viewModel.AddRuleCommand.Execute(null);
         _viewModel.AddRuleCommand.Execute(null);
-        _viewModel.Rules[1].SelectedField = RuleViewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
+        _viewModel.Rules[1].SelectedField = _viewModel.Rules[1].AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
 
         var result = await _viewModel.SaveAsync();
 

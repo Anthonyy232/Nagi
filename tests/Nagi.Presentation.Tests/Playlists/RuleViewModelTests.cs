@@ -9,7 +9,14 @@ namespace Nagi.Presentation.Tests.Playlists;
 
 public class RuleViewModelTests
 {
+    [Fact]
+    public void NewRule_ExcludesRating()
+    {
+        new RuleViewModel().AvailableFields.Should().NotContain(f => f.Field == SmartPlaylistField.Rating);
+    }
+
     [Theory]
+    [InlineData(SmartPlaylistField.Rating, SmartPlaylistOperator.GreaterThan, "3", null)]
     [InlineData(SmartPlaylistField.IsLoved, SmartPlaylistOperator.IsTrue, null, null)]
     [InlineData(SmartPlaylistField.Grouping, SmartPlaylistOperator.Contains, "live", null)]
     [InlineData(SmartPlaylistField.Year, SmartPlaylistOperator.IsInRange, "1990", "1999")]
@@ -25,6 +32,7 @@ public class RuleViewModelTests
             SecondValue = secondValue
         });
 
+        viewModel.AvailableFields.Should().Contain(viewModel.SelectedField);
         var saved = Stored(viewModel.ToSmartPlaylistRule());
 
         saved.Field.Should().Be(field);
@@ -47,10 +55,10 @@ public class RuleViewModelTests
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        viewModel.SelectedField = RuleViewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
+        viewModel.SelectedField = viewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
         viewModel.SelectedOperator.Operator.Should().Be(SmartPlaylistOperator.EndsWith);
 
-        viewModel.SelectedField = RuleViewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Year);
+        viewModel.SelectedField = viewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Year);
         viewModel.SelectedOperator.Operator.Should().Be(SmartPlaylistOperator.Equals);
         viewModel.AvailableOperators.Should().Contain(viewModel.SelectedOperator);
         viewModel.AvailableOperators.Should().NotContain(o => o.Operator == SmartPlaylistOperator.EndsWith);
@@ -65,7 +73,7 @@ public class RuleViewModelTests
 
         viewModel.SelectedOperator = viewModel.AvailableOperators.Single(o => o.Operator == SmartPlaylistOperator.IsInRange);
         viewModel.IsRange.Should().BeTrue();
-        viewModel.SelectedField = RuleViewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.IsLoved);
+        viewModel.SelectedField = viewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.IsLoved);
         viewModel.IsRange.Should().BeFalse();
         viewModel.RequiresValue.Should().BeFalse();
         changed.Should().Contain(nameof(RuleViewModel.IsRange));
