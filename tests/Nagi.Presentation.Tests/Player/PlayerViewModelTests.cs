@@ -147,8 +147,53 @@ public partial class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Position_FollowsTheClockBetweenNotificationsAndAfterARestart()
+    {
+        _playback.IsPlaying.Returns(true);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(8));
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(9));
+        _time.Advance(TimeSpan.FromMilliseconds(300));
+        _viewModel.CurrentTimeText.Should().Be("0:09");
+
+        _playback.CurrentPosition.Returns(TimeSpan.Zero);
+        _time.Advance(TimeSpan.FromMilliseconds(300));
+        _viewModel.CurrentTimeText.Should().Be("0:00");
+        _viewModel.CurrentPosition.Should().Be(0);
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    [Fact]
+    public void Position_ResumesAfterADragAndShowsTheFinalClockReadingOnPause()
+    {
+        _playback.IsPlaying.Returns(true);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _viewModel.IsUserDraggingSlider = true;
+        _viewModel.CurrentPosition = 45;
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _viewModel.IsUserDraggingSlider = false;
+        _playback.Received(1).SeekAsync(TimeSpan.FromSeconds(45));
+
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(46));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _viewModel.CurrentPosition.Should().Be(46);
+
+        _playback.CurrentPosition.Returns(TimeSpan.Zero);
+        _playback.IsPlaying.Returns(false);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _viewModel.CurrentPosition.Should().Be(0);
+        _playback.ClearReceivedCalls();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _ = _playback.DidNotReceive().CurrentPosition;
+    }
+
+    [Fact]
     public void Position_FollowsVisiblePlayersAndCatchesUpAfterBeingHidden()
     {
+        _playback.IsPlaying.Returns(true);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10));
         _playback.PositionChanged += Raise.Event<Action>();
         _viewModel.CurrentPosition.Should().Be(10);
@@ -158,6 +203,7 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(25));
         _playback.ClearReceivedCalls();
         _playback.PositionChanged += Raise.Event<Action>();
+        _time.Advance(TimeSpan.FromSeconds(1));
         _viewModel.CurrentPosition.Should().Be(10);
         _ = _playback.DidNotReceive().CurrentPosition;
 

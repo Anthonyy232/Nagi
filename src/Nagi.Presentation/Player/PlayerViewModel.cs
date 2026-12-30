@@ -31,6 +31,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly IUIService _uiService;
     private readonly ILibraryNotifier _libraryNotifier;
     private readonly TimeProvider _timeProvider;
+    private readonly ITimer _positionTimer;
 
     private bool _isDisposed;
 
@@ -40,6 +41,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private bool _updatingPosition;
     private int _lastDisplayedSecond = -1;
     private const double PositionThrottleSeconds = 0.1;
+    private static readonly TimeSpan PositionRefreshInterval = TimeSpan.FromMilliseconds(250);
 
     // Two-way binding writes the rounded slider position back as an apparent seek.
     private const double SeekThresholdSeconds = 0.5;
@@ -56,6 +58,8 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         TimeProvider? timeProvider = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _positionTimer = _timeProvider.CreateTimer(_ => OnPlaybackService_PositionChanged(), null,
+            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _openingIndicator = new Debouncer(OpeningIndicatorDelay, _timeProvider);
         _playbackService = playbackService;
         _musicNavigationService = musicNavigationService;
@@ -203,6 +207,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnIsPlayingChanged(bool value)
     {
+        UpdatePosition();
         UpdateButtonState(PlayerButtonIds.PlayPause, PlayPauseIcon, PlayPauseButtonToolTip, isLoading: IsOpening);
     }
 
@@ -249,6 +254,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
         QueueDisplaySettings.PropertyChanged -= OnQueueDisplaySettingChanged;
         Queue.Dispose();
+        _positionTimer.Dispose();
         _openingIndicator.Dispose();
     }
 
@@ -432,6 +438,14 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         {
             _playbackService.PositionChanged -= OnPlaybackService_PositionChanged;
         }
+        SchedulePositionRefresh();
+    }
+
+    private void SchedulePositionRefresh()
+    {
+        var delay = _followingPlayback && IsPlaying && !IsUserDraggingSlider
+            ? PositionRefreshInterval : Timeout.InfiniteTimeSpan;
+        _positionTimer.Change(delay, Timeout.InfiniteTimeSpan);
     }
 
     partial void OnIsFullScreenChanged(bool value) =>
@@ -480,6 +494,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnIsUserDraggingSliderChanged(bool value)
     {
+        SchedulePositionRefresh();
         if (!value) SeekIfMoved();
     }
 
@@ -683,6 +698,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private void UpdatePosition()
     {
         if (_isDisposed || !_followingPlayback || IsUserDraggingSlider) return;
+        SchedulePositionRefresh();
         var seconds = _playbackService.CurrentPosition.TotalSeconds;
         if (!IsPlaying || Math.Abs(seconds - _lastReportedPosition) >= PositionThrottleSeconds)
             ShowPosition(seconds);
