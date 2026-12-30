@@ -949,6 +949,24 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         await _audioPlayer.Received(1).LoadAsync(_testSongs.Last());
     }
 
+    [Theory]
+    [InlineData(true, 0, RepeatMode.Off, 2)]
+    [InlineData(false, 2, RepeatMode.Off, 0)]
+    [InlineData(false, 1, RepeatMode.Off, null)]
+    [InlineData(false, 1, RepeatMode.RepeatAll, 2)]
+    public async Task Navigation_SkipsDeletedSongsInTheRequestedDirection(bool forward, int start, RepeatMode repeat, int? expected)
+    {
+        await _service.InitializeAsync();
+        await _service.SetRepeatModeAsync(repeat);
+        await _service.PlayAsync(Ids(_testSongs.Take(3)), start);
+        var deleted = _testSongs[forward ? start + 1 : start - 1];
+        _library.Reader.GetSongByIdAsync(deleted.Id).Returns((Song?)null);
+
+        await (forward ? _service.NextAsync() : _service.PreviousAsync());
+
+        (_service.CurrentTrack?.Id).Should().Be(expected is { } index ? _testSongs[index].Id : null);
+    }
+
     [Fact]
     public async Task PlayAsync_CreatesListenSessionAndSetsContext()
     {

@@ -305,7 +305,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayAdjacentAsync(bool forward, CancellationToken request)
     {
-        if (AdjacentId(forward) is { } id) await PlayQueueItemInternalAsync(id, request);
+        if (AdjacentId(forward) is { } id) await PlayQueueItemInternalAsync(id, request, forward: forward);
         else if (CurrentTrack != null) await StopInternalAsync(request);
     }
 
@@ -410,7 +410,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         RunPlaybackRequest(request => PlayQueueItemInternalAsync(songId, request));
 
     private async Task PlayQueueItemInternalAsync(Guid songId, CancellationToken request,
-        QueueReplacement? replacement = null, PlaybackContext? context = null)
+        QueueReplacement? replacement = null, PlaybackContext? context = null, bool forward = true)
     {
         var queue = replacement?.Queue ?? _queue;
         const int maxSkipAttempts = 20;
@@ -426,10 +426,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             if (request.IsCancellationRequested) return;
             if (song != null) break;
 
-            _logger.LogWarning("Song metadata not found for ID {SongId}. Skipping to next track. (Skip {SkipCount}/{MaxSkip})",
+            _logger.LogWarning("Skipping song {SongId} with missing metadata. (Skip {SkipCount}/{MaxSkip})",
                 id, skipCount + 1, maxSkipAttempts);
             skipCount++;
-            candidate = queue.GetAdjacent(forward: true, Wraps, from: id);
+            candidate = queue.GetAdjacent(forward, Wraps, from: id);
         }
 
         if (song == null)
