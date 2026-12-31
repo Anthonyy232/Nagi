@@ -1,5 +1,4 @@
 using Nagi.Core.Platform;
-using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Shell;
 using NSubstitute;
@@ -9,7 +8,7 @@ namespace Nagi.Presentation.Tests.Shell;
 
 public class WhatsNewViewModelTests
 {
-    private readonly SettingsService _settings = TestSettings.Create();
+    private readonly ISettingsStore _settings = Substitute.For<ISettingsStore>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
     private readonly IWindowService _window = Substitute.For<IWindowService>();
 
@@ -36,6 +35,24 @@ public class WhatsNewViewModelTests
         await _ui.Received(1).ShowWhatsNewAsync("3.10.0");
         await settings.ShowCommand.ExecuteAsync(null);
         await _ui.Received(2).ShowWhatsNewAsync("3.10.0");
+    }
+
+    [Fact]
+    public async Task RestoringAnOlderProfileDoesNotReplayDismissedNotes()
+    {
+        _window.IsVisible.Returns(true);
+        _ui.ShowWhatsNewAsync("3.0.1").Returns(true);
+        var profile = new Dictionary<string, object>();
+        _settings.Values.Returns(profile);
+        Launch("3.0.0");
+        Launch("3.0.1");
+        await _ui.Received(1).ShowWhatsNewAsync("3.0.1");
+
+        profile.Clear();
+        profile["LastSeenVersion"] = "3.0.0";
+        Launch("3.0.1");
+
+        await _ui.Received(1).ShowWhatsNewAsync("3.0.1");
     }
 
     [Fact]

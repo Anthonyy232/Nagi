@@ -211,5 +211,6 @@ internal sealed class LibraryBenchmarkFixture : IDisposable
     private sealed class MemorySettingsStore : ISettingsStore
     {
         public IDictionary<string, object> Values { get; } = new Dictionary<string, object>();
+        public string? LastSeenVersion { get; set; }
     }
 }

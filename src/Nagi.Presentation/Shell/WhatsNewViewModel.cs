@@ -1,20 +1,18 @@
 using CommunityToolkit.Mvvm.Input;
 using Nagi.Core.Platform;
-using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Shell;
 
 public partial class WhatsNewViewModel(
-    SettingsService settings, IAppInfoService appInfo, IUIService ui, IWindowService window)
+    ISettingsStore settings, IAppInfoService appInfo, IUIService ui, IWindowService window)
 {
     private readonly string _version = appInfo.GetAppVersion();
 
     public void OnShellLoaded()
     {
-        var previous = settings.Get(ShellSettings.LastSeenVersion);
-        if (!Version.TryParse(previous, out var seen))
-            settings.Set(ShellSettings.LastSeenVersion, _version);
+        if (!Version.TryParse(settings.LastSeenVersion, out var seen))
+            settings.LastSeenVersion = _version;
         else if (seen < Version.Parse(_version))
         {
             window.UIStateChanged += ShowWhenVisible;
@@ -33,6 +31,6 @@ public partial class WhatsNewViewModel(
     private async Task ShowAsync()
     {
         if (await ui.ShowWhatsNewAsync(_version))
-            settings.Set(ShellSettings.LastSeenVersion, _version);
+            settings.LastSeenVersion = _version;
     }
 }

@@ -28,7 +28,7 @@ CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 
 ## Release notes
 
-Write the current highlights in `src/Nagi.Presentation/Resources/Strings.resx` using versioned keys such as `Release_3_0_0_New`. Replace the previous version’s keys and update `WhatsNewDialog.xaml` to match. Use one change per line. Run `python .github/release-notes.py` to preview the GitHub draft sections.
+Write the current highlights in `src/Nagi.Presentation/Resources/Strings.resx` using versioned keys such as `Release_3_0_0_New`. Replace the previous version’s keys with the new version and omit sections with no changes. The dialog reads these keys using the installed version. Use one change per line. Run `python .github/release-notes.py` to preview the GitHub draft sections.
 
 Open with the release banner. If users need to act before updating, put a bold **Before updating** notice immediately below it with the steps and what happens if they skip them.
 
