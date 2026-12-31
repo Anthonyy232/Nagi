@@ -15,7 +15,7 @@ Some tests need `ffmpeg` on `PATH`.
 
 Run `dotnet tool restore`, then `prek run --all-files` for repository, Ruff, C# and XAML checks. CI checks C# whitespace and XAML separately.
 
-CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
+Run `prek run actionlint --all-files` to check workflow syntax and expressions. Run `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 
 ## Nagi
 
