@@ -15,6 +15,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Dialogs;
 using Nagi.WinUI.Helpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace Nagi.WinUI.Services.Implementations;
@@ -160,7 +163,7 @@ public partial class UIService : IUIService, IDisposable
             _logger.LogWarning(ex, "Could not show the crash report dialog");
             var hwnd = WindowNative.GetWindowHandle(_window);
             var message = $"{Strings.CrashReport_Message}\n\n{report}";
-            _ = NativeMethods.MessageBox(hwnd, message, Strings.CrashReport_Title, NativeMethods.MB_ICONERROR | NativeMethods.MB_OK);
+            _ = PInvoke.MessageBox((HWND)hwnd, message, Strings.CrashReport_Title, MESSAGEBOX_STYLE.MB_ICONERROR);
             return false;
         }
     }

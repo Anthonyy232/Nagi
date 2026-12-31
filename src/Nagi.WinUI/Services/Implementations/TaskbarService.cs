@@ -9,11 +9,20 @@ using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Resources;
+using Nagi.WinUI.Styles;
 using Windows.Foundation;
 using Windows.UI;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 using static Nagi.WinUI.Helpers.NativeMethods;
-using Nagi.WinUI.Styles;
+using static Windows.Win32.PInvoke;
+using static Windows.Win32.UI.Shell.THUMBBUTTONFLAGS;
+using static Windows.Win32.UI.Shell.THUMBBUTTONMASK;
+using static Windows.Win32.UI.WindowsAndMessaging.WINDOW_LONG_PTR_INDEX;
 
 namespace Nagi.WinUI.Services.Implementations;
 
@@ -45,18 +54,18 @@ public sealed class TaskbarService : IDisposable
     private readonly Lock _iconLock = new();
 
     private ITaskbarList4? _taskbarList;
-    private nint _windowHandle;
+    private HWND _windowHandle;
     private bool _isInitialized;
     private bool _isDisposed;
     private uint _wmTaskbarButtonCreated;
 
     private THUMBBUTTON[]? _buttons;
-    private nint _prevIcon;
-    private nint _nextIcon;
-    private nint _playIcon;
-    private nint _pauseIcon;
+    private HICON _prevIcon;
+    private HICON _nextIcon;
+    private HICON _playIcon;
+    private HICON _pauseIcon;
 
-    private WindowProc? _wndProcDelegate;
+    private WNDPROC? _wndProcDelegate;
     private nint _oldWndProc;
     private long _accentColorCallbackToken;
 
@@ -85,7 +94,7 @@ public sealed class TaskbarService : IDisposable
         _window.Activated -= OnWindowActivated;
         if (_isDisposed) return;
 
-        _windowHandle = WindowNative.GetWindowHandle(_window);
+        _windowHandle = (HWND)WindowNative.GetWindowHandle(_window);
 
         try
         {
@@ -117,26 +126,26 @@ public sealed class TaskbarService : IDisposable
         _ = RefreshIconsAsync();
     }
 
-    private nint WndProc(nint hWnd, int msg, nint wParam, nint lParam)
+    private LRESULT WndProc(HWND hWnd, uint msg, WPARAM wParam, LPARAM lParam)
     {
         HandleWindowMessage(msg, wParam);
         return CallWindowProc(_oldWndProc, hWnd, msg, wParam, lParam);
     }
 
-    private void HandleWindowMessage(int msg, nint wParam)
+    private void HandleWindowMessage(uint msg, WPARAM wParam)
     {
         if (_isDisposed) return;
 
-        if ((uint)msg == _wmTaskbarButtonCreated)
+        if (msg == _wmTaskbarButtonCreated)
         {
             _logger.LogDebug("TaskbarButtonCreated received, reinitializing buttons");
             _buttons = null;
             _ = RefreshIconsAsync();
             return;
         }
-        if (_taskbarList is null || msg != WM_COMMAND || HIWORD(wParam) != THBN_CLICKED) return;
+        if (_taskbarList is null || msg != WM_COMMAND || (ushort)(wParam.Value >> 16) != THBN_CLICKED) return;
 
-        var command = LOWORD(wParam) switch
+        var command = ((ushort)wParam.Value) switch
         {
             PreviousButtonId => _player.PreviousCommand,
             PlayPauseButtonId => _player.PlayPauseCommand,
@@ -181,7 +190,7 @@ public sealed class TaskbarService : IDisposable
     {
         if (_isDisposed) return;
 
-        nint newPrevIcon = 0, newPlayIcon = 0, newPauseIcon = 0, newNextIcon = 0;
+        HICON newPrevIcon = default, newPlayIcon = default, newPauseIcon = default, newNextIcon = default;
 
         try
         {
@@ -210,11 +219,11 @@ public sealed class TaskbarService : IDisposable
                 _playIcon = newPlayIcon;
                 _pauseIcon = newPauseIcon;
                 _nextIcon = newNextIcon;
-                if (oldPrev != 0) DestroyIcon(oldPrev);
-                if (oldPlay != 0) DestroyIcon(oldPlay);
-                if (oldPause != 0) DestroyIcon(oldPause);
-                if (oldNext != 0) DestroyIcon(oldNext);
-                newPrevIcon = newPlayIcon = newPauseIcon = newNextIcon = 0;
+                if (!oldPrev.IsNull) DestroyIcon(oldPrev);
+                if (!oldPlay.IsNull) DestroyIcon(oldPlay);
+                if (!oldPause.IsNull) DestroyIcon(oldPause);
+                if (!oldNext.IsNull) DestroyIcon(oldNext);
+                newPrevIcon = newPlayIcon = newPauseIcon = newNextIcon = default;
             }
 
             _dispatcherService.TryEnqueue(() =>
@@ -237,10 +246,10 @@ public sealed class TaskbarService : IDisposable
         }
         finally
         {
-            if (newPrevIcon != 0) DestroyIcon(newPrevIcon);
-            if (newPlayIcon != 0) DestroyIcon(newPlayIcon);
-            if (newPauseIcon != 0) DestroyIcon(newPauseIcon);
-            if (newNextIcon != 0) DestroyIcon(newNextIcon);
+            if (!newPrevIcon.IsNull) DestroyIcon(newPrevIcon);
+            if (!newPlayIcon.IsNull) DestroyIcon(newPlayIcon);
+            if (!newPauseIcon.IsNull) DestroyIcon(newPauseIcon);
+            if (!newNextIcon.IsNull) DestroyIcon(newNextIcon);
         }
     }
 
@@ -250,7 +259,7 @@ public sealed class TaskbarService : IDisposable
         return Math.Max(DefaultIconSize, (int)(DefaultIconSize * scale));
     }
 
-    private nint RenderGlyphToIcon(string glyph, int size, Color foreground, string fontFamily)
+    private HICON RenderGlyphToIcon(string glyph, int size, Color foreground, string fontFamily)
     {
         try
         {
@@ -275,60 +284,57 @@ public sealed class TaskbarService : IDisposable
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
         {
             _logger.LogError(ex, "Win2D rendering failed for glyph {Glyph}", glyph);
-            return IntPtr.Zero;
+            return default;
         }
     }
 
-    private nint CreateIconFromPixels(byte[] pixels, int width, int height)
+    private unsafe HICON CreateIconFromPixels(byte[] pixels, int width, int height)
     {
         // A DIB section keeps the alpha.
         var bmi = new BITMAPINFO
         {
             bmiHeader = new BITMAPINFOHEADER
             {
-                biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+                biSize = (uint)sizeof(BITMAPINFOHEADER),
                 biWidth = width,
                 biHeight = -height, // Negative for top-down DIB
                 biPlanes = 1,
-                biBitCount = 32,
-                biCompression = BI_RGB
+                biBitCount = 32
             }
         };
 
-        var hBmColor = CreateDIBSection(IntPtr.Zero, ref bmi, DIB_RGB_COLORS, out var ppvBits, IntPtr.Zero, 0);
-        if (hBmColor == IntPtr.Zero)
+        void* bits;
+        var color = CreateDIBSection(default, &bmi, DIB_USAGE.DIB_RGB_COLORS, &bits, default, 0);
+        if (color.IsNull)
         {
             _logger.LogError("CreateDIBSection failed with error code: {ErrorCode}", Marshal.GetLastWin32Error());
-            return IntPtr.Zero;
+            return default;
         }
-        Marshal.Copy(pixels, 0, ppvBits, pixels.Length);
 
-        // Ignored for 32-bit icons with alpha, but must be valid.
-        var maskSize = ((width + 31) / 32) * 4 * height; // Rows are DWORD-aligned
-        var maskBits = new byte[maskSize];
-        var hBmMask = CreateBitmap(width, height, 1, 1, maskBits);
-        if (hBmMask == IntPtr.Zero)
+        HBITMAP mask = default;
+        try
         {
-            _logger.LogError("CreateBitmap for mask failed with error code: {ErrorCode}", Marshal.GetLastWin32Error());
-            DeleteObject(hBmColor);
-            return IntPtr.Zero;
+            Marshal.Copy(pixels, 0, (nint)bits, pixels.Length);
+            // Windows requires a valid mask even when it uses the alpha channel.
+            var maskBits = new byte[((width + 31) / 32) * 4 * height];
+            fixed (byte* data = maskBits) mask = CreateBitmap(width, height, 1, 1, data);
+            if (mask.IsNull)
+            {
+                _logger.LogError("CreateBitmap for mask failed with error code: {ErrorCode}", Marshal.GetLastWin32Error());
+                return default;
+            }
+
+            var info = new ICONINFO { fIcon = true, hbmMask = mask, hbmColor = color };
+            return CreateIconIndirect(&info);
         }
-        var iconInfo = new ICONINFO
+        finally
         {
-            fIcon = true,
-            xHotspot = 0,
-            yHotspot = 0,
-            hbmMask = hBmMask,
-            hbmColor = hBmColor
-        };
-
-        var hIcon = CreateIconIndirect(ref iconInfo);
-
-        DeleteObject(hBmColor);
-        DeleteObject(hBmMask);
-
-        return hIcon;
+            if (!mask.IsNull) DeleteObject(mask);
+            DeleteObject(color);
+        }
     }
+
+    private static ReadOnlySpan<char> Tooltip(string text) => text.AsSpan(0, Math.Min(text.Length, 259));
 
     private void InitializeButtons()
     {
@@ -341,29 +347,29 @@ public sealed class TaskbarService : IDisposable
                 new THUMBBUTTON
                 {
                     iId = PreviousButtonId,
-                    dwMask = THB.ICON | THB.TOOLTIP | THB.FLAGS,
+                    dwMask = THB_ICON | THB_TOOLTIP | THB_FLAGS,
                     hIcon = _prevIcon,
-                    szTip = Strings.Player_PreviousButton_ToolTip,
-                    dwFlags = _playbackService.CanGoPrevious ? THBF.ENABLED : THBF.DISABLED
+                    szTip = Tooltip(Strings.Player_PreviousButton_ToolTip),
+                    dwFlags = _playbackService.CanGoPrevious ? THBF_ENABLED : THBF_DISABLED
                 },
                 new THUMBBUTTON
                 {
                     iId = PlayPauseButtonId,
-                    dwMask = THB.ICON | THB.TOOLTIP | THB.FLAGS,
+                    dwMask = THB_ICON | THB_TOOLTIP | THB_FLAGS,
                     hIcon = _playbackService.IsPlaying ? _pauseIcon : _playIcon,
-                    szTip = _playbackService.IsPlaying ? Strings.Tooltip_Pause : Strings.Generic_Play,
-                    dwFlags = THBF.ENABLED
+                    szTip = Tooltip(_playbackService.IsPlaying ? Strings.Tooltip_Pause : Strings.Generic_Play),
+                    dwFlags = THBF_ENABLED
                 },
                 new THUMBBUTTON
                 {
                     iId = NextButtonId,
-                    dwMask = THB.ICON | THB.TOOLTIP | THB.FLAGS,
+                    dwMask = THB_ICON | THB_TOOLTIP | THB_FLAGS,
                     hIcon = _nextIcon,
-                    szTip = Strings.Player_NextButton_ToolTip,
-                    dwFlags = _playbackService.CanGoNext ? THBF.ENABLED : THBF.DISABLED
+                    szTip = Tooltip(Strings.Player_NextButton_ToolTip),
+                    dwFlags = _playbackService.CanGoNext ? THBF_ENABLED : THBF_DISABLED
                 }
             ];
-            var hResult = _taskbarList.ThumbBarAddButtons(_windowHandle, (uint)_buttons.Length, _buttons);
+            int hResult = _taskbarList.ThumbBarAddButtons(_windowHandle, _buttons);
             if (hResult < 0)
             {
                 _logger.LogError("Failed to add thumbnail buttons: HRESULT 0x{HResult:X}", hResult);
@@ -378,21 +384,21 @@ public sealed class TaskbarService : IDisposable
         lock (_iconLock)
         {
             _buttons[0].hIcon = _prevIcon;
-            _buttons[0].dwFlags = _playbackService.CanGoPrevious ? THBF.ENABLED : THBF.DISABLED;
+            _buttons[0].dwFlags = _playbackService.CanGoPrevious ? THBF_ENABLED : THBF_DISABLED;
             if (_playbackService.IsPlaying)
             {
                 _buttons[1].hIcon = _pauseIcon;
-                _buttons[1].szTip = Strings.Tooltip_Pause;
+                _buttons[1].szTip = Tooltip(Strings.Tooltip_Pause);
             }
             else
             {
                 _buttons[1].hIcon = _playIcon;
-                _buttons[1].szTip = Strings.Generic_Play;
+                _buttons[1].szTip = Tooltip(Strings.Generic_Play);
             }
-            _buttons[1].dwFlags = THBF.ENABLED;
+            _buttons[1].dwFlags = THBF_ENABLED;
             _buttons[2].hIcon = _nextIcon;
-            _buttons[2].dwFlags = _playbackService.CanGoNext ? THBF.ENABLED : THBF.DISABLED;
-            var hResult = _taskbarList.ThumbBarUpdateButtons(_windowHandle, (uint)_buttons.Length, _buttons);
+            _buttons[2].dwFlags = _playbackService.CanGoNext ? THBF_ENABLED : THBF_DISABLED;
+            int hResult = _taskbarList.ThumbBarUpdateButtons(_windowHandle, _buttons);
             if (hResult < 0)
             {
                 _logger.LogError("Failed to update thumbnail buttons: HRESULT 0x{HResult:X}", hResult);
@@ -421,10 +427,10 @@ public sealed class TaskbarService : IDisposable
         _iconRefreshDebouncer.Dispose();
         lock (_iconLock)
         {
-            if (_prevIcon != 0) { DestroyIcon(_prevIcon); _prevIcon = 0; }
-            if (_nextIcon != 0) { DestroyIcon(_nextIcon); _nextIcon = 0; }
-            if (_playIcon != 0) { DestroyIcon(_playIcon); _playIcon = 0; }
-            if (_pauseIcon != 0) { DestroyIcon(_pauseIcon); _pauseIcon = 0; }
+            if (!_prevIcon.IsNull) { DestroyIcon(_prevIcon); _prevIcon = default; }
+            if (!_nextIcon.IsNull) { DestroyIcon(_nextIcon); _nextIcon = default; }
+            if (!_playIcon.IsNull) { DestroyIcon(_playIcon); _playIcon = default; }
+            if (!_pauseIcon.IsNull) { DestroyIcon(_pauseIcon); _pauseIcon = default; }
         }
         if (_taskbarList != null)
         {

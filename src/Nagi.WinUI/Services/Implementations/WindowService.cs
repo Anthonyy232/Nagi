@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml;
 using Nagi.Core.Platform;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Controls;
-using Nagi.WinUI.Helpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace Nagi.WinUI.Services.Implementations;
@@ -102,8 +104,8 @@ public sealed class WindowService : IWindowService, IDisposable
     {
         SetEfficiencyMode(false);
 
-        var windowHandle = WindowNative.GetWindowHandle(_mainWindow);
-        if (windowHandle == NativeMethods.GetForegroundWindow() && IsVisible && !IsMinimized && !IsMiniPlayerActive)
+        var windowHandle = (HWND)WindowNative.GetWindowHandle(_mainWindow);
+        if (windowHandle == PInvoke.GetForegroundWindow() && IsVisible && !IsMinimized && !IsMiniPlayerActive)
         {
             _logger.LogDebug("Window is already foreground and active, skipping redundant activation.");
             return;
@@ -163,23 +165,23 @@ public sealed class WindowService : IWindowService, IDisposable
     }
 
     // Windows only lets the foreground process take the foreground, so borrow its input thread while activating.
-    private void BringToForeground(nint windowHandle)
+    private void BringToForeground(HWND windowHandle)
     {
-        var foregroundThreadId = NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), 0);
-        var currentThreadId = NativeMethods.GetCurrentThreadId();
+        var foregroundThreadId = PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow());
+        var currentThreadId = PInvoke.GetCurrentThreadId();
         var attached = foregroundThreadId != 0 && foregroundThreadId != currentThreadId &&
-                       NativeMethods.AttachThreadInput(foregroundThreadId, currentThreadId, true);
+                       PInvoke.AttachThreadInput(foregroundThreadId, currentThreadId, true);
         try
         {
-            NativeMethods.BringWindowToTop(windowHandle);
+            PInvoke.BringWindowToTop(windowHandle);
             // SW_RESTORE also un-maximizes, so only use it to bring the window back from minimized.
-            if (IsMinimized) NativeMethods.ShowWindow(windowHandle, NativeMethods.SW_RESTORE);
+            if (IsMinimized) PInvoke.ShowWindow(windowHandle, SHOW_WINDOW_CMD.SW_RESTORE);
             _appWindow.Show();
-            NativeMethods.SetForegroundWindow(windowHandle);
+            PInvoke.SetForegroundWindow(windowHandle);
         }
         finally
         {
-            if (attached) NativeMethods.AttachThreadInput(foregroundThreadId, currentThreadId, false);
+            if (attached) PInvoke.AttachThreadInput(foregroundThreadId, currentThreadId, false);
         }
     }
 

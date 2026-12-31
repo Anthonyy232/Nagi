@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using CsCheck;
 using Nagi.Core.Playback;
 using Xunit;
 
@@ -13,6 +14,74 @@ public class PlaybackQueueTests
         var queue = new PlaybackQueue();
         queue.Replace([.. order], shuffle: false, current);
         return queue;
+    }
+
+    private enum Edit { Add, Remove, Move, PlayNext, Select, Restore }
+
+    [Fact]
+    public void ShuffledEdits_KeepPositionsAndUpcomingSnapshotsConsistent()
+    {
+        var song = Gen.OneOf(A, B, C, D, Guid.Empty);
+        Gen.Select(Gen.Enum<Edit>(), song, song).Array[1, 60].Sample(steps =>
+        {
+            HashSet<Guid> expected = [A, B, C];
+            var queue = new PlaybackQueue();
+            queue.Replace([A, B, C], shuffle: true, startId: B, shuffledOrder: [B, C, A]);
+            foreach (var (operation, id, target) in steps)
+            {
+                var snapshot = queue.Upcoming(wrap: true);
+                var before = snapshot.ToArray();
+                switch (operation)
+                {
+                    case Edit.Add:
+                        queue.Add([id, id]);
+                        break;
+                    case Edit.Remove:
+                        queue.Remove(id);
+                        break;
+                    case Edit.Move:
+                        queue.Move(id, target);
+                        break;
+                    case Edit.PlayNext:
+                        queue.MoveAfterCurrent([id, target, id]);
+                        break;
+                    case Edit.Select:
+                        queue.SetCurrent(queue.Order.Contains(id) ? id : null);
+                        break;
+                    case Edit.Restore:
+                        var state = new PlaybackState
+                        {
+                            PlaybackQueueTrackIds = [.. queue.Order],
+                            ShuffledQueueTrackIds = [.. queue.PlayOrder],
+                            PositionId = queue.CurrentId
+                        };
+                        queue = new PlaybackQueue();
+                        queue.Restore(state, state.PlaybackQueueTrackIds.ToHashSet(), shuffle: true);
+                        break;
+                }
+
+                if (operation is Edit.Add or Edit.PlayNext)
+                {
+                    if (id != Guid.Empty) expected.Add(id);
+                    if (operation == Edit.PlayNext && target != Guid.Empty) expected.Add(target);
+                }
+                else if (operation == Edit.Remove)
+                {
+                    expected.Remove(id);
+                }
+
+                Assert.Equal(before, snapshot.AsSpan());
+                var order = queue.PlayOrder;
+                Assert.Equal(expected.Count, queue.Order.Count);
+                Assert.True(expected.SetEquals(queue.Order));
+                Assert.Equal(expected.Count, order.Count);
+                Assert.True(expected.SetEquals(order));
+                if (queue.CurrentId is { } playing) Assert.Contains(playing, expected);
+                for (var i = 0; i < order.Count; i++) Assert.Equal(i, queue.PositionOf(order[i]));
+                var start = queue.CurrentId is { } current ? order.IndexOf(current) : 0;
+                Assert.Equal(order.Skip(start).Concat(order.Take(start)), queue.Upcoming(wrap: true));
+            }
+        }, iter: 1000, threads: 1);
     }
 
     [Fact]
