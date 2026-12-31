@@ -50,6 +50,9 @@ jobs:
       - name: Check GitHub workflows
         run: ruby .github/check-workflows.rb
 
+      - name: Check repository files
+        run: pipx run prek==0.6.2 run --all-files --show-diff-on-failure --skip dotnet-format --skip xaml-styler
+
       - name: Check bundled release notes
         run: python -X utf8 .github/release-notes.py
 
@@ -73,17 +76,6 @@ jobs:
 
       - name: XAML format
         run: dotnet tool run xstyler -- -c Settings.XamlStyler -p -l Minimal -f (git ls-files '*.xaml')
-
-      - name: Cache pre-commit environments
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
-
-      - name: Pre-commit hooks
-        env:
-          SKIP: dotnet-format,xaml-styler
-        run: pipx run pre-commit==4.7.0 run --all-files --show-diff-on-failure
 
       - name: Build with warnings as errors
         run: dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror

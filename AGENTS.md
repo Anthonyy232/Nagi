@@ -13,6 +13,8 @@ dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
 
 Some tests need `ffmpeg` on `PATH`.
 
+Run `dotnet tool restore`, then `prek run --all-files` for repository, Ruff, C# and XAML checks. CI checks C# whitespace and XAML separately.
+
 CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 
 ## Nagi
