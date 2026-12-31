@@ -191,6 +191,14 @@
                            Text="{x:Bind resources:Strings.OnboardingPage_Welcome_Description, Mode=OneTime}"
                            TextAlignment="Center"
                            TextWrapping="WrapWholeWords" />
+                <TextBlock x:Name="PreviousLibraryNotice"
+                           MaxWidth="480"
+                           Margin="0,16,0,0"
+                           HorizontalAlignment="Center"
+                           Text="{x:Bind resources:Strings.OnboardingPage_PreviousLibrary}"
+                           TextAlignment="Center"
+                           TextWrapping="WrapWholeWords"
+                           Visibility="Collapsed" />
                 <Button Margin="0,32,0,0"
                         Padding="32,12"
                         HorizontalAlignment="Center"

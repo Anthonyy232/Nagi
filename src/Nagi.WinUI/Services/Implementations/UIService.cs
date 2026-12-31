@@ -113,6 +113,17 @@ public partial class UIService : IUIService, IDisposable
         await ShowDialogAsync(dialog);
     }
 
+    public async Task<bool> ShowWhatsNewAsync(string version)
+    {
+        if (!TryGetXamlRoot(out var xamlRoot)) return false;
+
+        var dialog = new WhatsNewDialog(version) { XamlRoot = xamlRoot };
+        var shown = false;
+        dialog.Opened += (_, _) => shown = true;
+        await ShowDialogAsync(dialog);
+        return shown;
+    }
+
     public async Task<bool> ShowCrashReportDialogAsync(string report)
     {
         while (_window.Content is FrameworkElement { IsLoaded: false } pending)

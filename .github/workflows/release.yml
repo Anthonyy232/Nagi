@@ -148,17 +148,13 @@ jobs:
             if [[ "$previous" == v2.* && "$RELEASE_TAG" == v3.* ]]; then
               notice="**Before updating from Nagi 2** — Save a backup outside the app and export your playlists as M3U files. Nagi 3 starts with an empty library and cannot restore a 2.x backup. Your music files stay in place. [Migration guide](https://github.com/$RELEASE_REPO/blob/$RELEASE_TAG/README.md#moving-to-nagi-3)"
             fi
+            changes=$(python3 .github/release-notes.py)
             cat > notes.md <<EOF
           ![$name]($banner)
 
           $notice
-          <!-- Put any required steps under **Before updating** here. Describe each change in one line for users and remove empty sections. -->
 
-          ### New
-
-          ### Improved
-
-          ### Fixed
+          $changes
 
           <a href="$store"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from Microsoft Store" width="205"></a>&nbsp;<a href="https://github.com/$RELEASE_REPO/releases/download/$RELEASE_TAG/Nagi.msixbundle"><img src="https://raw.githubusercontent.com/$RELEASE_REPO/media/releases/GetItOnGitHub.png" alt="Download $name from GitHub" width="188"></a>
 

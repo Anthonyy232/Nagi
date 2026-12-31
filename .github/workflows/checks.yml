@@ -50,6 +50,9 @@ jobs:
       - name: Check GitHub workflows
         run: ruby .github/check-workflows.rb
 
+      - name: Check bundled release notes
+        run: python -X utf8 .github/release-notes.py
+
       - name: Check the tag matches the manifest version
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh

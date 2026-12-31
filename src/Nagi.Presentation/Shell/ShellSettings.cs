@@ -11,6 +11,8 @@ public static class ShellSettings
     public static readonly Setting<bool> HideToTray = Setting.Value("HideToTrayEnabled", true);
     public static readonly Setting<bool> MinimizeToMiniPlayer = Setting.Value("MinimizeToMiniPlayerEnabled", false);
 
+    public static readonly Setting<string> LastSeenVersion = Setting.Value("LastSeenVersion", string.Empty);
+
     public static readonly Setting<int> SupportPromptLaunches = Setting.Value("SupportPromptLaunches", 0);
     public static readonly Setting<bool> SupportPromptAnswered = Setting.Value("SupportPromptAnswered", false);
 

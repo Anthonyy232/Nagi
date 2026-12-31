@@ -3,6 +3,7 @@ namespace Nagi.Core.Platform;
 public static class AppLinks
 {
     public const string Repository = "https://github.com/Anthonyy232/Nagi";
+    public const string Releases = Repository + "/releases";
     public const string Issues = Repository + "/issues";
     public const string License = Repository + "/blob/main/LICENSE";
     public const string PrivacyPolicy = Repository + "/blob/main/PRIVACY.md";

@@ -57,6 +57,9 @@ public sealed partial class OnboardingPage : Page, ICustomTitleBarProvider
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ShowStep(ViewModel.CurrentStep, new Vector3(0f, StepSlideOffset / 2, 0f));
 
+        if (await Windows.Storage.ApplicationData.Current.LocalFolder.TryGetItemAsync("nagi.db") is not null)
+            PreviousLibraryNotice.Visibility = Visibility.Visible;
+
         await Settings.LoadSettingsAsync();
     }
 

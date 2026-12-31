@@ -19,6 +19,8 @@ public interface IUIService
 
     Task ShowMessageDialogAsync(string title, string message);
 
+    Task<bool> ShowWhatsNewAsync(string version);
+
     Task<bool> ShowCrashReportDialogAsync(string report);
 
     Task<string?> PickSingleFileAsync(IEnumerable<string> fileTypes);

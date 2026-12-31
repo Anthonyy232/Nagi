@@ -2316,4 +2316,38 @@ Do you want to continue?</value>
   <data name="SupportPrompt_Action_Store" xml:space="preserve">
     <value>Rate on the Store</value>
   </data>
+  <data name="WhatsNew_Label" xml:space="preserve">
+    <value>What’s new</value>
+  </data>
+  <data name="WhatsNew_Title" xml:space="preserve">
+    <value>What’s new in Nagi {0}</value>
+  </data>
+  <data name="WhatsNew_New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="WhatsNew_Improved" xml:space="preserve">
+    <value>Improved</value>
+  </data>
+  <data name="WhatsNew_Fixed" xml:space="preserve">
+    <value>Fixed</value>
+  </data>
+  <data name="WhatsNew_History" xml:space="preserve">
+    <value>View release history</value>
+  </data>
+  <data name="WhatsNew_Dismiss" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Release_3_0_0_New" xml:space="preserve">
+    <value>Open the full-screen player from the button on the album artwork.
+Search your library without typing accents.</value>
+  </data>
+  <data name="Release_3_0_0_Improved" xml:space="preserve">
+    <value>Large libraries open faster when your music hasn’t changed.</value>
+  </data>
+  <data name="Release_3_0_0_Fixed" xml:space="preserve">
+    <value>Previous now skips deleted tracks without jumping forward.</value>
+  </data>
+  <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
+    <value>Moving from Nagi 2? Your music files are safe. Add your folders again, reconnect your servers and import any playlists you exported as M3U files. Nagi 3 can’t restore a Nagi 2 backup.</value>
+  </data>
 </root>

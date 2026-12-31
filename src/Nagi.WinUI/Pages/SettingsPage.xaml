@@ -969,6 +969,11 @@
                                    Text="{x:Bind Version(ViewModel.ApplicationVersion)}" />
                         <controls:SettingsExpander.Items>
                             <controls:SettingsCard ContentAlignment="Left">
+                                <HyperlinkButton Command="{x:Bind WhatsNew.ShowCommand}"
+                                                 Content="{x:Bind resources:Strings.WhatsNew_Label}"
+                                                 Style="{StaticResource AnimatedHyperlinkButtonStyle}" />
+                            </controls:SettingsCard>
+                            <controls:SettingsCard ContentAlignment="Left">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <HyperlinkButton Content="{x:Bind resources:Strings.SettingsPage_About_Licenses_Content, Mode=OneTime}"
                                                      NavigateUri="{x:Bind platform:AppLinks.License}"

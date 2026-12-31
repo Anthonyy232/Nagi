@@ -73,6 +73,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
     private readonly NavigationService _navigationService;
     private readonly ILogger<MainPage> _logger;
     private readonly SettingsService _settingsService;
+    private readonly WhatsNewViewModel _whatsNew;
     private readonly ISmartPlaylistService _smartPlaylistService;
     private readonly IMusicNavigationService _musicNavigationService;
     private IReadOnlyList<SmartPlaylist> _pinnedPlaylists = [];
@@ -93,12 +94,13 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
         ISmartPlaylistService smartPlaylistService, IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
         NavigationService navigationService, InsightsViewModel insights, TrayIconViewModel trayIcon,
-        SupportPromptViewModel supportPrompt,
+        SupportPromptViewModel supportPrompt, WhatsNewViewModel whatsNew,
         ILogger<MainPage> logger)
     {
         ViewModel = viewModel;
         GlobalOperation = globalOperation;
         SupportPrompt = supportPrompt;
+        _whatsNew = whatsNew;
         _settingsService = settingsService;
         _smartPlaylistService = smartPlaylistService;
         _musicNavigationService = musicNavigationService;
@@ -336,6 +338,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
             HandleNavigation(NavView.MenuItems.Count == 0, NavView.MenuItems.FirstOrDefault(), new EntranceNavigationTransitionInfo());
 
         UpdatePlayerVisualState(false);
+        _whatsNew.OnShellLoaded();
     }
 
     private void OnTrayIconPropertyChanged(object? sender, PropertyChangedEventArgs e)

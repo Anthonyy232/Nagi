@@ -4,6 +4,7 @@ using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
+using Nagi.Presentation.Shell;
 
 namespace Nagi.WinUI.Pages;
 
@@ -13,9 +14,11 @@ public sealed partial class SettingsPage : ViewModelPage
     {
         InitializeComponent();
         ViewModel = GetViewModel<SettingsViewModel>();
+        WhatsNew = GetViewModel<WhatsNewViewModel>();
     }
 
     public SettingsViewModel ViewModel { get; }
+    public WhatsNewViewModel WhatsNew { get; }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
