@@ -1,4 +1,4 @@
-﻿namespace Nagi.Presentation.Theme;
+namespace Nagi.Presentation.Theme;
 
 public interface IThemeService
 {

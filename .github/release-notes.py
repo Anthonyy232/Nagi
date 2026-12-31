@@ -4,8 +4,11 @@ import xml.etree.ElementTree as ET
 manifest = ET.parse("src/Nagi.WinUI/Package.appxmanifest")
 version = manifest.find("{*}Identity").get("Version").removesuffix(".0")
 strings = ET.parse("src/Nagi.Presentation/Resources/Strings.resx")
-notes = {item.get("name"): item.findtext("value") for item in strings.findall("data")
-         if re.fullmatch(r"Release_\d+_\d+_\d+_\w+", item.get("name"))}
+notes = {
+    item.get("name"): item.findtext("value")
+    for item in strings.findall("data")
+    if re.fullmatch(r"Release_\d+_\d+_\d+_\w+", item.get("name"))
+}
 
 sections = []
 for heading in ("New", "Improved", "Fixed"):

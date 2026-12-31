@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Playback;
+namespace Nagi.Core.Playback;
 
 public class EqualizerSettings
 {

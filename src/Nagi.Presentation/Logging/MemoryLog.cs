@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Serilog.Core;
 using Serilog.Events;
 

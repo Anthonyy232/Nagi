@@ -1,4 +1,4 @@
-﻿using Windows.Security.Credentials;
+using Windows.Security.Credentials;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 

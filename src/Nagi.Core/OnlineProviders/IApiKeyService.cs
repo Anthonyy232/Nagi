@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.OnlineProviders;
+namespace Nagi.Core.OnlineProviders;
 
 internal static class ApiKeyNames
 {

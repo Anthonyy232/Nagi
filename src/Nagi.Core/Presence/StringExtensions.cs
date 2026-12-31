@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Presence;
+namespace Nagi.Core.Presence;
 
 internal static class StringExtensions
 {

@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Library;
+using Nagi.Core.Library;
 
 namespace Nagi.Core.Playback;
 

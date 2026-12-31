@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Backup;
+namespace Nagi.Core.Backup;
 
 public record BackupResult(bool Success, string? BackupFilePath, double BackupSizeMB);
 

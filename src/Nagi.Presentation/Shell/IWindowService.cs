@@ -1,4 +1,4 @@
-﻿namespace Nagi.Presentation.Shell;
+namespace Nagi.Presentation.Shell;
 
 public interface IWindowService
 {

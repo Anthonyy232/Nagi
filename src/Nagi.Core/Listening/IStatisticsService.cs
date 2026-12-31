@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Model;
+using Nagi.Core.Model;
 
 namespace Nagi.Core.Listening;
 

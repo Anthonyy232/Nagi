@@ -1,4 +1,4 @@
-﻿namespace Nagi.Presentation.Navigation;
+namespace Nagi.Presentation.Navigation;
 
 public interface INavigationService
 {

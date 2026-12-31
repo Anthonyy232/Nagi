@@ -1,4 +1,4 @@
-﻿using LibVLCSharp;
+using LibVLCSharp;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;

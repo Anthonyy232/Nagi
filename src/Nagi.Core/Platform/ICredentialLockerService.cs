@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Platform;
+namespace Nagi.Core.Platform;
 
 public interface ICredentialLockerService
 {

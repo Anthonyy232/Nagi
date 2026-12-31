@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Model;
+using Nagi.Core.Model;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;

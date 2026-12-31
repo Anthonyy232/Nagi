@@ -1,4 +1,4 @@
-﻿using Nagi.Presentation.Shell;
+using Nagi.Presentation.Shell;
 using Nagi.WinUI.Pages;
 
 namespace Nagi.WinUI.Services.Implementations;

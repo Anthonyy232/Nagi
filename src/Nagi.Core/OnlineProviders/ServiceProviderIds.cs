@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.OnlineProviders;
+namespace Nagi.Core.OnlineProviders;
 
 public static class ServiceProviderIds
 {

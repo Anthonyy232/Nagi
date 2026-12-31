@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Metadata;
+namespace Nagi.Core.Metadata;
 
 public interface IMetadataService
 {
