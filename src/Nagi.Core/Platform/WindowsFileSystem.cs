@@ -5,12 +5,12 @@ using Microsoft.Win32.SafeHandles;
 namespace Nagi.Core.Platform;
 
 [SupportedOSPlatform("windows")]
-internal static partial class WindowsFileIdentity
+internal static partial class WindowsFileSystem
 {
     private const uint OpenReparsePoint = 0x00200000;
     private const int FileIdInfo = 18;
 
-    public static unsafe string? Read(string path)
+    public static unsafe string? GetLocalFileId(string path)
     {
         using var handle = CreateFileW(path, 0, FileShare.ReadWrite | FileShare.Delete, 0, FileMode.Open, OpenReparsePoint, 0);
         FileInformation info;
@@ -56,4 +56,36 @@ internal static partial class WindowsFileIdentity
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out FileIdentity id, uint size);
+
+    private const int UniversalNameInfoLevel = 1;
+    private const int ErrorMoreData = 234;
+
+    [LibraryImport("mpr.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int WNetGetUniversalNameW(string path, int level, nint buffer, ref int size);
+
+    public static string ResolveMappedDriveToUnc(string path)
+    {
+        if (path.Length < 2 || path[1] != ':') return path;
+        try
+        {
+            if (new DriveInfo(path[..2]).DriveType != DriveType.Network) return path;
+        }
+        catch (ArgumentException) { return path; }
+
+        var size = 0;
+        if (WNetGetUniversalNameW(path, UniversalNameInfoLevel, 0, ref size) != ErrorMoreData ||
+            size < IntPtr.Size) return path;
+
+        var buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (WNetGetUniversalNameW(path, UniversalNameInfoLevel, buffer, ref size) != 0) return path;
+            var name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer));
+            return string.IsNullOrEmpty(name) ? path : name;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
 }

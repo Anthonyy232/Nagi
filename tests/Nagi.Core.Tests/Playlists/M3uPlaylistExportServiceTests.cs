@@ -53,14 +53,14 @@ public class M3uPlaylistExportServiceTests : IDisposable
     [Fact]
     public async Task Import_WithPartialLibraryMatch_ReturnsSuccessWithCorrectCounts()
     {
-        var knownSong = new Song { Id = Guid.NewGuid(), FilePath = @"C:\music\known.mp3" };
+        var knownSong = new Song { Id = Guid.NewGuid(), FilePath = Path.Combine(_tempDirectory, "known.mp3") };
         var newPlaylist = new Playlist { Id = Guid.NewGuid(), Name = "Test" };
         var m3uPath = Path.Combine(_tempDirectory, "Test.m3u");
         await File.WriteAllLinesAsync(m3uPath, new[]
         {
             "#EXTM3U",
-            @"C:\music\known.mp3",
-            @"C:\music\missing.mp3"
+            knownSong.FilePath,
+            Path.Combine(_tempDirectory, "missing.mp3")
         });
         _library[knownSong.FilePath] = knownSong.Id;
         _playlistService.CreatePlaylistAsync("Test").Returns(newPlaylist);
@@ -77,7 +77,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
     [Fact]
     public async Task Import_WhenTheNameIsTaken_CreatesTheNextFreeName()
     {
-        var song = new Song { Id = Guid.NewGuid(), FilePath = @"C:\music\track.mp3" };
+        var song = new Song { Id = Guid.NewGuid(), FilePath = Path.Combine(_tempDirectory, "track.mp3") };
         var m3uPath = Path.Combine(_tempDirectory, "Mix.m3u");
         await File.WriteAllLinesAsync(m3uPath, [song.FilePath]);
         _library[song.FilePath] = song.Id;
@@ -93,7 +93,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
     [Fact]
     public async Task Import_SkipsM3uDirectivesAndBlankLines()
     {
-        var matchedSong = new Song { Id = Guid.NewGuid(), FilePath = @"C:\music\track.mp3" };
+        var matchedSong = new Song { Id = Guid.NewGuid(), FilePath = Path.Combine(_tempDirectory, "track.mp3") };
         var newPlaylist = new Playlist { Id = Guid.NewGuid(), Name = "P" };
         var m3uPath = Path.Combine(_tempDirectory, "playlist.m3u");
         await File.WriteAllTextAsync(m3uPath,
@@ -101,7 +101,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
             "#PLAYLIST:My Playlist\n" +
             "\n" +
             "#EXTINF:180,Artist - Track\n" +
-            @"C:\music\track.mp3" + "\n" +
+            matchedSong.FilePath + "\n" +
             "# A comment\n");
         _library[matchedSong.FilePath] = matchedSong.Id;
         _playlistService.CreatePlaylistAsync(Arg.Any<string>()).Returns(newPlaylist);
@@ -216,10 +216,10 @@ public class M3uPlaylistExportServiceTests : IDisposable
         Directory.CreateDirectory(tempDir);
         var file1 = Path.Combine(tempDir, "playlist1.m3u");
         var file2 = Path.Combine(tempDir, "playlist2.m3u");
-        await File.WriteAllLinesAsync(file1, new[] { @"C:\music\song1.mp3", @"C:\music\missing.mp3" });
-        await File.WriteAllLinesAsync(file2, [@"C:\music\unknown.mp3", @"C:\music\other.mp3"]);
+        await File.WriteAllLinesAsync(file1, new[] { Path.Combine(_tempDirectory, "song1.mp3"), Path.Combine(_tempDirectory, "missing.mp3") });
+        await File.WriteAllLinesAsync(file2, [Path.Combine(_tempDirectory, "unknown.mp3"), Path.Combine(_tempDirectory, "other.mp3")]);
 
-        var song1 = new Song { Id = Guid.NewGuid(), FilePath = @"C:\music\song1.mp3" };
+        var song1 = new Song { Id = Guid.NewGuid(), FilePath = Path.Combine(_tempDirectory, "song1.mp3") };
         var playlist1 = new Playlist { Id = Guid.NewGuid(), Name = "playlist1" };
         _library[song1.FilePath] = song1.Id;
         _playlistService.CreatePlaylistAsync("playlist1").Returns(playlist1);

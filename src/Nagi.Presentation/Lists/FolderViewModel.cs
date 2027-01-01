@@ -137,7 +137,7 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         if (string.IsNullOrWhiteSpace(folderPath)) return;
 
         var canonicalNew = PathCanonicalizer.Normalize(folderPath);
-        if (AllItems.Any(f => PathCanonicalizer.Normalize(f.Path).Equals(canonicalNew, StringComparison.OrdinalIgnoreCase)))
+        if (AllItems.Any(f => PathCanonicalizer.Normalize(f.Path).Equals(canonicalNew, PathCanonicalizer.Comparison)))
         {
             await _uiService.ShowMessageDialogAsync(Strings.FolderPage_AddFolder_Label, Strings.Folders_AddFolder_Exists);
             return;

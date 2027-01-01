@@ -154,11 +154,11 @@ public sealed class LibraryArtwork
         MediaFileFinder finder, CancellationToken ct)
     {
         var directories = songDirectories.OfType<string>().Where(dir => dir.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Distinct(PathCanonicalizer.Comparer).ToArray();
         var parents = directories.Select(Path.GetDirectoryName).OfType<string>()
             .Where(parent => parent.Length > 0 && !string.IsNullOrEmpty(Path.GetDirectoryName(parent)));
 
-        foreach (var dir in parents.Concat(directories).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in parents.Concat(directories).Distinct(PathCanonicalizer.Comparer))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -242,7 +242,7 @@ public sealed class LibraryArtwork
 
     internal async Task DeleteUnreferencedCoverArtAsync(IEnumerable<string> paths, CancellationToken token)
     {
-        var candidates = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var candidates = paths.Distinct(PathCanonicalizer.Comparer).ToArray();
         if (candidates.Length == 0) return;
 
         await using var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
@@ -254,7 +254,7 @@ public sealed class LibraryArtwork
                 .Select(a => a.CoverArtUri!))
             .ToListAsync(token).ConfigureAwait(false);
 
-        foreach (var path in candidates.Except(references, StringComparer.OrdinalIgnoreCase))
+        foreach (var path in candidates.Except(references, PathCanonicalizer.Comparer))
         {
             if (!IsExistingCacheFile(path, _pathConfig.AlbumArtCachePath)) continue;
             try

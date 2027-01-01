@@ -18,7 +18,6 @@ public static class FileExtensions
         ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".tif", ".ico"
     }, StringComparer.OrdinalIgnoreCase);
 
-    public static IReadOnlySet<string> MusicFileExtensions => Music;
     public static IReadOnlySet<string> ImageFileExtensions => Images;
 
     public static bool IsMusicFile(string path) =>

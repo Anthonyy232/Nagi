@@ -8,9 +8,9 @@ namespace Nagi.Core.Metadata;
 public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logger)
 {
     private static readonly string[] LyricsExtensions = [".lrc", ".ttml", ".txt"];
-    private readonly ConcurrentDictionary<string, Lazy<DirectoryFiles?>> _directories = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<DirectoryFiles?>> _directories = new(PathCanonicalizer.Comparer);
     private readonly ConcurrentDictionary<string, Lazy<Task<(string? Uri, string? LightSwatchId, string? DarkSwatchId)>>> _savedCoverArt =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(PathCanonicalizer.Comparer);
     private HashSet<string>? _cachedLyrics;
     private string? _listedRoot;
     private IReadOnlyList<string> _unlistedDirectories = [];
@@ -47,7 +47,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         _listedRoot = PathCanonicalizer.NormalizeDirectoryPath(rootPath);
         _unlistedDirectories = walk.UnlistedDirectories.Select(PathCanonicalizer.NormalizeDirectoryPath).ToArray();
         MayHaveCoverArt = MayHaveLyrics = MayHaveArtistImages = _unlistedDirectories.Count > 0;
-        var byDirectory = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var byDirectory = new Dictionary<string, List<string>>(PathCanonicalizer.Comparer);
         foreach (var (path, _) in walk.Files)
         {
             if (FileExtensions.IsImageFile(path))
@@ -91,14 +91,14 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
     internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
         var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
-        if (!MayHaveCoverArt && _listedRoot is not null && _listedRoot.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase) &&
+        if (!MayHaveCoverArt && _listedRoot is not null && _listedRoot.Equals(normalizedRoot, PathCanonicalizer.Comparison) &&
             PathCanonicalizer.IsSameOrInside(songFilePath, _listedRoot)) return null;
         var directory = Path.GetDirectoryName(PathCanonicalizer.NormalizeDirectoryPath(songFilePath).AsSpan());
         while (!directory.IsEmpty)
         {
             var coverArt = Listing(directory)?.CoverArt.Value;
             if (coverArt is not null) return coverArt;
-            if (normalizedRoot is not null && directory.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)) return null;
+            if (normalizedRoot is not null && directory.Equals(normalizedRoot, PathCanonicalizer.Comparison)) return null;
 
             directory = Path.GetDirectoryName(directory);
         }

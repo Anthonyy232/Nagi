@@ -385,9 +385,12 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.AddTransientFilesToQueueAsync(Arg.Do<IEnumerable<string>>(paths => queued = paths.ToList()))
             .Returns(Task.CompletedTask);
 
-        await _viewModel.AddFilesToQueueAsync([@"C:\b\Charlie.mp3", @"C:\a\bravo.mp3", @"C:\c\Alpha"]);
+        var alpha = Path.Combine("c", "Alpha");
+        var bravo = Path.Combine("a", "bravo.mp3");
+        var charlie = Path.Combine("b", "Charlie.mp3");
+        await _viewModel.AddFilesToQueueAsync([charlie, bravo, alpha]);
 
-        queued.Should().Equal(@"C:\c\Alpha", @"C:\a\bravo.mp3", @"C:\b\Charlie.mp3");
+        queued.Should().Equal(alpha, bravo, charlie);
     }
 
     [Fact]

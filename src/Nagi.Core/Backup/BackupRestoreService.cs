@@ -409,7 +409,7 @@ public class BackupRestoreService : IBackupRestoreService
         var empty = true;
         foreach (var item in directory.EnumerateFileSystemInfos())
         {
-            if (string.Equals(item.FullName, archivePath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(item.FullName, archivePath, PathCanonicalizer.Comparison)) continue;
             empty = false;
             var name = $"{prefix}/{item.Name}";
             if (item is DirectoryInfo child)

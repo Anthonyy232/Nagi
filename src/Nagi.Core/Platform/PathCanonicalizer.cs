@@ -4,6 +4,12 @@ namespace Nagi.Core.Platform;
 
 public static class PathCanonicalizer
 {
+    public static StringComparison Comparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
+
+    public static StringComparer Comparer => StringComparer.FromComparison(Comparison);
+
     public static string Normalize(string path) => Normalize(path, Path.DirectorySeparatorChar);
 
     internal static string Normalize(string path, char directorySeparator)
@@ -42,8 +48,7 @@ public static class PathCanonicalizer
 
     public static bool IsSameOrInside(ReadOnlySpan<char> path, ReadOnlySpan<char> directory)
     {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return path.StartsWith(directory, comparison) &&
+        return path.StartsWith(directory, Comparison) &&
                (path.Length == directory.Length || Path.EndsInDirectorySeparator(directory) ||
                 path[directory.Length] == Path.DirectorySeparatorChar);
     }

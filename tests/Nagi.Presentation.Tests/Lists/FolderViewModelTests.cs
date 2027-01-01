@@ -66,10 +66,10 @@ public class FolderViewModelTests
     public async Task AddFolder_FolderAlreadyInLibrary_TellsTheUserAndAddsNothing()
     {
         var library = new LibraryFakes();
-        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var folder = new Folder { Name = "Music", Path = OperatingSystem.IsWindows() ? @"C:\Music" : "/Music" };
         library.Reader.GetRootFoldersWithCountsAsync(Arg.Any<CancellationToken>()).Returns(new[] { new FolderSummary(folder, 1, IsFromServer: false) });
         var ui = Substitute.For<IUIService>();
-        ui.PickSingleFolderAsync().Returns(@"c:\music\");
+        ui.PickSingleFolderAsync().Returns(OperatingSystem.IsWindows() ? @"c:\music\" : "/Music/");
         using var viewModel = CreateViewModel(library, ui);
         await viewModel.LoadAsync(CancellationToken.None);
 

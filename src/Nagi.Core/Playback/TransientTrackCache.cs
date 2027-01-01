@@ -1,4 +1,5 @@
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Playback;
@@ -6,7 +7,7 @@ namespace Nagi.Core.Playback;
 internal sealed class TransientTrackCache
 {
     private readonly Dictionary<Guid, Song> _tracks = new();
-    private readonly Dictionary<string, Guid> _idsByPath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _idsByPath = new(PathCanonicalizer.Comparer);
 
     public Song this[Guid songId] => _tracks[songId];
 

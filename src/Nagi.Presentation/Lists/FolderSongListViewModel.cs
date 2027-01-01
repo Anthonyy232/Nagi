@@ -26,7 +26,6 @@ public sealed class BreadcrumbItem
 
 public partial class FolderSongListViewModel : DetailSongListViewModelBase<FolderSongViewNavigationParameter>
 {
-    private static readonly char[] PathSeparators = ['\\', '/'];
     private string _currentDirectoryPath = string.Empty;
     private Guid? _rootFolderId;
     private string? _rootFolderPath;
@@ -148,7 +147,7 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
         Breadcrumbs.Clear();
         IsAtRootLevel = string.IsNullOrEmpty(_currentDirectoryPath) || string.IsNullOrEmpty(_rootFolderPath) ||
             string.Equals(Path.TrimEndingDirectorySeparator(_currentDirectoryPath),
-                Path.TrimEndingDirectorySeparator(_rootFolderPath), StringComparison.OrdinalIgnoreCase);
+                Path.TrimEndingDirectorySeparator(_rootFolderPath), PathCanonicalizer.Comparison);
 
         if (!_rootFolderId.HasValue || string.IsNullOrEmpty(_rootFolderPath)) return;
 
@@ -165,7 +164,7 @@ public partial class FolderSongListViewModel : DetailSongListViewModelBase<Folde
             if (relativePath != ".")
             {
                 var currentPath = _rootFolderPath;
-                foreach (var part in relativePath.Split(PathSeparators, StringSplitOptions.RemoveEmptyEntries))
+                foreach (var part in relativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
                 {
                     currentPath = Path.Combine(currentPath, part);
                     Breadcrumbs.Add(new BreadcrumbItem { Name = part, Path = currentPath });
