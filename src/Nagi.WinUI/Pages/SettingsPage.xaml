@@ -848,6 +848,15 @@
                         </StackPanel>
                     </controls:SettingsCard>
 
+                    <controls:SettingsCard Description="{x:Bind resources:Strings.OnboardingPage_PreviousLibrary}"
+                                           Header="{x:Bind resources:Strings.Onboarding_RecoveryTitle}"
+                                           Visibility="{x:Bind ViewModel.DataManagement.HasPreviousLibrary}">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE81C;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <Button Command="{x:Bind ViewModel.DataManagement.ExportPreviousLibraryCommand}" Content="{x:Bind resources:Strings.Onboarding_RecoveryExport}" />
+                    </controls:SettingsCard>
+
                     <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_BackupRestore_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_BackupRestore_Header, Mode=OneTime}">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE78C;" />

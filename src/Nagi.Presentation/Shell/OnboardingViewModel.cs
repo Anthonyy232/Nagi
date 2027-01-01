@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
+using Nagi.Core.Platform;
 using Nagi.Core.Scanning;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.MusicServers;
@@ -38,16 +39,18 @@ public partial class OnboardingViewModel : ObservableObject
     private readonly ILogger<OnboardingViewModel> _logger;
     private readonly IUIService _uiService;
     private readonly IFilePicker _filePicker;
+    private readonly IDispatcherService _dispatcher;
 
     public OnboardingViewModel(ILibraryFolderService libraryFolders,
         IMusicServerService musicServers, IUIService uiService, IFilePicker filePicker,
-        IApplicationLifecycle applicationLifecycle, ILogger<OnboardingViewModel> logger)
+        IApplicationLifecycle applicationLifecycle, IDispatcherService dispatcher, ILogger<OnboardingViewModel> logger)
     {
         _libraryFolders = libraryFolders;
         _musicServers = musicServers;
         _uiService = uiService;
         _filePicker = filePicker;
         _applicationLifecycle = applicationLifecycle;
+        _dispatcher = dispatcher;
         _logger = logger;
     }
 
@@ -119,11 +122,11 @@ public partial class OnboardingViewModel : ObservableObject
             if (await _libraryFolders.AddFolderAsync(folderPath) is not { } folder)
             {
                 _logger.LogWarning("Could not add onboarding folder '{FolderPath}'", folderPath);
-                return false;
+                return (false, null);
             }
 
             await _libraryFolders.RescanFolderForMusicAsync(folder.Id, progress);
-            return true;
+            return (true, null);
         });
     }
 
@@ -168,8 +171,7 @@ public partial class OnboardingViewModel : ObservableObject
                 throw;
             }
 
-            MarkLibraryReady(warning);
-            return true;
+            return (true, warning);
         });
     }
 
@@ -179,7 +181,8 @@ public partial class OnboardingViewModel : ObservableObject
         ScanStatus = warning ?? Strings.Onboarding_LibraryReady;
     }
 
-    private async Task BuildLibraryAsync(string source, Func<IProgress<ScanProgress>, Task<bool>> buildAsync)
+    private async Task BuildLibraryAsync(string source,
+        Func<IProgress<ScanProgress>, Task<(bool Success, string? Warning)>> buildAsync)
     {
         LibrarySource = source;
         ScanStatus = Strings.Onboarding_BuildingLibrary;
@@ -189,7 +192,7 @@ public partial class OnboardingViewModel : ObservableObject
         LibraryState = OnboardingLibraryState.Scanning;
 
         var completed = false;
-        var progress = new Progress<ScanProgress>(report =>
+        var progress = new LibraryProgress(_dispatcher, report =>
         {
             if (completed) return;
             if (report.LibraryReady)
@@ -205,10 +208,11 @@ public partial class OnboardingViewModel : ObservableObject
         string? advice = null;
         try
         {
-            if (await buildAsync(progress))
+            var result = await buildAsync(progress);
+            if (result.Success)
             {
                 _logger.LogInformation("Onboarding library scan complete");
-                if (!IsLibraryReady) MarkLibraryReady();
+                MarkLibraryReady(result.Warning);
                 return;
             }
         }
@@ -224,6 +228,11 @@ public partial class OnboardingViewModel : ObservableObject
 
         LibraryState = OnboardingLibraryState.Failed;
         ScanStatus = advice ?? Strings.Onboarding_Error;
+    }
+
+    private sealed class LibraryProgress(IDispatcherService dispatcher, Action<ScanProgress> update) : IProgress<ScanProgress>
+    {
+        public void Report(ScanProgress value) => dispatcher.TryEnqueue(() => update(value));
     }
 
     [RelayCommand(CanExecute = nameof(IsLibraryReady))]

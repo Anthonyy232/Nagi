@@ -2342,7 +2342,8 @@ Do you want to continue?</value>
 Search without accents. Typing “Bjork” finds Björk.
 Pin smart playlists to the navigation menu.
 Customize your Discord status and hide it when you pause.
-Restore a Nagi 3 backup from the welcome screen.</value>
+Restore a Nagi 3 backup from the welcome screen.
+Export playlists and favorites from your previous Nagi 2.9 library, along with a record of your play counts and listening history.</value>
   </data>
   <data name="Release_3_0_0_Improved" xml:space="preserve">
     <value>Local tracks with matching audio formats play back to back without a pause.
@@ -2360,6 +2361,20 @@ If a scan can’t save new songs, Nagi keeps your existing tracks and listening 
 Nagi keeps your favorites, playlists and listening history when it recognizes a renamed or moved local file.</value>
   </data>
   <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
-    <value>Moving from Nagi 2? Your music files are safe. Playlists and history stay in your old profile. Add your folders again and reconnect your servers, then import your M3U playlists in Settings.</value>
+    <value>Nagi 3 starts with an empty library and keeps your earlier profile separate. You can export regular playlists and favorites as M3U8 files, plus a record of folders, play counts and listening history. Only paths with a drive letter are included.</value>
+  </data>
+  <data name="Onboarding_RecoveryTitle" xml:space="preserve">
+    <value>Nagi 2.9 library</value>
+  </data>
+  <data name="Onboarding_RecoveryExport" xml:space="preserve">
+    <value>Export Nagi 2.9 data…</value>
+  </data>
+  <data name="Onboarding_RecoverySaved" xml:space="preserve">
+    <value>Saved to {0}
+
+Add your music folders, then import the M3U8 files in Settings under Import &amp; Export Playlists. Favorites will be a playlist. Play counts and listening history are for your records only.</value>
+  </data>
+  <data name="Onboarding_RecoveryFailed" xml:space="preserve">
+    <value>Couldn’t export the Nagi 2.9 library. Close any earlier copy of Nagi and choose a writable folder outside the app with enough free space. Keep your previous profile and backups. You can try again in Settings.</value>
   </data>
 </root>

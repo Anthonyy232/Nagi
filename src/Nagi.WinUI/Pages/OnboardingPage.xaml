@@ -192,12 +192,18 @@
                            Text="{x:Bind resources:Strings.OnboardingPage_Welcome_Description, Mode=OneTime}"
                            TextAlignment="Center"
                            TextWrapping="WrapWholeWords" />
-                <TextBlock MaxWidth="480"
-                           Margin="0,16,0,0"
-                           HorizontalAlignment="Center"
-                           Text="{x:Bind resources:Strings.OnboardingPage_PreviousLibrary}"
-                           TextAlignment="Center"
-                           TextWrapping="WrapWholeWords" />
+                <StackPanel MaxWidth="480"
+                            Margin="0,16,0,0"
+                            HorizontalAlignment="Center"
+                            Spacing="12"
+                            Visibility="{x:Bind Settings.DataManagement.HasPreviousLibrary}">
+                    <TextBlock Text="{x:Bind resources:Strings.OnboardingPage_PreviousLibrary}"
+                               TextAlignment="Center"
+                               TextWrapping="WrapWholeWords" />
+                    <Button HorizontalAlignment="Center"
+                            Command="{x:Bind Settings.DataManagement.ExportPreviousLibraryCommand}"
+                            Content="{x:Bind resources:Strings.Onboarding_RecoveryExport}" />
+                </StackPanel>
                 <Button Margin="0,32,0,0"
                         Padding="32,12"
                         HorizontalAlignment="Center"
@@ -205,11 +211,13 @@
                         Content="{x:Bind resources:Strings.OnboardingPage_GetStarted, Mode=OneTime}"
                         FontSize="{StaticResource BodyLargeTextBlockFontSize}"
                         FontWeight="SemiBold"
+                        IsEnabled="{x:Bind Settings.DataManagement.ExportPreviousLibraryCommand.IsRunning, Mode=OneWay, Converter={StaticResource BooleanToInverseBooleanConverter}}"
                         Style="{StaticResource AccentButtonStyle}" />
                 <Button Margin="0,12,0,0"
                         HorizontalAlignment="Center"
                         Command="{x:Bind Settings.DataManagement.RestoreFromBackupCommand}"
-                        Content="{x:Bind resources:Strings.SettingsPage_RestoreBackup_Content, Mode=OneTime}" />
+                        Content="{x:Bind resources:Strings.SettingsPage_RestoreBackup_Content, Mode=OneTime}"
+                        IsEnabled="{x:Bind Settings.DataManagement.ExportPreviousLibraryCommand.IsRunning, Mode=OneWay, Converter={StaticResource BooleanToInverseBooleanConverter}}" />
                 <StackPanel Margin="0,24,0,0"
                             HorizontalAlignment="Center"
                             Orientation="Horizontal"
