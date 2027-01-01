@@ -28,8 +28,6 @@ public interface IWindowService
 
     void Exit();
 
-    void SetEfficiencyMode(bool isEnabled);
-
     void SetFullScreen(bool isFullScreen);
 }
 

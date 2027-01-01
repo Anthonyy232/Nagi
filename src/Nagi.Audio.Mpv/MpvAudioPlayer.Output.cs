@@ -24,6 +24,7 @@ public sealed partial class MpvAudioPlayer
     public double Volume { get; private set; } = PlaybackSettings.Volume.Default;
     public bool IsMuted { get; private set; }
     public string AudioOutputDeviceId { get; private set; } = string.Empty;
+    public bool SupportsExclusiveMode => MpvOutput.UsesWasapi;
 
     public Task<IReadOnlyList<AudioOutputDeviceInfo>> GetAudioOutputDevicesAsync() =>
         RunAsync(client => client.Devices(_output), Array.Empty<AudioOutputDeviceInfo>());

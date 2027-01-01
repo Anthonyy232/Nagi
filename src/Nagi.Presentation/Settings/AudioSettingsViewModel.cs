@@ -62,10 +62,15 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         }
     }
 
+    public bool SupportsExclusiveMode => _audioPlayer.SupportsExclusiveMode;
+
     public bool IsExclusiveModeEnabled
     {
-        get => Get(PlaybackSettings.ExclusiveMode);
-        set => Set(PlaybackSettings.ExclusiveMode, value);
+        get => SupportsExclusiveMode && Get(PlaybackSettings.ExclusiveMode);
+        set
+        {
+            if (SupportsExclusiveMode) Set(PlaybackSettings.ExclusiveMode, value);
+        }
     }
 
     public bool IsFadeOnPlayPauseEnabled
