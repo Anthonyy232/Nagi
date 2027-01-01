@@ -10,22 +10,22 @@ public partial class MusicPlaybackService
 
     private void FinishTrack(TimeSpan duration)
     {
+        if (_loadingRequest != null || CurrentTrack == null) return;
         _successor = null;
-        var ended = CurrentTrack;
-        var request = _requestCts.Token;
-        var finishing = IsRequestPending ? Task.CompletedTask : EndListenSession(PlaybackEndReason.Finished, duration);
+        _ = EndListenSession(PlaybackEndReason.Finished, duration);
         RunInBackground(async () =>
         {
-            await finishing;
-            if (IsRequestPending || request.IsCancellationRequested)
-            {
-                while (IsRequestPending) await Task.WhenAny(_request);
-                if (ended is null || !ReferenceEquals(CurrentTrack, ended) || PlayRequested) return;
-                await EndListenSession(PlaybackEndReason.Finished, duration);
-            }
-
+            if (!await CanHandleTrackEndAsync()) return;
             await RunPlaybackRequest(AdvanceAfterTrackEndAsync);
         }, "Moving on after the track ended");
+    }
+
+    private async Task<bool> CanHandleTrackEndAsync()
+    {
+        if (!IsRequestPending) return true;
+        var track = _trackVersion;
+        while (IsRequestPending) await Task.WhenAny(_request);
+        return !_isDisposed && track == _trackVersion && !PlayRequested;
     }
 
     private void OnAudioPlayerStateChanged()
@@ -59,10 +59,15 @@ public partial class MusicPlaybackService
 
     private void OnAudioPlayerErrorOccurred()
     {
-        _logger.LogWarning("Audio playback failed. Stopping playback.");
-        var song = CurrentTrack;
-        RunInBackground(StopAsync, "Error recovery");
-        if (song is { IsFromServer: true }) ServerSongFailed?.Invoke(song);
+        if (_loadingRequest != null || CurrentTrack is not { } song) return;
+        RunInBackground(async () =>
+        {
+            if (!await CanHandleTrackEndAsync()) return;
+            _logger.LogWarning("Audio playback failed. Stopping playback.");
+            var stopping = StopAsync();
+            if (song.IsFromServer) ServerSongFailed?.Invoke(song);
+            await stopping;
+        }, "Error recovery");
     }
 
     private void OnAudioPlayerMediaOpened()
@@ -118,9 +123,10 @@ public partial class MusicPlaybackService
 
         if (isEnabled && refresh && !_transientTracks.ContainsKey(song.Id))
         {
+            var track = _trackVersion;
             var version = _replayGainVersion;
             var updated = await _libraryReader.GetSongByIdAsync(song.Id);
-            if (_isDisposed || version != _replayGainVersion || !ReferenceEquals(CurrentTrack, song)) return;
+            if (_isDisposed || version != _replayGainVersion || track != _trackVersion) return;
             if (updated != null)
             {
                 song.ReplayGainTrackGain = updated.ReplayGainTrackGain;

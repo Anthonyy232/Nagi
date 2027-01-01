@@ -70,7 +70,6 @@ public partial class MusicPlaybackService
         }
 
         _successor = null;
-        ++_replayGainVersion;
         _ = EndListenSession(PlaybackEndReason.Finished, previousDuration);
         _queue.SetCurrent(song.Id);
         return next;

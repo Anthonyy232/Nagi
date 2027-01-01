@@ -35,6 +35,98 @@ public partial class MusicPlaybackServiceTests
         _audioPlayer.NextTrackFailed += Raise.Event<Action<Song, TimeSpan>>(song, TimeSpan.FromMinutes(3));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlaybackError_DuringAPlaylistLookup_StopsOnlyIfNoReplacementPlays(bool hasMatch)
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        var playlist = Guid.NewGuid();
+        var lookup = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _smartPlaylists.GetMatchingSongIdsAsync(playlist, token: Arg.Any<CancellationToken>()).Returns(lookup.Task);
+        var selecting = _service.PlaySmartPlaylistAsync(playlist);
+
+        _audioPlayer.ErrorOccurred += Raise.Event<Action>();
+        lookup.SetResult(hasMatch ? [_testSongs[1].Id] : []);
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        if (hasMatch)
+        {
+            _service.CurrentTrack.Should().BeSameAs(_testSongs[1]);
+            await _audioPlayer.Received(1).LoadAsync(_testSongs[1]);
+            await _audioPlayer.DidNotReceive().StopAsync();
+        }
+        else
+        {
+            _service.CurrentTrack.Should().BeNull();
+            await _audioPlayer.Received(1).StopAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SeekFinishingAfterAGaplessTransition_DoesNotMoveTheNewSongsTimeline(bool repeatOne)
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        if (repeatOne) await _service.SetRepeatModeAsync(RepeatMode.RepeatOne);
+        await PrepareNextTrackAsync();
+        var target = TimeSpan.FromSeconds(90);
+        var seek = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.SeekAsync(target).Returns(seek.Task);
+
+        var seeking = _service.SeekAsync(target);
+        StartPreparedTrack(_testSongs[repeatOne ? 0 : 1]);
+        seek.SetResult();
+        await seeking;
+
+        _mediaControls.DidNotReceive().SetTimeline(target, Arg.Any<TimeSpan>());
+    }
+
+    [Fact]
+    public async Task TrackChanged_ReportsTheIncomingSongsTimelineBeforeThePlayerOpensIt()
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        _testSongs[1].Duration = TimeSpan.FromMinutes(4);
+        _audioPlayer.Duration.Returns(TimeSpan.FromMinutes(3));
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(80));
+        (TimeSpan Position, TimeSpan Duration) timeline = default;
+        _service.TrackChanged += () => timeline = (_service.CurrentPosition, _service.Duration);
+
+        await _service.NextAsync();
+
+        timeline.Should().Be((TimeSpan.Zero, _testSongs[1].Duration));
+    }
+
+    [Fact]
+    public async Task PlaybackEnded_StartsTheNextSongWhileThePreviousListenIsBeingSaved()
+    {
+        _library.Listening.StartListenSessionAsync(_testSongs[0].Id, Arg.Any<PlaybackContext>()).Returns(101L);
+        await _service.PlayAsync(Ids(_testSongs));
+        var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.FinalizeListenSessionAsync(101L, Arg.Any<TimeSpan>(), PlaybackEndReason.Finished)
+            .Returns(saving.Task);
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.PlayAsync().Returns(_ =>
+        {
+            started.TrySetResult();
+            return (TimeSpan?)TimeSpan.Zero;
+        });
+
+        try
+        {
+            _audioPlayer.PlaybackEnded += Raise.Event<Action>();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            _service.CurrentTrack.Should().BeSameAs(_testSongs[1]);
+        }
+        finally
+        {
+            saving.SetResult();
+        }
+    }
+
     [Fact]
     public async Task NextTrackFailed_CompletesOnlyThePreviousListenAndLeavesTheQueueAtTheFailedSong()
     {

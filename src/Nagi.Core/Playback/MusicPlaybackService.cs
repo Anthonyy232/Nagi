@@ -28,7 +28,9 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private CancellationTokenSource _requestCts = new();
     private Task _request = Task.CompletedTask;
+    private CancellationToken? _loadingRequest;
     private CancellationTokenSource _queueCts = new();
+    private int _trackVersion;
     private int _replayGainVersion;
     private bool _isDisposed;
     private bool _isInitialized;
@@ -84,16 +86,27 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _settingsService.SettingChanged += OnSettingChanged;
     }
 
-    public Song? CurrentTrack { get; private set; }
+    public Song? CurrentTrack
+    {
+        get;
+        private set
+        {
+            field = value;
+            ++_trackVersion;
+        }
+    }
+
     public bool IsPlaying => _audioPlayer.IsPlaying;
     public bool IsOpening => _audioPlayer.IsOpening;
     private bool PlayRequested => IsPlaying || IsOpening;
-    public TimeSpan CurrentPosition => CurrentTrack is null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
+    public TimeSpan CurrentPosition =>
+        CurrentTrack is null || _loadingRequest != null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
     public TimeSpan Duration
     {
         get
         {
             if (CurrentTrack is not { } track) return TimeSpan.Zero;
+            if (_loadingRequest != null) return track.Duration;
             var duration = _audioPlayer.Duration;
             return duration > TimeSpan.Zero ? duration : track.Duration;
         }
@@ -294,10 +307,11 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PreviousInternalAsync(CancellationToken request)
     {
-        if (CurrentTrack is { } song && _audioPlayer.CurrentPosition.TotalSeconds > 3)
+        if (CurrentTrack is { } song && CurrentPosition.TotalSeconds > 3)
         {
+            var track = _trackVersion;
             await SeekAsync(TimeSpan.Zero);
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested || track != _trackVersion) return;
             if (_listenStartPosition.HasValue) _listenStartPosition = TimeSpan.Zero;
             if (!PlayRequested) await ResumeLoadedTrackAsync(song, request);
             return;
@@ -325,9 +339,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     public async Task SeekAsync(TimeSpan position)
     {
         if (CurrentTrack == null) return;
+        var track = _trackVersion;
         var request = _requestCts.Token;
         await _audioPlayer.SeekAsync(position);
-        if (request.IsCancellationRequested) return;
+        if (request.IsCancellationRequested || track != _trackVersion) return;
         UpdateMediaControlsTimeline(position);
         if (!IsPlaying)
         {

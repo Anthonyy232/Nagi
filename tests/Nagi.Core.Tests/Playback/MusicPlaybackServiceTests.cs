@@ -1990,6 +1990,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     [Fact]
     public async Task PlaybackEnded_WhileAnotherTrackIsLoading_DoesNotSkipTheRequestedTrack()
     {
+        _library.Listening.StartListenSessionAsync(_testSongs[0].Id, Arg.Any<PlaybackContext>()).Returns(101L);
+        _audioPlayer.Duration.Returns(TimeSpan.FromMinutes(3));
         await _service.PlayAsync(Ids(_testSongs));
         var release = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Reader.GetSongByIdAsync(_testSongs[1].Id).Returns(release.Task);
@@ -2003,6 +2005,8 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
         _service.CurrentTrack.Should().Be(_testSongs[1]);
         await _audioPlayer.Received(1).LoadAsync(_testSongs[1]);
         await _audioPlayer.DidNotReceive().LoadAsync(_testSongs[2]);
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            101L, TimeSpan.FromMinutes(3), PlaybackEndReason.Finished);
     }
 
     [Fact]

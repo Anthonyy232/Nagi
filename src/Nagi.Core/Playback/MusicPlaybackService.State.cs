@@ -10,7 +10,6 @@ public partial class MusicPlaybackService
     private Guid? _savedQueueId;
     private bool _sessionCleared;
     private long _lastSave;
-    private CancellationToken? _loadingRequest;
 
     private void ScheduleSave()
     {
@@ -64,7 +63,7 @@ public partial class MusicPlaybackService
 
         var position = _queue.CurrentId is { } id && !_transientTracks.ContainsKey(id) ? id : (Guid?)null;
         var loaded = position is not null && CurrentTrack?.Id == position;
-        var elapsed = loaded && _loadingRequest is null && !IsOpening ? ValidPosition(CurrentPosition, Duration) : TimeSpan.Zero;
+        var elapsed = loaded && !IsOpening ? ValidPosition(CurrentPosition, Duration) : TimeSpan.Zero;
         if (_savedQueueId == _queueId)
         {
             await _playbackStateStore.SavePositionAsync(new PlaybackPosition(_queueId, position, loaded, elapsed));
