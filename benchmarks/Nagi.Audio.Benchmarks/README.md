@@ -5,9 +5,12 @@ Run from the repository root with Nagi's build prerequisites, Python 3 and FFmpe
 ```powershell
 python benchmarks/Nagi.Audio.Benchmarks/run.py
 python benchmarks/Nagi.Audio.Benchmarks/run.py --suite all --rounds 6
+python benchmarks/Nagi.Audio.Benchmarks/run.py --suite all --rounds 1 --libmpv C:\build\libmpv-2.dll
 ```
 
 The runner builds a Release x64 console app and starts a fresh process per case. It plays quiet synthetic tones and noise through the default output, changes its own mixer session and captures that process's audio. Fixtures live in a temporary directory. Settings and the library stay in memory.
+
+Use `--libmpv` to compare a trusted, self-contained x64 DLL. The runner replaces only the temporary app's DLL and prints its size and SHA-256 before testing. The feature suite checks that the candidate can measure integrated loudness and peak as well as play the supported test formats.
 
 - `quick` checks controls, mixer state, short audio, start and seek latency, Previous, and a two-track FLAC album.
 - `features` exercises formats, HTTP streams, errors, gain, EQ, speed, fades and transitions across sample rates.

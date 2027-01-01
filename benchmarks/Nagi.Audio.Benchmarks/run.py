@@ -1,6 +1,8 @@
 import argparse
+import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,6 +77,7 @@ def generate(directory, features, steady):
     if steady or features:
         tone("live.flac", seconds=16)
     if features:
+        tone("reference.flac", hz=997, filters="volume=0dB")
         tone("short.mp3", seconds=1)
         tone("long.aac", seconds=6, filters="volume=-50dB")
         tone("padded.flac", filters="volume=-59dB,adelay=200:all=1,apad=pad_dur=0.2")
@@ -168,6 +171,14 @@ def experiment(options, directory, results):
         ["dotnet", "build", PROJECT, "-c", "Release", "-p:Platform=x64", "-o", app, "-v:q"],
         check=True,
     )
+    library = app / "libmpv-2.dll"
+    if options.libmpv:
+        shutil.copyfile(options.libmpv, library)
+    digest = hashlib.sha256()
+    with library.open("rb") as file:
+        while chunk := file.read(1024 * 1024):
+            digest.update(chunk)
+    print(f"libmpv: {library.stat().st_size:,} bytes, SHA-256 {digest.hexdigest()}", flush=True)
     features = options.suite in ("features", "all")
     timing = options.suite in ("timing", "all")
     generate(directory, features, timing)
@@ -192,6 +203,7 @@ def experiment(options, directory, results):
         measure("short", "tone", "short.flac", "flat")
         measure("repeat", "repeat", *ALBUM)
     if features:
+        measure("normalization", "normalize", "reference.flac")
         for extension in FORMATS:
             measure(f"format/{extension}", "tone", f"sample.{extension}", "flat")
         for file in ("short.mp3", "long.aac", "padded.flac", "hires.flac", "surround.flac", "mono.mp3"):
@@ -234,6 +246,8 @@ def experiment(options, directory, results):
 def unexpected(case, row):
     if "failure" in row or row.get("exact") is False:
         return True
+    if case == "normalization":
+        return abs(row["loudnessLufs"] + 21.1) > 0.2 or abs(row["peak"] - 0.0884) > 0.001
     if case in ("corrupt", "http/missing"):
         return row["outcome"] != "error" or row["signalMs"] > 0
     if "outcome" in row and row["outcome"] != "eof":
@@ -298,10 +312,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--suite", choices=("quick", "features", "timing", "all"), default="quick")
     parser.add_argument("--rounds", type=int, default=6)
+    parser.add_argument(
+        "--libmpv", type=Path, help="Test a trusted, self-contained x64 libmpv-2.dll in the temporary app"
+    )
     parser.add_argument("--out", type=Path, default=PROJECT / "bin" / "measurements.json")
     options = parser.parse_args()
     if options.rounds < 1:
         parser.error("rounds must be positive")
+    if options.libmpv and not options.libmpv.is_file():
+        parser.error("--libmpv must point to an existing DLL")
     results = {}
     try:
         with tempfile.TemporaryDirectory(prefix="nagi-audio-") as folder:

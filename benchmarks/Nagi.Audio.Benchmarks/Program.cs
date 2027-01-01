@@ -52,6 +52,11 @@ try
         case "mixer":
             await MixerAsync();
             break;
+        case "normalize":
+            var measurement = await new MpvLoudnessAnalyzer().AnalyzeAsync(Track(args[2]).FilePath)
+                ?? throw new InvalidDataException("Missing loudness measurement.");
+            Report(new { loudnessLufs = measurement.LoudnessLufs, peak = measurement.Peak });
+            break;
         default:
             throw new ArgumentException("Unknown scenario.");
     }

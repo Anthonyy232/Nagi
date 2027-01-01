@@ -59,11 +59,18 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         Set("sid", "no");
         Set("autoload-files", "no");
         Set("access-references", "no");
-        Set("load-scripts", "no");
-        Set("ytdl", "no");
+        DisableScriptOption("load-scripts");
+        DisableScriptOption("ytdl");
         Set("input-media-keys", "no");
         Check(InitializeNative(this), "initialize");
         Check(Observe(this, Property.Eof, "eof-reached", Format.Flag), "eof-reached");
+    }
+
+    private void DisableScriptOption(string name)
+    {
+        // Builds without scripting omit these properties entirely.
+        var status = SetProperty(this, name, "no");
+        if (status != PropertyNotFound) Check(status, name);
     }
 
     internal double? Measurement(string key)
