@@ -6,7 +6,7 @@ namespace Nagi.Audio.Mpv;
 public sealed class MpvLoudnessAnalyzer : ILoudnessAnalyzer
 {
     // ebur128 reports every 100 ms. astats also measures the final partial block.
-    private const string Filters = "aformat=sample_rates=48000:channel_layouts=stereo," +
+    private const string Filters = "aformat=sample_rates=48000|44100:channel_layouts=stereo," +
                                    "ebur128=metadata=1,astats=metadata=1:measure_perchannel=none:measure_overall=Peak_level";
 
     public Task<(double LoudnessLufs, double Peak)?> AnalyzeAsync(string filePath, CancellationToken cancellationToken = default) =>

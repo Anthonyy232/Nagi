@@ -41,6 +41,16 @@ public sealed class MpvLoudnessAnalyzerTests : IDisposable
     }
 
     [Fact]
+    public async Task Stereo44100_MeasuresTheOriginalSamplePeak()
+    {
+        var path = await GenerateAsync(@"aevalsrc=if(eq(n\,19001)\,0.9\,0.1*sin(2*PI*997*t))|0.1*sin(2*PI*997*t):s=44100:d=0.45");
+
+        var result = await _analyzer.AnalyzeAsync(path);
+
+        result!.Value.Peak.Should().BeApproximately(0.9, 0.000001);
+    }
+
+    [Fact]
     public async Task FinalPartialBlock_ContributesToPeak()
     {
         var signal = "if(lt(t\\,0.4)\\,0.1\\,0.9)*sin(2*PI*1000*t)";
