@@ -26,7 +26,7 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
     private readonly bool _usesApiKey;
     private readonly string _clientName;
     private ServerSongPageCache _songPages = new();
-    private ServerPlaylistCache _playlistCache = new();
+    private readonly ServerPlaylistCache _playlistCache = new();
 
     public OpenSubsonicClient(HttpClient httpClient, string baseUrl, string userName, string secret, bool usesApiKey,
         string clientName)
@@ -93,33 +93,13 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         var listed = result.Playlist ?? [];
         if (listed.Exists(summary => string.IsNullOrWhiteSpace(summary?.Id)))
             throw IncompleteListing(_baseUrl, "getPlaylists");
-        var playlists = new List<ServerPlaylist>(listed.Count);
-        var previous = _playlistCache;
-        var updated = new ServerPlaylistCache();
-        for (var index = 0; index < listed.Count; index++)
-        {
-            reportProgress?.Invoke(index + 1, listed.Count);
-            var summary = listed[index];
-            try
-            {
-                var playlist = await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
-                    .ConfigureAwait(false);
-                if (summary.SongCount is { } count && count != playlist.SongIds.Count)
-                    throw IncompleteListing(_baseUrl, "getPlaylist");
-                playlists.Add(playlist);
-            }
-            catch (MusicServerException ex) when (ex.Error == MusicServerError.NotFound)
-            {
-            }
-        }
-
-        _playlistCache = updated;
-        return playlists;
+        return await _playlistCache.RefreshAsync(listed, static summary => summary.Id, GetPlaylistAsync,
+            reportProgress, cancellationToken).ConfigureAwait(false);
     }
 
-    private Task<ServerPlaylist> GetPlaylistAsync(string id, ServerPlaylistCache.Entry? previous,
-        ServerPlaylistCache updated, CancellationToken cancellationToken) =>
-        GetAsync(BuildUri("getPlaylist", [("id", id), ("f", "json")]), async (response, token) =>
+    private Task<ServerPlaylistCache.Entry> GetPlaylistAsync(SubsonicPlaylist summary, ServerPlaylistCache.Entry? previous,
+        CancellationToken cancellationToken) =>
+        GetAsync(BuildUri("getPlaylist", [("id", summary.Id), ("f", "json")]), async (response, token) =>
         {
             ServerPlaylist playlist;
             if (response.StatusCode == HttpStatusCode.NotModified && previous is not null)
@@ -129,7 +109,7 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             else
             {
                 var result = await ReadResponseAsync(response, token).ConfigureAwait(false);
-                if (result.Playlist is not { } item || item.Id != id ||
+                if (result.Playlist is not { } item || item.Id != summary.Id ||
                     item.SongCount is { } count && count != (item.Entry?.Count ?? 0) ||
                     item.Entry?.Exists(entry => string.IsNullOrWhiteSpace(entry.Id)) == true)
                     throw IncompleteListing(_baseUrl, "getPlaylist");
@@ -137,8 +117,9 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
                     (item.Entry?.ConvertAll(entry => entry.Id) ?? []).AsReadOnly());
             }
 
-            updated.Remember(playlist, response, previous);
-            return playlist;
+            if (summary.SongCount is { } expected && expected != playlist.SongIds.Count)
+                throw IncompleteListing(_baseUrl, "getPlaylist");
+            return new ServerPlaylistCache.Entry(playlist, CacheTag(response, previous?.Tag));
         }, cancellationToken, previous?.Tag);
 
     public Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken) =>

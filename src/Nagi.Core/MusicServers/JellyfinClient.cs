@@ -24,7 +24,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     private readonly string _accessToken;
     private readonly string _authorizationParameters;
     private ServerSongPageCache _songPages = new();
-    private ServerPlaylistCache _playlistCache = new();
+    private readonly ServerPlaylistCache _playlistCache = new();
 
     public JellyfinClient(HttpClient httpClient, string baseUrl, string userId, string accessToken,
         JellyfinClientIdentity identity)
@@ -100,29 +100,16 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         var listed = await GetAllItemsAsync(
             $"/Items?userId={_userId}&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&fields=DateCreated&enableUserData=false",
             cancellationToken).ConfigureAwait(false);
-        var playlists = new List<ServerPlaylist>(listed.Count);
-        var previous = _playlistCache;
-        var updated = new ServerPlaylistCache();
-        for (var index = 0; index < listed.Count; index++)
-        {
-            reportProgress?.Invoke(index + 1, listed.Count);
-            var summary = listed[index];
-            var playlist = await GetPlaylistAsync(summary, previous.Find(summary.Id), updated, cancellationToken)
-                .ConfigureAwait(false);
-            if (playlist is not null) playlists.Add(playlist);
-        }
-
-        _playlistCache = updated;
-        return playlists;
+        return await _playlistCache.RefreshAsync(listed, static summary => summary.Id, GetPlaylistAsync,
+            reportProgress, cancellationToken).ConfigureAwait(false);
     }
 
-    private Task<ServerPlaylist?> GetPlaylistAsync(JellyfinItem summary, ServerPlaylistCache.Entry? previous,
-        ServerPlaylistCache updated, CancellationToken cancellationToken) =>
-        SendCoreAsync<ServerPlaylist?>(HttpMethod.Get,
+    private Task<ServerPlaylistCache.Entry> GetPlaylistAsync(JellyfinItem summary, ServerPlaylistCache.Entry? previous,
+        CancellationToken cancellationToken) =>
+        SendCoreAsync<ServerPlaylistCache.Entry>(HttpMethod.Get,
             $"/Playlists/{Uri.EscapeDataString(summary.Id)}/Items?userId={_userId}&enableImages=false&enableUserData=false",
             async (response, token) =>
             {
-                if (response.StatusCode == HttpStatusCode.NotFound) return null;
                 IReadOnlyList<string> ids;
                 if (response.StatusCode == HttpStatusCode.NotModified && previous is not null)
                 {
@@ -138,8 +125,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
                 }
 
                 var playlist = new ServerPlaylist(summary.Id, summary.Name ?? string.Empty, summary.DateCreated?.UtcDateTime, ids);
-                updated.Remember(playlist, response, previous);
-                return playlist;
+                return new ServerPlaylistCache.Entry(playlist, CacheTag(response, previous?.Tag));
             }, cancellationToken, previous?.Tag);
 
     public Task<byte[]?> GetCoverArtAsync(string coverArtId, CancellationToken cancellationToken) =>
