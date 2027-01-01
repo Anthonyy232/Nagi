@@ -20,13 +20,15 @@ public partial class MusicPlaybackService
 
     private Successor? _successor;
 
-    private Guid? NaturalSuccessor()
+    private RepeatMode AutomaticRepeatMode =>
+        StopMode == PlaybackStopMode.EndOfQueue ? RepeatMode.Off : CurrentRepeatMode;
+
+    private Guid? NaturalSuccessor(Guid? afterMissing = null)
     {
         if (StopMode == PlaybackStopMode.AfterTrack) return null;
-        var repeat = StopMode == PlaybackStopMode.EndOfQueue ? RepeatMode.Off : CurrentRepeatMode;
-        return IsOffQueuePosition || repeat == RepeatMode.RepeatOne
-            ? _queue.CurrentId
-            : _queue.GetAdjacent(forward: true, wrap: repeat == RepeatMode.RepeatAll);
+        if (afterMissing == null && (IsOffQueuePosition || AutomaticRepeatMode == RepeatMode.RepeatOne))
+            return _queue.CurrentId;
+        return _queue.GetAdjacent(forward: true, wrap: AutomaticRepeatMode == RepeatMode.RepeatAll, from: afterMissing);
     }
 
     private void PrepareSuccessor()

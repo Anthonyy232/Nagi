@@ -341,6 +341,23 @@ public partial class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SeekSlider_DragAcrossATrackRestart_DoesNotSeekTheNewListen()
+    {
+        _playback.CurrentTrack.Returns(new Song { Title = "On repeat" });
+        _playback.TrackChanged += Raise.Event<Action>();
+        _viewModel.IsUserDraggingSlider = true;
+        _viewModel.CurrentPosition = 45;
+
+        _playback.TrackChanged += Raise.Event<Action>();
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(2));
+        _viewModel.CurrentPosition = 90;
+        _viewModel.IsUserDraggingSlider = false;
+
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+        _viewModel.CurrentPosition.Should().Be(2);
+    }
+
+    [Fact]
     public void SeekSlider_SeeksOnceWhenADragEndsAndNotWhenItOnlyFollowsPlayback()
     {
         _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(10));
