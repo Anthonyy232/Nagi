@@ -78,16 +78,16 @@ public sealed partial class MpvAudioPlayer
             }
 
             client?.Dispose();
-            if (failedTrack) Notify(ErrorOccurred);
+            if (failedTrack) Notify(static player => player.ErrorOccurred?.Invoke());
         }
     }
 
-    private void Notify(Action? callback, Track? track = null)
+    private void Notify(Action<MpvAudioPlayer> callback, Track? track = null)
     {
-        if (callback == null || _disposed) return;
+        if (_disposed) return;
         dispatcher.TryEnqueue(() =>
         {
-            if (!_disposed && (track == null || track == _track)) callback();
+            if (!_disposed && (track == null || track == _track)) callback(this);
         });
     }
 

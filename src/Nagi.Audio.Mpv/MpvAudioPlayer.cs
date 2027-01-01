@@ -76,7 +76,7 @@ public sealed partial class MpvAudioPlayer(
                 client.Command("stop");
                 current.Started = false;
                 current.EntryId = 0;
-                Notify(PlaybackEnded, current);
+                Notify(static player => player.PlaybackEnded?.Invoke(), current);
                 return;
             }
         }
@@ -103,7 +103,7 @@ public sealed partial class MpvAudioPlayer(
         if (_track is not { } track) return null;
         if (track.Source == null)
         {
-            Notify(ErrorOccurred, track);
+            Notify(static player => player.ErrorOccurred?.Invoke(), track);
             return null;
         }
 
@@ -111,12 +111,12 @@ public sealed partial class MpvAudioPlayer(
         if (track.EntryId != 0)
         {
             if (track.Started) Resume(client);
-            Notify(StateChanged, track);
+            Notify(static player => player.StateChanged?.Invoke(), track);
             return null;
         }
 
         Open(client, track);
-        Notify(StateChanged, track);
+        Notify(static player => player.StateChanged?.Invoke(), track);
         return track.Position;
     });
 
@@ -125,7 +125,7 @@ public sealed partial class MpvAudioPlayer(
         if (_track is not { EntryId: > 0, Paused: false } track) return;
         track.Paused = true;
         if (track.Started) Pause(client);
-        Notify(StateChanged, track);
+        Notify(static player => player.StateChanged?.Invoke(), track);
     });
 
     public Task StopAsync() => RunAsync(client =>
@@ -150,7 +150,7 @@ public sealed partial class MpvAudioPlayer(
             }
         }
 
-        Notify(StateChanged);
+        Notify(static player => player.StateChanged?.Invoke());
     });
 
     private void StopCurrent(MpvClient client)
@@ -260,7 +260,7 @@ public sealed partial class MpvAudioPlayer(
                     track.SeekOnLoad = false;
                     Seek(client, track.Position);
                 }
-                Notify(MediaOpened, track);
+                Notify(static player => player.MediaOpened?.Invoke(), track);
                 break;
             case Event.Seek:
                 // A non-seekable stream can accept a command without starting a seek or emitting a restart.
@@ -278,7 +278,7 @@ public sealed partial class MpvAudioPlayer(
                     break;
                 }
                 if (!track.Paused) Resume(client);
-                Notify(StateChanged, track);
+                Notify(static player => player.StateChanged?.Invoke(), track);
                 break;
             case Event.AudioReconfig when track.Started:
                 ConfigureEqualizer(client);
@@ -286,11 +286,11 @@ public sealed partial class MpvAudioPlayer(
                 break;
             case Event.PropertyChange when message.Property == Property.Duration:
                 track.Duration = Seconds(message.Value);
-                if (next == null) Notify(DurationChanged, track);
+                if (next == null) Notify(static player => player.DurationChanged?.Invoke(), track);
                 break;
             case Event.PropertyChange when message.Property == Property.Position && next == null && !track.Seeking && track.Started:
                 track.Position = Seconds(message.Value);
-                Notify(PositionChanged, track);
+                Notify(static player => player.PositionChanged?.Invoke(), track);
                 break;
             case Event.EndFile when message.EntryId == track.EntryId:
                 if (next == null && _next != null && message.Reason == EndReason.Eof)
@@ -307,14 +307,14 @@ public sealed partial class MpvAudioPlayer(
                 track.Loaded = false;
                 _fade = null;
                 _session = false;
-                Notify(StateChanged, track);
+                Notify(static player => player.StateChanged?.Invoke(), track);
                 if (message.Reason == EndReason.Eof)
-                    Notify(PlaybackEnded, track);
+                    Notify(static player => player.PlaybackEnded?.Invoke(), track);
                 else if (message.Reason != EndReason.Stop)
                 {
                     logger.LogWarning("libmpv ended playback with {Reason} ({Code}).", message.Reason, message.Error);
-                    if (next != null) Notify(() => NextTrackFailed?.Invoke(next.Song, current.Duration), current);
-                    else Notify(ErrorOccurred, track);
+                    if (next != null) Notify(_ => NextTrackFailed?.Invoke(next.Song, current.Duration), current);
+                    else Notify(static player => player.ErrorOccurred?.Invoke(), track);
                 }
                 break;
         }
@@ -328,7 +328,7 @@ public sealed partial class MpvAudioPlayer(
         _track = track;
         _next = null;
         _replayGain = next.Gain;
-        Notify(() =>
+        Notify(_ =>
         {
             track.PendingAnnouncement = false;
             NextTrackStarted?.Invoke(next.Song, previous.Duration);

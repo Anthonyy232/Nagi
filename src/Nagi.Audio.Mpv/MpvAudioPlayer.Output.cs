@@ -111,14 +111,14 @@ public sealed partial class MpvAudioPlayer
         _fade = null;
         _fadeLevel = 1;
         if (_track is { Started: true }) ApplyVolume(client);
-        Notify(VolumeChanged);
+        Notify(static player => player.VolumeChanged?.Invoke());
     });
 
     public Task SetMuteAsync(bool isMuted) => RunAsync(client =>
     {
         IsMuted = isMuted;
         ApplyMute(client);
-        Notify(VolumeChanged);
+        Notify(static player => player.VolumeChanged?.Invoke());
     });
 
     private void BindOutput(MpvClient client)
@@ -195,7 +195,7 @@ public sealed partial class MpvAudioPlayer
         {
             Volume = volume / 100;
             IsMuted = mute;
-            Notify(VolumeChanged);
+            Notify(static player => player.VolumeChanged?.Invoke());
         }
         return true;
     }

@@ -13,12 +13,12 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     private readonly ILibraryReader _library;
     private readonly IListeningService _listening;
     private readonly TimeProvider _timeProvider;
-    private readonly HistoryEntries _entries;
     private CancellationTokenSource? _loadCts;
+    private Task<int> _loadTask = Task.FromResult(0);
     private DateTime _headerReferenceDay;
     private bool _isDisposed;
     private bool _isActive;
-    public ObservableRangeCollection<object> Entries => _entries;
+    public ObservableRangeCollection<object> Entries { get; }
 
     public RecentHistoryViewModel(ILibraryReader library, IListeningService listening, IDispatcherService dispatcher,
         ILogger logger, TimeProvider? timeProvider = null)
@@ -27,7 +27,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
         _library = library;
         _listening = listening;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _entries = new HistoryEntries(this);
+        Entries = new HistoryEntries(this);
     }
 
     [ObservableProperty]
@@ -50,6 +50,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
 
     public void SetActive(bool active)
     {
+        if (_isDisposed) return;
         _isActive = active;
         if (active) _ = SearchAsync();
         else
@@ -62,6 +63,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
     protected override void OnSearchTermChangedInternal(string value)
     {
         _loadCts?.Cancel();
+        HasMore = false;
         OnPropertyChanged(nameof(EmptyStateText));
     }
 
@@ -70,16 +72,23 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
 
     public Task RefreshAsync() => _dispatcherService.EnqueueAsync(async () =>
     {
-        if (!IsLoading) await LoadAsync(true, CancellationToken.None, preserveRows: true);
+        var previous = _loadCts;
+        await _loadTask;
+        if (previous != _loadCts || previous?.IsCancellationRequested == true) return;
+        await LoadAsync(true, CancellationToken.None, preserveRows: true);
     });
 
-    private async Task<int> LoadAsync(bool reset, CancellationToken token, bool preserveRows = false)
+    private Task<int> LoadAsync(bool reset, CancellationToken token, bool preserveRows = false)
     {
-        if (_isDisposed || !_isActive || token.IsCancellationRequested) return 0;
-        if (reset) _entries.ResetLoading();
+        if (_isDisposed || !_isActive || token.IsCancellationRequested) return Task.FromResult(0);
         _loadCts?.Cancel();
         _loadCts?.Dispose();
-        var cts = _loadCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _loadCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        return _loadTask = LoadPageAsync(reset, preserveRows, _loadCts);
+    }
+
+    private async Task<int> LoadPageAsync(bool reset, bool preserveRows, CancellationTokenSource cts)
+    {
         var loadToken = cts.Token;
         var searchTerm = SearchTerm;
         var newestListenId = preserveRows ? Entries.OfType<RecentListenEntry>().FirstOrDefault()?.Listen.Id : null;
@@ -91,11 +100,12 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
             var (listens, songs) = await Task.Run(async () =>
             {
                 var listens = await _listening.GetRecentListensAsync(searchTerm, offset, RecentListen.MaxPageSize, loadToken);
+                loadToken.ThrowIfCancellationRequested();
                 if (preserveRows) listens = listens.TakeWhile(listen => listen.Id != newestListenId).ToArray();
                 var songs = await _library.GetQueueSongsAsync(listens.Select(listen => listen.SongId), loadToken);
                 return (listens, songs);
             }, loadToken);
-            if (cts.IsCancellationRequested || _isDisposed) return 0;
+            if (loadToken.IsCancellationRequested) return 0;
             var lastListen = reset ? null : Entries.OfType<RecentListenEntry>().LastOrDefault()?.Listen;
             DateTime? previousDay = lastListen is null ? null : LocalDay(lastListen);
             var today = _timeProvider.GetLocalNow().Date;
@@ -120,12 +130,12 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
             if ((preserveRows || !reset) && today != _headerReferenceDay) RefreshHeaderTitles(today);
             _headerReferenceDay = today;
             if (newestListenId is null) HasMore = listens.Count == RecentListen.MaxPageSize;
-            return rows.Count;
+            return reset ? 0 : rows.Count;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (loadToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            if (!cts.IsCancellationRequested && !_isDisposed)
+            if (!loadToken.IsCancellationRequested)
             {
                 HasLoadError = true;
                 _logger.LogError(ex, "Failed to load recent listening history");
@@ -133,10 +143,7 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
         }
         finally
         {
-            if (ReferenceEquals(_loadCts, cts))
-            {
-                IsLoading = false;
-            }
+            if (_loadCts == cts) IsLoading = false;
         }
         return 0;
     }
@@ -160,27 +167,24 @@ public partial class RecentHistoryViewModel : SearchableViewModelBase
 
     public override void Dispose()
     {
+        if (_isDisposed) return;
         _isDisposed = true;
-        ResetState();
-        _loadCts?.Cancel();
-        _loadCts?.Dispose();
+        var load = _loadCts;
+        _loadCts = null;
+        load?.Cancel();
+        load?.Dispose();
         base.Dispose();
     }
 
     private sealed class HistoryEntries(RecentHistoryViewModel owner)
         : ObservableRangeCollection<object>, IIncrementalItemSource
     {
-        private Task<int>? _loadTask;
         public bool HasMoreItems => owner._isActive && !owner._isDisposed && owner.HasMore && !owner.IsLoading && !owner.HasLoadError;
-        public void ResetLoading() => _loadTask = null;
 
         public Task<int> LoadMoreItemsAsync()
         {
-            if (_loadTask?.IsCompleted != false) _loadTask = LoadPageAsync();
-            return _loadTask;
+            if (owner.IsLoading && owner._loadCts is { IsCancellationRequested: false }) return owner._loadTask;
+            return HasMoreItems ? owner.LoadAsync(false, CancellationToken.None) : Task.FromResult(0);
         }
-
-        private Task<int> LoadPageAsync() =>
-            HasMoreItems ? owner.LoadAsync(false, CancellationToken.None) : Task.FromResult(0);
     }
 }
