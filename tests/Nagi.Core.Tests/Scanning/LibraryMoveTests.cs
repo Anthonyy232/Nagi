@@ -11,6 +11,97 @@ namespace Nagi.Core.Tests.Scanning;
 
 public sealed class LibraryMoveTests : LibraryTestBase
 {
+    [Fact]
+    public async Task Deduplicate_LeavesPathsFromAnotherOperatingSystemIntactDuringLocalRepairs()
+    {
+        var foreign = OperatingSystem.IsWindows() ? "/Music" : @"C:\Music";
+        var foreignTrack = OperatingSystem.IsWindows() ? "/Music/Track.mp3" : @"C:\Music\Track.mp3";
+        var folder = new Folder { Path = foreign };
+        var song = new Song { Folder = folder, DirectoryPath = foreign, FilePath = foreignTrack };
+        var local = new Folder { Path = Local("Local/./Music") };
+        await using (var db = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            db.AddRange(song, new Song { Folder = local, FilePath = Local("Local/./Music/Track.mp3") });
+            await db.SaveChangesAsync();
+        }
+        _fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => Path.GetFullPath(call.Arg<string>()));
+
+        await _library.Folders.DeduplicateLibraryAsync();
+
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        (await after.Folders.FindAsync(local.Id))!.Path.Should().Be(Local("Local/Music"));
+        (await after.Folders.FindAsync(folder.Id))!.Path.Should().Be(foreign);
+        (await after.Songs.FindAsync(song.Id))!.FilePath.Should().Be(foreignTrack);
+    }
+
+    [Fact]
+    public async Task Rescan_TracksCaseOnlyRenamesWithoutLosingTheSongOrRereadingUnchangedWindowsTags()
+    {
+        var modified = DateTime.UtcNow;
+        var folder = new Folder { Path = Local("Music") };
+        var song = new Song
+        {
+            Folder = folder,
+            FilePath = Local("Music/Album/track.mp3"),
+            DirectoryPath = Local("Music/Album"),
+            FileModifiedDate = modified,
+            LocalFileId = "original"
+        };
+        await using (var db = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            db.Songs.Add(song);
+            await db.SaveChangesAsync();
+        }
+
+        var moved = Local("Music/ALBUM/Track.mp3");
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([(moved, modified)], []));
+        _fileSystem.GetLocalFileId(moved).Returns("original");
+        _metadataService.ExtractMetadataAsync(moved, folder.Path, true, Arg.Any<MediaFileFinder?>())
+            .Returns(Normalized(new() { FilePath = moved, Title = "Track", FileModifiedDate = modified }));
+
+        (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
+
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        var updated = await after.Songs.SingleAsync();
+        updated.Id.Should().Be(song.Id);
+        updated.FilePath.Should().Be(moved);
+        updated.DirectoryPath.Should().Be(Local("Music/ALBUM"));
+        if (OperatingSystem.IsWindows())
+            await _metadataService.DidNotReceiveWithAnyArgs().ExtractMetadataAsync(default!);
+    }
+
+    [Fact]
+    public async Task Rescan_ReplacesAnExistingSidecarWhenHigherPriorityLyricsAppear()
+    {
+        var modified = DateTime.UtcNow;
+        var folder = new Folder { Path = Local("Music") };
+        var previous = Local("Music/song.txt");
+        var preferred = Local("Music/song.LRC");
+        var song = new Song
+        {
+            Folder = folder,
+            FilePath = Local("Music/song.mp3"),
+            DirectoryPath = folder.Path,
+            FileModifiedDate = modified,
+            LrcFilePath = previous
+        };
+        await using (var db = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            db.Songs.Add(song);
+            await db.SaveChangesAsync();
+        }
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing(
+            [(song.FilePath, modified), (previous, modified), (preferred, modified)], []));
+
+        await _library.Folders.RescanFolderForMusicAsync(folder.Id);
+
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        (await after.Songs.SingleAsync()).LrcFilePath.Should().Be(preferred);
+        _fileSystem.DidNotReceive().DeleteFile(previous);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
