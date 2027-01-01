@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Backup;
+using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
@@ -18,6 +19,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
     private readonly IBackupRestoreService _backupRestoreService;
     private readonly IApplicationLifecycle _applicationLifecycle;
     private readonly IAppDataReset _appDataReset;
+    private readonly PreviousLibrary? _previousLibrary;
     private readonly ILogger<DataManagementSettingsViewModel> _logger;
 
     public DataManagementSettingsViewModel(
@@ -27,6 +29,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         IBackupRestoreService backupRestoreService,
         IApplicationLifecycle applicationLifecycle,
         IAppDataReset appDataReset,
+        IPathConfiguration paths,
         ILogger<DataManagementSettingsViewModel> logger)
     {
         _uiService = uiService;
@@ -35,6 +38,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         _backupRestoreService = backupRestoreService;
         _applicationLifecycle = applicationLifecycle;
         _appDataReset = appDataReset;
+        _previousLibrary = PreviousLibrary.Find(paths);
         _logger = logger;
     }
 
@@ -52,6 +56,19 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         _logger.LogInformation("Application data reset. Restarting.");
         _applicationLifecycle.Restart();
     }
+
+    public bool HasPreviousLibrary => _previousLibrary is not null;
+
+    [RelayCommand(CanExecute = nameof(HasPreviousLibrary))]
+    private Task ExportPreviousLibraryAsync() => UserAction.RunAsync(async () =>
+    {
+        var folder = await _filePicker.PickSingleFolderAsync();
+        if (folder is null) return;
+
+        var output = await _previousLibrary!.ExportAsync(folder);
+        await _uiService.ShowMessageDialogAsync(Strings.Onboarding_RecoveryTitle,
+            ResourceFormatter.Format(Strings.Onboarding_RecoverySaved, output));
+    }, _logger, _uiService, failureMessage: Strings.Onboarding_RecoveryFailed);
 
     [RelayCommand]
     private async Task ExportAllPlaylistsAsync()

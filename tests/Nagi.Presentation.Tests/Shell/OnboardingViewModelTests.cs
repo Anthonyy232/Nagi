@@ -7,6 +7,7 @@ using Nagi.Presentation.Common;
 using Nagi.Presentation.MusicServers;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Shell;
+using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -22,6 +23,7 @@ public class OnboardingViewModelTests
     private readonly IUIService _ui = Substitute.For<IUIService>();
     private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
+    private readonly QueuedDispatcher _dispatcher = new() { Hold = false };
     private readonly OnboardingViewModel _viewModel;
 
     public OnboardingViewModelTests()
@@ -29,7 +31,7 @@ public class OnboardingViewModelTests
         _filePicker.PickSingleFolderAsync().Returns(FolderPath);
         _library.Folders.AddFolderAsync(FolderPath).Returns(new Folder { Name = "Music", Path = FolderPath });
         _viewModel = new OnboardingViewModel(_library.Folders, _musicServers, _ui, _filePicker, _lifecycle,
-            NullLogger<OnboardingViewModel>.Instance);
+            _dispatcher, NullLogger<OnboardingViewModel>.Instance);
         _viewModel.GoNextCommand.Execute(null);
     }
 
@@ -119,8 +121,9 @@ public class OnboardingViewModelTests
     }
 
     [Fact]
-    public async Task PlaylistWarningLeavesSetupReadyWithAnExplanation()
+    public async Task QueuedProgressCannotOverwriteTheFinalPlaylistWarning()
     {
+        _dispatcher.Hold = true;
         var server = new Folder { Name = "Jellyfin", Path = "nagi-server:0123" };
         _ui.ShowAddMusicServerDialogAsync().Returns(server);
         _musicServers.SyncAsync(server.Id, Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>())
@@ -133,6 +136,7 @@ public class OnboardingViewModelTests
             });
 
         await _viewModel.ConnectServerCommand.ExecuteAsync(null);
+        await _dispatcher.DrainAsync();
 
         _viewModel.FinishCommand.CanExecute(null).Should().BeTrue();
         _viewModel.ScanStatus.Should().Be("Playlists unavailable");

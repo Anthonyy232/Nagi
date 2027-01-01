@@ -41,7 +41,12 @@
 
 **Nagi 3 starts with an empty library.** Before updating, save a 2.x backup outside the app and export any playlists you want to keep as M3U files. A 2.x backup requires a compatible 2.x installation. Windows can remove both profiles when you uninstall or reset the package.
 
-Nagi 3 leaves your previous local database, settings and saved sign-ins in place. It does not import your playlists, listening history, favorites, queue, preferences or downloaded packs. Your music files stay where they are. Add your folders again, reconnect your servers and ListenBrainz, and choose your settings. Playlists stored on a server can sync again when you reconnect it.
+**Already updated from 2.9?** If your previous database is still on this PC, choose **Export Nagi 2.9 data…** on the welcome screen or in Settings. Pick a private folder outside the app. Nagi reads a copy of the old database and saves a new folder containing your file paths and listening activity. It leaves the original database and your music files in place.
+
+1. Open `Folders.txt` and add those music folders to Nagi 3. Wait for the scan to finish.
+2. In Settings, find **Import & Export Playlists** and import the exported M3U8 files. Songs match by file path. Favorites become a regular playlist. Play counts and listening history are saved as JSON Lines for your records and cannot be imported into Nagi 3.
+
+The export includes only paths with a drive letter. It skips UNC paths, server tracks and smart playlists. Reconnect your servers to sync their playlists, sign in to ListenBrainz again and choose your settings. Your queue, preferences and downloaded packs stay in the previous profile.
 
 Use a Nagi 3 backup to restore your new library and settings. Back up your music separately. Nagi backups exclude audio files and sign-in credentials.
 

@@ -210,12 +210,17 @@ public class M3uPlaylistExportService : IPlaylistExportService
         }
     }
 
-    private static string GetUniqueBatchExportPath(
+    internal static string GetUniqueBatchExportPath(
         string directoryPath,
         string playlistName,
         HashSet<string> reservedFileNames)
     {
         var safeName = FileNameHelper.SanitizeFileName(playlistName, "playlist");
+        var stem = safeName.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+            stem.Length == 4 && stem[..3] is "COM" or "LPT" && "0123456789¹²³".Contains(stem[3]))
+            safeName = "_" + safeName;
+
         const int maxBaseNameLength = 200;
         if (safeName.Length > maxBaseNameLength)
         {

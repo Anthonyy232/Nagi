@@ -65,7 +65,7 @@ public class SettingsViewModelTests : IDisposable
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
             new DataManagementSettingsViewModel(_ui, _filePicker, _playlists,
-                _backup, _lifecycle, _appDataReset,
+                _backup, _lifecycle, _appDataReset, Substitute.For<IPathConfiguration>(),
                 NullLogger<DataManagementSettingsViewModel>.Instance),
             NullLogger<SettingsViewModel>.Instance, _timeProvider);
     }
@@ -220,6 +220,34 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Audio.SelectedAudioOutputDevice.Should().Be(device);
         await _audioPlayer.Received(1).SetAudioOutputDeviceAsync(device.Id);
         _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().Be(device.Id);
+    }
+
+    [Fact]
+    public async Task PreviousLibrary_OnlyAttemptsRecoveryAfterChoosingADestination()
+    {
+        var root = Directory.CreateTempSubdirectory("Nagi-SettingsTests-");
+        try
+        {
+            var local = root.CreateSubdirectory("LocalState").FullName;
+            var paths = PathConfiguration.ForLocalFolder(local);
+            DataManagementSettingsViewModel CreateSettings() => new(_ui, _filePicker, _playlists,
+                _backup, _lifecycle, _appDataReset, paths, NullLogger<DataManagementSettingsViewModel>.Instance);
+            CreateSettings().ExportPreviousLibraryCommand.CanExecute(null).Should().BeFalse();
+
+            File.WriteAllText(Path.Combine(local, "nagi.db"), "invalid");
+            var settings = CreateSettings();
+            settings.ExportPreviousLibraryCommand.CanExecute(null).Should().BeTrue();
+            _filePicker.PickSingleFolderAsync().Returns((string?)null, root.FullName);
+            await settings.ExportPreviousLibraryCommand.ExecuteAsync(null);
+            await _ui.DidNotReceiveWithAnyArgs().ShowMessageDialogAsync(default!, default!);
+
+            await settings.ExportPreviousLibraryCommand.ExecuteAsync(null);
+            await _ui.Received().ShowMessageDialogAsync(Strings.Generic_Error, Strings.Onboarding_RecoveryFailed);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 
     [Fact]
