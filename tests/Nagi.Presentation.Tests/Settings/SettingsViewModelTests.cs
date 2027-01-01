@@ -30,7 +30,7 @@ public class SettingsViewModelTests : IDisposable
 {
     private readonly ILastFmAccount _lastFm = Substitute.For<ILastFmAccount>();
     private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
-    private readonly ICredentialLockerService _credentials = TestSettings.ListenBrainzCredentials();
+    private readonly ICredentialLockerService _credentials = TestSettings.CredentialLocker("ListenBrainz");
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();

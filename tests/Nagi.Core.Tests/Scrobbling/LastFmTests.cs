@@ -7,7 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Model;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.OnlineProviders.Pipelines;
-using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
@@ -35,16 +34,7 @@ public sealed class LastFmTests : IDisposable
         _keys.GetApiKeyAsync("lastfm", Arg.Any<CancellationToken>()).Returns("test-api-key");
         _keys.GetApiKeyAsync("lastfm-secret", Arg.Any<CancellationToken>()).Returns("test-api-secret");
         var client = new LastFmClient(_http.CreateFactory(), _pipelines, _keys, NullLogger<LastFmClient>.Instance);
-        var locker = Substitute.For<ICredentialLockerService>();
-        (string?, string?)? saved = null;
-        locker.RetrieveCredential("LastFm").Returns(_ => saved);
-        locker.SaveCredential("LastFm", Arg.Any<string>(), Arg.Any<string>()).Returns(call =>
-        {
-            saved = (call.ArgAt<string>(1), call.ArgAt<string>(2));
-            return true;
-        });
-        locker.When(c => c.RemoveCredential("LastFm")).Do(_ => saved = null);
-        _account = new LastFmAccount(client, locker, _settings, _time);
+        _account = new LastFmAccount(client, TestSettings.CredentialLocker("LastFm"), _settings, _time);
         _submitter = new LastFmScrobbler(client, _account, _settings, _database.ContextFactory,
             NullLogger<LastFmScrobbler>.Instance);
     }
@@ -67,7 +57,7 @@ public sealed class LastFmTests : IDisposable
         _settings.Export().Should().NotContain("session-key");
 
         await SeedAsync(0);
-        await _submitter.UpdateNowPlayingAsync(new Song { Title = "Test" });
+        await _submitter.UpdateNowPlayingAsync(new Song { Title = "Song", PrimaryArtistName = "Artist" });
         await SubmitAsync();
         _http.Requests.Should().HaveCount(2);
     }
@@ -109,7 +99,9 @@ public sealed class LastFmTests : IDisposable
             return Task.FromResult(false);
         }, CancellationToken.None);
         page!.Query.Should().Contain("api_key=replaced");
-        _http.Requests[1].RequestUri!.Query.Should().NotContain("test-api-key");
+        var retry = HttpUtility.ParseQueryString(_http.Requests[1].RequestUri!.Query);
+        retry["api_key"].Should().Be("replaced");
+        retry["api_sig"].Should().Be("3959cb8a5f82a4362d4811616c31e6d7");
     }
 
     [Fact]
@@ -118,17 +110,32 @@ public sealed class LastFmTests : IDisposable
         await SignInAsync();
         _settings.Set(ScrobblingSettings.LastFmNowPlaying, true);
         var forms = CaptureSubmissions();
-        var song = new Song { Title = "A + B", PrimaryArtistName = "BjÃ¶rk" };
+        var song = new Song { Title = "A + B", PrimaryArtistName = "Björk" };
         await _submitter.UpdateNowPlayingAsync(song);
         _account.Disconnect();
         await _submitter.UpdateNowPlayingAsync(song);
 
         var form = HttpUtility.ParseQueryString(forms.Should().ContainSingle().Which);
         form["method"].Should().Be("track.updateNowPlaying");
-        form["artist"].Should().Be("BjÃ¶rk");
+        form["artist"].Should().Be("Björk");
         form["track"].Should().Be("A + B");
         form["timestamp"].Should().BeNull();
         _account.UserName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task NowPlaying_OptingOutWhileRateLimitedPreventsDispatch()
+    {
+        await SignInAsync();
+        _settings.Set(ScrobblingSettings.LastFmNowPlaying, true);
+        var forms = CaptureSubmissions();
+        var song = new Song { Title = "Song", PrimaryArtistName = "Artist" };
+
+        await TestProviderPipeline.RunWhileQueuedAsync(_pipelines, "lastfm",
+            () => _submitter.UpdateNowPlayingAsync(song),
+            () => _settings.Set(ScrobblingSettings.LastFmNowPlaying, false));
+
+        forms.Should().BeEmpty();
     }
 
     [Fact]
@@ -205,6 +212,27 @@ public sealed class LastFmTests : IDisposable
         forms.Should().BeEmpty();
         await using var db = _database.ContextFactory.CreateDbContext();
         (await db.ListenHistory.SingleAsync()).IsSubmittedToLastFm.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task NowPlaying_LateRejectionDoesNotDisconnectANewerSignIn()
+    {
+        await SignInAsync();
+        _settings.Set(ScrobblingSettings.LastFmNowPlaying, true);
+        var response = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _http.SendAsyncFunc = (_, _) => response.Task;
+        var playing = _submitter.UpdateNowPlayingAsync(new Song { Title = "Song", PrimaryArtistName = "Artist" });
+
+        _account.Disconnect();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await SignInAsync();
+        response.SetResult(new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent("<lfm status='failed'><error code='9'/></lfm>")
+        });
+        await playing;
+
+        _account.UserName.Should().Be("Listener");
     }
 
     [Fact]

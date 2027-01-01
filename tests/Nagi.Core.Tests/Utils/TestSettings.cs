@@ -18,19 +18,19 @@ public static class TestSettings
 
     public static ListenBrainzAccount ListenBrainzAccount(SettingsService settings,
         ICredentialLockerService? credentials = null, TimeProvider? time = null) =>
-        new(settings, credentials ?? ListenBrainzCredentials(), NullLogger<ListenBrainzAccount>.Instance, time);
+        new(settings, credentials ?? CredentialLocker("ListenBrainz"), NullLogger<ListenBrainzAccount>.Instance, time);
 
-    public static ICredentialLockerService ListenBrainzCredentials()
+    public static ICredentialLockerService CredentialLocker(string resource)
     {
         var credentials = Substitute.For<ICredentialLockerService>();
         (string?, string?)? saved = null;
-        credentials.RetrieveCredential("ListenBrainz").Returns(_ => saved);
-        credentials.SaveCredential("ListenBrainz", Arg.Any<string>(), Arg.Any<string>()).Returns(call =>
+        credentials.RetrieveCredential(resource).Returns(_ => saved);
+        credentials.SaveCredential(resource, Arg.Any<string>(), Arg.Any<string>()).Returns(call =>
         {
             saved = (call.ArgAt<string>(1), call.ArgAt<string>(2));
             return true;
         });
-        credentials.When(store => store.RemoveCredential("ListenBrainz")).Do(_ => saved = null);
+        credentials.When(store => store.RemoveCredential(resource)).Do(_ => saved = null);
         return credentials;
     }
 

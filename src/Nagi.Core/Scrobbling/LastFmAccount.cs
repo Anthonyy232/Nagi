@@ -1,4 +1,3 @@
-using System.Globalization;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 
@@ -30,20 +29,9 @@ internal sealed class LastFmAccount(
 
     public event Action? Changed;
 
-    public string? UserName => Session?.Name;
+    public string? UserName => Session?.Identity;
 
-    internal (string Name, string Key, DateTime Since)? Session
-    {
-        get
-        {
-            if (credentials.RetrieveCredential(Resource) is not { UserName: { } name, Password: { Length: > 0 } key } ||
-                name.Split('|', 2) is not [var timestamp, { Length: > 0 } user] ||
-                !long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ||
-                ticks <= 0 || ticks > DateTime.MaxValue.Ticks)
-                return null;
-            return (user, key, new DateTime(ticks, DateTimeKind.Utc));
-        }
-    }
+    internal ScrobblingCredential? Session => ScrobblingCredential.Read(credentials, Resource);
 
     public async Task<LastFmSignInResult> SignInAsync(Func<Uri, Task<bool>> approve, CancellationToken cancellationToken)
     {
@@ -55,17 +43,18 @@ internal sealed class LastFmAccount(
         cancellationToken.ThrowIfCancellationRequested();
         if (session is null) return LastFmSignInResult.Failed;
 
-        var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        var credential = new ScrobblingCredential(session.Value.Name, session.Value.Key, now);
         DisableSharing();
-        if (!credentials.SaveCredential(Resource, FormattableString.Invariant($"{now.UtcTicks}|{session.Value.Name}"), session.Value.Key))
+        if (!credential.Save(credentials, Resource))
             return LastFmSignInResult.NotSaved;
         Changed?.Invoke();
         return LastFmSignInResult.Connected;
     }
 
-    internal void Expire(string key)
+    internal void Expire(ScrobblingCredential session)
     {
-        if (Session?.Key == key) Disconnect();
+        if (Session == session) Disconnect();
     }
 
     public void Disconnect()

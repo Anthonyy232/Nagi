@@ -33,7 +33,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
 
     public ListenBrainzScrobblerServiceTests()
     {
-        _credentials = TestSettings.ListenBrainzCredentials();
+        _credentials = TestSettings.CredentialLocker("ListenBrainz");
         _settingsService = TestSettings.Create();
         _httpMessageHandler = new TestHttpMessageHandler();
         _httpClientFactory = _httpMessageHandler.CreateFactory();
@@ -129,6 +129,18 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         _httpMessageHandler.Requests.Should().BeEmpty();
         _logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
             .Select(call => (LogLevel)call.GetArguments()[0]!).Should().NotContain(level => level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task UpdateNowPlayingAsync_DisconnectingWhileRateLimitedPreventsDispatch()
+    {
+        var service = CreateService();
+        var account = TestSettings.ListenBrainzAccount(_settingsService, _credentials);
+
+        await TestProviderPipeline.RunWhileQueuedAsync(_pipelines, ServiceProviderIds.ListenBrainz,
+            () => service.UpdateNowPlayingAsync(CreateTestSong()), account.Disconnect);
+
+        _httpMessageHandler.Requests.Should().BeEmpty();
     }
 
     [Fact]

@@ -1055,7 +1055,7 @@ Do you want to continue?</value>
     <value>Share what you're playing</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Show friends what you're listening to on Discord, and scrobble your plays to ListenBrainz from Settings.</value>
+    <value>In Settings, share what you're playing on Discord or scrobble your plays to Last.fm and ListenBrainz.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>You're all set</value>

@@ -64,7 +64,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
                 song.TrackNumber, song.MusicBrainzTrackId, song.MusicBrainzReleaseId, song.MusicBrainzReleaseGroupId, null);
             if (listen is not null)
                 await PostPayloadAsync(connection, new ListenBrainzSubmitPayload { ListenType = "playing_now", Payload = [listen] },
-                    CancellationToken.None).ConfigureAwait(false);
+                    enabledSince: null, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -107,12 +107,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         ListenBrainzConnection connection, DateTime enabledSince, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) ||
-            _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) != enabledSince ||
-            _account.Connection != connection)
-            return SubmissionOutcome.TransientFailure;
-
-        var outcome = await SubmitBatchAsync(connection, entries, cancellationToken).ConfigureAwait(false);
+        var outcome = await SubmitBatchAsync(connection, entries, enabledSince, cancellationToken).ConfigureAwait(false);
         if (outcome == SubmissionOutcome.TransientFailure) return outcome;
         if (outcome == SubmissionOutcome.PermanentFailure && entries.Count > 1)
         {
@@ -184,7 +179,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
     }
 
     private Task<SubmissionOutcome> SubmitBatchAsync(ListenBrainzConnection connection,
-        IReadOnlyList<PendingListen> entries, CancellationToken cancellationToken)
+        IReadOnlyList<PendingListen> entries, DateTime enabledSince, CancellationToken cancellationToken)
     {
         var listens = entries.Select(entry => entry.Listen).OfType<ListenBrainzListen>().ToList();
         return listens.Count == 0
@@ -193,7 +188,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
             {
                 ListenType = listens.Count == 1 ? "single" : "import",
                 Payload = listens
-            }, cancellationToken);
+            }, enabledSince, cancellationToken);
     }
 
     private static ListenBrainzListen? CreateListen(string artist, string title, string? album, long durationTicks,
@@ -219,7 +214,8 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
     }
 
     private async Task<SubmissionOutcome> PostPayloadAsync(
-        ListenBrainzConnection connection, ListenBrainzSubmitPayload payload, CancellationToken cancellationToken)
+        ListenBrainzConnection connection, ListenBrainzSubmitPayload payload, DateTime? enabledSince,
+        CancellationToken cancellationToken)
     {
         var url = $"{connection.BaseUrl}{SubmitListensPath}";
         var appName = _appInfo.Name;
@@ -236,6 +232,12 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
             ProviderCatalog.ListenBrainz.ProviderId,
             async ct =>
             {
+                var enabled = enabledSince.HasValue
+                    ? _settingsService.Get(ScrobblingSettings.ListenBrainzScrobbling) &&
+                      _settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) == enabledSince
+                    : _settingsService.Get(ScrobblingSettings.ListenBrainzNowPlaying);
+                if (!enabled || _account.Connection != connection) throw new ProviderRequestSkippedException();
+
                 using var request = new HttpRequestMessage(HttpMethod.Post, url);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Token", connection.Token);
                 request.Content = JsonContent.Create(payload, ListenBrainzJson.Default.ListenBrainzSubmitPayload);

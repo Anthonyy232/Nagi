@@ -11,7 +11,7 @@ namespace Nagi.Core.Tests.Scrobbling;
 
 public class ListenBrainzAccountTests
 {
-    private readonly ICredentialLockerService _credentials = TestSettings.ListenBrainzCredentials();
+    private readonly ICredentialLockerService _credentials = TestSettings.CredentialLocker("ListenBrainz");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _account;

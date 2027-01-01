@@ -25,9 +25,9 @@ internal sealed class LastFmScrobbler(
     {
         if (!settings.Get(ScrobblingSettings.LastFmNowPlaying) || account.Session is not { } session) return;
         var track = new Track(song.PrimaryArtistName, song.Title, song.Album?.Title, song.DurationTicks, song.TrackNumber);
-        if (track.Fields(session.Key) is not { } fields) return;
+        if (track.Fields(session.Secret) is not { } fields) return;
         await client.SubmitAsync(fields, null, () => settings.Get(ScrobblingSettings.LastFmNowPlaying) && account.Session == session,
-            () => account.Expire(session.Key), CancellationToken.None).ConfigureAwait(false);
+            () => account.Expire(session), CancellationToken.None).ConfigureAwait(false);
     }
 
     public async Task SubmitPendingAsync(CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ internal sealed class LastFmScrobbler(
 
         bool StillEnabled() => settings.Get(ScrobblingSettings.LastFmEnabledSinceUtc) == since && account.Session == session;
 
-        var cutoff = since > session.Since ? since : session.Since;
+        var cutoff = since > session.SinceUtc ? since : session.SinceUtc;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var pending = db.ListenHistory
             .Where(l => l.IsEligibleForScrobbling && !l.IsSubmittedToLastFm && l.ListenTimestampUtc >= cutoff)
@@ -54,10 +54,10 @@ internal sealed class LastFmScrobbler(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var outcome = SubmissionOutcome.PermanentFailure;
-                if (listen.Track.Fields(session.Key) is { } fields)
+                if (listen.Track.Fields(session.Secret) is { } fields)
                 {
                     outcome = await client.SubmitAsync(fields, listen.ListenTimestampUtc, StillEnabled,
-                        () => account.Expire(session.Key), cancellationToken).ConfigureAwait(false);
+                        () => account.Expire(session), cancellationToken).ConfigureAwait(false);
                     if (outcome == SubmissionOutcome.TransientFailure) return;
                 }
                 if (outcome == SubmissionOutcome.PermanentFailure)
