@@ -37,23 +37,20 @@ internal readonly struct LrcCache(string cacheRoot, string audioIdentity)
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheRoot));
         var file = Path.GetFullPath(path);
-        return file.Length > root.Length && PathCanonicalizer.IsSameOrInside(file, root);
+        return !Path.EndsInDirectorySeparator(file) && root.Equals(Path.GetDirectoryName(file), PathCanonicalizer.Comparison);
     }
 
     public static bool IsStale(string cacheRoot, string path, string audioIdentity)
     {
-        if (!Contains(cacheRoot, path)) return false;
+        if (!Contains(cacheRoot, path) || IsOverride(path)) return false;
 
         var hash = IdentityHash(audioIdentity);
-        var fileName = Path.GetFileName(path);
-        return !fileName.EndsWith($" - {hash}.lrc", StringComparison.OrdinalIgnoreCase)
-               && !fileName.Equals(hash + OverrideSuffix, StringComparison.OrdinalIgnoreCase);
+        return !Path.GetFileName(path).EndsWith($" - {hash}.lrc", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string IdentityHash(string audioIdentity)
     {
-        var normalizedIdentity = PathCanonicalizer.Normalize(audioIdentity);
-        if (OperatingSystem.IsWindows()) normalizedIdentity = normalizedIdentity.ToUpperInvariant();
+        var normalizedIdentity = PathCanonicalizer.LibraryKey(audioIdentity);
         var size = Encoding.UTF8.GetByteCount(normalizedIdentity);
         Span<byte> bytes = size <= 512 ? stackalloc byte[size] : new byte[size];
         Encoding.UTF8.GetBytes(normalizedIdentity, bytes);

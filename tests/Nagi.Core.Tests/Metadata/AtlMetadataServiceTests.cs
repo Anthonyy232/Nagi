@@ -384,7 +384,8 @@ public class AtlMetadataServiceTests : IDisposable
         var media = new MediaFileFinder(_fileSystem, NullLogger.Instance);
         if (listCache)
         {
-            _fileSystem.EnumerateFiles(LrcCachePath, "*.lrc").Returns([overridePath.ToLowerInvariant(), cachePath]);
+            var listedPath = OperatingSystem.IsWindows() ? overridePath.ToLowerInvariant() : overridePath;
+            _fileSystem.EnumerateFiles(LrcCachePath, "*.lrc").Returns([listedPath, cachePath]);
             media.ListCachedLyrics(LrcCachePath, 200);
         }
 

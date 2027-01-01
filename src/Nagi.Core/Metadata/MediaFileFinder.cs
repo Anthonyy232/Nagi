@@ -22,7 +22,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     internal void ListCachedLyrics(string cacheRoot, int filesToImport)
     {
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(PathCanonicalizer.Comparer);
         try
         {
             var limit = Math.Min(filesToImport, 4096);
@@ -60,7 +60,7 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
                 else
                     continue;
             }
-            else if (IsLyricsFile(path))
+            else if (LyricsPriority(path) < int.MaxValue)
             {
                 MayHaveLyrics = true;
             }
@@ -80,20 +80,21 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
         foreach (var directory in _unlistedDirectories) _directories.TryRemove(directory, out _);
     }
 
-    private static bool IsLyricsFile(string path)
+    private static int LyricsPriority(string path)
     {
         var extension = Path.GetExtension(path.AsSpan());
-        foreach (var candidate in LyricsExtensions)
-            if (extension.Equals(candidate, StringComparison.OrdinalIgnoreCase)) return true;
-        return false;
+        for (var i = 0; i < LyricsExtensions.Length; i++)
+            if (extension.Equals(LyricsExtensions[i], StringComparison.OrdinalIgnoreCase)) return i;
+        return int.MaxValue;
     }
 
     internal string? FindCoverArt(string songFilePath, string? rootPath)
     {
-        var normalizedRoot = rootPath is null ? null : PathCanonicalizer.NormalizeDirectoryPath(rootPath);
-        if (!MayHaveCoverArt && _listedRoot is not null && _listedRoot.Equals(normalizedRoot, PathCanonicalizer.Comparison) &&
-            PathCanonicalizer.IsSameOrInside(songFilePath, _listedRoot)) return null;
-        var directory = Path.GetDirectoryName(PathCanonicalizer.NormalizeDirectoryPath(songFilePath).AsSpan());
+        var directory = Path.GetDirectoryName(Path.GetFullPath(songFilePath).AsSpan());
+        var normalizedRoot = rootPath is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
+        if (normalizedRoot is not null && !PathCanonicalizer.IsSameOrInside(directory, normalizedRoot)) return null;
+        if (!MayHaveCoverArt && _listedRoot is not null && _listedRoot.Equals(normalizedRoot, PathCanonicalizer.Comparison))
+            return null;
         while (!directory.IsEmpty)
         {
             var coverArt = Listing(directory)?.CoverArt.Value;
@@ -170,26 +171,28 @@ public sealed class MediaFileFinder(IFileSystemService fileSystem, ILogger logge
 
     private sealed class DirectoryFiles(IReadOnlyList<string> files, IFileSystemService fileSystem)
     {
-        public Lazy<string?> CoverArt { get; } = new(() => files
-            .Where(FileExtensions.IsImageFile)
-            .Select(path => (Path: path, Priority: FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path))))
-            .Where(candidate => candidate.Priority < int.MaxValue)
-            .OrderBy(candidate => candidate.Priority)
-            .Select(candidate => candidate.Path)
+        public Lazy<string?> CoverArt { get; } = new(() => ByPriority(files.Where(FileExtensions.IsImageFile),
+                path => FileExtensions.GetCoverArtPriority(Path.GetFileNameWithoutExtension(path)))
             .FirstOrDefault(path => !fileSystem.IsHiddenOrSystemFile(path)));
 
-        public string? ArtistImage { get; } = files.FirstOrDefault(path => FileExtensions.IsImageFile(path) &&
-            Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase));
+        public string? ArtistImage { get; } = files.Where(path => FileExtensions.IsImageFile(path) &&
+            Path.GetFileNameWithoutExtension(path).Equals(FileExtensions.ArtistImageFileName, StringComparison.OrdinalIgnoreCase))
+            .Min(StringComparer.Ordinal);
 
         public Dictionary<string, string> LyricsByName { get; } = IndexLyrics(files);
 
+        private static IEnumerable<string> ByPriority(IEnumerable<string> paths, Func<string, int> priority) =>
+            paths.Select(path => (Path: path, Priority: priority(path)))
+                .Where(candidate => candidate.Priority < int.MaxValue)
+                .OrderBy(candidate => candidate.Priority)
+                .ThenBy(candidate => candidate.Path, StringComparer.Ordinal)
+                .Select(candidate => candidate.Path);
+
         private static Dictionary<string, string> IndexLyrics(IReadOnlyList<string> paths)
         {
-            var lyrics = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var extension in LyricsExtensions)
-                foreach (var path in paths)
-                    if (Path.GetExtension(path.AsSpan()).Equals(extension, StringComparison.OrdinalIgnoreCase))
-                        lyrics.TryAdd(Path.GetFileNameWithoutExtension(path), path);
+            var lyrics = new Dictionary<string, string>(PathCanonicalizer.Comparer);
+            foreach (var path in ByPriority(paths, LyricsPriority))
+                lyrics.TryAdd(Path.GetFileNameWithoutExtension(path), path);
             return lyrics;
         }
     }

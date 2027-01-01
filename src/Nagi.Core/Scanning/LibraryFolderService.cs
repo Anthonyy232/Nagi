@@ -341,7 +341,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             Percentage = 100
         });
 
-        var changed = removed > 0 || import.SongCount > 0 || lrcUpdates > 0 || coverArtUpdates > 0 ||
+        var changed = removed > 0 || import.SongCount > 0 || changes.Renamed.Count > 0 || lrcUpdates > 0 || coverArtUpdates > 0 ||
                       artistImageUpdates > 0 || covers.Albums > 0 || clearedArtistImages > 0 || folderTask.Result;
         if (changed && kind is ScanKind.Manual or ScanKind.Background) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
         return changed;
@@ -421,6 +421,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         public Dictionary<string, string> Updated { get; } = new(PathCanonicalizer.Comparer);
         public HashSet<string> KeepMediaAssets { get; } = new(PathCanonicalizer.Comparer);
         public HashSet<string> Removed { get; } = [];
+        public List<(Guid Id, string Path)> Renamed { get; } = [];
         public List<(Guid SongId, string FileId)> IdentityBackfill { get; } = [];
         public List<(Guid Id, string? Previous, string Path)> Sidecars { get; } = [];
         public Dictionary<string, List<Guid>> Covers { get; } = new(PathCanonicalizer.Comparer);
@@ -505,11 +506,15 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 if (needsAssets) continue;
                 changes.KeepMediaAssets.Add(path);
             }
-            else if (!changes.IsNetworkFolder && reader.IsDBNull(5) && _fileSystem.GetLocalFileId(path) is { Length: > 0 } fileId)
-                changes.IdentityBackfill.Add((reader.ReadGuid(4), fileId));
+            else
+            {
+                if (!sameSpelling) changes.Renamed.Add((reader.ReadGuid(4), path));
+                if (!changes.IsNetworkFolder && reader.IsDBNull(5) && _fileSystem.GetLocalFileId(path) is { Length: > 0 } fileId)
+                    changes.IdentityBackfill.Add((reader.ReadGuid(4), fileId));
+            }
 
-            if (mediaFiles.MayHaveLyrics && (lyrics is null || cachedLyrics && !LrcCache.IsOverride(lyrics)) &&
-                mediaFiles.FindSidecarLyrics(path) is { } sidecar)
+            if (mediaFiles.MayHaveLyrics && (lyrics is null || !cachedLyrics || !LrcCache.IsOverride(lyrics)) &&
+                mediaFiles.FindSidecarLyrics(path) is { } sidecar && sidecar != lyrics)
                 changes.Sidecars.Add((reader.ReadGuid(4), lyrics, sidecar));
             if (!hasCover && mediaFiles.MayHaveCoverArt && mediaFiles.FindCoverArt(path, folderPath) is { } image)
             {
@@ -724,10 +729,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
     private async Task<bool> NeedsPathRepairAsync(IQueryable<string> paths, CancellationToken ct)
     {
-        var seen = new HashSet<string>(PathCanonicalizer.Comparer);
         await foreach (var path in paths.AsAsyncEnumerable().WithCancellation(ct).ConfigureAwait(false))
         {
-            if (_fileSystem.NormalizePath(path) != path || !seen.Add(path)) return true;
+            if (Path.IsPathFullyQualified(path) && _fileSystem.NormalizePath(path) != path) return true;
         }
 
         return false;
@@ -740,6 +744,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var folders = await onDisk.ToListAsync(ct).ConfigureAwait(false);
         var groups = folders
+            .Where(f => Path.IsPathFullyQualified(f.Path))
             .GroupBy(f => _fileSystem.NormalizePath(f.Path), PathCanonicalizer.Comparer);
 
         var removed = 0;
@@ -801,7 +806,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .ToListAsync(ct).ConfigureAwait(false);
 
         var removed = 0;
-        foreach (var group in songs.GroupBy(s => _fileSystem.NormalizePath(s.FilePath), PathCanonicalizer.Comparer))
+        var groups = songs
+            .Where(s => Path.IsPathFullyQualified(s.FilePath))
+            .GroupBy(s => _fileSystem.NormalizePath(s.FilePath), PathCanonicalizer.Comparer);
+        foreach (var group in groups)
         {
             if (group.Count() == 1 && group.First().FilePath == group.Key) continue;
 
@@ -875,10 +883,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
         foreach (var directory in discoveredDirectories)
         {
             var currentPath = PathCanonicalizer.NormalizeDirectoryPath(directory);
-            while (!string.IsNullOrEmpty(currentPath) &&
-                   !currentPath.Equals(normalizedRootPath, PathCanonicalizer.Comparison))
+            if (!PathCanonicalizer.IsSameOrInside(currentPath, normalizedRootPath)) continue;
+            while (currentPath.Length > normalizedRootPath.Length && paths.Add(currentPath))
             {
-                paths.Add(currentPath);
                 var parent = Path.GetDirectoryName(currentPath);
                 if (string.IsNullOrEmpty(parent)) break;
                 currentPath = PathCanonicalizer.NormalizeDirectoryPath(parent);
@@ -922,7 +929,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
     private async Task<(int Lyrics, int Covers)> ApplyFileUpdatesAsync(FolderChanges changes,
         MediaFileFinder mediaFiles, CancellationToken token)
     {
-        if (changes.Sidecars.Count == 0 && changes.Covers.Count == 0 && changes.IdentityBackfill.Count == 0) return default;
+        if (changes.Sidecars.Count == 0 && changes.Covers.Count == 0 && changes.IdentityBackfill.Count == 0 &&
+            changes.Renamed.Count == 0) return default;
 
         var covers = new List<(List<Guid> Tracks, string Uri, string? Light, string? Dark)>();
         foreach (var (path, tracks) in changes.Covers)
@@ -951,6 +959,17 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
         command.Parameters.Remove(fileId);
         var pathValue = command.Parameters.Add("$path", SqliteType.Text);
+        var directory = command.Parameters.Add("$directory", SqliteType.Text);
+        command.CommandText = "UPDATE Songs SET FilePath = $path, DirectoryPath = $directory WHERE Id = $id";
+        foreach (var rename in changes.Renamed)
+        {
+            token.ThrowIfCancellationRequested();
+            id.Value = rename.Id;
+            pathValue.Value = rename.Path;
+            directory.Value = Path.GetDirectoryName(rename.Path) ?? string.Empty;
+            command.ExecuteNonQuery();
+        }
+        command.Parameters.Remove(directory);
         var previous = command.Parameters.Add("$previous", SqliteType.Text);
         command.CommandText = "UPDATE Songs SET LrcFilePath = $path WHERE Id = $id AND LrcFilePath IS $previous";
         var lyricsUpdated = 0;

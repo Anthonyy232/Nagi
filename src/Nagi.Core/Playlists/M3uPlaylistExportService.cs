@@ -110,7 +110,8 @@ public class M3uPlaylistExportService : IPlaylistExportService
         try
         {
             // Decode only explicit URIs. Literal file paths may contain '%' or '#'.
-            if (!Path.IsPathRooted(entry) && entry.Contains(':'))
+            if (!Path.IsPathRooted(entry) && (entry.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ||
+                entry.Contains("://", StringComparison.Ordinal)))
             {
                 if (!Uri.TryCreate(entry, UriKind.Absolute, out var uri) || !uri.IsFile)
                     return null;
@@ -145,7 +146,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
             var exportedCount = 0;
             var totalSongs = 0;
-            var reservedFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var portableFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var playlist in playlistList)
             {
@@ -157,7 +158,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
                     continue;
                 }
 
-                var filePath = GetUniqueBatchExportPath(directoryPath, playlist.Name, reservedFileNames);
+                var filePath = GetUniqueBatchExportPath(directoryPath, playlist.Name, portableFileNames);
 
                 if (await ExportLoadedPlaylistAsync(playlist, songs, filePath).ConfigureAwait(false))
                 {

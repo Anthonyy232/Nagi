@@ -38,6 +38,33 @@ public class LrcCacheTests
     }
 
     [Fact]
+    public void Paths_KeepServerIdsCaseSensitiveAcrossSeparatorChanges()
+    {
+        var first = new LrcCache(CacheRoot, "nagi-server:library/Track.flac");
+        var second = new LrcCache(CacheRoot, "nagi-server:library/track.flac");
+        var legacy = new LrcCache(CacheRoot, @"nagi-server:library\Track.flac");
+
+        first.OverridePath.Should().NotBe(second.OverridePath);
+        first.CachedPath("Artist", "Album", "Song").Should().Be(legacy.CachedPath("Artist", "Album", "Song"));
+    }
+
+    [Fact]
+    public void IsStale_AfterAMove_PreservesTheStoredEditButInvalidatesDownloadedLyrics()
+    {
+        var original = new LrcCache(CacheRoot, "/Music/Original.flac");
+        const string moved = "/Music/Renamed.flac";
+
+        LrcCache.IsStale(CacheRoot, original.OverridePath, moved).Should().BeFalse();
+        LrcCache.IsStale(CacheRoot, original.CachedPath("Artist", "Album", "Song"), moved).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Contains_DoesNotClaimFilesUnderSubdirectoriesOfTheFlatCache()
+    {
+        LrcCache.Contains(CacheRoot, Path.Combine(CacheRoot, "linked", "Song.lrc")).Should().BeFalse();
+    }
+
+    [Fact]
     public void Contains_OnlyTreatsCaseVariantsAsManagedFilesOnWindows()
     {
         var path = Path.Combine(CacheRoot, "..", "lyrics", "Song.lrc");

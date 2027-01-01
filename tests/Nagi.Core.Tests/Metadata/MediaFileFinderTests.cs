@@ -45,6 +45,17 @@ public class MediaFileFinderTests
     }
 
     [Fact]
+    public void FindCoverArt_RejectsPathsOutsideTheRequestedRoot()
+    {
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.GetFiles(Arg.Any<string>(), "*.*").Returns([Local("Music2/cover.jpg")]);
+        var finder = new MediaFileFinder(fileSystem, NullLogger.Instance);
+
+        finder.FindCoverArt(Local("Music/../Music2/song.mp3"), Local("Music")).Should().BeNull();
+        fileSystem.DidNotReceive().GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
     public void AddListings_AnswersForTheWalkedDirectoriesWithoutListingThem()
     {
         var fileSystem = Substitute.For<IFileSystemService>();
@@ -91,9 +102,26 @@ public class MediaFileFinderTests
         finder.MayHaveArtistImages.Should().BeTrue();
         if (OperatingSystem.IsWindows())
             finder.FindSidecarLyrics(Local("MUSIC/song.mp3").Replace('\\', '/')).Should().Be(Local("Music/Song.Lrc"));
-        finder.FindSidecarLyrics(Local("Music/song.mp3")).Should().Be(Local("Music/Song.Lrc"));
+        finder.FindSidecarLyrics(Local("Music/Song.mp3")).Should().Be(Local("Music/Song.Lrc"));
+        finder.FindSidecarLyrics(Local("Music/song.mp3")).Should().Be(
+            OperatingSystem.IsWindows() ? Local("Music/Song.Lrc") : Local("Music/song.TTML"));
         finder.FindArtistImage(Local("Music")).Should().Be(Local("Music/artist.PNG"));
         fileSystem.DidNotReceive().GetFiles(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public void FindArtwork_BreaksTiesConsistentlyAcrossListings()
+    {
+        var files = new[] { Local("Music/cover.png"), Local("Music/cover.jpg"), Local("Music/artist.png"), Local("Music/artist.jpg") };
+        var fileSystem = Substitute.For<IFileSystemService>();
+        fileSystem.GetFiles(Local("Music"), "*.*").Returns(files);
+        var direct = new MediaFileFinder(fileSystem, NullLogger.Instance);
+        var scanned = new MediaFileFinder(fileSystem, NullLogger.Instance);
+        scanned.AddListings(Local("Music"), Listing([.. files.Reverse()], []));
+
+        var song = Local("Music/song.flac");
+        direct.FindCoverArt(song, Local("Music")).Should().Be(scanned.FindCoverArt(song, Local("Music"))).And.NotBeNull();
+        direct.FindArtistImage(Local("Music")).Should().Be(scanned.FindArtistImage(Local("Music"))).And.NotBeNull();
     }
 
     [Fact]

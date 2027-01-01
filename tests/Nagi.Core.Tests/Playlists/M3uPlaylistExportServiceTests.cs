@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using NSubstitute;
 using Xunit;
@@ -11,7 +12,7 @@ namespace Nagi.Core.Tests.Playlists;
 public class M3uPlaylistExportServiceTests : IDisposable
 {
     private readonly string _tempDirectory = Directory.CreateTempSubdirectory("Nagi-M3uTests-").FullName;
-    private readonly Dictionary<string, Guid?> _library = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid?> _library = new(PathCanonicalizer.Comparer);
     private readonly ILibraryReader _libraryReader;
     private readonly IPlaylistService _playlistService;
     private readonly ILogger<M3uPlaylistExportService> _logger;
@@ -119,7 +120,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
         var tempDir = Path.Combine(_tempDirectory, "exports");
         Directory.CreateDirectory(tempDir);
         var m3uPath = Path.Combine(tempDir, "playlist.m3u");
-        var relativeSongPath = "songs/track.mp3";
+        var relativeSongPath = OperatingSystem.IsWindows() ? "songs/track.mp3" : "songs/live:track.mp3";
         var expectedAbsPath = Path.GetFullPath(Path.Combine(tempDir, relativeSongPath));
 
         await File.WriteAllTextAsync(m3uPath, $"#EXTM3U\n{relativeSongPath}");
@@ -168,12 +169,14 @@ public class M3uPlaylistExportServiceTests : IDisposable
         await _playlistService.Received(1).GetSongsForExportAsync(filledPlaylist.Id);
     }
 
-    [Fact]
-    public async Task ExportAllPlaylistsAsync_WhenNamesSanitizeToSameFile_PreservesBothPlaylists()
+    [Theory]
+    [InlineData("Road/Trip", "Road\\Trip")]
+    [InlineData("RoadTrip", "roadtrip")]
+    public async Task ExportAllPlaylistsAsync_KeepsBothFilesOnCaseInsensitiveDestinations(string firstName, string secondName)
     {
         var tempDir = Path.Combine(_tempDirectory, "exports");
-        var first = new Playlist { Id = Guid.NewGuid(), Name = "Road/Trip" };
-        var second = new Playlist { Id = Guid.NewGuid(), Name = "Road\\Trip" };
+        var first = new Playlist { Id = Guid.NewGuid(), Name = firstName };
+        var second = new Playlist { Id = Guid.NewGuid(), Name = secondName };
         var firstSong = CreateSong("First song", @"C:\music\first.mp3");
         var secondSong = CreateSong("Second song", @"C:\music\second.mp3");
 
@@ -185,10 +188,10 @@ public class M3uPlaylistExportServiceTests : IDisposable
 
         result.PlaylistsExported.Should().Be(2);
         var exportedFiles = Directory.GetFiles(tempDir, "*.m3u8");
-        exportedFiles.Should().HaveCount(2);
+        exportedFiles.Distinct(StringComparer.OrdinalIgnoreCase).Should().HaveCount(2);
         var contents = await Task.WhenAll(exportedFiles.Select(path => File.ReadAllTextAsync(path)));
-        contents.Should().Contain(content => content.Contains("#PLAYLIST:Road/Trip"));
-        contents.Should().Contain(content => content.Contains("#PLAYLIST:Road\\Trip"));
+        contents.Should().Contain(content => content.Contains("#PLAYLIST:" + firstName));
+        contents.Should().Contain(content => content.Contains("#PLAYLIST:" + secondName));
     }
 
     [Fact]
