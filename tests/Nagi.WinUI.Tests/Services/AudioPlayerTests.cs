@@ -4,6 +4,7 @@ using Nagi.Audio.Mpv;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
+using Nagi.Core.Tests.Utils;
 using NSubstitute;
 using Xunit;
 
@@ -18,7 +19,42 @@ public class AudioPlayerTests
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(new Dictionary<string, object>());
         var settings = new SettingsService(store, [], NullLogger<SettingsService>.Instance);
-        return new MpvAudioPlayer(_dispatcher, new AppIdentity("Nagi", "3.0.0"), settings, NullLogger<MpvAudioPlayer>.Instance);
+        return new MpvAudioPlayer(_dispatcher, new AppIdentity("Nagi", "3.0.0"), settings, NullLogger<MpvAudioPlayer>.Instance)
+        {
+            UseNullOutput = true
+        };
+    }
+
+    [Fact]
+    public async Task GaplessRepeat_ReportsDurationEvenWhenTheLengthDoesNotChange()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.flac");
+        try
+        {
+            await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=1", path);
+            _dispatcher.TryEnqueue(Arg.Do<Action>(action => action())).Returns(true);
+            await using var player = CreatePlayer();
+            var song = new Song { FilePath = path };
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var repeated = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+            player.StateChanged += () =>
+            {
+                if (player.IsPlaying) started.TrySetResult();
+            };
+            player.NextTrackStarted += (_, _) => repeated.TrySetResult(player.Duration);
+
+            await player.LoadAsync(song);
+            await player.PlayAsync();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await player.SetNextAsync(song);
+
+            var duration = await repeated.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            duration.Should().Be(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

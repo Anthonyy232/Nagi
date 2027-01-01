@@ -40,10 +40,15 @@ public sealed class MpvLoudnessAnalyzerTests : IDisposable
         (await _analyzer.AnalyzeAsync(path)).Should().BeNull();
     }
 
-    [Fact]
-    public async Task Stereo44100_MeasuresTheOriginalSamplePeak()
+    [Theory]
+    [InlineData(44100, 2)]
+    [InlineData(96000, 2)]
+    [InlineData(48000, 1)]
+    public async Task MeasuresTheOriginalSamplePeak(int sampleRate, int channels)
     {
-        var path = await GenerateAsync(@"aevalsrc=if(eq(n\,19001)\,0.9\,0.1*sin(2*PI*997*t))|0.1*sin(2*PI*997*t):s=44100:d=0.45");
+        var signal = @"if(eq(n\,19001)\,0.9\,0.1*sin(2*PI*997*t))";
+        if (channels == 2) signal += "|0.1*sin(2*PI*997*t)";
+        var path = await GenerateAsync($"aevalsrc={signal}:s={sampleRate}:d=0.45");
 
         var result = await _analyzer.AnalyzeAsync(path);
 
