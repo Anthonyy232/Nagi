@@ -323,13 +323,19 @@
                         <ToggleSwitch HorizontalAlignment="Right" IsOn="{x:Bind ViewModel.Appearance.IsRememberPaneStateEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_CustomizeNav_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_CustomizeNav_Header, Mode=OneTime}">
-                        <controls:SettingsCard.HeaderIcon>
+                    <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_CustomizeNav_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_CustomizeNav_Header, Mode=OneTime}">
+                        <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE700;" />
-                        </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsExpander.HeaderIcon>
 
-                        <ListView ItemsSource="{x:Bind ViewModel.Appearance.NavigationItems}" Style="{StaticResource ReorderableToggleListViewStyle}" />
-                    </controls:SettingsCard>
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard HorizontalContentAlignment="Center" ContentAlignment="Vertical">
+                                <ListView HorizontalAlignment="Center"
+                                          ItemsSource="{x:Bind ViewModel.Appearance.NavigationItems}"
+                                          Style="{StaticResource ReorderableToggleListViewStyle}" />
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
 
                     <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_SongListHeader_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_SongListHeader_Header, Mode=OneTime}">
                         <controls:SettingsCard.HeaderIcon>
@@ -450,211 +456,218 @@
                         </controls:SettingsExpander.Items>
                     </controls:SettingsExpander>
 
-                    <controls:SettingsCard>
-                        <controls:SettingsCard.Header>
+                    <controls:SettingsExpander AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_Equalizer, Mode=OneTime}">
+                        <controls:SettingsExpander.Header>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock VerticalAlignment="Center" Text="{x:Bind resources:Strings.SettingsPage_Equalizer, Mode=OneTime}" />
                                 <HyperlinkButton Command="{x:Bind ViewModel.Audio.ResetEqualizerCommand}"
                                                  Content="{x:Bind resources:Strings.SettingsPage_ResetEqualizer_Content, Mode=OneTime}"
                                                  Style="{StaticResource SettingsResetHyperlinkButtonStyle}" />
                             </StackPanel>
-                        </controls:SettingsCard.Header>
-                        <controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsExpander.Header>
+                        <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE9E9;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <StackPanel HorizontalAlignment="Center" Spacing="20">
-                            <StackPanel Width="320" Spacing="8">
-                                <TextBlock HorizontalAlignment="Center"
-                                           Style="{StaticResource BodyStrongTextBlockStyle}"
-                                           Text="{x:Bind resources:Strings.SettingsPage_Equalizer_Preamp, Mode=OneTime}" />
-                                <Slider AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_Equalizer_Preamp, Mode=OneTime}"
-                                        Maximum="{x:Bind playback:EqualizerSettings.MaxGainDb}"
-                                        Minimum="{x:Bind playback:EqualizerSettings.MinGainDb}"
-                                        StepFrequency="0.1"
-                                        Style="{StaticResource DefaultSliderStyle}"
-                                        Value="{x:Bind ViewModel.Audio.EqualizerPreamp, Mode=TwoWay}" />
-                                <TextBlock HorizontalAlignment="Center"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           Text="{x:Bind Decibels(ViewModel.Audio.EqualizerPreamp), Mode=OneWay}" />
-                            </StackPanel>
+                        </controls:SettingsExpander.HeaderIcon>
+                        <ComboBox MinWidth="160"
+                                  HorizontalAlignment="Right"
+                                  AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_EqualizerPreset_Name, Mode=OneTime}"
+                                  ItemsSource="{x:Bind ViewModel.Audio.AvailableEqualizerPresets}"
+                                  PlaceholderText="{x:Bind resources:Strings.SettingsPage_Equalizer_Preset_Custom_Placeholder, Mode=OneTime}"
+                                  SelectedItem="{x:Bind ViewModel.Audio.SelectedEqualizerPreset, Mode=TwoWay}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="playback:EqualizerPreset">
+                                    <TextBlock Text="{x:Bind Name}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard HorizontalContentAlignment="Center" ContentAlignment="Vertical">
+                                <StackPanel HorizontalAlignment="Center" Spacing="20">
+                                    <StackPanel Width="320" Spacing="8">
+                                        <TextBlock HorizontalAlignment="Center"
+                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                   Text="{x:Bind resources:Strings.SettingsPage_Equalizer_Preamp, Mode=OneTime}" />
+                                        <Slider AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_Equalizer_Preamp, Mode=OneTime}"
+                                                Maximum="{x:Bind playback:EqualizerSettings.MaxGainDb}"
+                                                Minimum="{x:Bind playback:EqualizerSettings.MinGainDb}"
+                                                StepFrequency="0.1"
+                                                Style="{StaticResource DefaultSliderStyle}"
+                                                Value="{x:Bind ViewModel.Audio.EqualizerPreamp, Mode=TwoWay}" />
+                                        <TextBlock HorizontalAlignment="Center"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Text="{x:Bind Decibels(ViewModel.Audio.EqualizerPreamp), Mode=OneWay}" />
+                                    </StackPanel>
 
-                            <ItemsRepeater HorizontalAlignment="Center" ItemsSource="{x:Bind ViewModel.Audio.EqualizerBands}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Orientation="Horizontal" Spacing="8" />
-                                </ItemsRepeater.Layout>
-                                <ItemsRepeater.ItemTemplate>
-                                    <DataTemplate x:DataType="settings:EqualizerBandViewModel">
-                                        <StackPanel Width="44" Spacing="8">
-                                            <Grid Height="140">
-                                                <Border Height="1"
-                                                        VerticalAlignment="Center"
-                                                        Background="{ThemeResource TextFillColorTertiaryBrush}"
-                                                        Opacity="0.5" />
-                                                <Slider HorizontalAlignment="Center"
-                                                        AutomationProperties.Name="{x:Bind AccessibleName}"
-                                                        Maximum="{x:Bind playback:EqualizerSettings.MaxGainDb}"
-                                                        Minimum="{x:Bind playback:EqualizerSettings.MinGainDb}"
-                                                        Orientation="Vertical"
-                                                        StepFrequency="0.1"
-                                                        Style="{StaticResource DefaultSliderStyle}"
-                                                        Value="{x:Bind Gain, Mode=TwoWay}" />
-                                            </Grid>
-                                            <TextBlock HorizontalAlignment="Center"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                                       Text="{x:Bind FrequencyLabel}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                            </ItemsRepeater>
+                                    <ItemsRepeater HorizontalAlignment="Center" ItemsSource="{x:Bind ViewModel.Audio.EqualizerBands}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="8" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="settings:EqualizerBandViewModel">
+                                                <StackPanel Width="44" Spacing="8">
+                                                    <Grid Height="140">
+                                                        <Border Height="1"
+                                                                VerticalAlignment="Center"
+                                                                Background="{ThemeResource TextFillColorTertiaryBrush}"
+                                                                Opacity="0.5" />
+                                                        <Slider HorizontalAlignment="Center"
+                                                                AutomationProperties.Name="{x:Bind AccessibleName}"
+                                                                Maximum="{x:Bind playback:EqualizerSettings.MaxGainDb}"
+                                                                Minimum="{x:Bind playback:EqualizerSettings.MinGainDb}"
+                                                                Orientation="Vertical"
+                                                                StepFrequency="0.1"
+                                                                Style="{StaticResource DefaultSliderStyle}"
+                                                                Value="{x:Bind Gain, Mode=TwoWay}" />
+                                                    </Grid>
+                                                    <TextBlock HorizontalAlignment="Center"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                                               Text="{x:Bind FrequencyLabel}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </StackPanel>
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
 
-                            <ComboBox MinWidth="160"
-                                      HorizontalAlignment="Center"
-                                      AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_EqualizerPreset_Name, Mode=OneTime}"
-                                      ItemsSource="{x:Bind ViewModel.Audio.AvailableEqualizerPresets}"
-                                      PlaceholderText="{x:Bind resources:Strings.SettingsPage_Equalizer_Preset_Custom_Placeholder, Mode=OneTime}"
-                                      SelectedItem="{x:Bind ViewModel.Audio.SelectedEqualizerPreset, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="playback:EqualizerPreset">
-                                        <TextBlock Text="{x:Bind Name}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </StackPanel>
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard>
-                        <controls:SettingsCard.Header>
+                    <controls:SettingsExpander AutomationProperties.Name="{x:Bind resources:Strings.SettingsPage_CustomizePlayer, Mode=OneTime}">
+                        <controls:SettingsExpander.Header>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock VerticalAlignment="Center" Text="{x:Bind resources:Strings.SettingsPage_CustomizePlayer, Mode=OneTime}" />
                                 <HyperlinkButton Command="{x:Bind ViewModel.ResetPlayerButtonsCommand}"
                                                  Content="{x:Bind resources:Strings.SettingsPage_ResetPlayerButtons_Content, Mode=OneTime}"
                                                  Style="{StaticResource SettingsResetHyperlinkButtonStyle}" />
                             </StackPanel>
-                        </controls:SettingsCard.Header>
-                        <controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsExpander.Header>
+                        <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE768;" />
-                        </controls:SettingsCard.HeaderIcon>
+                        </controls:SettingsExpander.HeaderIcon>
 
-                        <StackPanel HorizontalAlignment="Right" Spacing="12">
-                            <Border MinWidth="520"
-                                    Padding="{StaticResource SurfaceContentPadding}"
-                                    HorizontalAlignment="Right"
-                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
-                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="{ThemeResource OverlayCornerRadius}">
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard HorizontalContentAlignment="Center" ContentAlignment="Vertical">
+                                <StackPanel HorizontalAlignment="Center" Spacing="12">
+                                    <Border MinWidth="520"
+                                            Padding="{StaticResource SurfaceContentPadding}"
+                                            HorizontalAlignment="Right"
+                                            Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{ThemeResource OverlayCornerRadius}">
 
-                                <ListView HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"
-                                          AllowDrop="True"
-                                          CanDragItems="True"
-                                          CanReorderItems="True"
-                                          ItemsSource="{x:Bind ViewModel.PlayerButtons, Mode=OneWay}"
-                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                          ScrollViewer.HorizontalScrollMode="Disabled"
-                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                          ScrollViewer.VerticalScrollMode="Disabled"
-                                          SelectionMode="None">
+                                        <ListView HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  AllowDrop="True"
+                                                  CanDragItems="True"
+                                                  CanReorderItems="True"
+                                                  ItemsSource="{x:Bind ViewModel.PlayerButtons, Mode=OneWay}"
+                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                  ScrollViewer.HorizontalScrollMode="Disabled"
+                                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                  ScrollViewer.VerticalScrollMode="Disabled"
+                                                  SelectionMode="None">
 
-                                    <ListView.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <ItemsStackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ListView.ItemsPanel>
+                                            <ListView.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <ItemsStackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ListView.ItemsPanel>
 
-                                    <ListView.ItemContainerStyle>
-                                        <Style TargetType="ListViewItem">
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="Margin" Value="2,0" />
-                                            <Setter Property="MinHeight" Value="0" />
-                                            <Setter Property="MinWidth" Value="0" />
-                                            <Setter Property="VerticalContentAlignment" Value="Center" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ListViewItem">
-                                                        <ListViewItemPresenter HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                                               ContentMargin="{TemplateBinding Padding}"
-                                                                               DragBackground="Transparent"
-                                                                               DragForeground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                                               PointerOverBackground="Transparent"
-                                                                               SelectedBackground="Transparent"
-                                                                               SelectionCheckMarkVisualEnabled="False" />
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ListView.ItemContainerStyle>
+                                            <ListView.ItemContainerStyle>
+                                                <Style TargetType="ListViewItem">
+                                                    <Setter Property="Padding" Value="0" />
+                                                    <Setter Property="Margin" Value="2,0" />
+                                                    <Setter Property="MinHeight" Value="0" />
+                                                    <Setter Property="MinWidth" Value="0" />
+                                                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="ListViewItem">
+                                                                <ListViewItemPresenter HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                                                       ContentMargin="{TemplateBinding Padding}"
+                                                                                       DragBackground="Transparent"
+                                                                                       DragForeground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                                                       PointerOverBackground="Transparent"
+                                                                                       SelectedBackground="Transparent"
+                                                                                       SelectionCheckMarkVisualEnabled="False" />
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </ListView.ItemContainerStyle>
 
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate x:DataType="player:PlayerButtonSetting">
-                                            <Grid Width="Auto"
-                                                  MinWidth="28"
-                                                  Padding="4,8"
-                                                  Background="Transparent"
-                                                  CornerRadius="{ThemeResource ControlCornerRadius}"
-                                                  ToolTipService.ToolTip="{x:Bind DisplayName}">
+                                            <ListView.ItemTemplate>
+                                                <DataTemplate x:DataType="player:PlayerButtonSetting">
+                                                    <Grid Width="Auto"
+                                                          MinWidth="28"
+                                                          Padding="4,8"
+                                                          Background="Transparent"
+                                                          CornerRadius="{ThemeResource ControlCornerRadius}"
+                                                          ToolTipService.ToolTip="{x:Bind DisplayName}">
 
-                                                <Border Width="56"
-                                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                                        CornerRadius="{ThemeResource ControlCornerRadius}"
-                                                        Visibility="{x:Bind IsNotSeparator, Mode=OneWay}" />
+                                                        <Border Width="56"
+                                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                                                Visibility="{x:Bind IsNotSeparator, Mode=OneWay}" />
 
-                                                <Border Width="2"
-                                                        Height="100"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        Background="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        CornerRadius="{StaticResource ThinSeparatorCornerRadius}"
-                                                        Opacity="0.7"
-                                                        Visibility="{x:Bind IsSeparator, Mode=OneWay}" />
+                                                        <Border Width="2"
+                                                                Height="100"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Background="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                CornerRadius="{StaticResource ThinSeparatorCornerRadius}"
+                                                                Opacity="0.7"
+                                                                Visibility="{x:Bind IsSeparator, Mode=OneWay}" />
 
-                                                <StackPanel Width="56"
-                                                            Padding="0,8"
-                                                            VerticalAlignment="Center"
-                                                            Spacing="8"
-                                                            Visibility="{x:Bind IsNotSeparator, Mode=OneWay}">
+                                                        <StackPanel Width="56"
+                                                                    Padding="0,8"
+                                                                    VerticalAlignment="Center"
+                                                                    Spacing="8"
+                                                                    Visibility="{x:Bind IsNotSeparator, Mode=OneWay}">
 
-                                                    <FontIcon HorizontalAlignment="Center"
-                                                              FontSize="10"
-                                                              Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                              Glyph="&#xE76F;" />
+                                                            <FontIcon HorizontalAlignment="Center"
+                                                                      FontSize="10"
+                                                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                                      Glyph="&#xE76F;" />
 
-                                                    <Button Width="36"
-                                                            Height="36"
-                                                            HorizontalAlignment="Center"
-                                                            AutomationProperties.AccessibilityView="Raw"
-                                                            IsHitTestVisible="False"
-                                                            Opacity="{x:Bind IsEnabled, Converter={StaticResource BooleanToOpacityConverter}, Mode=OneWay}"
-                                                            Style="{StaticResource MediaControlButtonStyle}">
-                                                        <FontIcon FontSize="14" Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(Icon)}" />
-                                                    </Button>
+                                                            <Button Width="36"
+                                                                    Height="36"
+                                                                    HorizontalAlignment="Center"
+                                                                    AutomationProperties.AccessibilityView="Raw"
+                                                                    IsHitTestVisible="False"
+                                                                    Opacity="{x:Bind IsEnabled, Converter={StaticResource BooleanToOpacityConverter}, Mode=OneWay}"
+                                                                    Style="{StaticResource MediaControlButtonStyle}">
+                                                                <FontIcon FontSize="14" Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(Icon)}" />
+                                                            </Button>
 
-                                                    <ToggleSwitch Width="40"
-                                                                  MinWidth="0"
-                                                                  MinHeight="0"
-                                                                  Margin="0"
-                                                                  HorizontalAlignment="Center"
-                                                                  AutomationProperties.Name="{x:Bind DisplayName}"
-                                                                  IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
-                            </Border>
+                                                            <ToggleSwitch Width="40"
+                                                                          MinWidth="0"
+                                                                          MinHeight="0"
+                                                                          Margin="0"
+                                                                          HorizontalAlignment="Center"
+                                                                          AutomationProperties.Name="{x:Bind DisplayName}"
+                                                                          IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListView.ItemTemplate>
+                                        </ListView>
+                                    </Border>
 
-                            <TextBlock MaxWidth="450"
-                                       HorizontalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Text="{x:Bind resources:Strings.SettingsPage_CustomizePlayer_Instructions, Mode=OneTime}"
-                                       TextAlignment="Center"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </controls:SettingsCard>
+                                    <TextBlock MaxWidth="450"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Text="{x:Bind resources:Strings.SettingsPage_CustomizePlayer_Instructions, Mode=OneTime}"
+                                               TextAlignment="Center"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
 
                     <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_CollapsablePlayer_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_CollapsablePlayer_Header, Mode=OneTime}">
                         <controls:SettingsCard.HeaderIcon>
@@ -773,6 +786,7 @@
                     </controls:SettingsExpander>
 
                     <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_RomanizedLyrics_Description, Mode=OneTime}"
+                                               Expanded="Romanization_Expanded"
                                                Header="{x:Bind resources:Strings.SettingsPage_RomanizedLyrics_Header, Mode=OneTime}"
                                                IsExpanded="{x:Bind ViewModel.Library.IsLyricsRomanizationEnabled, Mode=OneWay}">
                         <controls:SettingsExpander.HeaderIcon>

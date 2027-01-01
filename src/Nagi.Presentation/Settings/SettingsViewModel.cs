@@ -144,7 +144,6 @@ public partial class SettingsViewModel : SettingsSectionViewModel
     {
         await LoadSettingsAsync();
         await Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);
-        _ = Romanization.LoadRomanizationPacksAsync();
     }
 
     public async Task LoadSettingsAsync()

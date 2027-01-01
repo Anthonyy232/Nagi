@@ -32,6 +32,9 @@ public sealed partial class SettingsPage : ViewModelPage
 
     private string Version(string version) => ResourceFormatter.Format(Strings.SettingsPage_About_Version_Format, version);
 
+    private async void Romanization_Expanded(object sender, object e) =>
+        await ViewModel.Romanization.LoadRomanizationPacksAsync();
+
     private async void AudioOutput_DropDownOpened(object sender, object e) =>
         await ViewModel.Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);
 
