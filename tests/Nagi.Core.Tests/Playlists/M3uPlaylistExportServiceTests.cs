@@ -217,7 +217,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
         var file1 = Path.Combine(tempDir, "playlist1.m3u");
         var file2 = Path.Combine(tempDir, "playlist2.m3u");
         await File.WriteAllLinesAsync(file1, new[] { @"C:\music\song1.mp3", @"C:\music\missing.mp3" });
-        await File.WriteAllTextAsync(file2, @"C:\music\unknown.mp3");
+        await File.WriteAllLinesAsync(file2, [@"C:\music\unknown.mp3", @"C:\music\other.mp3"]);
 
         var song1 = new Song { Id = Guid.NewGuid(), FilePath = @"C:\music\song1.mp3" };
         var playlist1 = new Playlist { Id = Guid.NewGuid(), Name = "playlist1" };
@@ -228,7 +228,7 @@ public class M3uPlaylistExportServiceTests : IDisposable
 
         result.PlaylistsImported.Should().Be(1);
         result.TotalMatchedSongs.Should().Be(1);
-        result.TotalUnmatchedSongs.Should().Be(1, "the unmatched path from the partially-successful file should be accumulated");
+        result.TotalUnmatchedSongs.Should().Be(3);
         result.FailedFileCount.Should().Be(1);
     }
 

@@ -240,12 +240,12 @@ public class M3uPlaylistExportService : IPlaylistExportService
         foreach (var filePath in filePaths)
         {
             var result = await ImportPlaylistAsync(filePath).ConfigureAwait(false);
+            totalUnmatched += result.UnmatchedSongs;
 
             if (result.Success)
             {
                 importedCount++;
                 totalMatched += result.MatchedSongs;
-                totalUnmatched += result.UnmatchedSongs;
             }
             else
             {

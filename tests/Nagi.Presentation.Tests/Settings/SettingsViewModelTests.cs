@@ -38,6 +38,7 @@ public class SettingsViewModelTests : IDisposable
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
+    private readonly IPlaylistExportService _playlists = Substitute.For<IPlaylistExportService>();
     private readonly ImmediateDispatcher _dispatcher = new();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
@@ -62,7 +63,7 @@ public class SettingsViewModelTests : IDisposable
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
-            new DataManagementSettingsViewModel(_ui, Substitute.For<IPlaylistExportService>(),
+            new DataManagementSettingsViewModel(_ui, _playlists,
                 _backup, _lifecycle, _appDataReset,
                 NullLogger<DataManagementSettingsViewModel>.Instance),
             NullLogger<SettingsViewModel>.Instance, _timeProvider);
@@ -203,6 +204,19 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Audio.SelectedAudioOutputDevice.Should().Be(device);
         await _audioPlayer.Received(1).SetAudioOutputDeviceAsync(device.Id);
         _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().Be(device.Id);
+    }
+
+    [Fact]
+    public async Task ImportPlaylists_WhenNoSongsMatch_ReportsMissingSongs()
+    {
+        string[] paths = ["mix.m3u"];
+        _ui.PickMultipleFilesAsync(Arg.Any<IEnumerable<string>>()).Returns(paths);
+        _playlists.ImportMultiplePlaylistsAsync(paths).Returns(new BatchImportResult(0, 0, 12, 1));
+
+        await _viewModel.DataManagement.ImportMultiplePlaylistsCommand.ExecuteAsync(null);
+
+        await _ui.Received().ShowMessageDialogAsync(Strings.Settings_Import_FailedTotal_Title,
+            Arg.Is<string>(message => message.Contains("12")));
     }
 
     [Theory]

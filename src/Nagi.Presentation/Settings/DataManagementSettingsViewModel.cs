@@ -77,23 +77,20 @@ public partial class DataManagementSettingsViewModel : ObservableObject
 
         var result = await _playlistExportService.ImportMultiplePlaylistsAsync(filePaths);
 
-        if (result.PlaylistsImported > 0)
+        var imported = result.PlaylistsImported > 0;
+        var title = imported ? Strings.Settings_Import_Success_Title : Strings.Settings_Import_FailedTotal_Title;
+        var message = imported
+            ? ResourceFormatter.Format(Strings.Settings_Import_Success_Message, result.PlaylistsImported, result.TotalMatchedSongs)
+            : Strings.Settings_Import_FailedTotal_Message;
+        if (result.TotalUnmatchedSongs > 0)
         {
-            var message = ResourceFormatter.Format(Strings.Settings_Import_Success_Message, result.PlaylistsImported, result.TotalMatchedSongs);
-            if (result.TotalUnmatchedSongs > 0)
-            {
-                message += ResourceFormatter.Format(Strings.Settings_Import_Unmatched_Message, result.TotalUnmatchedSongs);
-            }
-            if (result.FailedFileCount > 0)
-            {
-                message += ResourceFormatter.Format(Strings.Settings_Import_FailedFiles_Message, result.FailedFileCount);
-            }
-            await _uiService.ShowMessageDialogAsync(Strings.Settings_Import_Success_Title, message);
+            message += ResourceFormatter.Format(Strings.Settings_Import_Unmatched_Message, result.TotalUnmatchedSongs);
         }
-        else
+        if (imported && result.FailedFileCount > 0)
         {
-            await _uiService.ShowMessageDialogAsync(Strings.Settings_Import_FailedTotal_Title, Strings.Settings_Import_FailedTotal_Message);
+            message += ResourceFormatter.Format(Strings.Settings_Import_FailedFiles_Message, result.FailedFileCount);
         }
+        await _uiService.ShowMessageDialogAsync(title, message);
     }
 
     [RelayCommand]

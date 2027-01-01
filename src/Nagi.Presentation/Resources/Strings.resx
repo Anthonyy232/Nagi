@@ -410,7 +410,7 @@ Saved to: {2}</value>
     <value>Export Failed</value>
   </data>
   <data name="Settings_Import_Success_Title" xml:space="preserve">
-    <value>Import Successful</value>
+    <value>Playlist Import Results</value>
   </data>
   <data name="Settings_Import_Success_Message" xml:space="preserve">
     <value>Playlists imported: {0}
@@ -419,7 +419,7 @@ Songs: {1}</value>
   <data name="Settings_Import_Unmatched_Message" xml:space="preserve">
     <value>
 
-Songs not found in your library: {0}.</value>
+Songs not found in your library: {0}. Check the file paths in your playlists and add any missing music folders.</value>
   </data>
   <data name="Settings_Import_FailedFiles_Message" xml:space="preserve">
     <value>
@@ -1013,7 +1013,7 @@ Do you want to continue?</value>
     <value>Add Music Folder</value>
   </data>
   <data name="OnboardingPage_Welcome_Description" xml:space="preserve">
-    <value>Nagi 3 starts with a new library. Add your folders and sign in again. Earlier playlists and history stay in your previous profile.</value>
+    <value>Start a new library or restore a backup. Only Nagi 3 backups are supported.</value>
   </data>
   <data name="OnboardingPage_GetStarted" xml:space="preserve">
     <value>Get Started</value>
@@ -1382,7 +1382,7 @@ Do you want to continue?</value>
     <value>Import &amp; Export Playlists</value>
   </data>
   <data name="SettingsPage_PlaylistsIO_Description" xml:space="preserve">
-    <value>Export playlists to M3U files for use in other players, or import M3U playlists into Nagi.</value>
+    <value>Export playlists as M3U files. Before importing, add your music folders so Nagi can match songs by file path.</value>
   </data>
   <data name="SettingsPage_ExportPlaylists_Content" xml:space="preserve">
     <value>Export All…</value>
@@ -2354,6 +2354,6 @@ Start listening while Nagi downloads album covers from your server.</value>
 Previous now skips deleted tracks without jumping forward.</value>
   </data>
   <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
-    <value>Moving from Nagi 2? Your music files are safe. Add your folders again, reconnect your servers and import any playlists you exported as M3U files. Nagi 3 can’t restore a Nagi 2 backup.</value>
+    <value>Moving from Nagi 2? Your music files are safe. Playlists and history stay in your old profile. Add your folders again and reconnect your servers, then import your M3U playlists in Settings.</value>
   </data>
 </root>
