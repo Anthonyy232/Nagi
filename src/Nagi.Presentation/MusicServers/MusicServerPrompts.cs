@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
@@ -11,6 +12,7 @@ namespace Nagi.Presentation.MusicServers;
 public sealed class MusicServerPrompts : IDisposable
 {
     private readonly IMusicServerService _musicServers;
+    private readonly ILibraryNotifier _libraryNotifier;
     private readonly IMusicPlaybackService _playback;
     private readonly IUIService _ui;
     private readonly IDispatcherService _dispatcher;
@@ -18,10 +20,11 @@ public sealed class MusicServerPrompts : IDisposable
     private bool _isExplainingSongFailure;
     private readonly HashSet<Guid> _offeredSignIns = [];
 
-    public MusicServerPrompts(IMusicServerService musicServers, IMusicPlaybackService playback, IUIService ui,
-        IDispatcherService dispatcher, ILogger<MusicServerPrompts> logger)
+    public MusicServerPrompts(IMusicServerService musicServers, ILibraryNotifier libraryNotifier,
+        IMusicPlaybackService playback, IUIService ui, IDispatcherService dispatcher, ILogger<MusicServerPrompts> logger)
     {
         _musicServers = musicServers;
+        _libraryNotifier = libraryNotifier;
         _playback = playback;
         _ui = ui;
         _dispatcher = dispatcher;
@@ -32,6 +35,7 @@ public sealed class MusicServerPrompts : IDisposable
     {
         _playback.ServerSongFailed += OnServerSongFailed;
         _musicServers.SignInRejected += OnSignInRejected;
+        _libraryNotifier.Changed += OnLibraryChanged;
         _musicServers.StartPeriodicSync();
     }
 
@@ -39,6 +43,15 @@ public sealed class MusicServerPrompts : IDisposable
     {
         _playback.ServerSongFailed -= OnServerSongFailed;
         _musicServers.SignInRejected -= OnSignInRejected;
+        _libraryNotifier.Changed -= OnLibraryChanged;
+    }
+
+    private void OnLibraryChanged(object? sender, LibraryChange change)
+    {
+        if (change.Kind == LibraryChangeKind.LibraryCleared)
+            _dispatcher.TryEnqueue(_offeredSignIns.Clear);
+        else if (change is { Kind: LibraryChangeKind.RootRemoved, FolderId: { } folderId })
+            _dispatcher.TryEnqueue(() => _offeredSignIns.Remove(folderId));
     }
 
     private void OnServerSongFailed(Song song) => _ = ExplainServerSongFailureAsync(song);
@@ -88,11 +101,15 @@ public sealed class MusicServerPrompts : IDisposable
         if (!_offeredSignIns.Add(folderId)) return;
         try
         {
-            if (await _musicServers.GetServerAsync(folderId) is { } server)
+            var server = await _musicServers.GetServerAsync(folderId);
+            if (server is null)
+                _offeredSignIns.Remove(folderId);
+            else if (_offeredSignIns.Contains(folderId))
                 await MusicServerErrors.OfferSignInAsync(_ui, folderId, server.Folder.Name);
         }
         catch (Exception ex)
         {
+            _offeredSignIns.Remove(folderId);
             _logger.LogError(ex, "Failed to offer to sign in to server folder {FolderId} again.", folderId);
         }
     }

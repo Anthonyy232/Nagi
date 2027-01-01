@@ -72,7 +72,7 @@ public class LaunchCoordinatorTests : IDisposable
         _watcher = new LibraryFolderWatcher(_watcherReader, _library.Notifier, _library.Folders,
             NullLogger<LibraryFolderWatcher>.Instance, _time);
         var appInfo = new AppIdentity("Nagi", "3.0.0");
-        _musicServerPrompts = new MusicServerPrompts(_musicServers, _playback, _ui, _dispatcher,
+        _musicServerPrompts = new MusicServerPrompts(_musicServers, _library.Notifier, _playback, _ui, _dispatcher,
             NullLogger<MusicServerPrompts>.Instance);
 
         _launch = new LaunchCoordinator(_window,

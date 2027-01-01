@@ -419,6 +419,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
     private void ForgetServer(Guid folderId)
     {
         _clients.TryRemove(folderId, out _);
+        _syncLocks.TryRemove(folderId, out _);
         _credentials.RemoveCredential(CredentialResource(folderId));
     }
 
