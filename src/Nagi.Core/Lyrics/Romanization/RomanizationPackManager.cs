@@ -165,16 +165,21 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
                 using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 downloadCts.CancelAfter(_httpClient.Timeout);
                 var downloadToken = downloadCts.Token;
-                await using (var download = await _httpClient.GetStreamAsync(downloadUri, downloadToken).ConfigureAwait(false))
                 await using (var archive = _fileSystem.CreateFile(tempArchivePath))
                 {
-                    await download.CopyToAsync(archive, downloadToken).ConfigureAwait(false);
+                    await using (var download = await _httpClient.GetStreamAsync(downloadUri, downloadToken).ConfigureAwait(false))
+                        await download.CopyToAsync(archive, downloadToken).ConfigureAwait(false);
+
                     archive.Position = 0;
                     var hash = await SHA256.HashDataAsync(archive, downloadToken).ConfigureAwait(false);
                     if (!string.Equals(Convert.ToHexString(hash), pack.Sha256?.Replace("-", string.Empty), StringComparison.OrdinalIgnoreCase))
                         return Rejected("Downloaded pack hash did not match the signed catalog.");
+
+                    archive.Position = 0;
+                    using var packArchive = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
+                    foreach (var entry in packArchive.Entries) EnsureDataOnlyEntry(entry);
+                    await packArchive.ExtractToDirectoryAsync(tempExtractPath, cancellationToken).ConfigureAwait(false);
                 }
-                ExtractZipSafely(tempArchivePath, tempExtractPath);
 
                 var manifestPath = Path.Combine(tempExtractPath, "manifest.json");
                 if (!_fileSystem.FileExists(manifestPath)) return Rejected("Pack does not contain a manifest.");
@@ -311,43 +316,13 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
         TryDeleteDirectory(backupPath);
     }
 
-    private void ExtractZipSafely(string archivePath, string destinationPath)
-    {
-        using var stream = _fileSystem.OpenRead(archivePath);
-        using var archive = new ZipArchive(stream);
-        foreach (var entry in archive.Entries)
-            EnsureDataOnlyEntry(entry);
-
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationPath)) + Path.DirectorySeparatorChar;
-        _fileSystem.CreateDirectory(root);
-        foreach (var entry in archive.Entries)
-        {
-            var path = Path.GetFullPath(Path.Combine(root, entry.FullName));
-            if (!path.StartsWith(root, StringComparison.Ordinal))
-                throw new InvalidOperationException("Pack contains a file outside its folder.");
-
-            if (string.IsNullOrEmpty(entry.Name))
-            {
-                _fileSystem.CreateDirectory(path);
-                continue;
-            }
-
-            _fileSystem.CreateDirectory(Path.GetDirectoryName(path)!);
-            using var source = entry.Open();
-            using var target = _fileSystem.CreateFile(path);
-            source.CopyTo(target);
-        }
-    }
-
     private static void EnsureDataOnlyEntry(ZipArchiveEntry entry)
     {
-        var normalizedName = entry.FullName.Replace('\\', '/');
-        if (normalizedName.Contains(':', StringComparison.Ordinal))
+        if (entry.FullName.AsSpan().ContainsAny(':', '\\'))
             throw new InvalidOperationException("Pack contains an invalid file path.");
 
-        if (string.IsNullOrEmpty(entry.Name)) return;
-
-        var fileName = Path.GetFileName(normalizedName);
+        var fileName = entry.Name;
+        if (fileName.Length == 0) return;
         if (fileName.Equals("LICENSE", StringComparison.OrdinalIgnoreCase)
             || fileName.Equals("NOTICE", StringComparison.OrdinalIgnoreCase))
             return;

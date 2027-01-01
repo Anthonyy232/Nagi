@@ -175,6 +175,18 @@ public sealed class RomanizationPackTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallPackAsync_RejectsDuplicateFilesInsteadOfOverwritingThem()
+    {
+        var bytes = CreateDevanagariPack(("NOTICE.txt", "replacement"));
+        var manager = CreateManager(CreateCatalogJson(CreateEntry("hindi", "devanagari-v1", bytes)), bytes);
+
+        var result = await manager.InstallPackAsync("hindi");
+
+        result.Succeeded.Should().BeFalse();
+        Directory.EnumerateFileSystemEntries(Path.Combine(_tempRoot, "RomanizationPacks")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task InstallPackAsync_WithExecutableFile_DoesNotInstall()
     {
         var packBytes = CreateDevanagariPack(("tools/helper.exe", "not allowed"));
