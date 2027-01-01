@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -13,8 +14,6 @@ using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.MusicServers;
-using Nagi.Presentation.Navigation;
-using Nagi.Presentation.Player;
 using Nagi.Presentation.Shell;
 using Nagi.Presentation.Tests.Utils;
 using Nagi.Presentation.Theme;
@@ -49,7 +48,6 @@ public class LaunchCoordinatorTests : IDisposable
     private readonly DiscordPresenceService _discord;
     private readonly ScrobbleCoordinator _scrobbling;
     private readonly LibraryFolderWatcher _watcher;
-    private readonly PlayerViewModel _player;
     private readonly MusicServerPrompts _musicServerPrompts;
     private readonly LaunchCoordinator _launch;
 
@@ -74,9 +72,6 @@ public class LaunchCoordinatorTests : IDisposable
         _watcher = new LibraryFolderWatcher(_watcherReader, _library.Notifier, _library.Folders,
             NullLogger<LibraryFolderWatcher>.Instance, _time);
         var appInfo = new AppIdentity("Nagi", "3.0.0");
-        _player = new PlayerViewModel(_playback, Substitute.For<IMusicNavigationService>(), _dispatcher, _settings,
-            _window, _library.Reader, _library.Listening, _library.Notifier, NullLogger<PlayerViewModel>.Instance, _ui,
-            _time);
         _musicServerPrompts = new MusicServerPrompts(_musicServers, _playback, _ui, _dispatcher,
             NullLogger<MusicServerPrompts>.Instance);
 
@@ -86,15 +81,12 @@ public class LaunchCoordinatorTests : IDisposable
             _lifecycle, _library.Reader, _library.Folders, _watcher, _playback, _equalizer, _scrobbling, _discord,
             new TrayIconViewModel(_settings, Substitute.For<ITrayPopupService>(), _trayWindow, appInfo, _dispatcher,
                 NullLogger<TrayIconViewModel>.Instance),
-            _player,
             new ThemeCoordinator(_theme, _settings, _playback, _dispatcher, NullLogger<ThemeCoordinator>.Instance),
-            _musicServerPrompts,
-            _dispatcher, NullLogger<LaunchCoordinator>.Instance);
+            _musicServerPrompts, NullLogger<LaunchCoordinator>.Instance);
     }
 
     public void Dispose()
     {
-        _player.Dispose();
         _watcher.Dispose();
         _scrobbling.Dispose();
         _discord.Dispose();
@@ -167,8 +159,114 @@ public class LaunchCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task FileForwardedDuringMigration_ReplacesTheSavedSessionAndWaitsForTheShell()
+    {
+        var databaseReady = new TaskCompletionSource();
+        var start = _launch.StartAsync(databaseReady.Task);
+        _launch.Activate("song.flac", LaunchCommand.None);
+
+        await _playback.DidNotReceiveWithAnyArgs().PlayTransientFileAsync(default!);
+        databaseReady.SetResult();
+        await start;
+
+        Received.InOrder(() =>
+        {
+            _playback.InitializeAsync(false);
+            _lifecycle.ShowOnboarding();
+            _playback.PlayTransientFileAsync("song.flac");
+        });
+    }
+
+    [Fact]
+    public async Task Activations_PreservePlaybackOrderAcrossStartupAndRecoverFromAFailedFile()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lastFile = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playback.PlayTransientFileAsync("first.flac").Returns(release.Task);
+        _playback.PlayTransientFileAsync("last.flac").Returns(_ =>
+        {
+            lastFile.SetResult();
+            return Task.CompletedTask;
+        });
+        _launch.Activate("first.flac", LaunchCommand.None);
+        _launch.Activate(null, LaunchCommand.ShuffleAll);
+        _launch.Activate(null, LaunchCommand.MiniPlayer);
+        await _launch.StartAsync(Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(5));
+
+        _launch.Activate("last.flac", LaunchCommand.None);
+        await _playback.DidNotReceiveWithAnyArgs().PlayScopeAsync(default!);
+        await _playback.DidNotReceive().PlayTransientFileAsync("last.flac");
+
+        release.SetException(new IOException());
+        await lastFile.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _window.Received().ShowMiniPlayer();
+        Received.InOrder(() =>
+        {
+            _playback.PlayTransientFileAsync("first.flac");
+            _playback.PlayScopeAsync(SongScope.Library, true);
+            _playback.PlayTransientFileAsync("last.flac");
+        });
+    }
+
+    [Fact]
+    public async Task FileInMiniPlayer_KeepsItOpenUntilAPlainActivationRestoresTheWindow()
+    {
+        await _launch.StartAsync(Task.CompletedTask);
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playback.PlayTransientFileAsync("song.flac").Returns(opening.Task);
+        _window.IsMiniPlayerActive.Returns(true);
+        _window.ClearReceivedCalls();
+
+        _launch.Activate("song.flac", LaunchCommand.None);
+
+        _window.DidNotReceive().ShowAndActivate();
+        _launch.Activate(null, LaunchCommand.None);
+        _window.Received().ShowAndActivate();
+        opening.SetResult();
+        await _playback.Received().PlayTransientFileAsync("song.flac");
+    }
+
+    [Fact]
+    public async Task StopDuringMigration_WaitsForMigrationWithoutStartingLibraryServicesOrSavingAnEmptySession()
+    {
+        var databaseReady = new TaskCompletionSource();
+        var start = _launch.StartAsync(databaseReady.Task);
+        var stop = _launch.StopAsync();
+
+        stop.IsCompleted.Should().BeFalse();
+        databaseReady.SetResult();
+        await Task.WhenAll(start, stop);
+
+        await _playback.DidNotReceiveWithAnyArgs().InitializeAsync(default);
+        await _playback.DidNotReceive().SavePlaybackStateAsync();
+        await _library.Reader.DidNotReceiveWithAnyArgs().HasAnyFolderAsync(default);
+        _lifecycle.DidNotReceive().ShowOnboarding();
+    }
+
+    [Fact]
+    public async Task StopWhileOpeningAFile_DropsQueuedAndSubsequentActivations()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playback.PlayTransientFileAsync("first.flac").Returns(release.Task);
+        await _launch.StartAsync(Task.CompletedTask);
+        _launch.Activate("first.flac", LaunchCommand.None);
+        _launch.Activate(null, LaunchCommand.ShuffleAll);
+
+        var stop = _launch.StopAsync();
+        stop.IsCompleted.Should().BeFalse();
+        _launch.Activate("late.flac", LaunchCommand.MiniPlayer);
+        release.SetResult();
+        await stop;
+
+        _window.DidNotReceive().ShowMiniPlayer();
+        await _playback.DidNotReceiveWithAnyArgs().PlayScopeAsync(default!);
+        await _playback.DidNotReceive().PlayTransientFileAsync("late.flac");
+    }
+
+    [Fact]
     public async Task Stop_EndsPlaybackAfterSavingTheSession_EvenWhenSavingFails()
     {
+        await _launch.StartAsync(Task.CompletedTask);
         _playback.SavePlaybackStateAsync().ThrowsAsync(new IOException());
 
         await _launch.StopAsync();
