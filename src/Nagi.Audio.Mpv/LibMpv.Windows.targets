@@ -23,17 +23,24 @@
                  CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
     </ItemGroup>
 
-    <Target Name="PrepareLibMpv" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+        <MpvArchive>libmpv-$(MpvVersion)-$(MpvArchitecture)-w64-mingw32-lgpl.zip</MpvArchive>
+    </PropertyGroup>
+
+    <Target Name="ExtractLibMpv" Condition="!Exists('$(MpvDirectory)libmpv-2.dll') Or !Exists('$(MpvDirectory)LICENSE.LGPL')">
         <Error Condition="'$(MpvArchitecture)' == ''" Text="Select x64 or ARM64 for libmpv." />
-        <PropertyGroup>
-            <MpvArchive>libmpv-$(MpvVersion)-$(MpvArchitecture)-w64-mingw32-lgpl.zip</MpvArchive>
-        </PropertyGroup>
         <DownloadFile Condition="!Exists('$(MpvDirectory)$(MpvArchive)')"
                       SourceUrl="https://github.com/mpv-player/mpv/releases/download/$(MpvVersion)/$(MpvArchive)"
                       DestinationFolder="$(MpvDirectory)" DestinationFileName="$(MpvArchive)" />
         <VerifyFileHash File="$(MpvDirectory)$(MpvArchive)" Hash="$(MpvArchiveHash)" />
         <Unzip SourceFiles="$(MpvDirectory)$(MpvArchive)" DestinationFolder="$(MpvDirectory)"
-               Include="libmpv-2.dll;LICENSE.LGPL" />
+               Include="libmpv-2.dll;LICENSE.LGPL" SkipUnchangedFiles="false" />
+    </Target>
+
+    <Target Name="PrepareLibMpv" BeforeTargets="BeforeBuild" DependsOnTargets="ExtractLibMpv"
+            Condition="'$(DesignTimeBuild)' != 'true'">
         <VerifyFileHash File="$(MpvDirectory)libmpv-2.dll" Hash="$(MpvLibraryHash)" />
+        <VerifyFileHash File="$(MpvDirectory)LICENSE.LGPL" Hash="72B672113D642CBB8EF5DCC76938DB801983C56E50B1400AB930F1A64D6DC8D9" />
+        <Delete Files="$(MpvDirectory)$(MpvArchive)" />
     </Target>
 </Project>
