@@ -4,11 +4,25 @@ namespace Nagi.Core.Platform;
 
 public static class PathCanonicalizer
 {
+    internal const string ServerPrefix = "nagi-server:";
+
     public static StringComparison Comparison => OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
 
     public static StringComparer Comparer => StringComparer.FromComparison(Comparison);
+
+    // SQLite stores these keys in indexes. Their meaning must survive opening a backup on another OS.
+    internal static string LibraryKey(string path)
+    {
+        if (IsWindowsPath(path)) return Normalize(path, '\\').ToUpperInvariant();
+        if (path.StartsWith(ServerPrefix, StringComparison.Ordinal)) return path.Replace('\\', '/');
+        return path.StartsWith('/') ? NormalizeUnixPath(path) : path;
+    }
+
+    internal static bool IsWindowsPath(string path) =>
+        path.StartsWith(@"\\", StringComparison.Ordinal) ||
+        path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/';
 
     public static string Normalize(string path) => Normalize(path, Path.DirectorySeparatorChar);
 
@@ -17,7 +31,6 @@ public static class PathCanonicalizer
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
         if (directorySeparator == '/') return NormalizeUnixPath(path);
 
-        // NOCASE collation handles ASCII case but not Unicode equivalence.
         var normalized = path.Normalize(NormalizationForm.FormC);
 
         var isUnc = IsUncPath(normalized);

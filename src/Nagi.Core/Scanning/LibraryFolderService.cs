@@ -83,11 +83,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
 
-        // Z:\X and \\server\share\X are one folder; NOCASE only folds ASCII case.
         var normalizedPath = _fileSystem.NormalizePath(path);
 
         var roots = await context.Folders.AsNoTracking().Where(f => f.ParentFolderId == null).ToListAsync().ConfigureAwait(false);
-        if (roots.FirstOrDefault(f => f.Path.Equals(normalizedPath, StringComparison.OrdinalIgnoreCase)) is { } existingFolder)
+        if (roots.FirstOrDefault(f => f.Path.Equals(normalizedPath, PathCanonicalizer.Comparison)) is { } existingFolder)
             return existingFolder;
 
         if (roots.Any(f => PathCanonicalizer.IsSameOrInside(normalizedPath, f.Path) || PathCanonicalizer.IsSameOrInside(f.Path, normalizedPath)))
@@ -419,12 +418,12 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         public bool IsNetworkFolder => isNetworkFolder;
         public List<string> Added { get; } = [];
-        public Dictionary<string, string> Updated { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public HashSet<string> KeepMediaAssets { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Updated { get; } = new(PathCanonicalizer.Comparer);
+        public HashSet<string> KeepMediaAssets { get; } = new(PathCanonicalizer.Comparer);
         public HashSet<string> Removed { get; } = [];
         public List<(Guid SongId, string FileId)> IdentityBackfill { get; } = [];
         public List<(Guid Id, string? Previous, string Path)> Sidecars { get; } = [];
-        public Dictionary<string, List<Guid>> Covers { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<Guid>> Covers { get; } = new(PathCanonicalizer.Comparer);
         public int ExistingCount { get; set; }
         public int ReadCount => Added.Count + Updated.Count;
 
@@ -453,11 +452,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
     {
         var listing = _fileSystem.ListFolder(folderPath);
         cancellationToken.ThrowIfCancellationRequested();
-        if (listing.UnlistedDirectories.Contains(folderPath, StringComparer.OrdinalIgnoreCase)) return null;
+        if (listing.UnlistedDirectories.Contains(folderPath, PathCanonicalizer.Comparer)) return null;
         mediaFiles.AddListings(folderPath, listing);
         const int notAudio = -1;
         const int matched = -2;
-        var files = new Dictionary<string, int>(listing.Files.Count, StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<string, int>(listing.Files.Count, PathCanonicalizer.Comparer);
         for (var i = 0; i < listing.Files.Count; i++)
         {
             var path = listing.Files[i].Path;
@@ -465,7 +464,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
 
         var changes = new FolderChanges(_fileSystem.IsNetworkPath(folderPath));
-        var covers = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var covers = new Dictionary<string, bool>(PathCanonicalizer.Comparer);
         var cacheRoot = _pathConfig.LrcCachePath;
         var paths = files.GetAlternateLookup<ReadOnlySpan<char>>();
         var buffer = new char[1024];
@@ -555,7 +554,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         var totalFiles = changes.ReadCount;
         var processedCount = 0;
         const int progressReportingBatchSize = 25;
-        var discoveredDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var discoveredDirectories = new HashSet<string>(PathCanonicalizer.Comparer);
 
         progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_PreparingScanCaches, Percentage = 0 });
 
@@ -725,7 +724,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
     private async Task<bool> NeedsPathRepairAsync(IQueryable<string> paths, CancellationToken ct)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(PathCanonicalizer.Comparer);
         await foreach (var path in paths.AsAsyncEnumerable().WithCancellation(ct).ConfigureAwait(false))
         {
             if (_fileSystem.NormalizePath(path) != path || !seen.Add(path)) return true;
@@ -741,7 +740,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var folders = await onDisk.ToListAsync(ct).ConfigureAwait(false);
         var groups = folders
-            .GroupBy(f => _fileSystem.NormalizePath(f.Path), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(f => _fileSystem.NormalizePath(f.Path), PathCanonicalizer.Comparer);
 
         var removed = 0;
         foreach (var group in groups)
@@ -802,7 +801,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             .ToListAsync(ct).ConfigureAwait(false);
 
         var removed = 0;
-        foreach (var group in songs.GroupBy(s => _fileSystem.NormalizePath(s.FilePath), StringComparer.OrdinalIgnoreCase))
+        foreach (var group in songs.GroupBy(s => _fileSystem.NormalizePath(s.FilePath), PathCanonicalizer.Comparer))
         {
             if (group.Count() == 1 && group.First().FilePath == group.Key) continue;
 
@@ -862,20 +861,22 @@ public sealed class LibraryFolderService : ILibraryFolderService
         HashSet<string> discoveredDirectories, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var missing = await context.Songs.Where(s => s.FolderId == rootFolderId).Select(s => s.DirectoryPath)
-            .Except(context.Folders.Select(f => f.Path))
+        var songs = context.Songs.Where(s => s.FolderId == rootFolderId);
+        var missing = await songs.Select(s => s.DirectoryPathKey)
+            .Except(context.Folders.Select(f => f.PathKey))
+            .Select(key => songs.Where(s => s.DirectoryPathKey == key).Select(s => s.DirectoryPath).First())
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         discoveredDirectories.UnionWith(missing);
         if (discoveredDirectories.Count == 0) return false;
 
         var normalizedRootPath = PathCanonicalizer.NormalizeDirectoryPath(rootFolderPath);
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(PathCanonicalizer.Comparer);
 
         foreach (var directory in discoveredDirectories)
         {
             var currentPath = PathCanonicalizer.NormalizeDirectoryPath(directory);
             while (!string.IsNullOrEmpty(currentPath) &&
-                   !currentPath.Equals(normalizedRootPath, StringComparison.OrdinalIgnoreCase))
+                   !currentPath.Equals(normalizedRootPath, PathCanonicalizer.Comparison))
             {
                 paths.Add(currentPath);
                 var parent = Path.GetDirectoryName(currentPath);
@@ -885,15 +886,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
 
         if (paths.Count == 0) return false;
-        var foldersByPath = missing.Count == 0
-            ? await context.Folders.Where(f => paths.Contains(f.Path))
-                .ToDictionaryAsync(f => f.Path, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false)
-            : null;
-
-        // SQLite NOCASE misses Unicode case variants and paths with alternate separators.
-        if (foldersByPath is null || foldersByPath.Count != paths.Count)
-            foldersByPath = await context.Folders.ToDictionaryAsync(
-                f => PathCanonicalizer.NormalizeDirectoryPath(f.Path), StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
+        var keys = paths.Select(PathCanonicalizer.LibraryKey).ToArray();
+        var foldersByPath = await context.Folders.Where(f => keys.Contains(f.PathKey))
+            .ToDictionaryAsync(f => PathCanonicalizer.NormalizeDirectoryPath(f.Path), PathCanonicalizer.Comparer,
+                cancellationToken).ConfigureAwait(false);
 
         foreach (var path in paths.OrderBy(p => p.Length))
         {

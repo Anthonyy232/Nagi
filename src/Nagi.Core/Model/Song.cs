@@ -40,6 +40,7 @@ public class Song
     [StringLength(2000)] public string? AlbumArtUriFromTrack { get; set; }
 
     [Required][StringLength(1000)] public string FilePath { get; set; } = string.Empty;
+    internal string FilePathKey { get; private set; } = null!;
     public string? LocalFileId { get; set; }
 
     [StringLength(200)] public string? RemoteId { get; set; }
@@ -57,6 +58,7 @@ public class Song
     [Required]
     [StringLength(1000)]
     public string DirectoryPath { get; set; } = string.Empty;
+    internal string DirectoryPathKey { get; private set; } = null!;
 
     public int? Year { get; set; }
     public int? TrackNumber { get; set; }

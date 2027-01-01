@@ -13,7 +13,7 @@ namespace Nagi.Core.Data.Migrations;
 partial class MusicDbContextModelSnapshot : ModelSnapshot
 {
     // Resolve conflicting migration IDs by regenerating one branch's migrations on top of the other.
-    public override string LastMigrationId => "20270101180251_LocalFileId";
+    public override string LastMigrationId => "20270101184057_LibraryPathKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -211,14 +211,19 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Path")
                     .IsRequired()
                     .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PathKey")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
+                    .HasComputedColumnSql("nagi_path_key(Path)");
 
                 b.HasKey("Id");
 
                 b.HasIndex("ParentFolderId");
 
-                b.HasIndex("Path")
+                b.HasIndex("PathKey")
                     .IsUnique();
 
                 b.ToTable("Folders");
@@ -535,8 +540,13 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("DirectoryPath")
                     .IsRequired()
                     .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("DirectoryPathKey")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
+                    .HasComputedColumnSql("nagi_path_key(DirectoryPath)");
 
                 b.Property<int?>("DiscCount")
                     .HasColumnType("INTEGER");
@@ -556,8 +566,13 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FilePath")
                     .IsRequired()
                     .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FilePathKey")
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("TEXT")
-                    .UseCollation("NOCASE");
+                    .HasComputedColumnSql("nagi_path_key(FilePath)");
 
                 b.Property<Guid>("FolderId")
                     .HasColumnType("TEXT");
@@ -683,7 +698,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FileModifiedDate");
 
-                b.HasIndex("FilePath")
+                b.HasIndex("FilePathKey")
                     .IsUnique();
 
                 b.HasIndex("FolderId")
@@ -703,7 +718,7 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Bpm", "PrimaryArtistSortName");
 
-                b.HasIndex("FolderId", "DirectoryPath");
+                b.HasIndex("FolderId", "DirectoryPathKey");
 
                 b.HasIndex("LastPlayedDate", "PrimaryArtistSortName");
 

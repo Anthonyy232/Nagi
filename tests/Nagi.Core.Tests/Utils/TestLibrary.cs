@@ -34,7 +34,7 @@ public sealed class TestLibrary : IDisposable
         TimeProvider time)
     {
         WriteLock = new LibraryWriteLock(NullLogger<LibraryWriteLock>.Instance);
-        Reader = new LibraryReader(contextFactory, fileSystem, settingsService);
+        Reader = new LibraryReader(contextFactory, settingsService);
         Covers = new LibraryArtwork(contextFactory, fileSystem, pathConfig, imageProcessor, Notifier,
             NullLogger<LibraryArtwork>.Instance);
         Artwork = new ArtworkService(contextFactory, fileSystem, pathConfig, imageProcessor, artistMetadataService,

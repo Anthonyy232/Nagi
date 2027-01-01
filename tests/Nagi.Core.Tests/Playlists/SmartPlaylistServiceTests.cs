@@ -121,8 +121,8 @@ public class SmartPlaylistServiceTests : IDisposable
             ]
         });
 
-        var cover = $"C:\\cache\\playlists\\{playlist.Id}.custom.jpg";
-        _fileSystem.DirectoryExists("C:\\cache\\playlists").Returns(true);
+        var cover = Path.Combine(_pathConfig.PlaylistImageCachePath, $"{playlist.Id}.custom.jpg");
+        _fileSystem.DirectoryExists(_pathConfig.PlaylistImageCachePath).Returns(true);
         _fileSystem.FileExists(cover).Returns(true);
 
         (await _service.DeleteSmartPlaylistAsync(playlist.Id)).Should().BeTrue();

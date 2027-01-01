@@ -12,16 +12,13 @@ namespace Nagi.Core.Library;
 public partial class LibraryReader : ILibraryReader
 {
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
-    private readonly IFileSystemService _fileSystem;
     private readonly SettingsService _settingsService;
 
     public LibraryReader(
         IDbContextFactory<MusicDbContext> contextFactory,
-        IFileSystemService fileSystem,
         SettingsService settingsService)
     {
         _contextFactory = contextFactory;
-        _fileSystem = fileSystem;
         _settingsService = settingsService;
     }
 
@@ -82,7 +79,7 @@ public partial class LibraryReader : ILibraryReader
         return await context.Database.SqlQuery<Guid?>($"""
             SELECT s.Id AS Value
             FROM json_each(CAST({json} AS TEXT)) AS path
-            LEFT JOIN Songs AS s ON s.FilePath = path.value
+            LEFT JOIN Songs AS s ON s.FilePathKey = nagi_path_key(path.value)
             ORDER BY path.key
             """).ToListAsync(token).ConfigureAwait(false);
     }

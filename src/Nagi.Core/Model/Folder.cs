@@ -14,6 +14,7 @@ public class Folder
     [Required]
     [StringLength(1000)]
     public string Path { get; set; } = string.Empty;
+    internal string PathKey { get; private set; } = null!;
 
     public DateTime? LastModifiedDate { get; set; }
 

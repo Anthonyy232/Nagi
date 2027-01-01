@@ -69,8 +69,9 @@ public sealed class LibraryArtwork
         {
             var root = Path.TrimEndingDirectorySeparator(folder.Path);
             var parent = Path.GetDirectoryName(root);
+            var rootKey = PathCanonicalizer.LibraryKey(root);
             if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(Path.GetDirectoryName(parent)) ||
-                !await context.SongArtists.AnyAsync(sa => sa.Song.FolderId == folderId && sa.Song.DirectoryPath == root,
+                !await context.SongArtists.AnyAsync(sa => sa.Song.FolderId == folderId && sa.Song.DirectoryPathKey == rootKey,
                     cancellationToken).ConfigureAwait(false) || finder.FindArtistImage(parent) is null)
                 return 0;
         }

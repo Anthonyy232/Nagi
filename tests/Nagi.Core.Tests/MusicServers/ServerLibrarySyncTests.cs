@@ -41,9 +41,9 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Theory]
-    [InlineData("s1", "FLAC", @"\s1.flac")]
-    [InlineData("s1.flac", "mp3", @"\s1%2Eflac.mp3")]
-    [InlineData("s1.flac", null, @"\s1%2Eflac")]
+    [InlineData("s1", "FLAC", "/s1.flac")]
+    [InlineData("s1.flac", "mp3", "/s1%2Eflac.mp3")]
+    [InlineData("s1.flac", null, "/s1%2Eflac")]
     public async Task SyncServerFolder_EndsASongsKeyInItsFilesExtensionAndNoOther(string id, string? extension, string expected)
     {
         var folder = await AddServerAsync();
@@ -52,6 +52,26 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.SingleAsync()).FilePath.Should().Be(folder.Path + expected);
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_TracksCaseDistinctRemoteIdsIndependently()
+    {
+        var folder = await AddServerAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("Ab", "First"), ServerSong("ab", "Second")));
+
+        await using var before = _dbHelper.ContextFactory.CreateDbContext();
+        var legacy = await before.Songs.SingleAsync(song => song.RemoteId == "ab");
+        legacy.FilePath = $@"{folder.Path}\ab";
+        await before.SaveChangesAsync();
+
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("ab", "Updated"), ServerSong("Ab", "First")));
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var tracks = await context.Songs.ToDictionaryAsync(song => song.RemoteId!, song => song.Title);
+        tracks["Ab"].Should().Be("First");
+        tracks["ab"].Should().Be("Updated");
+        (await context.Songs.SingleAsync(song => song.RemoteId == "ab")).Id.Should().Be(legacy.Id);
     }
 
     [Fact]
@@ -439,21 +459,21 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var client = ServerWith(songs);
         client.GetCoverArtAsync("al-1", Arg.Any<CancellationToken>()).Returns(new byte[] { 1, 2, 3 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns((@"C:\cache\albumart\cover.jpg", "light", "dark"));
-        _fileSystem.FileExists(@"C:\cache\albumart\cover.jpg").Returns(true);
+            .Returns((CoverPath("cover.jpg"), "light", "dark"));
+        _fileSystem.FileExists(CoverPath("cover.jpg")).Returns(true);
 
         await _library.Servers.SyncAsync(folder.Id, client);
         await _library.Servers.SyncAsync(folder.Id, client);
         await client.Received(1).GetCoverArtAsync("al-1", Arg.Any<CancellationToken>());
 
-        _fileSystem.FileExists(@"C:\cache\albumart\cover.jpg").Returns(false);
+        _fileSystem.FileExists(CoverPath("cover.jpg")).Returns(false);
         await _library.Servers.SyncAsync(folder.Id, client);
 
         await client.Received(2).GetCoverArtAsync("al-1", Arg.Any<CancellationToken>());
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.ToListAsync()).Should().OnlyContain(s =>
-            s.AlbumArtUriFromTrack == @"C:\cache\albumart\cover.jpg" && s.LightSwatchId == "light" && s.DarkSwatchId == "dark");
-        (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(@"C:\cache\albumart\cover.jpg");
+            s.AlbumArtUriFromTrack == CoverPath("cover.jpg") && s.LightSwatchId == "light" && s.DarkSwatchId == "dark");
+        (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(CoverPath("cover.jpg"));
     }
 
     [Fact]
@@ -470,7 +490,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
         static async Task<(string?, string?, string?)> SaveAsync(byte id)
         {
             await Task.Yield();
-            return ($@"C:\cache\albumart\{id}.jpg", id % 2 == 0 ? $"light{id}" : null, id % 3 == 0 ? $"dark{id}" : null);
+            return (CoverPath($"{id}.jpg"), id % 2 == 0 ? $"light{id}" : null, id % 3 == 0 ? $"dark{id}" : null);
         }
 
         await _library.Servers.SyncAsync(folder.Id, client);
@@ -481,7 +501,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
         {
             var song = saved[$"s{i}"];
             song.RemoteCoverArtId.Should().Be($"al-{i}");
-            song.AlbumArtUriFromTrack.Should().Be($@"C:\cache\albumart\{i}.jpg");
+            song.AlbumArtUriFromTrack.Should().Be(CoverPath($"{i}.jpg"));
             song.LightSwatchId.Should().Be(i % 2 == 0 ? $"light{i}" : null);
             song.DarkSwatchId.Should().Be(i % 3 == 0 ? $"dark{i}" : null);
         }
@@ -491,7 +511,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
     public async Task SyncServerFolder_NewTracksReuseTheirServersCachedCoverAndColors()
     {
         var folder = await AddServerAsync();
-        const string path = @"C:\cache\albumart\shared.jpg";
+        var path = CoverPath("shared.jpg");
         var first = ServerWith(ServerSong("s1", "One", coverArtId: "album"));
         first.GetCoverArtAsync("album", Arg.Any<CancellationToken>()).Returns(new byte[] { 1 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns((path, "light", "dark"));
@@ -536,7 +556,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
             {
                 lockHeldDuringSave = true;
             }
-            return (@"C:\cache\albumart\cover.jpg", "light", "dark");
+            return (CoverPath("cover.jpg"), "light", "dark");
         }
 
         await _library.Servers.SyncAsync(folder.Id, client);
@@ -579,7 +599,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var client = ServerWith(ServerSong("s1", "One", coverArtId: "al-1"));
         client.GetCoverArtAsync("al-1", Arg.Any<CancellationToken>()).Returns(new byte[] { 1, 2, 3 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns((@"C:\cache\albumart\cover.jpg", "light", "dark"));
+            .Returns((CoverPath("cover.jpg"), "light", "dark"));
         var changes = new List<LibraryChange>();
         _library.Notifier.Changed += (_, e) => changes.Add(e);
 
@@ -595,8 +615,8 @@ public class ServerLibrarySyncTests : LibraryTestBase
         var folder = await AddServerAsync();
         var client = ServerWith(ServerSong("s1", "One", coverArtId: "al-1"));
         client.GetCoverArtAsync("al-1", Arg.Any<CancellationToken>()).Returns(new byte[] { 1 });
-        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns((@"C:\cache\albumart\cover.jpg", "light", "dark"));
-        _fileSystem.FileExists(@"C:\cache\albumart\cover.jpg").Returns(true);
+        _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>()).Returns((CoverPath("cover.jpg"), "light", "dark"));
+        _fileSystem.FileExists(CoverPath("cover.jpg")).Returns(true);
         await _library.Servers.SyncAsync(folder.Id, client);
         var retagged = ServerWith(ServerSong("s1", "One", album: "Homeport", coverArtId: "al-1"));
 
@@ -606,7 +626,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         var album = await context.Albums.SingleAsync();
         album.Title.Should().Be("Homeport", "the album the retag left empty is gone");
-        album.CoverArtUri.Should().Be(@"C:\cache\albumart\cover.jpg");
+        album.CoverArtUri.Should().Be(CoverPath("cover.jpg"));
     }
 
     [Theory]
@@ -637,12 +657,12 @@ public class ServerLibrarySyncTests : LibraryTestBase
             .Returns(call =>
             {
                 var version = Encoding.UTF8.GetString(call.Arg<byte[]>());
-                return ($@"C:\cache\albumart\{version}.jpg", $"light-{version}", $"dark-{version}");
+                return (CoverPath($"{version}.jpg"), $"light-{version}", $"dark-{version}");
             });
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
 
         await _library.Servers.SyncAsync(folder.Id, client);
-        await CheckCoverAsync(@"C:\cache\albumart\A.jpg");
+        await CheckCoverAsync(CoverPath("A.jpg"));
         tag = "B";
         if (cancelAfterDownload)
         {
@@ -655,15 +675,15 @@ public class ServerLibrarySyncTests : LibraryTestBase
             await sync.Should().ThrowAsync<OperationCanceledException>();
 
             await using var context = _dbHelper.ContextFactory.CreateDbContext();
-            (await context.Songs.SingleAsync(s => s.RemoteId == "track 1")).AlbumArtUriFromTrack.Should().Be(@"C:\cache\albumart\B.jpg");
-            (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(@"C:\cache\albumart\A.jpg");
+            (await context.Songs.SingleAsync(s => s.RemoteId == "track 1")).AlbumArtUriFromTrack.Should().Be(CoverPath("B.jpg"));
+            (await context.Albums.SingleAsync()).CoverArtUri.Should().Be(CoverPath("A.jpg"));
         }
 
         (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeTrue();
-        await CheckCoverAsync(@"C:\cache\albumart\B.jpg");
+        await CheckCoverAsync(CoverPath("B.jpg"));
         (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeFalse();
         _httpMessageHandler.Requests.Count(r => r.RequestUri!.AbsolutePath == imagePath).Should().Be(2);
-        _fileSystem.Received(1).DeleteFile(@"C:\cache\albumart\A.jpg");
+        _fileSystem.Received(1).DeleteFile(CoverPath("A.jpg"));
 
         async Task CheckCoverAsync(string path)
         {
@@ -685,7 +705,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
         shared.GetCoverArtAsync("A", Arg.Any<CancellationToken>()).Returns(new byte[] { 1 });
         replacement.GetCoverArtAsync("B", Arg.Any<CancellationToken>()).Returns(new byte[] { 2 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns((@"C:\cache\albumart\A.jpg", "light-A", "dark-A"), (@"C:\cache\albumart\B.jpg", "light-B", "dark-B"));
+            .Returns((CoverPath("A.jpg"), "light-A", "dark-A"), (CoverPath("B.jpg"), "light-B", "dark-B"));
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
         await _library.Servers.SyncAsync(folder.Id, shared);
 
@@ -693,13 +713,13 @@ public class ServerLibrarySyncTests : LibraryTestBase
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             (await context.Songs.ToListAsync()).Should().OnlyContain(s => s.RemoteCoverArtId == null &&
-                s.AlbumArtUriFromTrack == @"C:\cache\albumart\A.jpg" && s.LightSwatchId == "light-A");
+                s.AlbumArtUriFromTrack == CoverPath("A.jpg") && s.LightSwatchId == "light-A");
         }
 
         await _library.Servers.SyncAsync(folder.Id, replacement);
         (await SyncChangesLibraryAsync(folder.Id, replacement)).Should().BeFalse();
         await using var updated = _dbHelper.ContextFactory.CreateDbContext();
-        (await updated.Albums.SingleAsync()).CoverArtUri.Should().Be(@"C:\cache\albumart\B.jpg");
+        (await updated.Albums.SingleAsync()).CoverArtUri.Should().Be(CoverPath("B.jpg"));
         (await updated.Songs.SingleAsync(s => s.RemoteId == "two")).DarkSwatchId.Should().Be("dark-B");
     }
 
@@ -711,8 +731,8 @@ public class ServerLibrarySyncTests : LibraryTestBase
     public async Task SyncServerFolder_WithdrawnTrackCoverOnlyYieldsToAnAvailableAlbumSource(
         bool keepAlbumSource, bool cachedAlbumImage, bool referencedElsewhere)
     {
-        const string a = @"C:\cache\albumart\A.jpg";
-        const string b = @"C:\cache\albumart\B.jpg";
+        var a = CoverPath("A.jpg");
+        var b = CoverPath("B.jpg");
         var folder = await AddServerAsync();
 
         IMusicServerClient Listing(bool initial)
@@ -758,7 +778,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
             server.GetCoverArtAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => Encoding.UTF8.GetBytes(call.Arg<string>()));
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns(call => ($@"C:\cache\albumart\{Encoding.UTF8.GetString(call.Arg<byte[]>())}.jpg", "light", "dark"));
+            .Returns(call => (CoverPath($"{Encoding.UTF8.GetString(call.Arg<byte[]>())}.jpg"), "light", "dark"));
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
         await _library.Servers.SyncAsync(folder.Id, client);
 
@@ -766,8 +786,8 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await changed.DidNotReceive().GetCoverArtAsync("mf-1", Arg.Any<CancellationToken>());
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
-        (await context.Songs.SingleAsync(s => s.RemoteId == "s2")).AlbumArtUriFromTrack.Should().Be(@"C:\cache\albumart\mf-2-new.jpg");
-        _fileSystem.Received(1).DeleteFile(@"C:\cache\albumart\mf-2.jpg");
+        (await context.Songs.SingleAsync(s => s.RemoteId == "s2")).AlbumArtUriFromTrack.Should().Be(CoverPath("mf-2-new.jpg"));
+        _fileSystem.Received(1).DeleteFile(CoverPath("mf-2.jpg"));
     }
 
     [Fact]
@@ -1018,7 +1038,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
 
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Folders.SingleAsync()).Path.Should().Be(folder.Path);
-        (await context.Songs.SingleAsync()).FilePath.Should().Be($@"{folder.Path}\s1");
+        (await context.Songs.SingleAsync()).FilePath.Should().Be($"{folder.Path}/s1");
     }
 
     private static readonly DateTime Created = new(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc);

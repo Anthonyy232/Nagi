@@ -58,7 +58,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     public async Task<Folder> AddAsync(MusicServer server, string name)
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        server.Folder = new Folder { Id = server.FolderId, Name = name, Path = $"nagi-server:{server.FolderId:N}" };
+        server.Folder = new Folder { Id = server.FolderId, Name = name, Path = $"{PathCanonicalizer.ServerPrefix}{server.FolderId:N}" };
         context.MusicServers.Add(server);
         await context.SaveChangesAsync().ConfigureAwait(false);
         _notifier.Raise(LibraryChangeKind.RootAdded, server.FolderId);
@@ -194,12 +194,12 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             ?? throw new OperationCanceledException($"Server folder {folderId} was removed.");
 
         var listed = new HashSet<Guid>(folder.Count);
-        var updatePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var updatePaths = new Dictionary<string, string>(StringComparer.Ordinal);
         Dictionary<string, CachedCover>? cachedCovers = null;
         var buffer = new char[512];
         var artistSplitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
-        var addedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var addedPaths = new HashSet<string>(StringComparer.Ordinal);
         var toImport = new Queue<ServerSongMetadata>();
         Dictionary<string, IReadOnlyList<string>>? sharedNames = null;
         var coverPaths = new Dictionary<(string Id, string CacheKey), List<string>>();
@@ -278,7 +278,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             {
                 var song = page[i];
                 var extension = song.FileExtension is { } suffix ? "." + Uri.EscapeDataString(suffix.ToLowerInvariant()) : string.Empty;
-                paths[i] = song.FilePath = $"{folder.Path}{Path.DirectorySeparatorChar}{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
+                paths[i] = song.FilePath = $"{folder.Path}/{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
             }
 
             await using var lookup = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -287,7 +287,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             command.CommandText = """
                 SELECT item.key, s.Id, s.RemoteHash, s.RemoteCoverArtId, s.AlbumArtUriFromTrack, s.FilePath
                 FROM json_each(CAST($paths AS TEXT)) item
-                LEFT JOIN Songs s ON s.FilePath = item.value AND s.FolderId = $folder
+                LEFT JOIN Songs s ON s.FilePathKey = item.value AND s.FolderId = $folder
                 """;
             command.Parameters.AddWithValue("$paths", JsonSerializer.SerializeToUtf8Bytes(paths, CoreJsonContext.Default.IReadOnlyListString));
             command.Parameters.AddWithValue("$folder", folderId);
@@ -399,9 +399,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var update = ((SqliteConnection)context.Database.GetDbConnection()).CreateCommand();
         update.CommandText = """
-            UPDATE Songs INDEXED BY IX_Songs_FilePath
+            UPDATE Songs INDEXED BY IX_Songs_FilePathKey
             SET AlbumArtUriFromTrack = $uri, LightSwatchId = $light, DarkSwatchId = $dark, RemoteCoverArtId = $coverId
-            WHERE FilePath IN (SELECT value FROM json_each(CAST($paths AS TEXT))) AND FolderId = $folder
+            WHERE FilePathKey IN (SELECT value FROM json_each(CAST($paths AS TEXT))) AND FolderId = $folder
             """;
         update.Parameters.AddWithValue("$folder", folderId);
         update.Parameters.Add("$uri", SqliteType.Text);

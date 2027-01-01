@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Data;
@@ -31,7 +32,7 @@ public class DatabaseMigrationTests
         var indexes = await LibraryIndexesAsync();
         indexes.Should().Contain(["IX_Songs_FileCreatedDate", "IX_Songs_FileModifiedDate", "IX_Songs_DurationTicks",
             "IX_Songs_LastPlayedDate_PrimaryArtistSortName", "IX_Songs_PlayCount_PrimaryArtistSortName", "IX_Songs_Bpm_PrimaryArtistSortName",
-            "IX_Songs_FolderId_DirectoryPath", "IX_Songs_FilePath", "IX_Songs_TitleSearch", "IX_Songs_PlayCount_IsLoved",
+            "IX_Songs_FolderId_DirectoryPathKey", "IX_Songs_FilePathKey", "IX_Songs_TitleSearch", "IX_Songs_PlayCount_IsLoved",
             "IX_Songs_Title_PrimaryArtistName_Id_DurationTicks", "IX_Songs_ServerSongs",
             "IX_Songs_PendingFavorites", "IX_ListenHistory_ContextStats", "IX_ListenHistory_SongStats",
             "IX_ListenHistory_PendingListenBrainz", "IX_ListenHistory_PendingServer"]);
@@ -91,6 +92,30 @@ public class DatabaseMigrationTests
             command.CommandText = $"SELECT {columns} FROM {tableName} LIMIT 0";
             await using var reader = await command.ExecuteReaderAsync();
         }
+    }
+
+    [Fact]
+    public async Task Upgrade_WithCollidingWindowsPaths_RollsBackAndPreservesBothTracks()
+    {
+        await using var context = new MusicDbContext(
+            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await context.Database.OpenConnectionAsync();
+        await context.GetService<IMigrator>().MigrateAsync("20270101180251_LocalFileId");
+        var folder = await AddFolderAsync(context);
+        var paths = new[] { "C:\\Music\\Café.mp3", "C:\\Music\\CAFÉ.mp3" };
+        foreach (var path in paths)
+            await context.Database.ExecuteSqlAsync($"""
+                INSERT INTO Songs (Id, Title, SortTitle, ArtistName, PrimaryArtistName, PrimaryArtistSortName, FolderId,
+                    FilePath, DirectoryPath, DurationTicks, IsLoved, IsLovedSyncPending, PlayCount, SkipCount, TotalListenTimeTicks)
+                VALUES ({Guid.NewGuid()}, 'Song', 'Song', '', '', '', {folder}, {path}, 'C:\Music', 0, 1, 0, 12, 0, 0)
+                """);
+
+        var error = await Assert.ThrowsAsync<SqliteException>(() => context.Database.MigrateAsync());
+
+        error.SqliteExtendedErrorCode.Should().Be(2067);
+        (await context.Songs.Where(s => s.IsLoved && s.PlayCount == 12).Select(s => s.FilePath).ToListAsync())
+            .Should().BeEquivalentTo(paths);
+        (await context.Database.GetPendingMigrationsAsync()).Should().NotBeEmpty();
     }
 
     private static async Task<Guid> AddFolderAsync(MusicDbContext context)

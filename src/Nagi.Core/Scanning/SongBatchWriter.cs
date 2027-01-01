@@ -53,7 +53,7 @@ internal static class SongBatchWriter
 
         void InsertRows<T>(IEntityType mapping, IReadOnlyList<T> rows, Action<T> prepare, Action<T> insertLinks) where T : class
         {
-            var columns = mapping.GetProperties().ToArray();
+            var columns = mapping.GetProperties().Where(p => p.GetBeforeSaveBehavior() == PropertySaveBehavior.Save).ToArray();
             var getters = columns.Select(column => column.GetGetter()).ToArray();
             using var insert = new InsertStatement(connection, mapping.GetTableName()!,
                 columns.Select(column => column.GetColumnName()).ToArray());

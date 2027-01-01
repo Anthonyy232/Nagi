@@ -117,21 +117,22 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [Fact]
     public async Task RemoveFolderAsync_CleansEmptyBranchesAndPreservesOccupiedAncestors()
     {
-        var removed = new Folder { Name = "Removed", Path = @"D:\Removed" };
-        var root = new Folder { Name = "Music", Path = @"C:\Music" };
-        var artist = new Folder { Name = "École", Path = @"C:\Music\École", ParentFolder = root };
-        var album = new Folder { Name = "Album", Path = @"C:\Music\École\Album", ParentFolder = artist };
-        var empty = new Folder { Name = "Empty", Path = @"C:\Music\Empty", ParentFolder = root };
-        var leaf = new Folder { Name = "Leaf", Path = @"C:\Music\Empty\Leaf", ParentFolder = empty };
-        var similarPrefix = new Folder { Name = "Écolerie", Path = @"C:\Music\Écolerie", ParentFolder = root };
+        var removed = new Folder { Name = "Removed", Path = Local("Removed") };
+        var root = new Folder { Name = "Music", Path = Local("Music") };
+        var artist = new Folder { Name = "École", Path = Local("Music/École"), ParentFolder = root };
+        var album = new Folder { Name = "Album", Path = Local("Music/École/Album"), ParentFolder = artist };
+        var empty = new Folder { Name = "Empty", Path = Local("Music/Empty"), ParentFolder = root };
+        var leaf = new Folder { Name = "Leaf", Path = Local("Music/Empty/Leaf"), ParentFolder = empty };
+        var similarPrefix = new Folder { Name = "Écolerie", Path = Local("Music/Écolerie"), ParentFolder = root };
+        var storedPath = OperatingSystem.IsWindows() ? Local("Music/école/Album") : album.Path;
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.AddRange(removed, album, leaf, similarPrefix);
             context.Songs.Add(new Song
             {
                 Folder = root,
-                FilePath = @"C:\Music\école\Album\song.mp3",
-                DirectoryPath = @"C:\Music\école\Album\"
+                FilePath = Path.Combine(storedPath, "song.mp3"),
+                DirectoryPath = storedPath + Path.DirectorySeparatorChar
             });
             context.Albums.Add(new Album { Title = "Empty album" });
             context.Genres.Add(new Genre { Name = "Empty genre" });
@@ -176,13 +177,13 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [Fact]
     public async Task Rescan_AfterAnInterruptedImport_RestoresTheUnchangedSongsFolderChainOnce()
     {
-        var root = new Folder { Name = "Music", Path = @"C:\Music" };
+        var root = new Folder { Name = "Music", Path = Local("Music") };
         var modified = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var song = new Song
         {
             Folder = root,
-            FilePath = @"C:\Music\Artist\Album\song.mp3",
-            DirectoryPath = @"C:\Music\Artist\Album",
+            FilePath = Local("Music/Artist/Album/song.mp3"),
+            DirectoryPath = Local("Music/Artist/Album"),
             FileModifiedDate = modified
         };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -221,9 +222,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [InlineData("école")]
     public async Task RescanFolderForMusicAsync_RepairsAlbumParentWithoutDuplicatingArtistFolder(string? storedArtist)
     {
-        var root = new Folder { Name = "Music", Path = @"C:\Music" };
-        var album = new Folder { Name = "Album", Path = @"C:\Music\École\Album", ParentFolder = root };
-        var filePath = @"C:\Music\École\Album\song.mp3";
+        var root = new Folder { Name = "Music", Path = Local("Music") };
+        var album = new Folder { Name = "Album", Path = Local("Music/École/Album"), ParentFolder = root };
+        var filePath = Local("Music/École/Album/song.mp3");
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.Add(album);
@@ -245,18 +246,20 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await _library.Folders.RescanFolderForMusicAsync(root.Id);
 
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
-        var artistPath = Path.Combine(root.Path, storedArtist ?? "École");
+        var artistPath = Path.Combine(root.Path, (OperatingSystem.IsWindows() ? storedArtist : null) ?? "École");
         var artistFolder = await assertContext.Folders.SingleAsync(f => f.Path == artistPath);
         artistFolder.ParentFolderId.Should().Be(root.Id);
         (await assertContext.Folders.FindAsync(album.Id))!.ParentFolderId.Should().Be(artistFolder.Id);
-        (await assertContext.Folders.CountAsync()).Should().Be(3);
+        var separateArtist = !OperatingSystem.IsWindows() && storedArtist == "école";
+        (await assertContext.Folders.CountAsync()).Should().Be(separateArtist ? 4 : 3);
     }
 
     [Theory]
-    [InlineData(@"C:\Music\Vol. 1", "Vol. 1")]
-    [InlineData(@"C:\", @"C:\")]
-    public async Task AddFolderAsync_WithValidNewPath_PreservesFolderName(string folderPath, string expectedName)
+    [InlineData("Music/Vol. 1", "Vol. 1")]
+    [InlineData("", null)]
+    public async Task AddFolderAsync_WithValidNewPath_PreservesFolderName(string path, string? expectedName)
     {
+        var folderPath = Local(path);
         var lastWriteTime = DateTime.UtcNow;
         _fileSystem.GetLastWriteTimeUtc(folderPath).Returns(lastWriteTime);
 
@@ -264,7 +267,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         result.Should().NotBeNull();
         result!.Path.Should().Be(folderPath);
-        result.Name.Should().Be(expectedName);
+        result.Name.Should().Be(expectedName ?? folderPath);
         result.LastModifiedDate.Should().Be(lastWriteTime);
 
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
@@ -292,17 +295,17 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Theory]
-    [InlineData("C:\\Music\\Pop\\80s")]
-    [InlineData("C:\\Music")]
+    [InlineData("Music/Pop/80s")]
+    [InlineData("Music")]
     public async Task AddFolderAsync_OverlappingAnExistingRoot_ThrowsAndAddsNothing(string folderPath)
     {
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            context.Folders.Add(new Folder { Path = "C:\\Music\\Pop", Name = "Pop" });
+            context.Folders.Add(new Folder { Path = Local("Music/Pop"), Name = "Pop" });
             await context.SaveChangesAsync();
         }
 
-        var add = () => _library.Folders.AddFolderAsync(folderPath);
+        var add = () => _library.Folders.AddFolderAsync(Local(folderPath));
 
         await add.Should().ThrowAsync<FolderOverlapsException>();
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
@@ -314,18 +317,18 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [InlineData(true)]
     public async Task RemoveFolderAsync_WithExistingFolder_RemovesFolderAndAssociatedData(bool cachedFilesLocked)
     {
-        var folder = new Folder { Path = "C:\\Music\\Jazz", Name = "Jazz" };
+        var folder = new Folder { Path = Local("Music/Jazz"), Name = "Jazz" };
         var artist = new Artist { Name = "Jazz Artist" };
         var album = new Album { Title = "Jazz Album" };
         album.AlbumArtists.Add(new AlbumArtist { Artist = artist, Order = 0 });
         var song = new Song
         {
-            FilePath = "C:\\Music\\Jazz\\track1.mp3",
+            FilePath = Local("Music/Jazz/track1.mp3"),
             Title = "Jazz Track",
             Folder = folder,
             Album = album,
-            AlbumArtUriFromTrack = "C:\\cache\\albumart\\art1.jpg",
-            LrcFilePath = "C:\\cache\\lrc\\lyrics1.lrc"
+            AlbumArtUriFromTrack = CoverPath("art1.jpg"),
+            LrcFilePath = Local("cache/lrc/lyrics1.lrc")
         };
         song.SongArtists.Add(new SongArtist { Artist = artist, Order = 0 });
         album.SyncDenormalizedFields();
@@ -336,9 +339,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
-        _fileSystem.FileExists("C:\\cache\\albumart\\art1.jpg").Returns(true);
-        _fileSystem.FileExists("C:\\cache\\lrc\\lyrics1.lrc").Returns(true);
-        _pathConfig.LrcCachePath.Returns("C:\\cache\\lrc");
+        _fileSystem.FileExists(CoverPath("art1.jpg")).Returns(true);
+        _fileSystem.FileExists(Local("cache/lrc/lyrics1.lrc")).Returns(true);
+        _pathConfig.LrcCachePath.Returns(Local("cache/lrc"));
         if (cachedFilesLocked)
             _fileSystem.When(fs => fs.DeleteFile(Arg.Any<string>())).Do(_ => throw new UnauthorizedAccessException("File is locked"));
 
@@ -354,20 +357,20 @@ public class LibraryFolderServiceTests : LibraryTestBase
             (await assertContext.Artists.CountAsync()).Should().Be(0);
         }
 
-        _fileSystem.Received(1).DeleteFile("C:\\cache\\albumart\\art1.jpg");
-        _fileSystem.Received(1).DeleteFile("C:\\cache\\lrc\\lyrics1.lrc");
+        _fileSystem.Received(1).DeleteFile(CoverPath("art1.jpg"));
+        _fileSystem.Received(1).DeleteFile(Local("cache/lrc/lyrics1.lrc"));
     }
 
     [Fact]
     public async Task Rescan_MatchesLongUnicodePathsAndKeepsSongsUnderUnlistedDirectoriesOnly()
     {
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
         var segment = new string('歌', 150);
         var path = Path.Combine(folder.Path, segment, segment, segment, "Café.mp3");
         var modified = new DateTime(2026, 1, 1, 0, 0, 1, DateTimeKind.Utc).AddTicks(12345);
         var track = new Song { Folder = folder, FilePath = path, FileModifiedDate = modified };
-        var hidden = new Song { Folder = folder, FilePath = @"C:\Music\Offline\song.mp3" };
-        var deleted = new Song { Folder = folder, FilePath = @"C:\Music\Offline2\song.mp3" };
+        var hidden = new Song { Folder = folder, FilePath = Local("Music/Offline/song.mp3") };
+        var deleted = new Song { Folder = folder, FilePath = Local("Music/Offline2/song.mp3") };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.AddRange(track, hidden, deleted);
@@ -375,7 +378,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([(path.ToUpperInvariant(), modified)], [@"C:\Music\offline\"]));
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([(OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path, modified)],
+            [Local(OperatingSystem.IsWindows() ? "Music/offline/" : "Music/Offline/")]));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
@@ -385,10 +389,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task Rescan_UpdatingANonAsciiPathWithDifferentCaseKeepsTheSameTrack()
+    public async Task Rescan_UpdatingANonAsciiPathWithDifferentCaseRespectsNativeIdentity()
     {
-        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
-        var song = new Song { Folder = folder, FilePath = @"C:\Music\Café.mp3", PlayCount = 13 };
+        var folder = new Folder { Name = "Music", Path = Path.Combine(Path.GetTempPath(), "Music") };
+        var song = new Song { Folder = folder, FilePath = Path.Combine(folder.Path, "Café.mp3"), PlayCount = 13 };
         var playlist = new Playlist { Name = "Test" };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -399,7 +403,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var modified = DateTime.UtcNow;
         var metadata = Normalized(new SongFileMetadata
         {
-            FilePath = @"C:\Music\CAFÉ.mp3",
+            FilePath = Path.Combine(folder.Path, "CAFÉ.mp3"),
             FileModifiedDate = modified,
             Title = "Retagged",
             Artists = ["Artist"]
@@ -412,32 +416,18 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         await using var check = _dbHelper.ContextFactory.CreateDbContext();
         var updated = await check.Songs.SingleAsync();
-        updated.Id.Should().Be(song.Id);
         updated.FilePath.Should().Be(metadata.FilePath);
         updated.Title.Should().Be(metadata.Title);
+        if (!OperatingSystem.IsWindows())
+        {
+            updated.Id.Should().NotBe(song.Id);
+            updated.PlayCount.Should().Be(0);
+            return;
+        }
+
+        updated.Id.Should().Be(song.Id);
         updated.PlayCount.Should().Be(13);
         (await check.PlaylistSongs.SingleAsync()).SongId.Should().Be(updated.Id);
-    }
-
-    [Fact]
-    public async Task Rescan_WhenTwoStoredPathsMatchOneFile_DoesNotDeleteEitherTrack()
-    {
-        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
-        var modified = DateTime.UtcNow;
-        var first = new Song { Folder = folder, FilePath = @"C:\Music\Café.mp3", FileModifiedDate = modified };
-        var second = new Song { Folder = folder, FilePath = @"C:\Music\CAFÉ.mp3", FileModifiedDate = modified };
-        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            context.AddRange(first, second);
-            await context.SaveChangesAsync();
-        }
-        _fileSystem.DirectoryExists(folder.Path).Returns(true);
-        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([(first.FilePath, modified)], []));
-
-        await _library.Folders.RescanFolderForMusicAsync(folder.Id);
-
-        await using var check = _dbHelper.ContextFactory.CreateDbContext();
-        (await check.Songs.Select(s => s.Id).ToListAsync()).Should().BeEquivalentTo([first.Id, second.Id]);
     }
 
     [Fact]
@@ -728,8 +718,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [Fact]
     public async Task RescanFolderForMusicAsync_KeepsTheSongsUnderADirectoryThatCouldNotBeListed()
     {
-        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
-        var paths = new[] { @"C:\Music\Scan\kept.mp3", @"C:\Music\Scan\deleted.mp3", @"C:\Music\Scan\Disc\Bonus\song.mp3" };
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Local("Music/Scan"), Name = "Scan" };
+        var paths = new[] { Local("Music/Scan/kept.mp3"), Local("Music/Scan/deleted.mp3"), Local("Music/Scan/Disc/Bonus/song.mp3") };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.Add(folder);
@@ -740,13 +730,13 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
-            .Returns(new FolderListing([(@"C:\Music\Scan\kept.mp3", new DateTime(2023, 1, 1))], [@"C:\Music\Scan\Disc"]));
+            .Returns(new FolderListing([(Local("Music/Scan/kept.mp3"), new DateTime(2023, 1, 1))], [Local("Music/Scan/Disc")]));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
 
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Songs.Select(s => s.FilePath).ToListAsync())
-            .Should().BeEquivalentTo(paths.Where(path => path != @"C:\Music\Scan\deleted.mp3"));
+            .Should().BeEquivalentTo(paths.Where(path => path != Local("Music/Scan/deleted.mp3")));
     }
 
     [Fact]
@@ -800,11 +790,11 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task RescanFolderForMusicAsync_GivesUnchangedSongsTheLyricsAndCoverFilesAddedBesideThem()
     {
         var lastWriteTime = DateTime.UtcNow;
-        var folder = new Folder { Id = Guid.NewGuid(), Path = "C:\\Music\\Scan", Name = "Scan" };
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Local("Music/Scan"), Name = "Scan" };
         var song = new Song
         {
             Id = Guid.NewGuid(),
-            FilePath = "C:\\Music\\Scan\\song.mp3",
+            FilePath = Local("Music/Scan/song.mp3"),
             FolderId = folder.Id,
             FileModifiedDate = lastWriteTime
         };
@@ -815,15 +805,15 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
-        var lyricsPath = "C:\\Music\\Scan\\song.txt";
-        var coverPath = "C:\\Music\\Scan\\cover.jpg";
+        var lyricsPath = Local("Music/Scan/song.txt");
+        var coverPath = Local("Music/Scan/cover.jpg");
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(song.FilePath, lastWriteTime), (lyricsPath, lastWriteTime), (coverPath, lastWriteTime)], []));
         _fileSystem.ReadAllBytesAsync(coverPath).Returns(new byte[] { 1, 2, 3 });
         _imageProcessor.SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>())
-            .Returns(("C:\\cache\\albumart\\cover.jpg", "light", "dark"));
-        _fileSystem.FileExists("C:\\cache\\albumart\\cover.jpg").Returns(true);
+            .Returns((CoverPath("cover.jpg"), "light", "dark"));
+        _fileSystem.FileExists(CoverPath("cover.jpg")).Returns(true);
 
         var result = await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
@@ -832,7 +822,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var updatedSong = await assertContext.Songs.FindAsync(song.Id);
         updatedSong.Should().NotBeNull();
         updatedSong!.LrcFilePath.Should().Be(lyricsPath);
-        updatedSong.AlbumArtUriFromTrack.Should().Be("C:\\cache\\albumart\\cover.jpg");
+        updatedSong.AlbumArtUriFromTrack.Should().Be(CoverPath("cover.jpg"));
         _fileSystem.DidNotReceive().GetFiles(Arg.Any<string>(), Arg.Any<string>());
         await _metadataService.DidNotReceive().ExtractMetadataAsync(Arg.Any<string>(), Arg.Any<string?>(), true, Arg.Any<MediaFileFinder?>());
     }
@@ -842,14 +832,14 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [InlineData(true)]
     public async Task Rescan_AppliesSharedArtAndSidecarsAtomicallyAndKeepsConcurrentEdits(bool failCoverWrite)
     {
-        const string cacheRoot = @"C:\cache\lyrics";
-        const string sidecar = @"C:\Music\one.lrc";
-        const string image = @"C:\Music\cover.jpg";
-        const string custom = @"C:\cache\custom.jpg";
+        var cacheRoot = Local("cache/lyrics");
+        var sidecar = Local("Music/one.lrc");
+        var image = Local("Music/cover.jpg");
+        var custom = Local("cache/custom.jpg");
         var modified = DateTime.UtcNow;
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
-        var first = new Song { Folder = folder, FilePath = @"C:\Music\one.mp3", FileModifiedDate = modified };
-        var second = new Song { Folder = folder, FilePath = @"C:\Music\two.mp3", FileModifiedDate = modified };
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
+        var first = new Song { Folder = folder, FilePath = Local("Music/one.mp3"), FileModifiedDate = modified };
+        var second = new Song { Folder = folder, FilePath = Local("Music/two.mp3"), FileModifiedDate = modified };
         var cached = new LrcCache(cacheRoot, first.FilePath).CachedPath("Artist", "Album", "One");
         first.LrcFilePath = cached;
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
@@ -939,10 +929,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task RescanFolderForMusicAsync_SidecarAddedBesideAnUnchangedSongReplacesCachedLyricsButNotTheUsersEdit(
         bool isOverride, bool editSavedDuringScan)
     {
-        const string cacheRoot = @"C:\cache\lrc";
+        var cacheRoot = Local("cache/lrc");
         var lastWriteTime = DateTime.UtcNow;
-        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
-        const string songPath = @"C:\Music\Scan\song.mp3";
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Local("Music/Scan"), Name = "Scan" };
+        var songPath = Local("Music/Scan/song.mp3");
         var overridePath = new LrcCache(cacheRoot, songPath).OverridePath;
         var lrcPath = isOverride ? overridePath : new LrcCache(cacheRoot, songPath).CachedPath("Artist", "Album", "Song");
         var song = new Song
@@ -960,14 +950,14 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
 
-        const string sidecarPath = @"C:\Music\Scan\song.ttml";
+        var sidecarPath = Local("Music/Scan/song.ttml");
         var files = new List<(string, DateTime)> { (songPath, lastWriteTime), (sidecarPath, lastWriteTime) };
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path).Returns(new FolderListing(files, []));
         _pathConfig.LrcCachePath.Returns(cacheRoot);
         if (editSavedDuringScan)
         {
-            const string newTrack = @"C:\Music\Scan\new.mp3";
+            var newTrack = Local("Music/Scan/new.mp3");
             files.Add((newTrack, lastWriteTime));
             _metadataService.ExtractMetadataAsync(newTrack, folder.Path, true, Arg.Any<MediaFileFinder?>())
                 .Returns(_ =>
@@ -996,10 +986,10 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task RescanFolderForMusicAsync_ChangedSongDeletesCachedLyricsItStopsUsingButNotTheUsersEdit(
         bool isOverride, bool readsThePathInOtherCase, bool deleted)
     {
-        const string cacheRoot = @"C:\cache\lrc";
+        var cacheRoot = Path.Combine(Path.GetTempPath(), "lrc");
         _pathConfig.LrcCachePath.Returns(cacheRoot);
-        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
-        const string songPath = @"C:\Music\Scan\song.mp3";
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Path.Combine(Path.GetTempPath(), "Scan"), Name = "Scan" };
+        var songPath = Path.Combine(folder.Path, "song.mp3");
         var lrcPath = isOverride
             ? new LrcCache(cacheRoot, songPath).OverridePath
             : new LrcCache(cacheRoot, songPath).CachedPath("Artist", "Album", "Song");
@@ -1035,40 +1025,26 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         await _library.Folders.RescanFolderForMusicAsync(folder.Id);
 
-        _fileSystem.Received(deleted ? 1 : 0).DeleteFile(lrcPath);
+        var replaced = deleted || readsThePathInOtherCase && !OperatingSystem.IsWindows();
+        _fileSystem.Received(replaced ? 1 : 0).DeleteFile(lrcPath);
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Songs.SingleAsync()).LrcFilePath.Should()
             .Be(isOverride ? lrcPath : readsThePathInOtherCase ? lrcPath.ToLowerInvariant() : null);
     }
 
     [Fact]
-    public async Task DeduplicateLibraryAsync_MergesCanonicalPathsThatDifferOnlyInUnicodeCase()
-    {
-        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
-        {
-            foreach (var name in new[] { "Música", "MÚSICA" })
-            {
-                var folder = new Folder { Name = name, Path = $@"C:\{name}" };
-                context.Songs.Add(new Song { Folder = folder, FilePath = $@"{folder.Path}\song.mp3", PlayCount = 1 });
-            }
-
-            await context.SaveChangesAsync();
-        }
-
-        await _library.Folders.DeduplicateLibraryAsync();
-
-        await using var db = _dbHelper.ContextFactory.CreateDbContext();
-        (await db.Folders.CountAsync()).Should().Be(1);
-        (await db.Songs.SingleAsync()).PlayCount.Should().Be(2);
-    }
-
-    [Fact]
     public async Task DeduplicateLibraryAsync_NormalizesThePathOfASingleSong()
     {
-        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var folder = new Folder { Name = "Music", Path = Local("Music") };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            context.Songs.Add(new Song { Folder = folder, FilePath = @"c:\Music\song.mp3", DirectoryPath = @"c:\Music" });
+            var directory = OperatingSystem.IsWindows() ? char.ToLowerInvariant(folder.Path[0]) + folder.Path[1..] : folder.Path + "/";
+            context.Songs.Add(new Song
+            {
+                Folder = folder,
+                FilePath = directory + Path.DirectorySeparatorChar + "song.mp3",
+                DirectoryPath = directory
+            });
             await context.SaveChangesAsync();
         }
 
@@ -1076,7 +1052,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         await using var db = _dbHelper.ContextFactory.CreateDbContext();
         var song = await db.Songs.SingleAsync();
-        song.FilePath.Should().Be(@"C:\Music\song.mp3");
+        song.FilePath.Should().Be(Local("Music/song.mp3"));
         song.DirectoryPath.Should().Be(folder.Path);
     }
 
@@ -1085,15 +1061,15 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [InlineData(true)]
     public async Task DeduplicateLibraryAsync_PreservesUserDataAndRollsBackFailedMerges(bool failDuringSongMerge)
     {
-        const string alias = @"Z:\Music";
-        const string canonical = @"\\server\share\Music";
+        var alias = OperatingSystem.IsWindows() ? @"Z:\Music" : "/mnt/music";
+        var canonical = OperatingSystem.IsWindows() ? @"\\server\share\Music" : "/srv/share/Music";
         var aliasRoot = new Folder { Path = alias, Name = "Music", LastModifiedDate = DateTime.UtcNow.AddDays(-2) };
         var root = new Folder { Path = canonical, Name = "Music", LastModifiedDate = DateTime.UtcNow };
-        var aliasChild = new Folder { Path = alias + @"\Album", Name = "Album", ParentFolder = aliasRoot, LastModifiedDate = aliasRoot.LastModifiedDate };
-        var child = new Folder { Path = canonical + @"\Album", Name = "Album", ParentFolder = root, LastModifiedDate = root.LastModifiedDate };
+        var aliasChild = new Folder { Path = Path.Combine(alias, "Album"), Name = "Album", ParentFolder = aliasRoot, LastModifiedDate = aliasRoot.LastModifiedDate };
+        var child = new Folder { Path = Path.Combine(canonical, "Album"), Name = "Album", ParentFolder = root, LastModifiedDate = root.LastModifiedDate };
         var first = new Song
         {
-            FilePath = aliasChild.Path + @"\song.mp3",
+            FilePath = Path.Combine(aliasChild.Path, "song.mp3"),
             DirectoryPath = aliasChild.Path,
             Folder = aliasChild,
             PlayCount = 5,
@@ -1103,7 +1079,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         };
         var second = new Song
         {
-            FilePath = child.Path + @"\song.mp3",
+            FilePath = Path.Combine(child.Path, "song.mp3"),
             DirectoryPath = child.Path,
             Folder = child,
             PlayCount = 3,
@@ -1202,12 +1178,12 @@ public class LibraryFolderServiceTests : LibraryTestBase
     [InlineData(false)]
     public async Task RemovingLibrarySongs_PreservesSharedAndExternalCoverArt(bool removeFolder)
     {
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
-        var otherFolder = new Folder { Path = @"C:\Other", Name = "Other" };
-        var sharedSongArt = @"C:\cache\albumart\shared-song.jpg";
-        var sharedAlbumArt = @"C:\cache\albumart\shared-album.jpg";
-        var orphanArt = @"C:\cache\albumart\orphan.jpg";
-        var externalArt = @"C:\Music\cover.jpg";
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
+        var otherFolder = new Folder { Path = Local("Other"), Name = "Other" };
+        var sharedSongArt = CoverPath("shared-song.jpg");
+        var sharedAlbumArt = CoverPath("shared-album.jpg");
+        var orphanArt = CoverPath("orphan.jpg");
+        var externalArt = Local("Music/cover.jpg");
         var remainingAlbum = new Album { Title = "Remaining", CoverArtUri = sharedAlbumArt };
         var removedAlbum = new Album { Title = "Removed", CoverArtUri = orphanArt };
 
@@ -1225,7 +1201,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             context.Songs.Add(new Song
             {
                 Folder = otherFolder,
-                FilePath = @"C:\Other\remaining.mp3",
+                FilePath = Local("Other/remaining.mp3"),
                 DirectoryPath = otherFolder.Path,
                 Album = remainingAlbum,
                 AlbumArtUriFromTrack = sharedSongArt
@@ -1254,16 +1230,16 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task Rescan_GivesTracksWithoutArtTheirAlbumCoverExceptInUnknownAlbum()
     {
         var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        const string albumCover = @"C:\cache\albumart\hash.aaaaaa.bbbbbb.fetched.jpg";
-        const string manualCover = @"C:\cache\albumart\manual.jpg";
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        var albumCover = CoverPath("hash.aaaaaa.bbbbbb.fetched.jpg");
+        var manualCover = CoverPath("manual.jpg");
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
         var album = new Album { Title = "Album", CoverArtUri = albumCover };
         var manual = new Album { Title = "Manual", CoverArtUri = manualCover };
         var unknownAlbum = new Album { Title = Album.UnknownAlbumName, CoverArtUri = albumCover };
         Song Track(string name, Album trackAlbum, string? art = null) => new()
         {
             Folder = folder,
-            FilePath = $@"C:\Music\{name}.mp3",
+            FilePath = Local($"Music/{name}.mp3"),
             DirectoryPath = folder.Path,
             FileModifiedDate = timestamp,
             Album = trackAlbum,
@@ -1274,8 +1250,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             var outside = Track("outside", album);
-            outside.Folder = new Folder { Path = @"C:\Other", Name = "Other" };
-            outside.FilePath = @"C:\Other\outside.mp3";
+            outside.Folder = new Folder { Path = Local("Other"), Name = "Other" };
+            outside.FilePath = Local("Other/outside.mp3");
             outside.DirectoryPath = outside.Folder.Path;
             context.Songs.AddRange(Track("with-art", album, albumCover), Track("without-art", album),
                 Track("unknown", unknownAlbum), Track("manual", manual), outside);
@@ -1285,8 +1261,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.FileExists(albumCover).Returns(true);
         _fileSystem.FileExists(manualCover).Returns(true);
         _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([
-            (@"C:\Music\with-art.mp3", timestamp), (@"C:\Music\without-art.mp3", timestamp),
-            (@"C:\Music\unknown.mp3", timestamp), (@"C:\Music\manual.mp3", timestamp)
+            (Local("Music/with-art.mp3"), timestamp), (Local("Music/without-art.mp3"), timestamp),
+            (Local("Music/unknown.mp3"), timestamp), (Local("Music/manual.mp3"), timestamp)
         ], []));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
@@ -1378,11 +1354,11 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task Rescan_RebuildsCoversWhoseCachedImageIsMissing()
     {
         var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        const string embeddedCover = @"C:\cache\albumart\embedded.jpg";
-        const string onlineCover = @"C:\cache\albumart\online.jpg";
-        const string splitCover = @"C:\cache\albumart\split.jpg";
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
-        var otherFolder = new Folder { Path = @"C:\Other", Name = "Other" };
+        var embeddedCover = CoverPath("embedded.jpg");
+        var onlineCover = CoverPath("online.jpg");
+        var splitCover = CoverPath("split.jpg");
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
+        var otherFolder = new Folder { Path = Local("Other"), Name = "Other" };
         var artist = new Artist { Name = "Artist" };
         Song Track(string title, string cover)
         {
@@ -1391,7 +1367,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             var song = new Song
             {
                 Folder = folder,
-                FilePath = $@"C:\Music\{title}.mp3",
+                FilePath = Local($"Music/{title}.mp3"),
                 DirectoryPath = folder.Path,
                 FileModifiedDate = timestamp,
                 Album = album,
@@ -1402,7 +1378,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         SongFileMetadata Metadata(string title, string? cover) => new()
         {
-            FilePath = $@"C:\Music\{title}.mp3",
+            FilePath = Local($"Music/{title}.mp3"),
             FileModifiedDate = timestamp,
             Title = title,
             Album = title,
@@ -1414,7 +1390,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var otherFolderTrack = new Song
         {
             Folder = otherFolder,
-            FilePath = @"C:\Other\SplitOther.mp3",
+            FilePath = Local("Other/SplitOther.mp3"),
             DirectoryPath = otherFolder.Path,
             FileModifiedDate = timestamp,
             Album = split.Album,
@@ -1427,17 +1403,17 @@ public class LibraryFolderServiceTests : LibraryTestBase
         }
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([
-            (@"C:\Music\Embedded.mp3", timestamp), (@"C:\Music\Online.mp3", timestamp), (@"C:\Music\Split.mp3", timestamp)
+            (Local("Music/Embedded.mp3"), timestamp), (Local("Music/Online.mp3"), timestamp), (Local("Music/Split.mp3"), timestamp)
         ], []));
-        _metadataService.ExtractMetadataAsync(@"C:\Music\Split.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Metadata("Split", null));
+        _metadataService.ExtractMetadataAsync(Local("Music/Split.mp3"), folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Metadata("Split", null));
         var embeddedCoverRecreated = false;
         _fileSystem.FileExists(embeddedCover).Returns(_ => embeddedCoverRecreated);
-        _metadataService.ExtractMetadataAsync(@"C:\Music\Embedded.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(_ =>
+        _metadataService.ExtractMetadataAsync(Local("Music/Embedded.mp3"), folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(_ =>
         {
             embeddedCoverRecreated = true;
             return Metadata("Embedded", embeddedCover);
         });
-        _metadataService.ExtractMetadataAsync(@"C:\Music\Online.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>())
+        _metadataService.ExtractMetadataAsync(Local("Music/Online.mp3"), folder.Path, true, Arg.Any<MediaFileFinder?>())
             .Returns(Metadata("Online", null));
 
         (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
@@ -1457,15 +1433,15 @@ public class LibraryFolderServiceTests : LibraryTestBase
     public async Task Rescan_DeletesReplacedCoversThatNoSongStillUses()
     {
         var timestamp = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        const string orphanedCover = @"C:\cache\albumart\orphaned.jpg";
-        const string sharedCover = @"C:\cache\albumart\shared.jpg";
-        const string newCover = @"C:\cache\albumart\new.jpg";
-        const string staleAlbumCover = @"C:\cache\albumart\stale.jpg";
-        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        var orphanedCover = CoverPath("orphaned.jpg");
+        var sharedCover = CoverPath("shared.jpg");
+        var newCover = CoverPath("new.jpg");
+        var staleAlbumCover = CoverPath("stale.jpg");
+        var folder = new Folder { Path = Local("Music"), Name = "Music" };
         Song Track(string name, string cover, Album? album = null) => new()
         {
             Folder = folder,
-            FilePath = $@"C:\Music\{name}.mp3",
+            FilePath = Local($"Music/{name}.mp3"),
             DirectoryPath = folder.Path,
             FileModifiedDate = timestamp,
             AlbumArtUriFromTrack = cover,
@@ -1481,13 +1457,13 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.FileExists(Arg.Any<string>()).Returns(true);
         _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([
-            (@"C:\Music\first.mp3", timestamp.AddDays(1)), (@"C:\Music\second.mp3", timestamp.AddDays(1)),
-            (@"C:\Music\unchanged.mp3", timestamp)
+            (Local("Music/first.mp3"), timestamp.AddDays(1)), (Local("Music/second.mp3"), timestamp.AddDays(1)),
+            (Local("Music/unchanged.mp3"), timestamp)
         ], []));
         foreach (var name in new[] { "first", "second" })
-            _metadataService.ExtractMetadataAsync($@"C:\Music\{name}.mp3", folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
+            _metadataService.ExtractMetadataAsync(Local($"Music/{name}.mp3"), folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
             {
-                FilePath = $@"C:\Music\{name}.mp3",
+                FilePath = Local($"Music/{name}.mp3"),
                 FileModifiedDate = timestamp.AddDays(1),
                 Title = name,
                 Artists = ["Artist"],

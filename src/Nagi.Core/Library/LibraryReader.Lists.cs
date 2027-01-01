@@ -57,17 +57,14 @@ public partial class LibraryReader
         var start = Paging.SanitizeAndGetOffset(ref pageNumber, ref pageSize);
 
         List<Folder> folders = [];
-        var folderCount = 0;
+        int folderCount;
         await using (var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false))
         {
-            if (await GetDirectoryFolderIdAsync(context, directory, token).ConfigureAwait(false) is { } folderId)
-            {
-                var subFolders = SubFolders(context, folderId, searchTerm);
-                folderCount = await subFolders.CountAsync(token).ConfigureAwait(false);
-                if (start < folderCount)
-                    folders = await subFolders.OrderBy(f => f.Name).ThenBy(f => f.Path).ThenBy(f => f.Id)
-                        .Skip(start).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
-            }
+            var subFolders = SubFolders(context, directory.Path, searchTerm);
+            folderCount = await subFolders.CountAsync(token).ConfigureAwait(false);
+            if (start < folderCount)
+                folders = await subFolders.OrderBy(f => f.Name).ThenBy(f => f.Path).ThenBy(f => f.Id)
+                    .Skip(start).Take(pageSize).ToListAsync(token).ConfigureAwait(false);
         }
 
         var songs = await ReadSongsAsync(directory, searchTerm, sortOrder, Math.Max(0, start - folderCount),
@@ -150,21 +147,6 @@ public partial class LibraryReader
         return new PagedResult<Album> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize };
     }
 
-    private async Task<Guid?> GetDirectoryFolderIdAsync(MusicDbContext context, SongScope.Directory directory,
-        CancellationToken token)
-    {
-        var rootPath = await context.Folders.AsNoTracking().Where(f => f.Id == directory.RootFolderId)
-            .Select(f => f.Path).FirstOrDefaultAsync(token).ConfigureAwait(false);
-        if (rootPath is not null && string.Equals(Path.TrimEndingDirectorySeparator(rootPath),
-                Path.TrimEndingDirectorySeparator(directory.Path), StringComparison.OrdinalIgnoreCase))
-            return directory.RootFolderId;
-
-        var normalizedPath = _fileSystem.NormalizePath(directory.Path);
-        if (string.IsNullOrEmpty(normalizedPath)) return null;
-        return await context.Folders.AsNoTracking().Where(f => f.Path == normalizedPath)
-            .Select(f => (Guid?)f.Id).FirstOrDefaultAsync(token).ConfigureAwait(false);
-    }
-
     private async Task<PagedResult<Song>> ReadSongsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder,
         int skip, int take, int pageNumber, CancellationToken token)
     {
@@ -208,18 +190,25 @@ public partial class LibraryReader
     private static IQueryable<Song> InDirectory(IQueryable<Song> songs, Guid rootFolderId, string directoryPath,
         bool includeSubdirectories)
     {
-        var path = PathCanonicalizer.NormalizeDirectoryPath(directoryPath);
-        if (!includeSubdirectories)
-            return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath == path);
+        var key = PathCanonicalizer.LibraryKey(directoryPath);
+        var folder = songs.Where(s => s.FolderId == rootFolderId);
+        if (!includeSubdirectories) return folder.Where(s => s.DirectoryPathKey == key);
 
-        var childPrefix = path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        return songs.Where(s => s.FolderId == rootFolderId && s.DirectoryPath.StartsWith(path) &&
-                                (s.DirectoryPath == path || s.DirectoryPath.StartsWith(childPrefix)));
+        var separator = PathCanonicalizer.IsWindowsPath(key) ? '\\' : '/';
+        var literal = key.Replace("[", "[[]").Replace("*", "[*]").Replace("?", "[?]");
+        var prefix = literal + "*";
+        // Keep the prefix outside the OR so SQLite can seek into the directory index.
+        var candidates = folder.Where(s => EF.Functions.Glob(s.DirectoryPathKey, prefix));
+        if (key.EndsWith(separator)) return candidates;
+
+        var descendants = literal + separator + "*";
+        return candidates.Where(s => s.DirectoryPathKey == key || EF.Functions.Glob(s.DirectoryPathKey, descendants));
     }
 
-    private static IQueryable<Folder> SubFolders(MusicDbContext context, Guid parentFolderId, string? searchTerm)
+    private static IQueryable<Folder> SubFolders(MusicDbContext context, string path, string? searchTerm)
     {
-        var folders = context.Folders.AsNoTracking().Where(f => f.ParentFolderId == parentFolderId);
+        var key = PathCanonicalizer.LibraryKey(path);
+        var folders = context.Folders.AsNoTracking().Where(f => f.ParentFolder!.PathKey == key);
         return LikePatternHelper.SearchPattern(searchTerm) is { } term
             ? folders.Where(f => LikePatternHelper.Matches(f.Name, term))
             : folders;

@@ -70,15 +70,15 @@ public class MusicDbContext : DbContext
             entity.Property(s => s.Title).UseCollation("NOCASE");
             entity.Property(s => s.SortTitle).UseCollation("NOCASE");
             entity.Property(s => s.PrimaryArtistSortName).UseCollation("NOCASE");
-            entity.Property(s => s.FilePath).UseCollation("NOCASE");
-            entity.Property(s => s.DirectoryPath).UseCollation("NOCASE");
+            entity.Property(s => s.FilePathKey).HasComputedColumnSql("nagi_path_key(FilePath)");
+            entity.Property(s => s.DirectoryPathKey).HasComputedColumnSql("nagi_path_key(DirectoryPath)");
 
             entity.HasIndex(s => new { s.Title, s.PrimaryArtistName, s.Id, s.DurationTicks });
             entity.HasIndex(s => new { s.SortTitle, s.PrimaryArtistSortName, s.Id, s.Title, s.ArtistName, s.Year, s.AlbumId })
                 .HasDatabaseName("IX_Songs_TitleSearch");
             entity.HasIndex(s => s.PrimaryArtistName);
             entity.HasIndex(s => s.PrimaryArtistSortName);
-            entity.HasIndex(s => s.FilePath).IsUnique();
+            entity.HasIndex(s => s.FilePathKey).IsUnique();
             entity.HasIndex(s => s.FileCreatedDate);
             entity.HasIndex(s => s.FileModifiedDate);
             entity.HasIndex(s => s.DurationTicks);
@@ -89,7 +89,7 @@ public class MusicDbContext : DbContext
             entity.HasIndex(s => new { s.PlayCount, s.IsLoved }).HasFilter("\"IsLoved\"");
             entity.HasIndex(s => s.Year);
             entity.HasIndex(s => new { s.AlbumId, s.DiscNumber, s.TrackNumber });
-            entity.HasIndex(s => new { s.FolderId, s.DirectoryPath });
+            entity.HasIndex(s => new { s.FolderId, s.DirectoryPathKey });
             entity.HasIndex(s => s.FolderId).HasDatabaseName("IX_Songs_PendingFavorites").HasFilter("\"IsLovedSyncPending\"");
             entity.HasIndex(s => s.Id).IsUnique().HasDatabaseName("IX_Songs_ServerSongs").HasFilter("\"RemoteId\" IS NOT NULL");
 
@@ -158,8 +158,8 @@ public class MusicDbContext : DbContext
 
         modelBuilder.Entity<Folder>(entity =>
         {
-            entity.Property(f => f.Path).UseCollation("NOCASE");
-            entity.HasIndex(f => f.Path).IsUnique();
+            entity.Property(f => f.PathKey).HasComputedColumnSql("nagi_path_key(Path)");
+            entity.HasIndex(f => f.PathKey).IsUnique();
             entity.HasIndex(f => f.ParentFolderId);
 
             entity.HasOne(f => f.ParentFolder)

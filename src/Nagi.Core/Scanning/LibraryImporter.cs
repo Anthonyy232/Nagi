@@ -60,10 +60,10 @@ public sealed class LibraryImporter
     internal async Task<int> DeleteSongsAsync(Guid folderId, IReadOnlyCollection<string> filePaths, CancellationToken cancellationToken)
     {
         if (filePaths.Count == 0) return 0;
-        var paths = filePaths.ToArray();
+        var paths = filePaths.Select(PathCanonicalizer.LibraryKey).ToArray();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var (deleted, files) = await DeleteSongRowsAsync(
-            context.Songs.Where(s => s.FolderId == folderId && paths.Contains(s.FilePath)), cancellationToken)
+            context.Songs.Where(s => s.FolderId == folderId && paths.Contains(s.FilePathKey)), cancellationToken)
             .ConfigureAwait(false);
         await DeleteSongFilesAsync(files, cancellationToken).ConfigureAwait(false);
         return deleted;
@@ -110,9 +110,9 @@ public sealed class LibraryImporter
     internal async Task CleanUpOrphansAsync(CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var songDirectories = context.Songs.Select(s => new { s.FolderId, s.DirectoryPath }).Distinct()
-            .Select(s => s.DirectoryPath).AsAsyncEnumerable();
-        var occupiedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var songDirectories = context.Songs.Select(s => new { s.FolderId, s.DirectoryPathKey }).Distinct()
+            .Select(s => s.DirectoryPathKey).AsAsyncEnumerable();
+        var occupiedPaths = new HashSet<string>(PathCanonicalizer.Comparer);
         await foreach (var directory in songDirectories.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             var path = PathCanonicalizer.NormalizeDirectoryPath(directory);
@@ -244,25 +244,26 @@ internal sealed class SongImport(
     private readonly Dictionary<string, Guid> _genreIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _allIdsLoaded;
 
-    public HashSet<string> ReplacedCovers { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> ReplacedCovers { get; } = new(PathCanonicalizer.Comparer);
 
-    public HashSet<string> ReplacedLyrics { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> ReplacedLyrics { get; } = new(PathCanonicalizer.Comparer);
 
     public ValueTask DisposeAsync() => context.DisposeAsync();
 
     public async Task<int> WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
         Action<Song, TMetadata, bool>? apply = null) where TMetadata : SongFileMetadata
     {
-        var updatePaths = batch.Select(m => storedPath(m.FilePath)).OfType<string>().ToList();
-        var existingSongs = updatePaths.Count == 0
-            ? new Dictionary<string, Song>(StringComparer.OrdinalIgnoreCase)
+        var updateKeys = batch.Select(m => storedPath(m.FilePath)).OfType<string>()
+            .Select(PathCanonicalizer.LibraryKey).ToList();
+        var existingSongs = updateKeys.Count == 0
+            ? new Dictionary<string, Song>(StringComparer.Ordinal)
             : await context.Songs
                 .Include(s => s.Genres)
                 .Include(s => s.SongArtists)
                 .Include(s => s.EmbeddedLyrics)
-                .Where(s => updatePaths.Contains(s.FilePath))
+                .Where(s => updateKeys.Contains(s.FilePathKey))
                 .AsSplitQuery()
-                .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
+                .ToDictionaryAsync(s => s.FilePath, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
 
         var resortedArtistIds = existingSongs.Values.SelectMany(s => s.SongArtists).Select(sa => sa.ArtistId).ToHashSet();
 
@@ -288,7 +289,7 @@ internal sealed class SongImport(
                 ? existingSongs.GetValueOrDefault(path)
                 : null;
             if (existingSong?.LocalFileId is { } fileId && fileId != metadata.LocalFileId &&
-                !string.Equals(existingSong.FilePath, metadata.FilePath, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(existingSong.FilePath, metadata.FilePath, PathCanonicalizer.Comparison))
                 throw new IOException($"The moved file changed during the scan: {metadata.FilePath}");
 
             var previousArt = existingSong?.AlbumArtUriFromTrack;
@@ -298,7 +299,7 @@ internal sealed class SongImport(
             if (existingSong is null) additions.Add(song);
             if (previousArt is not null && previousArt != song.AlbumArtUriFromTrack)
                 ReplacedCovers.Add(previousArt);
-            if (previousLyrics is not null && !string.Equals(previousLyrics, song.LrcFilePath, StringComparison.OrdinalIgnoreCase))
+            if (previousLyrics is not null && !string.Equals(previousLyrics, song.LrcFilePath, PathCanonicalizer.Comparison))
                 ReplacedLyrics.Add(previousLyrics);
         }
 

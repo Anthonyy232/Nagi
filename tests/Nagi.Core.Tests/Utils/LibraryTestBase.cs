@@ -14,6 +14,11 @@ namespace Nagi.Core.Tests.Utils;
 
 public abstract class LibraryTestBase : IDisposable
 {
+    protected static string Local(string path) =>
+        Path.Join(Path.GetPathRoot(Path.GetTempPath()), path.Replace('/', Path.DirectorySeparatorChar));
+
+    protected static string CoverPath(string name) => Path.Combine(Local("cache/albumart"), name);
+
     protected readonly DbContextFactoryTestHelper _dbHelper;
 
     protected readonly IFileSystemService _fileSystem;
@@ -56,11 +61,11 @@ public abstract class LibraryTestBase : IDisposable
 
         _dbHelper = new DbContextFactoryTestHelper(useFileDatabase);
 
-        _pathConfig.AlbumArtCachePath.Returns("C:\\cache\\albumart");
+        _pathConfig.AlbumArtCachePath.Returns(Local("cache/albumart"));
         _pathConfig.ArtistImageCachePath.Returns("C:\\cache\\artistimages");
         _pathConfig.PlaylistImageCachePath.Returns("C:\\cache\\playlistimages");
         _pathConfig.LrcCachePath.Returns("C:\\cache\\lrc");
-        _pathConfig.LibraryCacheFolders.Returns(["C:\\cache\\albumart", "C:\\cache\\artistimages",
+        _pathConfig.LibraryCacheFolders.Returns([Local("cache/albumart"), "C:\\cache\\artistimages",
             "C:\\cache\\playlistimages", "C:\\cache\\lrc"]);
 
         _pipelines = TestProviderPipeline.Build(ProviderCatalog.ImageDownload.ProviderId);

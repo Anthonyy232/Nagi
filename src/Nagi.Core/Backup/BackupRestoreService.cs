@@ -138,6 +138,7 @@ public class BackupRestoreService : IBackupRestoreService
                         Pooling = false
                     }.ToString());
                     database.Open();
+                    Data.Interceptors.SqliteConnectionInterceptor.RegisterPathKey(database);
                     using var check = database.CreateCommand();
                     check.CommandText = "PRAGMA quick_check;";
                     if (check.ExecuteScalar() is not "ok")
@@ -273,7 +274,7 @@ public class BackupRestoreService : IBackupRestoreService
     {
         using var command = database.CreateCommand();
         command.CommandText = """
-            SELECT c.name FROM sqlite_schema AS t, pragma_table_info(t.name) AS c
+            SELECT c.name FROM sqlite_schema AS t, pragma_table_xinfo(t.name) AS c
             WHERE t.type = 'table' AND t.name = $table COLLATE NOCASE
             """;
         var name = command.Parameters.Add("$table", SqliteType.Text);

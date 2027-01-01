@@ -3,9 +3,12 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Backup;
 using Nagi.Core.Data;
+using Nagi.Core.Data.Interceptors;
 using Nagi.Core.Platform;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -434,6 +437,7 @@ public class BackupRestoreServiceTests : IDisposable
             Pooling = false
         }.ToString());
         restored.Open();
+        SqliteConnectionInterceptor.RegisterPathKey(restored);
         using var verify = restored.CreateCommand();
         verify.CommandText = "SELECT Title FROM Songs;";
         verify.ExecuteScalar().Should().Be("Backup library", "journals from the replaced database must never replay into the backup");
@@ -752,14 +756,15 @@ public class BackupRestoreServiceTests : IDisposable
     {
         var source = Path.Combine(CreateTempDir(), "nagi.db");
         using (var database = OpenTestDatabase(source, "Original"))
-        using (var command = database.CreateCommand())
+        using (var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options))
         {
-            command.CommandText = """
-                ALTER TABLE Songs DROP COLUMN LocalFileId;
-                DELETE FROM __EFMigrationsHistory WHERE MigrationId > '20261219181136_Nagi3';
-                """;
-            command.ExecuteNonQuery();
+            var song = await context.Songs.SingleAsync();
+            context.ListenHistory.Add(new ListenHistory { Song = song, ListenDurationTicks = 123 });
+            context.PlaylistSongs.Add(new PlaylistSong { Playlist = new Playlist { Name = "Mix" }, Song = song });
+            await context.SaveChangesAsync();
+            await context.GetService<IMigrator>().MigrateAsync("20261219181136_Nagi3");
         }
+
         var zipPath = CreateTempZip();
         using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
             archive.CreateEntryFromFile(source, "Nagi3/nagi.db");
@@ -770,7 +775,10 @@ public class BackupRestoreServiceTests : IDisposable
         result.Success.Should().BeTrue();
         await using var restored = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>()
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath, Pooling = false }.ToString()).Options);
-        (await restored.Songs.SingleAsync()).Title.Should().Be("Original");
+        var original = await restored.Songs.SingleAsync();
+        original.Title.Should().Be("Original");
+        (await restored.ListenHistory.SingleAsync()).SongId.Should().Be(original.Id);
+        (await restored.PlaylistSongs.SingleAsync()).SongId.Should().Be(original.Id);
     }
 
     private string CreateDatabaseBackup(string title, params (string name, string content)[] files)
@@ -801,6 +809,7 @@ public class BackupRestoreServiceTests : IDisposable
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         connection.Open();
+        SqliteConnectionInterceptor.RegisterPathKey(connection);
         using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(connection).Options);
         context.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
         context.Database.Migrate();

@@ -21,9 +21,7 @@ public class LibraryReaderTests : IDisposable
 
     public LibraryReaderTests()
     {
-        var fileSystem = Substitute.For<IFileSystemService>();
-        fileSystem.NormalizePath(Arg.Any<string>()).Returns(call => PathCanonicalizer.Normalize(call.Arg<string>()));
-        _libraryReader = new LibraryReader(_dbHelper.ContextFactory, fileSystem, _settingsService);
+        _libraryReader = new LibraryReader(_dbHelper.ContextFactory, _settingsService);
     }
 
     public void Dispose()

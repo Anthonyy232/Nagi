@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using Nagi.Core.Library;
 using System.Data.Common;
 
@@ -23,9 +24,14 @@ public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
         return Task.CompletedTask;
     }
 
+    internal static void RegisterPathKey(SqliteConnection connection) =>
+        connection.CreateFunction("nagi_path_key", (string? path) => path is null ? null : PathCanonicalizer.LibraryKey(path),
+            isDeterministic: true);
+
     private static void ConfigureConnection(DbConnection connection)
     {
         if (connection is not SqliteConnection sqlite) return;
+        RegisterPathKey(sqlite);
         sqlite.CreateFunction<string, string>("nagi_sort_key", SortKeyHelper.Normalize, isDeterministic: true);
         sqlite.CreateFunction("lower", (string? value) => value?.ToLowerInvariant(), isDeterministic: true);
         sqlite.CreateFunction("nagi_search_key", (string? value) => value is null ? null : LibrarySearch.Fold(value),
