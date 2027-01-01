@@ -8,7 +8,6 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
 {
     private Task? _initialization;
 
-    public IReadOnlyList<(uint Index, float Frequency)> Bands { get; private set; } = [];
     public EqualizerSettings? CurrentSettings { get; private set; }
 
     public IReadOnlyList<EqualizerPreset> Presets { get; } =
@@ -34,28 +33,21 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
     {
         try
         {
-            var bands = await audioPlayer.GetEqualizerBandsAsync();
             var settings = settingsService.Get(PlaybackSettings.Equalizer);
-            if (settings != null && settings.BandGains.Count != bands.Count)
+            if (settings?.BandGains?.Count != EqualizerSettings.Frequencies.Count)
             {
-                logger.LogWarning("Equalizer settings band count ({SavedCount}) does not match available bands ({AvailableCount}). Resetting equalizer to default.",
-                    settings.BandGains.Count, bands.Count);
-                settings = null;
-            }
-
-            if (settings == null)
-            {
-                settings = Flat(bands.Count);
+                if (settings != null)
+                    logger.LogWarning("Resetting the equalizer because the saved band count ({Count}) is invalid.", settings.BandGains?.Count);
+                settings = new EqualizerSettings();
                 settingsService.Set(PlaybackSettings.Equalizer, settings);
             }
 
-            Bands = bands;
-            CurrentSettings = settings;
             await audioPlayer.ApplyEqualizerSettingsAsync(settings);
+            CurrentSettings = settings;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "The equalizer is unavailable because the audio player failed to start.");
+            logger.LogError(ex, "Failed to initialize the equalizer.");
         }
     }
 
@@ -85,9 +77,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
             : ApplyAsync(new EqualizerSettings { PreampDb = gain, BandGains = new List<float>(settings.BandGains) });
     }
 
-    public Task ResetAsync() => CurrentSettings == null
-        ? Task.CompletedTask
-        : ApplyAsync(Flat(CurrentSettings.BandGains.Count));
+    public Task ResetAsync() => CurrentSettings == null ? Task.CompletedTask : ApplyAsync(new EqualizerSettings());
 
     public EqualizerPreset? GetMatchingPreset(IEnumerable<float> bandGains)
     {
@@ -96,9 +86,6 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
             preset.Gains.Length == currentGains.Length &&
             preset.Gains.Zip(currentGains).All(pair => Math.Abs(pair.First - pair.Second) <= 0.1f));
     }
-
-    private static EqualizerSettings Flat(int bandCount) =>
-        new() { BandGains = Enumerable.Repeat(0.0f, bandCount).ToList() };
 
     private async Task ApplyAsync(EqualizerSettings settings)
     {

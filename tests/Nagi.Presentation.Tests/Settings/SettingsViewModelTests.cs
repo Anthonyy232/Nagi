@@ -41,7 +41,6 @@ public class SettingsViewModelTests : IDisposable
     private readonly ImmediateDispatcher _dispatcher = new();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
-    private readonly ILoudnessAnalyzer _loudness = Substitute.For<ILoudnessAnalyzer>();
     private readonly IReplayGainService _replayGain = Substitute.For<IReplayGainService>();
     private readonly GlobalOperationViewModel _operation = new();
     private readonly SettingsViewModel _viewModel;
@@ -55,7 +54,7 @@ public class SettingsViewModelTests : IDisposable
         _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
             new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _timeProvider),
-            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _loudness, _replayGain, _operation, _dispatcher,
+            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _replayGain, _operation, _dispatcher,
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, Substitute.For<IMusicServerService>(), _operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
@@ -390,7 +389,6 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ReplayGain_UsesGlobalCancelAndReleasesOperationState()
     {
-        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         CancellationToken scanToken = default;
         _replayGain.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -412,6 +410,7 @@ public class SettingsViewModelTests : IDisposable
 
         scanToken.IsCancellationRequested.Should().BeTrue();
         _operation.IsCancellable.Should().BeFalse();
+        _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeTrue();
     }
 
     [Fact]
@@ -445,7 +444,6 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Normalization_StaysOffAndSaysWhyWhenAnotherLibraryOperationBlocksItsScan()
     {
-        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         using var otherOperation = _operation.TryBegin("Rescanning");
 
@@ -457,12 +455,9 @@ public class SettingsViewModelTests : IDisposable
         await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Strings.Settings_Dialog_VolumeNorm_Busy);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Normalization_BackingOutOfFFmpegSetupOrTheConfirmation_LeavesItOffAndPutsTheSwitchBack(bool ffmpegInstalled)
+    [Fact]
+    public async Task Normalization_DecliningTagWrites_ResetsTheSwitchWithoutScanning()
     {
-        _loudness.IsAvailableAsync().Returns(ffmpegInstalled);
         var switchNotifications = 0;
         _viewModel.Audio.PropertyChanged += (_, e) =>
         {
@@ -473,31 +468,17 @@ public class SettingsViewModelTests : IDisposable
 
         _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
         switchNotifications.Should().Be(1);
-        await _ui.Received(ffmpegInstalled ? 0 : 1).ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>());
-        await _ui.Received(ffmpegInstalled ? 1 : 0).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
+        await _ui.Received(1).ShowConfirmationDialogAsync(Arg.Any<string>(), Strings.Settings_Dialog_VolumeNorm_Content,
             Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
         await _replayGain.DidNotReceive().ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Normalization_FFmpegSetupCheckAgain_AsksTheAnalyzerAgainAndContinuesOnceFound()
+    public async Task Normalization_DisablingWhileConfirmationIsOpen_IgnoresLateApproval()
     {
-        _loudness.IsAvailableAsync().Returns(false, true);
-        _ui.ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
-
-        _viewModel.Audio.IsVolumeNormalizationEnabled = true;
-
-        await _loudness.Received(2).IsAvailableAsync();
-        await _ui.Received(1).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
-    }
-
-    [Fact]
-    public async Task Normalization_DisableSupersedesPendingEnableCheck()
-    {
-        var ffmpeg = new TaskCompletionSource<bool>();
-        _loudness.IsAvailableAsync().Returns(ffmpeg.Task);
-        _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
+        var confirmation = new TaskCompletionSource<bool>();
+        _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>())
+            .Returns(confirmation.Task);
         var context = new QueuedContext();
         var previous = SynchronizationContext.Current;
         try
@@ -508,7 +489,7 @@ public class SettingsViewModelTests : IDisposable
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
 
-        ffmpeg.SetResult(true);
+        confirmation.SetResult(true);
         context.RunAll();
 
         _viewModel.Audio.IsVolumeNormalizationEnabled.Should().BeFalse();

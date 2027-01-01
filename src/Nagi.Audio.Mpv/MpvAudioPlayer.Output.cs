@@ -11,21 +11,15 @@ public sealed partial class MpvAudioPlayer
 
     private static string BandName(int index) => $"equalizer@band{index}";
 
-    private static readonly IReadOnlyList<(uint Index, float Frequency)> Bands =
-    [
-        (0, 31.25f), (1, 62.5f), (2, 125), (3, 250), (4, 500),
-        (5, 1000), (6, 2000), (7, 4000), (8, 8000), (9, 16000)
-    ];
-
     private sealed record Fade(double From, double To, int DurationMs, bool Pause, long Start);
 
-    private readonly float[] _gains = new float[Bands.Count];
+    private readonly float[] _gains = new float[EqualizerSettings.Frequencies.Count];
     private double _replayGain;
     private bool _exclusive;
     private bool _session;
     private long _lastMixerRead;
     private Fade? _fade;
-    private double _level;
+    private double _fadeLevel = 1;
 
     public double Volume { get; private set; } = PlaybackSettings.Volume.Default;
     public bool IsMuted { get; private set; }
@@ -40,18 +34,20 @@ public sealed partial class MpvAudioPlayer
     private bool SelectDevice(MpvClient client, string id)
     {
         if (id.Length > 0 && !client.Devices().Any(device => device.Id == id)) return false;
+        if (id == AudioOutputDeviceId) return true;
+        if (_session) ReadMixer(client);
         ConfigureEqualizer(client);
+        if (IsMuted) client.Set("mute", "yes");
         client.SelectDevice(id);
+        _session = false;
         AudioOutputDeviceId = id;
         return true;
     }
 
-    public Task<IReadOnlyList<(uint Index, float Frequency)>> GetEqualizerBandsAsync() => Task.FromResult(Bands);
-
     public Task ApplyEqualizerSettingsAsync(EqualizerSettings settings) => RunAsync(client =>
     {
         var live = _track is { Started: true, Seeking: false };
-        for (var i = 0; i < Bands.Count; i++)
+        for (var i = 0; i < _gains.Length; i++)
         {
             var gain = Math.Clamp(settings.BandGains.ElementAtOrDefault(i),
                 EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb);
@@ -93,8 +89,8 @@ public sealed partial class MpvAudioPlayer
     private string Filters(double gainDb)
     {
         // Automatic precision attenuates quiet 16-bit input even when all bands are flat.
-        var filters = Bands.Select((band, i) =>
-            FormattableString.Invariant($"{BandName(i)}=f={band.Frequency}:t=o:w=1:r=f32:g={_gains[i]}"));
+        var filters = EqualizerSettings.Frequencies.Select((frequency, i) =>
+            FormattableString.Invariant($"{BandName(i)}=f={frequency}:t=o:w=1:r=f32:g={_gains[i]}"));
         var gain = double.IsFinite(gainDb) ? Math.Clamp(gainDb, -96, 20) : 0;
         return FormattableString.Invariant($"@{EqualizerName}:lavfi=[{string.Join(',', filters)},volume={gain}dB]:o=[threads=1]");
     }
@@ -113,7 +109,8 @@ public sealed partial class MpvAudioPlayer
         Volume = Math.Clamp(volume, 0, 1);
         if (_fade is { Pause: true }) client.Set("pause", "yes");
         _fade = null;
-        if (_track is { Started: true }) SetLevel(client, Volume);
+        _fadeLevel = 1;
+        if (_track is { Started: true }) ApplyVolume(client);
         Notify(VolumeChanged);
     });
 
@@ -127,9 +124,10 @@ public sealed partial class MpvAudioPlayer
     private void BindOutput(MpvClient client)
     {
         // In exclusive mode ao-volume and ao-mute control the hardware endpoint for all applications.
+        if (_session && ReadMixer(client)) return;
         _session = !_exclusive && client.GetSessionVolume() != null && client.GetSessionMute() != null;
         ApplyMute(client);
-        SetLevel(client, _fade == null ? Volume : _level);
+        ApplyVolume(client);
     }
 
     private void ApplyMute(MpvClient client)
@@ -138,25 +136,30 @@ public sealed partial class MpvAudioPlayer
         client.Set("mute", !sessionMute && IsMuted ? "yes" : "no");
     }
 
-    private void SetLevel(MpvClient client, double level)
+    private void ApplyVolume(MpvClient client)
     {
-        _level = level;
-        var sessionVolume = _session && client.TrySetSession("ao-volume", (level * 100).ToString(CultureInfo.InvariantCulture));
-        client.Set("volume", sessionVolume ? 100 : Math.Cbrt(level) * 100);
+        if (_session) _session = client.TrySetSession("ao-volume", (Volume * 100).ToString(CultureInfo.InvariantCulture));
+        SetFadeLevel(client, _fadeLevel);
+    }
+
+    private void SetFadeLevel(MpvClient client, double factor)
+    {
+        _fadeLevel = factor;
+        client.Set("volume", Math.Cbrt(_session ? factor : Volume * factor) * 100);
     }
 
     private void Resume(MpvClient client)
     {
         var duration = settings.Get(PlaybackSettings.FadeOnPlayPause) ? settings.Get(PlaybackSettings.FadeInDurationMs) : 0;
-        _fade = duration > 0 ? new Fade(0, Volume, duration, false, Stopwatch.GetTimestamp()) : null;
-        SetLevel(client, _fade == null ? Volume : 0);
+        _fade = duration > 0 ? new Fade(0, 1, duration, false, Stopwatch.GetTimestamp()) : null;
+        SetFadeLevel(client, _fade == null ? 1 : 0);
         client.Set("pause", "no");
     }
 
     private void Pause(MpvClient client)
     {
         var duration = settings.Get(PlaybackSettings.FadeOnPlayPause) ? settings.Get(PlaybackSettings.FadeOutDurationMs) : 0;
-        _fade = duration > 0 ? new Fade(_level, 0, duration, true, Stopwatch.GetTimestamp()) : null;
+        _fade = duration > 0 ? new Fade(_fadeLevel, 0, duration, true, Stopwatch.GetTimestamp()) : null;
         if (_fade == null) client.Set("pause", "yes");
     }
 
@@ -173,22 +176,29 @@ public sealed partial class MpvAudioPlayer
         if (_fade is { } fade)
         {
             var fraction = Math.Min(1, Stopwatch.GetElapsedTime(fade.Start).TotalMilliseconds / fade.DurationMs);
-            SetLevel(client, fade.From + (fade.To - fade.From) * Math.Sin(fraction * Math.PI / 2));
+            SetFadeLevel(client, fade.From + (fade.To - fade.From) * Math.Sin(fraction * Math.PI / 2));
             if (fraction < 1) return;
             _fade = null;
             if (fade.Pause)
             {
                 client.Set("pause", "yes");
-                SetLevel(client, Volume);
+                SetFadeLevel(client, 1);
             }
         }
 
-        if (!_session || Stopwatch.GetElapsedTime(_lastMixerRead).TotalSeconds < 0.25) return;
+        if (_session && Stopwatch.GetElapsedTime(_lastMixerRead).TotalSeconds >= 0.25) ReadMixer(client);
+    }
+
+    private bool ReadMixer(MpvClient client)
+    {
         _lastMixerRead = Stopwatch.GetTimestamp();
-        if (client.GetSessionVolume() is not { } volume || client.GetSessionMute() is not { } mute) return;
-        if (Math.Abs(volume / 100 - Volume) < 0.00001 && mute == IsMuted) return;
-        Volume = _level = volume / 100;
-        IsMuted = mute;
-        Notify(VolumeChanged);
+        if (client.GetSessionVolume() is not { } volume || client.GetSessionMute() is not { } mute) return false;
+        if (Math.Abs(volume / 100 - Volume) >= 0.00001 || mute != IsMuted)
+        {
+            Volume = volume / 100;
+            IsMuted = mute;
+            Notify(VolumeChanged);
+        }
+        return true;
     }
 }

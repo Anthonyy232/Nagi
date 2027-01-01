@@ -271,6 +271,8 @@ def unexpected(case, row):
         return (
             row["boostMs"] is None
             or row["cutMs"] is None
+            or row["boostGapMs"] >= 1
+            or row["cutGapMs"] >= 1
             or abs(row["afterSeekRatio"] - 10 ** (6 / 20)) > 0.05
             or row["muteRatio"] != 0
             or any(abs(level - 10 ** (-6 / 20)) > 0.05 for level in cuts if level is not None)
@@ -282,6 +284,8 @@ def unexpected(case, row):
             or abs(row["after"] - 0.35) > 0.02
             or not row["muted"]
             or not row["afterMute"]
+            or abs(row["replaced"] - 0.2) > 0.02
+            or not row["replacedMute"]
             or row["restoredMute"]
             or abs(row["restored"] - 1) > 0.02
         )

@@ -10,6 +10,7 @@ namespace Nagi.Audio.Mpv;
 internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInvalid
 {
     private const string Library = "libmpv-2.dll";
+    private const int PropertyNotFound = -8;
     private const int PropertyUnavailable = -10;
     private const int PropertyError = -11;
     private const int CommandError = -12;
@@ -27,13 +28,6 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
 
     internal void Initialize(string userAgent, bool exclusive)
     {
-        Set("vid", "no");
-        Set("sid", "no");
-        Set("autoload-files", "no");
-        Set("access-references", "no");
-        Set("load-scripts", "no");
-        Set("ytdl", "no");
-        Set("input-media-keys", "no");
         Set("user-agent", userAgent);
         Set("tls-verify", "yes");
         Set("audio-client-name", "Nagi");
@@ -42,11 +36,44 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         Set("gapless-audio", "no");
         Set("prefetch-playlist", "yes");
         Set("keep-open-pause", "no");
-        Check(InitializeNative(this), "initialize");
+        InitializeAudio();
         ObserveDouble(Property.Position, "time-pos");
         ObserveDouble(Property.Duration, "duration");
         ObserveDouble(Property.AudioPts, "audio-pts");
+        Check(Observe(this, Property.Devices, "audio-device-list", Format.None), "audio-device-list");
+    }
+
+    internal void InitializeAnalysis(string filters)
+    {
+        Set("ao", "null");
+        Set("ao-null-untimed", "yes");
+        Set("keep-open", "yes");
+        Set("af", $"@measure:lavfi=[{filters}]:o=[threads=1]");
+        Check(RequestLogMessages(this, "error"), "request log messages");
+        InitializeAudio();
+    }
+
+    private void InitializeAudio()
+    {
+        Set("vid", "no");
+        Set("sid", "no");
+        Set("autoload-files", "no");
+        Set("access-references", "no");
+        Set("load-scripts", "no");
+        Set("ytdl", "no");
+        Set("input-media-keys", "no");
+        Check(InitializeNative(this), "initialize");
         Check(Observe(this, Property.Eof, "eof-reached", Format.Flag), "eof-reached");
+    }
+
+    internal double? Measurement(string key)
+    {
+        Node value;
+        var status = GetProperty(this, $"af-metadata/measure/by-key/{key}", Format.Node, &value);
+        if (status == PropertyNotFound) return null;
+        Check(status, key);
+        try { return double.Parse(value.Text, CultureInfo.InvariantCulture); }
+        finally { FreeNode(&value); }
     }
 
     private void ObserveDouble(Property id, string name) => Check(Observe(this, id, name, Format.Double), name);
@@ -157,6 +184,7 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
                 var end = (EndFile*)message->Data;
                 return new(message->Kind, end->EntryId, end->Reason, end->Error);
             case Event.PropertyChange:
+                if (message->Property == Property.Devices) return new(message->Kind, Property: Property.Devices);
                 var property = (EventProperty*)message->Data;
                 if (property->Format == Format.Flag)
                     return new(message->Kind, Property: message->Property, Value: *(int*)property->Data);
@@ -185,13 +213,13 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
 
     internal enum Event
     {
-        None = 0, Shutdown = 1, StartFile = 6, EndFile = 7, FileLoaded = 8, AudioReconfig = 18,
+        None = 0, Shutdown = 1, LogMessage = 2, StartFile = 6, EndFile = 7, FileLoaded = 8, AudioReconfig = 18,
         Seek = 20, PlaybackRestart = 21, PropertyChange = 22, QueueOverflow = 24
     }
 
     internal enum EndReason { Eof = 0, Stop = 2, Quit = 3, Error = 4, Redirect = 5 }
-    internal enum Property : ulong { Position = 1, Duration = 2, AudioPts = 3, Eof = 4 }
-    private enum Format { String = 1, Flag = 3, Int64 = 4, Double = 5, Node = 6, Array = 7, Map = 8 }
+    internal enum Property : ulong { Position = 1, Duration = 2, AudioPts = 3, Eof = 4, Devices = 5 }
+    private enum Format { None = 0, String = 1, Flag = 3, Int64 = 4, Double = 5, Node = 6, Array = 7, Map = 8 }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeEvent
@@ -261,6 +289,9 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
 
     [LibraryImport(Library, EntryPoint = "mpv_initialize")]
     private static partial int InitializeNative(MpvClient client);
+
+    [LibraryImport(Library, EntryPoint = "mpv_request_log_messages", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int RequestLogMessages(MpvClient client, string level);
 
     [LibraryImport(Library, EntryPoint = "mpv_terminate_destroy")]
     private static partial void TerminateDestroy(nint handle);

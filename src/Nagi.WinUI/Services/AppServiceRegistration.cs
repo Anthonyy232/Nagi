@@ -51,6 +51,7 @@ public static class AppServiceRegistration
         services.AddSingleton<ITrayPopupService, TrayPopupService>();
         services.AddSingleton<ISystemMediaControls, SmtcMediaControls>();
         services.AddSingleton<IAudioPlayer, MpvAudioPlayer>();
+        services.AddSingleton<ILoudnessAnalyzer, MpvLoudnessAnalyzer>();
         services.AddSingleton<TaskbarService>();
         services.AddSingleton<JumpListService>();
     }

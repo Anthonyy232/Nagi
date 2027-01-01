@@ -35,8 +35,6 @@ public interface IUIService
 
     Task<LyricsEdit?> ShowLyricsEditorAsync(string lyrics, bool canRemove);
 
-    Task<bool> ShowFFmpegSetupDialogAsync(Func<Task<bool>> checkAction);
-
     Task<Folder?> ShowAddMusicServerDialogAsync();
 
     Task<bool> ShowMusicServerSignInDialogAsync(Guid folderId);

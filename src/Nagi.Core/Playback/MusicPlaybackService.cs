@@ -69,6 +69,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         _audioPlayer.PlaybackEnded += OnAudioPlayerPlaybackEnded;
         _audioPlayer.NextTrackStarted += OnNextTrackStarted;
+        _audioPlayer.NextTrackFailed += OnNextTrackFailed;
         _audioPlayer.StateChanged += OnAudioPlayerStateChanged;
         _audioPlayer.VolumeChanged += OnAudioPlayerVolumeChanged;
         _audioPlayer.PositionChanged += OnAudioPlayerPositionChanged;
@@ -245,8 +246,12 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         if (_listen == null)
         {
-            var listenId = await StartListenAsync(song, _currentContext, request);
-            if (request.IsCancellationRequested) return;
+            var listenId = await StartListenAsync(song, _currentContext);
+            if (request.IsCancellationRequested)
+            {
+                await AbandonListenAsync(listenId);
+                return;
+            }
             BeginListen(listenId);
         }
         await StartAudioAsync(request);
@@ -391,7 +396,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (CurrentRepeatMode == mode) return Task.CompletedTask;
 
         CurrentRepeatMode = mode;
-        InvalidateSuccessor();
+        ReconcileSuccessor();
         _logger.LogDebug("Repeat mode set to {RepeatMode}", CurrentRepeatMode);
         _settingsService.Set(PlaybackSettings.RepeatMode, CurrentRepeatMode);
         RepeatModeChanged?.Invoke();
@@ -411,13 +416,18 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         var tried = songId;
         var skipCount = 0;
         Song? song = null;
+        QueueSelection? selection = null;
 
         while (skipCount < maxSkipAttempts && candidate is { } id)
         {
             tried = id;
+            selection = null;
+            if (replacement == null && _successor is { } next && next.Id == id)
+                selection = next.Selection = new QueueSelection(request);
             song = _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested || selection?.Started == true) return;
             if (song != null) break;
+            if (selection != null) InvalidateSuccessor();
 
             _logger.LogWarning("Skipping song {SongId} with missing metadata. (Skip {SkipCount}/{MaxSkip})",
                 id, skipCount + 1, maxSkipAttempts);
@@ -433,7 +443,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         }
 
         var streamUri = await _musicServers.GetStreamUriAsync(song);
-        if (request.IsCancellationRequested) return;
+        if (request.IsCancellationRequested || selection?.Started == true) return;
         if (song.IsFromServer && streamUri is null)
         {
             await StopAtAsync(song.Id, replacement, request);
@@ -441,9 +451,11 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             return;
         }
 
-        var listenId = await StartListenAsync(song, replacement?.Context ?? context ?? _currentContext, request);
-        if (request.IsCancellationRequested) return;
-        if (!queue.Contains(song.Id))
+        var listen = StartListenAsync(song, replacement?.Context ?? context ?? _currentContext);
+        if (selection != null) selection.Listen = listen;
+        var listenId = await listen;
+        if (selection?.Started == true) return;
+        if (request.IsCancellationRequested || !queue.Contains(song.Id))
         {
             await AbandonListenAsync(listenId);
             return;
@@ -504,6 +516,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
         _audioPlayer.PlaybackEnded -= OnAudioPlayerPlaybackEnded;
         _audioPlayer.NextTrackStarted -= OnNextTrackStarted;
+        _audioPlayer.NextTrackFailed -= OnNextTrackFailed;
         _audioPlayer.StateChanged -= OnAudioPlayerStateChanged;
         _audioPlayer.VolumeChanged -= OnAudioPlayerVolumeChanged;
         _audioPlayer.PositionChanged -= OnAudioPlayerPositionChanged;

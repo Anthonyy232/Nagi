@@ -35,6 +35,7 @@ public sealed partial class MpvAudioPlayer(
     private long _activeEntry;
 
     public event Action<Song, TimeSpan>? NextTrackStarted;
+    public event Action<Song, TimeSpan>? NextTrackFailed;
     public event Action? PlaybackEnded, PositionChanged, StateChanged, VolumeChanged, MediaOpened, DurationChanged, ErrorOccurred;
 
     public bool IsPlaying => _track is { Started: true, Paused: false };
@@ -153,8 +154,10 @@ public sealed partial class MpvAudioPlayer(
 
     private void StopCurrent(MpvClient client)
     {
+        if (_session) ReadMixer(client);
         var previous = _track;
         _track = null;
+        _fadeLevel = 1;
         _fade = null;
         _session = false;
         if (previous != null || _activeEntry > 0) client.Command("stop");
@@ -205,6 +208,16 @@ public sealed partial class MpvAudioPlayer(
     {
         if (message.Kind is Event.Shutdown or Event.QueueOverflow)
             throw new InvalidOperationException($"Unexpected mpv event: {message.Kind}.");
+
+        if (message.Property == Property.Devices)
+        {
+            if (AudioOutputDeviceId.Length > 0 && !client.Devices().Any(device => device.Id == AudioOutputDeviceId))
+            {
+                logger.LogWarning("Selected audio output disconnected. Using the system default.");
+                SelectDevice(client, string.Empty);
+            }
+            return;
+        }
 
         if (message.Kind == Event.StartFile) _activeEntry = message.EntryId;
         var active = _activeEntry;
@@ -258,6 +271,7 @@ public sealed partial class MpvAudioPlayer(
                 Notify(StateChanged, track);
                 break;
             case Event.AudioReconfig when track.Started:
+                ConfigureEqualizer(client);
                 BindOutput(client);
                 break;
             case Event.PropertyChange when message.Property == Property.Duration:
@@ -289,7 +303,8 @@ public sealed partial class MpvAudioPlayer(
                 else if (message.Reason != EndReason.Stop)
                 {
                     logger.LogWarning("libmpv ended playback with {Reason} ({Code}).", message.Reason, message.Error);
-                    Notify(ErrorOccurred, track);
+                    if (next != null) Notify(() => NextTrackFailed?.Invoke(next.Song, current.Duration), current);
+                    else Notify(ErrorOccurred, track);
                 }
                 break;
         }

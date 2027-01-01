@@ -8,7 +8,7 @@ public partial class MusicPlaybackService
 {
     private void CommitQueueChanges()
     {
-        InvalidateSuccessor();
+        ReconcileSuccessor();
         _transientTracks.RetainOnly(_queue);
         _queueId = Guid.NewGuid();
         ScheduleSave();
@@ -119,6 +119,8 @@ public partial class MusicPlaybackService
                 AlbumArtists = albumArtists.Select((name, i) => new AlbumArtist { Artist = new Artist { Name = name }, Order = i }).ToList()
             },
             Duration = metadata.Duration,
+            ReplayGainTrackGain = metadata.ReplayGainTrackGain,
+            ReplayGainTrackPeak = metadata.ReplayGainTrackPeak,
             Year = metadata.Year,
             TrackNumber = metadata.TrackNumber,
             DiscNumber = metadata.DiscNumber,

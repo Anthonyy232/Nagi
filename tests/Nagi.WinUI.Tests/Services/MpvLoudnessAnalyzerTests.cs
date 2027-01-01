@@ -1,15 +1,14 @@
 using AwesomeAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Core.Playback;
+using Nagi.Audio.Mpv;
 using Nagi.Core.Tests.Utils;
 using Xunit;
 
-namespace Nagi.Core.Tests.Playback;
+namespace Nagi.WinUI.Tests.Services;
 
-public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
+public sealed class MpvLoudnessAnalyzerTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("Nagi-Loudness-");
-    private readonly FFmpegLoudnessAnalyzer _analyzer = new(NullLogger<FFmpegLoudnessAnalyzer>.Instance);
+    private readonly MpvLoudnessAnalyzer _analyzer = new();
 
     // 997 Hz rather than 1 kHz: FFmpeg 9 probes a 48 kHz float WAV of an exact 1 kHz sine as MPEG-TS.
     [Theory]
@@ -31,6 +30,7 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
 
     [Theory]
     [InlineData("0", 1)]
+    [InlineData("sin(2*PI*1000*t)", 0.02)]
     [InlineData("0.000001*sin(2*PI*1000*t)", 1)]
     [InlineData("sin(2*PI*1000*t)", 0.2)]
     public async Task SilentOrTooShortAudio_HasNoLoudness(string signal, double duration)
@@ -65,7 +65,7 @@ public sealed class FFmpegLoudnessAnalyzerTests : IDisposable
     }
 
     [Fact]
-    public async Task CorruptAudio_WithLargeErrorOutput_ReportsFailureWithoutStalling()
+    public async Task CorruptAudio_ReportsFailureAndReleasesInputFile()
     {
         var path = Path.Combine(_directory.FullName, "corrupt.aac");
         await TestFFmpeg.RunAsync("-f", "lavfi", "-i", "sine=sample_rate=48000",

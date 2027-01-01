@@ -431,12 +431,42 @@ async Task MixerAsync()
     session.GetMasterVolume(out var after);
     session.GetMute(out var afterMute);
     await player.SetMuteAsync(false);
+    session.SetMasterVolume(0.2f, Guid.Empty);
+    session.SetMute(true, Guid.Empty);
+    await player.LoadAsync(Track("seek.flac"));
+    ready = FirstProgressAsync(0.25);
+    await player.PlayAsync();
+    await ready;
+    session.GetMasterVolume(out var replaced);
+    session.GetMute(out var replacedMute);
+    var endpoints = await player.GetAudioOutputDevicesAsync();
+    foreach (var id in endpoints.Take(2).Select(endpoint => endpoint.Id).Append(""))
+    {
+        var before = player.CurrentPosition;
+        if (!await player.SetAudioOutputDeviceAsync(id)) throw new InvalidOperationException("Device switch failed.");
+        await Task.Delay(600);
+        if (!player.IsMuted || Math.Abs(player.Volume - 0.2) > 0.02 || player.CurrentPosition <= before)
+            throw new InvalidOperationException("Device switch changed mixer settings or stopped playback.");
+    }
+
+    await player.SetMuteAsync(false);
     await player.SetVolumeAsync(1);
     await Task.Delay(250);
     session.GetMasterVolume(out var restored);
     session.GetMute(out var restoredMute);
     await player.StopAsync();
-    Report(new { initial, reported, muted, after, afterMute = (bool)afterMute, restored, restoredMute = (bool)restoredMute });
+    Report(new
+    {
+        initial,
+        reported,
+        muted,
+        after,
+        afterMute = (bool)afterMute,
+        replaced,
+        replacedMute = (bool)replacedMute,
+        restored,
+        restoredMute = (bool)restoredMute
+    });
 }
 
 async Task LiveAsync()

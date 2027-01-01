@@ -2345,6 +2345,7 @@ Customize your Discord status and hide it when you pause.</value>
   </data>
   <data name="Release_3_0_0_Improved" xml:space="preserve">
     <value>Local tracks with matching audio formats play back to back without a pause.
+Use volume normalization without installing extra software.
 Large libraries open faster when your music hasn’t changed.
 Start listening while Nagi downloads album covers from your server.</value>
   </data>

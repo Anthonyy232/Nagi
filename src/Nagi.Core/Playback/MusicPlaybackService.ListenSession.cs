@@ -11,21 +11,16 @@ public partial class MusicPlaybackService
 
     public long? CurrentListenHistoryId => _listen is { IsCompletedSuccessfully: true } listen ? listen.Result : null;
 
-    private async Task StartSuccessorListenAsync(Song song)
+    private async Task StartSuccessorListenAsync(Song song, Task<long?>? listen)
     {
-        var pending = _listen = StartListenAsync(song, _currentContext, CancellationToken.None);
+        var pending = _listen = listen ?? StartListenAsync(song, _currentContext);
         _isEligibilityMarked = false;
         _listenStartPosition = TimeSpan.Zero;
         if (await pending != null && _listen == pending && !_isDisposed) PlaybackStateChanged?.Invoke();
     }
 
-    private async Task<long?> StartListenAsync(Song song, PlaybackContext context, CancellationToken request)
-    {
-        if (_transientTracks.ContainsKey(song.Id)) return null;
-        var sessionId = await _listening.StartListenSessionAsync(song.Id, context);
-        if (request.IsCancellationRequested) await AbandonListenAsync(sessionId);
-        return sessionId;
-    }
+    private Task<long?> StartListenAsync(Song song, PlaybackContext context) =>
+        _transientTracks.ContainsKey(song.Id) ? Task.FromResult<long?>(null) : _listening.StartListenSessionAsync(song.Id, context);
 
     private Task AbandonListenAsync(long? sessionId) => sessionId is { } id
         ? _listening.FinalizeListenSessionAsync(id, TimeSpan.Zero, PlaybackEndReason.PausedAndAbandoned)

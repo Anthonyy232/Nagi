@@ -10,7 +10,6 @@ using Microsoft.UI.Xaml.Controls;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Playlists;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Dialogs;
@@ -223,14 +222,6 @@ public partial class UIService : IUIService, IDisposable
         var dialog = new SmartPlaylistEditorDialog(viewModel) { XamlRoot = xamlRoot };
         var result = await ShowDialogAsync(dialog);
         return result == ContentDialogResult.Primary ? viewModel.ResultPlaylist : null;
-    }
-
-    public async Task<bool> ShowFFmpegSetupDialogAsync(Func<Task<bool>> checkAction)
-    {
-        if (!TryGetXamlRoot(out var xamlRoot)) return false;
-
-        var dialog = new FFmpegSetupDialog(new FFmpegSetupViewModel(checkAction, _logger)) { XamlRoot = xamlRoot };
-        return await ShowDialogAsync(dialog) == ContentDialogResult.Primary;
     }
 
     private bool TryGetXamlRoot(out XamlRoot? xamlRoot)

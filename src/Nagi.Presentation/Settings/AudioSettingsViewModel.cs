@@ -18,7 +18,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     private readonly IEqualizerService _equalizer;
     private readonly IAudioPlayer _audioPlayer;
     private readonly IUIService _uiService;
-    private readonly ILoudnessAnalyzer _loudnessAnalyzer;
     private readonly IReplayGainService _replayGainService;
     private readonly GlobalOperationViewModel _globalOperation;
     private readonly TimeProvider _timeProvider;
@@ -34,7 +33,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         IAudioPlayer audioPlayer,
         SettingsService settingsService,
         IUIService uiService,
-        ILoudnessAnalyzer loudnessAnalyzer,
         IReplayGainService replayGainService,
         GlobalOperationViewModel globalOperation,
         IDispatcherService dispatcherService,
@@ -45,7 +43,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         _equalizer = equalizer;
         _audioPlayer = audioPlayer;
         _uiService = uiService;
-        _loudnessAnalyzer = loudnessAnalyzer;
         _replayGainService = replayGainService;
         _globalOperation = globalOperation;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -226,10 +223,10 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         DisposeBands();
         EqualizerBands.Clear();
 
-        foreach (var bandInfo in _equalizer.Bands)
+        for (var index = 0; index < EqualizerSettings.Frequencies.Count; index++)
         {
-            var gain = eqSettings.BandGains.ElementAtOrDefault((int)bandInfo.Index);
-            var bandVm = new EqualizerBandViewModel(bandInfo.Index, bandInfo.Frequency, gain, _dispatcherService, _timeProvider);
+            var bandVm = new EqualizerBandViewModel((uint)index, EqualizerSettings.Frequencies[index],
+                eqSettings.BandGains[index], _dispatcherService, _timeProvider);
             bandVm.GainChanged += OnBandGainChanged;
             bandVm.GainCommitted += OnBandGainCommitted;
             EqualizerBands.Add(bandVm);
@@ -325,19 +322,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         try
         {
-            var ffmpegInstalled = await _loudnessAnalyzer.IsAvailableAsync();
-            if (!IsCurrent()) return;
-            if (!ffmpegInstalled)
-            {
-                ffmpegInstalled = await _uiService.ShowFFmpegSetupDialogAsync(_loudnessAnalyzer.IsAvailableAsync);
-                if (!IsCurrent()) return;
-                if (!ffmpegInstalled)
-                {
-                    OnPropertyChanged(nameof(IsVolumeNormalizationEnabled));
-                    return;
-                }
-            }
-
             var confirmed = await _uiService.ShowConfirmationDialogAsync(
                 Strings.Settings_Dialog_VolumeNorm_Title,
                 Strings.Settings_Dialog_VolumeNorm_Content,

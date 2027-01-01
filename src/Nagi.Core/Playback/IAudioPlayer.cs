@@ -9,6 +9,9 @@ public interface IAudioPlayer : IDisposable
     /// <summary>Raised instead of PlaybackEnded when a prepared song starts, with the previous track's duration.</summary>
     event Action<Song, TimeSpan>? NextTrackStarted;
 
+    /// <summary>The previous track finished, but its prepared successor failed before becoming audible.</summary>
+    event Action<Song, TimeSpan>? NextTrackFailed;
+
     event Action? PositionChanged;
 
     event Action? StateChanged;
@@ -60,8 +63,6 @@ public interface IAudioPlayer : IDisposable
     Task SetPlaybackRateAsync(double rate);
 
     Task ApplyEqualizerSettingsAsync(EqualizerSettings settings);
-
-    Task<IReadOnlyList<(uint Index, float Frequency)>> GetEqualizerBandsAsync();
 
     Task SetReplayGainAsync(double gainDb);
 }

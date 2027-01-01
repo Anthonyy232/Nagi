@@ -23,6 +23,179 @@ public partial class MusicPlaybackServiceTests
         _audioPlayer.NextTrackStarted += Raise.Event<Action<Song, TimeSpan>>(song, TimeSpan.FromMinutes(3));
     }
 
+    private void FailPreparedTrack(Song song)
+    {
+        _audioPlayer.IsPlaying.Returns(false);
+        _audioPlayer.NextTrackFailed += Raise.Event<Action<Song, TimeSpan>>(song, TimeSpan.FromMinutes(3));
+    }
+
+    [Fact]
+    public async Task NextTrackFailed_CompletesOnlyThePreviousListenAndLeavesTheQueueAtTheFailedSong()
+    {
+        var next = _testSongs[1];
+        _library.Listening.StartListenSessionAsync(_testSongs[0].Id, Arg.Any<PlaybackContext>()).Returns(101L);
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        FailPreparedTrack(next);
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeNull();
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            101L, TimeSpan.FromMinutes(3), PlaybackEndReason.Finished);
+        await _library.Listening.DidNotReceive().StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>());
+
+        await _service.PlayPauseAsync();
+        _service.CurrentTrack.Should().BeSameAs(next);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SelectingThePreparedSong_WhileItStartsOrFails_DoesNotReloadIt(bool starts)
+    {
+        var next = _testSongs[1];
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Reader.GetSongByIdAsync(next.Id).Returns(lookup.Task);
+        var selecting = _service.NextAsync();
+
+        if (starts) StartPreparedTrack(next);
+        else FailPreparedTrack(next);
+        lookup.SetResult(next);
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        if (starts) _service.CurrentTrack.Should().BeSameAs(next);
+        else _service.CurrentTrack.Should().BeNull();
+        await _audioPlayer.DidNotReceive().LoadAsync(next, Arg.Any<Uri?>());
+        await _library.Listening.Received(starts ? 1 : 0).StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>());
+    }
+
+    [Fact]
+    public async Task NextTrackStarted_ReusesThePendingListenEvenWhenStoppedBeforeItIsSaved()
+    {
+        var next = _testSongs[1];
+        var listen = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>()).Returns(listen.Task);
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        var selecting = _service.NextAsync();
+
+        StartPreparedTrack(next);
+        _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(7));
+        await _service.StopAsync();
+        listen.SetResult(102L);
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Listening.Received(1).StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>());
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(
+            102L, TimeSpan.FromSeconds(7), PlaybackEndReason.PausedAndAbandoned);
+        await _library.Listening.DidNotReceive().FinalizeListenSessionAsync(102L, TimeSpan.Zero, Arg.Any<PlaybackEndReason>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SelectingADifferentSong_DuringTheTransition_PreservesThatRequest(bool starts)
+    {
+        var requested = _testSongs[3];
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Reader.GetSongByIdAsync(requested.Id).Returns(lookup.Task);
+        var selecting = _service.PlayQueueItemAsync(requested.Id);
+
+        if (starts) StartPreparedTrack(_testSongs[1]);
+        else FailPreparedTrack(_testSongs[1]);
+        lookup.SetResult(requested);
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(requested);
+        await _audioPlayer.Received(1).LoadAsync(requested);
+    }
+
+    [Fact]
+    public async Task NextTrackFailed_AfterTheQueueChanges_FollowsTheUpdatedOrder()
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        await _service.PlayNextAsync([_testSongs[3].Id]);
+
+        FailPreparedTrack(_testSongs[1]);
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(_testSongs[3]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateTransition_DuringAnotherLoad_DoesNotEndTheNewListen(bool starts)
+    {
+        var requested = _testSongs[3];
+        var load = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.LoadAsync(requested).Returns(load.Task);
+        _library.Listening.StartListenSessionAsync(requested.Id, Arg.Any<PlaybackContext>()).Returns(103L);
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+        var selecting = _service.PlayQueueItemAsync(requested.Id);
+
+        if (starts) StartPreparedTrack(_testSongs[1]);
+        else FailPreparedTrack(_testSongs[1]);
+        load.SetResult();
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(requested);
+        _service.CurrentListenHistoryId.Should().Be(103L);
+        await _library.Listening.DidNotReceive().FinalizeListenSessionAsync(
+            103L, Arg.Any<TimeSpan>(), Arg.Any<PlaybackEndReason>());
+    }
+
+    [Fact]
+    public async Task QueueEditsAfterTheNextSong_PreserveItsPendingLookupAndPreparedAudio()
+    {
+        var next = _testSongs[1];
+        await _service.PlayAsync(Ids(_testSongs.Take(3)));
+        var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Reader.GetSongByIdAsync(next.Id).Returns(lookup.Task);
+        ApproachTrackEnd();
+        await _service.AddRangeToQueueAsync([_testSongs[3].Id]);
+        lookup.SetResult(next);
+        await _service.AwaitPendingOperationsAsync();
+
+        await _service.RemoveFromQueueAsync(_testSongs[2].Id);
+        RaisePositionChanged();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _library.Reader.Received(1).GetSongByIdAsync(next.Id);
+        await _audioPlayer.Received(1).SetNextAsync(next);
+        await _audioPlayer.DidNotReceive().SetNextAsync(null);
+    }
+
+    [Fact]
+    public async Task EnablingNormalization_ReplacesThePreparedTrackWithItsTaggedGain()
+    {
+        var next = _testSongs[1];
+        next.ReplayGainTrackGain = -6;
+        await _service.PlayAsync(Ids(_testSongs));
+        ApproachTrackEnd();
+
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        RaisePositionChanged();
+        await _service.AwaitPendingOperationsAsync();
+
+        Received.InOrder(() =>
+        {
+            _audioPlayer.SetNextAsync(next, 0);
+            _audioPlayer.SetNextAsync(null);
+            _audioPlayer.SetNextAsync(next, -6);
+        });
+    }
+
     [Fact]
     public async Task NextTrackStarted_AdvancesTheQueueAndCreditsBothListensWithoutReloading()
     {

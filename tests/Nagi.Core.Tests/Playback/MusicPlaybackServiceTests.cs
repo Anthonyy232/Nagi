@@ -2086,6 +2086,22 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task PlayTransientFileAsync_LimitsTaggedReplayGainToTheExternalFilesPeak()
+    {
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        const string path = @"C:\temp\external.flac";
+        _metadataService.ExtractMetadataAsync(path).Returns(Extracted(new SongFileMetadata
+        {
+            ReplayGainTrackGain = 10,
+            ReplayGainTrackPeak = 0.5
+        }));
+
+        await _service.PlayTransientFileAsync(path);
+
+        await _audioPlayer.Received(1).SetReplayGainAsync(Arg.Is<double>(gain => Math.Abs(gain - 6.021) < 0.001));
+    }
+
+    [Fact]
     public async Task PlayTransientFileAsync_AfterNormalizedTrack_ResetsReplayGain()
     {
         _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
