@@ -1,0 +1,59 @@
+<Project>
+    <ItemGroup>
+        <PackageReference Include="VideoLAN.LibVLC.Windows" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <VlcWindowsX64IncludeFiles Include="
+            libvlc.dll;
+            libvlccore.dll;
+            plugins\logger\libconsole_logger_plugin.dll;
+            plugins\misc\libxml_plugin.dll;
+            plugins\misc\libgnutls_plugin.dll;
+
+            plugins\access\libfilesystem_plugin.dll;
+            plugins\access\libhttps_plugin.dll;
+
+            plugins\demux\libmp4_plugin.dll;
+            plugins\demux\libmkv_plugin.dll;
+            plugins\demux\libwav_plugin.dll;
+            plugins\demux\libogg_plugin.dll;
+            plugins\demux\libflacsys_plugin.dll;
+            plugins\demux\libasf_plugin.dll;
+            plugins\demux\libplaylist_plugin.dll;
+            plugins\demux\libes_plugin.dll;
+            plugins\demux\librawaud_plugin.dll;
+
+            plugins\codec\libavcodec_plugin.dll;
+            plugins\codec\libmpg123_plugin.dll;
+            plugins\codec\libflac_plugin.dll;
+            plugins\codec\libvorbis_plugin.dll;
+            plugins\codec\libopus_plugin.dll;
+            plugins\codec\libaraw_plugin.dll;
+            plugins\codec\libadpcm_plugin.dll;
+
+            plugins\audio_output\libmmdevice_plugin.dll;
+            plugins\audio_output\libwasapi_plugin.dll;
+            plugins\audio_output\libwaveout_plugin.dll;
+            plugins\audio_filter\libaudio_format_plugin.dll;
+            plugins\audio_filter\libtrivial_channel_mixer_plugin.dll;
+            plugins\audio_filter\libsamplerate_plugin.dll;
+            plugins\audio_filter\libscaletempo_plugin.dll;
+            plugins\audio_filter\libnormvol_plugin.dll;
+            plugins\audio_filter\libcompressor_plugin.dll;
+            plugins\audio_filter\libequalizer_plugin.dll;
+            plugins\audio_filter\libmono_plugin.dll;
+            plugins\audio_filter\libgain_plugin.dll;
+
+            plugins\packetizer\libpacketizer_mpegaudio_plugin.dll;
+            plugins\packetizer\libpacketizer_mlp_plugin.dll;
+            plugins\packetizer\libpacketizer_flac_plugin.dll;
+            plugins\packetizer\libpacketizer_a52_plugin.dll;
+            plugins\packetizer\libpacketizer_dts_plugin.dll;
+
+            plugins\stream_filter\libprefetch_plugin.dll;
+            plugins\stream_filter\libcache_read_plugin.dll;
+            plugins\stream_filter\librecord_plugin.dll;" />
+        <VlcWindowsArm64IncludeFiles Include="@(VlcWindowsX64IncludeFiles)" />
+    </ItemGroup>
+</Project>

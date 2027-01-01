@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net$(NetVersion)</TargetFramework>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nagi.Core\Nagi.Core.csproj" />
+        <InternalsVisibleTo Include="Nagi.Audio.Benchmarks" />
+    </ItemGroup>
+</Project>

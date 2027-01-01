@@ -1,0 +1,39 @@
+<Project>
+    <PropertyGroup>
+        <MpvVersion>v0.42.0</MpvVersion>
+        <MpvDirectory>$(BaseIntermediateOutputPath)libmpv\$(MpvVersion)\$(Platform)\</MpvDirectory>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Platform)' == 'x64'">
+        <MpvArchitecture>x86_64</MpvArchitecture>
+        <MpvArchiveHash>8E5F77430EFC53EF175804BA6618527E3AF0448A0DCABF04D3CC72659D1A6FCE</MpvArchiveHash>
+        <MpvLibraryHash>94FB87247732C59915CD59808BC582E843A71C22214B7B6C1E5563AA8149CEF4</MpvLibraryHash>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Platform)' == 'ARM64'">
+        <MpvArchitecture>aarch64</MpvArchitecture>
+        <MpvArchiveHash>E5092A8EC0878127FCAC2C33D15C566C569BD9DCF13CEE4829AE91A2770ABBCB</MpvArchiveHash>
+        <MpvLibraryHash>E2279BC2F05E1A7FB834159BA05527F1CF3D03F66646CBFDE50BD1742515A28A</MpvLibraryHash>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Content Include="$(MpvDirectory)libmpv-2.dll" Link="libmpv-2.dll"
+                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="$(MpvDirectory)LICENSE.LGPL" Link="libmpv-LICENSE.LGPL"
+                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Include="$(MSBuildThisFileDirectory)NOTICE.txt" Link="libmpv-NOTICE.txt"
+                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <Target Name="PrepareLibMpv" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Error Condition="'$(MpvArchitecture)' == ''" Text="Select x64 or ARM64 for the libmpv experiment." />
+        <PropertyGroup>
+            <MpvArchive>libmpv-$(MpvVersion)-$(MpvArchitecture)-w64-mingw32-lgpl.zip</MpvArchive>
+        </PropertyGroup>
+        <DownloadFile Condition="!Exists('$(MpvDirectory)$(MpvArchive)')"
+                      SourceUrl="https://github.com/mpv-player/mpv/releases/download/$(MpvVersion)/$(MpvArchive)"
+                      DestinationFolder="$(MpvDirectory)" DestinationFileName="$(MpvArchive)" />
+        <VerifyFileHash File="$(MpvDirectory)$(MpvArchive)" Hash="$(MpvArchiveHash)" />
+        <Unzip SourceFiles="$(MpvDirectory)$(MpvArchive)" DestinationFolder="$(MpvDirectory)"
+               Include="libmpv-2.dll;LICENSE.LGPL" />
+        <VerifyFileHash File="$(MpvDirectory)libmpv-2.dll" Hash="$(MpvLibraryHash)" />
+    </Target>
+</Project>
