@@ -50,9 +50,15 @@ Nagi can fetch lyrics for your tracks from:
 
 Online requests include the metadata needed for the feature and, for account-based services, authentication credentials. Remote services also receive connection information such as your IP address. Their handling of these requests is governed by their own privacy policies.
 
+## Diagnostics
+
+Nagi keeps up to seven log files on your device for troubleshooting. They can include file paths, track names, server addresses and error messages. Avoid posting these files publicly.
+
+After a crash, Nagi can show a report with recent operations, error types, error codes and the methods involved. Nagi does not send this report automatically. Copying it puts it on the Windows clipboard. Review it before sharing it in a public GitHub issue.
+
 ## Changes to This Policy
 
 We may update our Privacy Policy from time to time. We will notify you of any significant changes by updating the "Last Updated" date at the bottom of this document.
 
 ---
-*Last Updated: December 9, 2026*
+*Last Updated: January 1, 2027*
