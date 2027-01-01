@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import struct
 import subprocess
@@ -108,6 +109,9 @@ def main():
         staged = Path(folder) / TARGET.name
         staged.write_bytes(updated.encode())
         staged.replace(TARGET)
+        if output := os.getenv("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as file:
+                print(f"tag={tag}", file=file)
         print(f"Updated {current} to {tag} at {commit}")
 
 

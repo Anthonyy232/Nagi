@@ -2,73 +2,47 @@ name: Update libmpv
 
 on:
   schedule:
-    - cron: '32 11 * * 2'
+    - cron: '32 20 * * *'
   workflow_dispatch:
-
-permissions:
-  contents: read
-  attestations: read
 
 concurrency:
   group: update-libmpv
 
-env:
-  TARGET: src/Nagi.Audio.Mpv/LibMpv.Windows.targets
-
 jobs:
-  verify:
+  propose:
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-2025
-    timeout-minutes: 30
-    outputs:
-      pin: ${{ steps.update.outputs.pin }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Verify native release and update package hashes
-        id: update
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python .github/update-libmpv.py
-          if ! git diff --quiet -- "$TARGET"; then
-            echo "pin=$(git hash-object "$TARGET")" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.update.outputs.pin
-        uses: ./.github/actions/setup-dotnet
-      - if: steps.update.outputs.pin
-        uses: ./.github/actions/setup-ffmpeg
-      - if: steps.update.outputs.pin
-        name: Build Nagi with the candidate packages
-        env:
-          COMMIT_BASE: ${{ github.sha }}
-        run: |
-          dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet build src/Nagi.WinUI/Nagi.WinUI.csproj -c Debug -p:Platform=ARM64 -warnaserror
-      - if: steps.update.outputs.pin
-        run: dotnet test --solution Nagi.sln -p:Platform=x64 --no-build
-
-  adopt:
-    needs: verify
-    if: needs.verify.outputs.pin
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
       attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Reverify and commit only the tested pin
+      - name: Verify the latest Nagi.Native release
+        id: update
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTED_PIN: ${{ needs.verify.outputs.pin }}
         run: |
+          open=$(gh pr list --base main --limit 100 --json headRefName,isCrossRepository)
+          if jq -e 'any(.[]; .isCrossRepository == false and (.headRefName | startswith("automation/libmpv-")))' <<<"$open"; then
+            echo "A libmpv update is already open." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           python3 .github/update-libmpv.py
-          [[ $(git hash-object "$TARGET") == "$TESTED_PIN" ]]
+      - name: Open a pull request and run the required checks
+        if: steps.update.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.update.outputs.tag }}
+        run: |
+          title="chore(deps): update libmpv to $TAG"
+          branch="automation/libmpv-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "chore(deps): update verified libmpv packages" -- "$TARGET"
-          git push origin HEAD:main
+          git commit -m "$title" -- src/Nagi.Audio.Mpv/LibMpv.Windows.targets
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body "Update both Windows architectures to [Nagi.Native $TAG](https://github.com/Anthonyy232/Nagi.Native/releases/tag/$TAG)."
+          gh workflow run checks.yml --ref "$branch" -f libmpv_commit="$(git rev-parse HEAD)"
