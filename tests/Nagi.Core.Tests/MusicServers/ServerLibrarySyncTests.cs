@@ -205,13 +205,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
             "/UserFavoriteItems/s1" => new HttpResponseMessage(writeStatus),
             _ => JellyfinListing(request, [new { Id = "s1", Name = "One", UserData = new { IsFavorite = false } }])
         });
-        var credentials = Substitute.For<ICredentialLockerService>();
-        credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "test-token"));
-        var app = Substitute.For<IAppInfoService>();
-        app.GetAppName().Returns("Nagi");
-        app.GetAppVersion().Returns("2.6.0");
-        using var service = new MusicServerService(_dbHelper.ContextFactory, _library.Servers, _library.Notifier, _library.WriteLock,
-            credentials, _httpClientFactory, app, NullLogger<MusicServerService>.Instance, _time);
+        using var service = CreateServerService();
         await service.SyncAsync(folder.Id);
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         var songs = context.Songs.AsNoTracking();
@@ -325,6 +319,66 @@ public class ServerLibrarySyncTests : LibraryTestBase
         (await context.Songs.CountAsync()).Should().Be(60, "a library offline on the server mustn't take playlists and history with it");
         (await context.Songs.SingleAsync(song => song.RemoteId == "s0")).Title.Should().Be("New title");
         (await context.PlaylistSongs.Select(entry => entry.Song.Title).SingleAsync()).Should().Be("Song 59");
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_MissingSubsonicSearchResultKeepsTheLibraryUntilACompleteListing()
+    {
+        var folder = await AddServerAsync();
+        var initial = ServerWith(ServerSong("a", "Original"), ServerSong("b", "Keep"));
+        initial.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p", "Trip", null, ["b"])]);
+        await _library.Servers.SyncAsync(folder.Id, initial);
+
+        using var service = CreateServerService();
+        var page = Enumerable.Range(0, 500).Select(i => new { id = i == 0 ? "a" : $"v{i}", title = "Edited", isVideo = i > 0 });
+        var first = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["subsonic-response"] = new { status = "ok", searchResult3 = new { song = page } }
+        }, TestJson.Reflection);
+        _httpMessageHandler.Respond(HttpStatusCode.OK, """{"subsonic-response":{"status":"ok","playlists":{}}}""");
+        _httpMessageHandler.RespondSequence(
+            (HttpStatusCode.OK, first),
+            (HttpStatusCode.OK, """{"subsonic-response":{"status":"ok"}}"""));
+
+        var sync = () => service.SyncAsync(folder.Id);
+        var failure = await Record.ExceptionAsync(sync);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.Select(s => s.Title).ToListAsync()).Should().BeEquivalentTo("Original", "Keep");
+        (await context.PlaylistSongs.Select(ps => ps.Song.Title).SingleAsync()).Should().Be("Keep");
+        failure.Should().BeOfType<MusicServerException>().Which.Error.Should().Be(MusicServerError.ServerError);
+
+        _httpMessageHandler.RespondSequence(
+            (HttpStatusCode.OK, first),
+            (HttpStatusCode.OK, """{"subsonic-response":{"status":"ok","searchResult3":{}}}"""));
+        await sync();
+
+        (await context.Songs.Select(s => s.Title).SingleAsync()).Should().Be("Edited");
+        (await context.Playlists.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_ShortJellyfinPageKeepsTheMissingSongUntilTheCountMatches()
+    {
+        var folder = await AddJellyfinAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("a", "Original"), ServerSong("b", "Keep")));
+        using var service = CreateServerService();
+        const string views = """{"Items":[{"Id":"lib","CollectionType":"music"}]}""";
+        _httpMessageHandler.Respond(HttpStatusCode.OK, """{"Items":[]}""");
+        _httpMessageHandler.RespondSequence(
+            (HttpStatusCode.OK, views),
+            (HttpStatusCode.OK, """{"Items":[{"Id":"a","Name":"Edited"}],"TotalRecordCount":2}"""));
+
+        var sync = () => service.SyncAsync(folder.Id);
+        var failure = await Record.ExceptionAsync(sync);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.Select(s => s.Title).ToListAsync()).Should().BeEquivalentTo("Original", "Keep");
+        failure.Should().BeOfType<MusicServerException>().Which.Error.Should().Be(MusicServerError.ServerError);
+
+        _httpMessageHandler.RespondSequence(
+            (HttpStatusCode.OK, views),
+            (HttpStatusCode.OK, """{"Items":[{"Id":"a","Name":"Edited"}],"TotalRecordCount":1}"""));
+        await sync();
+        (await context.Songs.Select(s => s.Title).SingleAsync()).Should().Be("Edited");
     }
 
     [Fact]
@@ -777,6 +831,25 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task SyncAllAsync_SignInExpiresDuringCoverDownload_ReportsTheServerAndKeepsItsSongs()
+    {
+        var folder = await AddJellyfinAsync();
+        using var service = CreateServerService();
+        var rejected = new List<Guid>();
+        service.SignInRejected += rejected.Add;
+        _httpMessageHandler.SendAsyncFunc = (request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath == "/Items/s1/Images/Primary"
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : JellyfinListing(request, [new { Id = "s1", Name = "One", ImageTags = new { Primary = "cover" } }]));
+
+        await service.SyncAllAsync();
+
+        rejected.Should().Equal(folder.Id);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.SingleAsync()).Title.Should().Be("One");
+    }
+
+    [Fact]
     public async Task SyncServerFolder_AddsThePlaylistsWithTheSongsTheLibraryHas()
     {
         var folder = await AddServerAsync();
@@ -899,6 +972,17 @@ public class ServerLibrarySyncTests : LibraryTestBase
     }
 
     private static readonly DateTime Created = new(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc);
+
+    private MusicServerService CreateServerService()
+    {
+        var credentials = Substitute.For<ICredentialLockerService>();
+        credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "test-token"));
+        var app = Substitute.For<IAppInfoService>();
+        app.GetAppName().Returns("Nagi");
+        app.GetAppVersion().Returns("2.6.0");
+        return new MusicServerService(_dbHelper.ContextFactory, _library.Servers, _library.Notifier, _library.WriteLock,
+            credentials, _httpClientFactory, app, NullLogger<MusicServerService>.Instance, _time);
+    }
 
     private Task<Folder> AddJellyfinAsync() => _library.Servers.AddAsync(new MusicServer
     {

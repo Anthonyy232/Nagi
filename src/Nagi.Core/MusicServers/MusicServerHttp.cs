@@ -12,6 +12,9 @@ internal static class MusicServerHttp
 
     public static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
+    public static MusicServerException IncompleteListing(string baseUrl, string endpoint) =>
+        new(MusicServerError.ServerError, $"{baseUrl} returned an incomplete listing for {endpoint}.");
+
     public static EntityTagHeaderValue? CacheTag(HttpResponseMessage response, EntityTagHeaderValue? previous)
     {
         var tag = response.Headers.ETag;

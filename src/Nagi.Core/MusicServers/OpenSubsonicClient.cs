@@ -76,7 +76,10 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             ]), (message, token) => updated.ReadAsync(key, message, cached, OpenSubsonicJson.Default.SubsonicResponse,
                 ReadResponseAsync, token), cancellationToken, cached?.Tag).ConfigureAwait(false);
 
-            var songs = response.SearchResult3?.Song ?? [];
+            var result = response.SearchResult3 ?? throw IncompleteListing(_baseUrl, "search3");
+            var songs = result.Song ?? [];
+            if (songs.Exists(song => string.IsNullOrWhiteSpace(song?.Id)))
+                throw IncompleteListing(_baseUrl, "search3");
             yield return songs.Where(song => song.IsVideo != true).Select(ToMetadata).ToList();
             if (songs.Count < PageSize) break;
         }
@@ -85,7 +88,11 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
 
     public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken, Action<int, int>? reportProgress = null)
     {
-        var listed = (await SendAsync("getPlaylists", [], cancellationToken).ConfigureAwait(false)).Playlists?.Playlist ?? [];
+        var response = await SendAsync("getPlaylists", [], cancellationToken).ConfigureAwait(false);
+        var result = response.Playlists ?? throw IncompleteListing(_baseUrl, "getPlaylists");
+        var listed = result.Playlist ?? [];
+        if (listed.Exists(summary => string.IsNullOrWhiteSpace(summary?.Id)))
+            throw IncompleteListing(_baseUrl, "getPlaylists");
         var playlists = new List<ServerPlaylist>(listed.Count);
         var previous = _playlistCache;
         var updated = new ServerPlaylistCache();
@@ -95,9 +102,8 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             var summary = listed[index];
             try
             {
-                var playlist = await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
-                    .ConfigureAwait(false);
-                if (playlist is not null) playlists.Add(playlist);
+                playlists.Add(await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
+                    .ConfigureAwait(false));
             }
             catch (MusicServerException ex) when (ex.Error == MusicServerError.NotFound)
             {
@@ -108,9 +114,9 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
         return playlists;
     }
 
-    private Task<ServerPlaylist?> GetPlaylistAsync(string id, ServerPlaylistCache.Entry? previous,
+    private Task<ServerPlaylist> GetPlaylistAsync(string id, ServerPlaylistCache.Entry? previous,
         ServerPlaylistCache updated, CancellationToken cancellationToken) =>
-        GetAsync<ServerPlaylist?>(BuildUri("getPlaylist", [("id", id), ("f", "json")]), async (response, token) =>
+        GetAsync(BuildUri("getPlaylist", [("id", id), ("f", "json")]), async (response, token) =>
         {
             ServerPlaylist playlist;
             if (response.StatusCode == HttpStatusCode.NotModified && previous is not null)
@@ -120,7 +126,10 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             else
             {
                 var result = await ReadResponseAsync(response, token).ConfigureAwait(false);
-                if (result.Playlist is not { } item) return null;
+                if (result.Playlist is not { } item || item.Id != id ||
+                    item.SongCount is { } count && count != (item.Entry?.Count ?? 0) ||
+                    item.Entry?.Exists(entry => string.IsNullOrWhiteSpace(entry.Id)) == true)
+                    throw IncompleteListing(_baseUrl, "getPlaylist");
                 playlist = new ServerPlaylist(item.Id, item.Name ?? string.Empty, item.Created?.UtcDateTime,
                     (item.Entry?.ConvertAll(entry => entry.Id) ?? []).AsReadOnly());
             }
@@ -348,7 +357,8 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
 
     private sealed record SubsonicPlaylists(List<SubsonicPlaylist>? Playlist);
 
-    private sealed record SubsonicPlaylist(string Id, string? Name, DateTimeOffset? Created, List<SubsonicPlaylistEntry>? Entry);
+    private sealed record SubsonicPlaylist(string Id, string? Name, DateTimeOffset? Created, int? SongCount,
+        List<SubsonicPlaylistEntry>? Entry);
 
     private readonly record struct SubsonicPlaylistEntry(string Id);
 

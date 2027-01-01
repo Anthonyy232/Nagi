@@ -212,6 +212,43 @@ public class JellyfinClientTests : IDisposable
     }
 
     [Fact]
+    public async Task GetSongsAsync_RevalidatedFirstPageStillProtectsAgainstATruncatedLastPage()
+    {
+        var client = Client();
+        var truncated = false;
+        _handler.SendAsyncFunc = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/UserViews")
+                return Task.FromResult(Json(new { Items = new[] { new { Id = "lib", CollectionType = "music" } } }));
+            var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (query["startIndex"] == "500")
+                return Task.FromResult(Json(new { Items = truncated ? [] : new[] { new { Id = "last" } }, StartIndex = 500 }));
+            if (request.Headers.IfNoneMatch.Count != 0)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+
+            var response = Json(new
+            {
+                Items = Enumerable.Range(0, 500).Select(i => new { Id = $"s{i}" }),
+                TotalRecordCount = query["enableTotalRecordCount"] == "false" ? 0 : 501
+            });
+            response.Headers.ETag = new("\"first\"");
+            return Task.FromResult(response);
+        };
+
+        async Task<int> ReadSongsAsync()
+        {
+            var count = 0;
+            await foreach (var page in client.GetSongsAsync(CancellationToken.None)) count += page.Count;
+            return count;
+        }
+
+        (await ReadSongsAsync()).Should().Be(501);
+        truncated = true;
+        var fetch = ReadSongsAsync;
+        (await fetch.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.ServerError);
+    }
+
+    [Fact]
     public async Task GetPlaylistsAsync_ReadsEachPlaylistsSongsAndSkipsOneDeletedMeanwhile()
     {
         _handler.SendAsyncFunc = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
@@ -340,6 +377,19 @@ public class JellyfinClientTests : IDisposable
 
         (await load.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.Unreachable);
         body.CanRead.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("""{"Items":[],"TotalRecordCount":1}""", null)]
+    [InlineData("""{"Items":[{"Id":"p1"}]}""", """{"Items":[],"TotalRecordCount":1}""")]
+    [InlineData("""{"Items":[{"Id":"p1"}]}""", """{"Items":[{}]}""")]
+    public async Task GetPlaylistsAsync_RejectsIncompleteListings(string listed, string? details)
+    {
+        _handler.RespondSequence((HttpStatusCode.OK, listed));
+        if (details is not null) _handler.RespondSequence((HttpStatusCode.OK, details));
+
+        var fetch = () => Client().GetPlaylistsAsync(CancellationToken.None);
+        (await fetch.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.ServerError);
     }
 
     [Fact]

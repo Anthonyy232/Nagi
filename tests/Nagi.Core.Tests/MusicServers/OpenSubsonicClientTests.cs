@@ -350,6 +350,23 @@ public class OpenSubsonicClientTests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"subsonic-response":{"status":"ok"}}""")]
+    [InlineData("""{"subsonic-response":{"status":"ok","playlist":{"id":"p1","songCount":2,"entry":[{"id":"s1"}]}}}""")]
+    [InlineData("""{"subsonic-response":{"status":"ok","playlist":{"id":"p2","entry":[]}}}""")]
+    public async Task GetPlaylistsAsync_RejectsIncompleteListings(string? details)
+    {
+        var listed = details is null
+            ? Response(new { status = "ok" })
+            : Response(new { status = "ok", playlists = new { playlist = new[] { new { id = "p1" } } } });
+        _handler.RespondSequence((HttpStatusCode.OK, listed));
+        if (details is not null) _handler.RespondSequence((HttpStatusCode.OK, details));
+
+        var fetch = () => Client().GetPlaylistsAsync(CancellationToken.None);
+        (await fetch.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.ServerError);
+    }
+
     [Fact]
     public async Task GetCoverArtAsync_MissingImage_ReturnsNull()
     {

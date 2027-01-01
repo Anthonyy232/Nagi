@@ -68,6 +68,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
         var updated = new ServerSongPageCache();
         foreach (var libraryId in await GetMusicLibraryIdsAsync(cancellationToken).ConfigureAwait(false))
         {
+            int? total = null;
             for (var start = 0; ; start += PageSize)
             {
                 var key = (libraryId, start);
@@ -76,13 +77,19 @@ internal sealed partial class JellyfinClient : IMusicServerClient
                     $"/Items?userId={_userId}&parentId={libraryId}&includeItemTypes=Audio&recursive=true" +
                     $"&fields={SongFields}&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1" +
                     $"&sortBy=SortName&startIndex={start.ToString(CultureInfo.InvariantCulture)}" +
-                    $"&limit={PageSize.ToString(CultureInfo.InvariantCulture)}&enableTotalRecordCount=false",
+                    $"&limit={PageSize.ToString(CultureInfo.InvariantCulture)}&enableTotalRecordCount={(start == 0 ? "true" : "false")}",
                     (response, token) => updated.ReadAsync(key, response, cached, JellyfinJson.Default.ItemsResult,
                         (message, ct) => ReadRequiredEndpointAsync(message, JellyfinJson.Default.ItemsResult, _baseUrl, ct), token),
                     cancellationToken, cached?.Tag).ConfigureAwait(false);
 
-                yield return page.Items.Select(ToMetadata).ToList();
-                if (page.Items.Count < PageSize) break;
+                if (start == 0) total = page.TotalRecordCount;
+                var items = page.RequireItems(_baseUrl, start);
+                var end = start + items.Count;
+                if (total is { } expected && (end > expected || end < expected && items.Count < PageSize))
+                    throw IncompleteListing(_baseUrl, "Items");
+
+                yield return items.Select(ToMetadata).ToList();
+                if (items.Count < PageSize || end == total) break;
             }
         }
         _songPages = updated;
@@ -90,16 +97,16 @@ internal sealed partial class JellyfinClient : IMusicServerClient
 
     public async Task<IReadOnlyList<ServerPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken, Action<int, int>? reportProgress = null)
     {
-        var listed = await SendAsync(JellyfinJson.Default.ItemsResult,
+        var listed = await GetAllItemsAsync(
             $"/Items?userId={_userId}&includeItemTypes=Playlist&mediaTypes=Audio&recursive=true&fields=DateCreated&enableUserData=false",
             cancellationToken).ConfigureAwait(false);
-        var playlists = new List<ServerPlaylist>(listed.Items.Count);
+        var playlists = new List<ServerPlaylist>(listed.Count);
         var previous = _playlistCache;
         var updated = new ServerPlaylistCache();
-        for (var index = 0; index < listed.Items.Count; index++)
+        for (var index = 0; index < listed.Count; index++)
         {
-            reportProgress?.Invoke(index + 1, listed.Items.Count);
-            var summary = listed.Items[index];
+            reportProgress?.Invoke(index + 1, listed.Count);
+            var summary = listed[index];
             var playlist = await GetPlaylistAsync(summary, previous.Find(summary.Id), updated, cancellationToken)
                 .ConfigureAwait(false);
             if (playlist is not null) playlists.Add(playlist);
@@ -124,6 +131,9 @@ internal sealed partial class JellyfinClient : IMusicServerClient
                 else
                 {
                     var songs = await ReadAsync(response, JellyfinJson.Default.PlaylistItems, _baseUrl, token).ConfigureAwait(false);
+                    if (songs.Items is null || songs.TotalRecordCount is { } count && count != songs.Items.Count ||
+                        songs.Items.Exists(song => string.IsNullOrWhiteSpace(song.Id)))
+                        throw IncompleteListing(_baseUrl, "Playlists");
                     ids = songs.Items.ConvertAll(song => song.Id).AsReadOnly();
                 }
 
@@ -185,9 +195,9 @@ internal sealed partial class JellyfinClient : IMusicServerClient
 
     private async Task<List<string>> GetMusicLibraryIdsAsync(CancellationToken cancellationToken)
     {
-        var views = await SendAsync(JellyfinJson.Default.ItemsResult, $"/UserViews?userId={_userId}", cancellationToken)
+        var views = await GetAllItemsAsync($"/UserViews?userId={_userId}", cancellationToken)
             .ConfigureAwait(false);
-        return views.Items.Where(view => string.Equals(view.CollectionType, "music", StringComparison.OrdinalIgnoreCase))
+        return views.Where(view => string.Equals(view.CollectionType, "music", StringComparison.OrdinalIgnoreCase))
             .Select(view => view.Id).ToList();
     }
 
@@ -199,9 +209,16 @@ internal sealed partial class JellyfinClient : IMusicServerClient
             return Task.FromResult(response.StatusCode);
         }, cancellationToken);
 
-    private Task<T> SendAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken) =>
-        SendCoreAsync(HttpMethod.Get, pathAndQuery, (response, token) => ReadRequiredEndpointAsync(response, answer, _baseUrl, token),
-            cancellationToken);
+    private async Task<List<JellyfinItem>> GetAllItemsAsync(string pathAndQuery, CancellationToken cancellationToken)
+    {
+        var result = await SendCoreAsync(HttpMethod.Get, pathAndQuery,
+            (response, token) => ReadRequiredEndpointAsync(response, JellyfinJson.Default.ItemsResult, _baseUrl, token),
+            cancellationToken).ConfigureAwait(false);
+        var items = result.RequireItems(_baseUrl, 0);
+        if (result.TotalRecordCount is { } count && count != items.Count)
+            throw IncompleteListing(_baseUrl, "Items");
+        return items;
+    }
 
     private Task<T?> GetOptionalAsync<T>(JsonTypeInfo<T> answer, string pathAndQuery, CancellationToken cancellationToken)
         where T : class =>
@@ -335,9 +352,18 @@ internal sealed partial class JellyfinClient : IMusicServerClient
 
     private sealed record JellyfinUser(string Id);
 
-    private sealed record ItemsResult(List<JellyfinItem> Items);
+    private sealed record ItemsResult(List<JellyfinItem>? Items, int? TotalRecordCount, int? StartIndex)
+    {
+        public List<JellyfinItem> RequireItems(string baseUrl, int start)
+        {
+            if (Items is null || StartIndex is { } offset && offset != start ||
+                Items.Exists(item => string.IsNullOrWhiteSpace(item?.Id)))
+                throw IncompleteListing(baseUrl, "Items");
+            return Items;
+        }
+    }
 
-    private sealed record PlaylistItems(List<PlaylistEntry> Items);
+    private sealed record PlaylistItems(List<PlaylistEntry>? Items, int? TotalRecordCount);
 
     private readonly record struct PlaylistEntry(string Id);
 
