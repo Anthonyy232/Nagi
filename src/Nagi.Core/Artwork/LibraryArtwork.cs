@@ -191,7 +191,7 @@ public sealed class LibraryArtwork
             try
             {
                 foreach (var path in _fileSystem.GetFiles(_pathConfig.ArtistImageCachePath, $"{artistId}.*"))
-                    _fileSystem.DeleteFile(path);
+                    if (!ImageStorageHelper.IsCustomImage(Path.GetFileName(path))) _fileSystem.DeleteFile(path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -285,10 +285,11 @@ public sealed class LibraryArtwork
 
         try
         {
-            return PathCanonicalizer.IsSameOrInside(Path.GetFullPath(filePath), Path.GetFullPath(cachePath))
-                   && _fileSystem.FileExists(filePath);
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cachePath));
+            var file = Path.GetFullPath(filePath);
+            return root.Equals(Path.GetDirectoryName(file), PathCanonicalizer.Comparison) && _fileSystem.FileExists(filePath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not validate cache path for {FilePath}", filePath);
             return false;

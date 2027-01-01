@@ -45,7 +45,7 @@ public sealed class LibraryImporter
     {
         var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         context.ChangeTracker.AutoDetectChangesEnabled = false;
-        return new SongImport(context, folderId, storedPath, keepMediaAssets, _timeProvider);
+        return new SongImport(context, folderId, storedPath, keepMediaAssets, _pathConfig.LrcCachePath, _timeProvider);
     }
 
     internal bool IsSuspiciousDrop(Guid folderId, int existingCount, int missingCount, int addedCount)
@@ -217,15 +217,18 @@ public sealed class LibraryImporter
 
     internal void DeleteCachedLyrics(IEnumerable<string> lrcPaths)
     {
-        foreach (var lrcPath in lrcPaths.Where(path => LrcCache.Contains(_pathConfig.LrcCachePath, path) && _fileSystem.FileExists(path)))
+        foreach (var lrcPath in lrcPaths)
+        {
+            if (LrcCache.IsOverride(lrcPath) || !LrcCache.Contains(_pathConfig.LrcCachePath, lrcPath)) continue;
             try
             {
-                _fileSystem.DeleteFile(lrcPath);
+                if (_fileSystem.FileExists(lrcPath)) _fileSystem.DeleteFile(lrcPath);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Failed to delete cached LRC file {LrcPath}.", lrcPath);
             }
+        }
     }
 }
 
@@ -234,6 +237,7 @@ internal sealed class SongImport(
     Guid folderId,
     Func<string, string?> storedPath,
     Func<string, bool> keepMediaAssets,
+    string lrcCachePath,
     TimeProvider timeProvider) : IAsyncDisposable
 {
     public const int BatchSize = 200;
@@ -572,7 +576,8 @@ internal sealed class SongImport(
             song.AlbumArtUriFromTrack = metadata.CoverArtUri;
             song.LightSwatchId = metadata.LightSwatchId;
             song.DarkSwatchId = metadata.DarkSwatchId;
-            if (song.LrcFilePath is not { } lrcPath || !LrcCache.IsOverride(lrcPath)) song.LrcFilePath = metadata.LrcFilePath;
+            if (song.LrcFilePath is not { } lrcPath || !LrcCache.IsOverride(lrcPath) || !LrcCache.Contains(lrcCachePath, lrcPath))
+                song.LrcFilePath = metadata.LrcFilePath;
         }
         song.Year = metadata.Year;
         song.TrackNumber = metadata.TrackNumber;

@@ -34,7 +34,8 @@ public class AppDataResetTests : IDisposable
 
         File.WriteAllText(_paths.PlaybackStateFilePath, "{}");
         File.WriteAllText(_paths.PlaybackPositionFilePath, "{}");
-        foreach (var folder in _paths.LibraryCacheFolders.Append(_paths.RomanizationPacksPath))
+        foreach (var folder in new[] { _paths.AlbumArtCachePath, _paths.ArtistImageCachePath, _paths.PlaylistImageCachePath,
+                     _paths.LrcCachePath, _paths.RomanizationPacksPath })
             File.WriteAllText(Path.Combine(folder, "cached"), "data");
     }
 
@@ -98,6 +99,20 @@ public class AppDataResetTests : IDisposable
         foreach (var name in original) File.ReadAllText(Path.Combine(_localFolder.FullName, name)).Should().Be(name);
         _storedSettings.Should().BeEmpty();
         Directory.GetFileSystemEntries(_paths.AppDataRoot).Should().Equal(_paths.LogsDirectory);
+    }
+
+    [Fact]
+    public async Task Reset_DoesNotRecursivelyDeleteADirectoryAtAPlaybackFilePath()
+    {
+        File.Delete(_paths.PlaybackStateFilePath);
+        Directory.CreateDirectory(_paths.PlaybackStateFilePath);
+        var unrelated = Path.Combine(_paths.PlaybackStateFilePath, "unrelated.txt");
+        File.WriteAllText(unrelated, "preserve");
+
+        await _reset.ResetAsync();
+
+        File.ReadAllText(unrelated).Should().Be("preserve");
+        File.Exists(_paths.PlaybackPositionFilePath).Should().BeFalse();
     }
 
     [Fact]

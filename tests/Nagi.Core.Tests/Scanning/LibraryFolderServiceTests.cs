@@ -162,8 +162,9 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await context.SaveChangesAsync();
         }
         var imagePath = Path.Combine(_pathConfig.ArtistImageCachePath, $"{artist.Id}.local.jpg");
+        var customPath = Path.Combine(_pathConfig.ArtistImageCachePath, $"{artist.Id}.custom.jpg");
         _fileSystem.DirectoryExists(_pathConfig.ArtistImageCachePath).Returns(true);
-        _fileSystem.GetFiles(_pathConfig.ArtistImageCachePath, $"{artist.Id}.*").Returns([imagePath]);
+        _fileSystem.GetFiles(_pathConfig.ArtistImageCachePath, $"{artist.Id}.*").Returns([customPath, imagePath]);
         if (imageLocked)
             _fileSystem.When(fs => fs.DeleteFile(imagePath)).Do(_ => throw new IOException("File is locked"));
 
@@ -172,6 +173,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
         (await assertContext.Artists.CountAsync()).Should().Be(0);
         _fileSystem.Received(1).DeleteFile(imagePath);
+        _fileSystem.DidNotReceive().DeleteFile(customPath);
     }
 
     [Fact]
@@ -881,19 +883,21 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await _imageProcessor.Received(1).SaveCoverArtAndExtractColorsAsync(Arg.Any<byte[]>());
     }
 
-    [Fact]
-    public async Task RescanFolderForMusicAsync_RereadsAnUnchangedSongWhoseLyricsFileWasDeleted()
+    [Theory]
+    [InlineData("song", "ttml")]
+    [InlineData("song.override", "lrc")]
+    public async Task RescanFolderForMusicAsync_RereadsAnUnchangedSongWhoseLyricsFileWasDeleted(string name, string extension)
     {
         var lastWriteTime = DateTime.UtcNow;
-        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music\Scan", Name = "Scan" };
-        const string songPath = @"C:\Music\Scan\song.mp3";
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Local("Music/Scan"), Name = "Scan" };
+        var songPath = Path.Combine(folder.Path, $"{name}.mp3");
         var song = new Song
         {
             Id = Guid.NewGuid(),
             FilePath = songPath,
             FolderId = folder.Id,
             FileModifiedDate = lastWriteTime,
-            LrcFilePath = @"C:\Music\Scan\song.ttml"
+            LrcFilePath = Path.Combine(folder.Path, $"{name}.{extension}")
         };
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
@@ -905,7 +909,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.DirectoryExists(folder.Path).Returns(true);
         _fileSystem.ListFolder(folder.Path)
             .Returns(new FolderListing([(songPath, lastWriteTime)], []));
-        const string embeddedLyricsPath = @"C:\cache\lrc\embedded.lrc";
+        _pathConfig.LrcCachePath.Returns(Local("cache/lrc"));
+        var embeddedLyricsPath = Local("cache/lrc/embedded.lrc");
         _metadataService.ExtractMetadataAsync(songPath, folder.Path, true, Arg.Any<MediaFileFinder?>()).Returns(Normalized(new()
         {
             FilePath = songPath,
@@ -1152,15 +1157,18 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Theory]
-    [InlineData(@"C:\Users\Music\song.lrc")]
-    [InlineData(@"C:\cache\lrc-backup\song.lrc")]
-    [InlineData(@"C:\cache\lrc\..\song.lrc")]
-    public async Task RemoveFolderAsync_WhenSongHasLrcFileOutsideCache_DoesNotDeleteLrcFile(string userLrcPath)
+    [InlineData("Users/Music/song.lrc")]
+    [InlineData("cache/lrc-backup/song.lrc")]
+    [InlineData("cache/lrc/../song.lrc")]
+    [InlineData("cache/lrc/track.override.lrc")]
+    public async Task RemoveFolderAsync_PreservesSidecarsAndEditedLyrics(string relativePath)
     {
+        _pathConfig.LrcCachePath.Returns(Local("cache/lrc"));
+        var userLrcPath = Local(relativePath);
         _fileSystem.FileExists(userLrcPath).Returns(true);
 
-        var folder = new Folder { Name = "F", Path = "C:\\Music" };
-        var song = new Song { Title = "S", Folder = folder, FilePath = "C:\\Music\\s.mp3", LrcFilePath = userLrcPath };
+        var folder = new Folder { Name = "F", Path = Local("Music") };
+        var song = new Song { Title = "S", Folder = folder, FilePath = Local("Music/s.mp3"), LrcFilePath = userLrcPath };
         await using (var ctx = _dbHelper.ContextFactory.CreateDbContext())
         {
             ctx.Folders.Add(folder);
@@ -1168,7 +1176,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
             await ctx.SaveChangesAsync();
         }
 
-        await _library.Folders.RemoveFolderAsync(folder.Id);
+        (await _library.Folders.RemoveFolderAsync(folder.Id)).Should().BeTrue();
 
         _fileSystem.DidNotReceive().DeleteFile(userLrcPath);
     }
@@ -1184,12 +1192,13 @@ public class LibraryFolderServiceTests : LibraryTestBase
         var sharedAlbumArt = CoverPath("shared-album.jpg");
         var orphanArt = CoverPath("orphan.jpg");
         var externalArt = Local("Music/cover.jpg");
+        var nestedArt = CoverPath(Path.Combine("linked", "other.jpg"));
         var remainingAlbum = new Album { Title = "Remaining", CoverArtUri = sharedAlbumArt };
         var removedAlbum = new Album { Title = "Removed", CoverArtUri = orphanArt };
 
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            foreach (var art in new[] { sharedSongArt, sharedAlbumArt, orphanArt, externalArt })
+            foreach (var art in new[] { sharedSongArt, sharedAlbumArt, orphanArt, externalArt, nestedArt })
                 context.Songs.Add(new Song
                 {
                     Folder = folder,
@@ -1224,6 +1233,7 @@ public class LibraryFolderServiceTests : LibraryTestBase
         _fileSystem.DidNotReceive().DeleteFile(sharedSongArt);
         _fileSystem.DidNotReceive().DeleteFile(sharedAlbumArt);
         _fileSystem.DidNotReceive().DeleteFile(externalArt);
+        _fileSystem.DidNotReceive().DeleteFile(nestedArt);
     }
 
     [Fact]
