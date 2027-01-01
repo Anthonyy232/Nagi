@@ -1,3 +1,4 @@
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -8,6 +9,11 @@ namespace Nagi.WinUI.Helpers;
 
 internal static class PlayerInputHelper
 {
+    public static bool HasKeyboardFocus(FrameworkElement player) =>
+        player.XamlRoot is { } root &&
+        FocusManager.GetFocusedElement(root) is UIElement { FocusState: FocusState.Keyboard } focused &&
+        focused.FindAscendant<FrameworkElement>(ancestor => ancestor == player) is not null;
+
     public static void AttachSeekSlider(Slider slider, PlayerViewModel viewModel)
     {
         // Slider marks its own pointer events handled, so plain += handlers would never see a drag start or end.
