@@ -38,6 +38,7 @@ Nagi can fetch lyrics for your tracks from:
 - **NetEase Music**: For synchronized and plain text lyrics.
 
 ### Scrobbling and Social
+- **Last.fm**: If you sign in through your browser, Nagi stores your Last.fm username and session key in your device's credential store. You can turn on scrobbling and Now Playing separately. Both send the artist, track title, album, track number and duration when available. Scrobbles also include the time playback started. Nagi queues eligible listens while offline and stops sending pending listens when you turn off scrobbling or disconnect.
 - **ListenBrainz**: If enabled, Nagi sends listening history and, when separately enabled, the currently playing track to ListenBrainz or the compatible server you configure. Each listen includes the track name, artist, album, track number, duration, timestamp, the track's and release's MusicBrainz IDs when tagged, and Nagi's name and version. Requests use your user token to associate listening activity with your account.
 - **Discord Rich Presence**: If enabled, Nagi will share your currently playing track details with your Discord client to display as your status. In Settings you can customize Details and State with the title, artist, album, year, genres, track number, disc number and album artist. Discord can only show images from the web, so when online metadata is also enabled and Discord is running, Nagi looks up the playing album's cover with the album cover sources above and shares that image link with Discord.
 

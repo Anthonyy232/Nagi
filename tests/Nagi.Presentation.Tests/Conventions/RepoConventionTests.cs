@@ -28,6 +28,8 @@ public class RepoConventionTests
         ["music.163.com"] = "NetEase",
         ["musicbrainz.org"] = "MusicBrainz",
         ["webservice.fanart.tv"] = "Fanart.tv",
+        ["ws.audioscrobbler.com"] = "Last.fm",
+        ["www.last.fm"] = "Last.fm",
         ["www.theaudiodb.com"] = "TheAudioDB",
         ["www.wikidata.org"] = "Wikidata",
     };
@@ -38,7 +40,6 @@ public class RepoConventionTests
         "archive.msdn.microsoft.com",
         "listenbrainz.readthedocs.io",
         "music.example.com",
-        "www.last.fm",
         "www.w3.org",
     ];
 

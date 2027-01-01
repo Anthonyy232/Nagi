@@ -46,7 +46,7 @@
 1. Open `Folders.txt` and add those music folders to Nagi 3. Wait for the scan to finish.
 2. In Settings, find **Import & Export Playlists** and import the exported M3U8 files. Songs match by file path. Favorites become a regular playlist. Play counts and listening history are saved as JSON Lines for your records and cannot be imported into Nagi 3.
 
-The export includes only paths with a drive letter. It skips UNC paths, server tracks and smart playlists. Reconnect your servers to sync their playlists, sign in to ListenBrainz again and choose your settings. Your queue, preferences and downloaded packs stay in the previous profile.
+The export includes only paths with a drive letter. It skips UNC paths, server tracks and smart playlists. Reconnect your servers to sync their playlists, sign in to Last.fm or ListenBrainz again and choose your settings. Your queue, preferences and downloaded packs stay in the previous profile.
 
 Use a Nagi 3 backup to restore your new library and settings. Back up your music separately. Nagi backups exclude audio files and sign-in credentials.
 
@@ -58,7 +58,7 @@ You can search without accents. For example, typing `Bjork` finds Björk. Your t
 
 ## Online services
 
-Nagi stays offline unless you add a server or turn on an online service in Settings: ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
+Nagi stays offline unless you add a server or turn on an online service in Settings: Last.fm and ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
 
 ## Install
 

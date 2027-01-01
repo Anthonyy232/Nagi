@@ -83,7 +83,7 @@ public sealed class ScrobbleCoordinator : IDisposable
         RequestRuns(_destinations.Where(destination => destination.Submitter.Settings.Contains(setting)), announce: true);
 
     private void OnListenBrainzAccountChanged() =>
-        RequestRuns(_destinations, announce: true);
+        OnSettingChanged(ScrobblingSettings.ListenBrainzEnabledSinceUtc);
 
     private Song? CurrentListen() =>
         _playback.CurrentListenHistoryId is null ? null : _playback.CurrentTrack;

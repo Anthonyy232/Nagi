@@ -1411,6 +1411,30 @@ Do you want to continue?</value>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
+  <data name="LastFm_Header" xml:space="preserve">
+    <value>Last.fm</value>
+  </data>
+  <data name="LastFm_Description" xml:space="preserve">
+    <value>Choose whether to share listens and Now Playing updates with Last.fm.</value>
+  </data>
+  <data name="LastFm_SignIn" xml:space="preserve">
+    <value>Sign in to Last.fm</value>
+  </data>
+  <data name="LastFm_Approve" xml:space="preserve">
+    <value>Allow Nagi to access your Last.fm account in your browser, then return here to finish signing in.</value>
+  </data>
+  <data name="LastFm_Continue" xml:space="preserve">
+    <value>Finish sign-in</value>
+  </data>
+  <data name="LastFm_Failed" xml:space="preserve">
+    <value>Couldn't sign in to Last.fm. Check your connection and approve access in your browser before finishing sign-in.</value>
+  </data>
+  <data name="LastFm_Disconnect" xml:space="preserve">
+    <value>Disconnect Last.fm?</value>
+  </data>
+  <data name="LastFm_DisconnectDetails" xml:space="preserve">
+    <value>Nagi will stop sharing your listening activity with Last.fm. Pending listens won't be sent if you reconnect.</value>
+  </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
   </data>
@@ -2348,6 +2372,7 @@ Export playlists and favorites from your previous Nagi 2.9 library, along with a
   <data name="Release_3_0_0_Improved" xml:space="preserve">
     <value>Local tracks with matching audio formats play back to back without a pause.
 Use volume normalization without installing extra software.
+Choose when to start sharing listens with Last.fm. Earlier plays stay private.
 Large libraries open faster when your music hasn’t changed.
 Start listening while Nagi downloads album covers from your server.
 Player controls stay visible while you navigate them with the keyboard.</value>

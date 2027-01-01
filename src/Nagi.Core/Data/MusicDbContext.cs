@@ -152,6 +152,9 @@ public class MusicDbContext : DbContext
                 .HasDatabaseName("IX_ListenHistory_ContextStats");
             entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingServer")
                 .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
+            entity.Property(lh => lh.IsSubmittedToLastFm).HasDefaultValue(false);
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingLastFm")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToLastFm\"");
             entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingListenBrainz")
                 .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
         });

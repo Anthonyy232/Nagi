@@ -33,7 +33,7 @@ public class StoredSettingsTests
             "DiscordRichPresenceEnabled", "DiscordHideWhenPausedEnabled", "DiscordDetailsFormat",
             "DiscordStateFormat",
             "ListenBrainzScrobblingEnabled", "ListenBrainzNowPlayingEnabled", "ListenBrainzServerUrl",
-            "ListenBrainzEnabledSinceUtcTicks",
+            "ListenBrainzEnabledSinceUtcTicks", "LastFmEnabledSinceUtcTicks", "LastFmNowPlayingEnabled",
             "AppTheme", "BackdropMaterial", "DynamicThemingEnabled", "AccentColor", "PlayerBackgroundMaterial",
             "PlayerTintIntensity", "AppLanguage", "PlayerAnimationEnabled", "StartMinimizedEnabled",
             "HideToTrayEnabled", "MinimizeToMiniPlayerEnabled", "ShowCoverArtInTrayFlyout", "NavigationItems",

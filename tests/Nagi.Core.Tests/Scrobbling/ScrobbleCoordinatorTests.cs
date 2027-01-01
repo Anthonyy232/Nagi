@@ -75,7 +75,7 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
     }
 
     [Fact]
-    public async Task ConnectingAndDisconnecting_RunsEachDestinationOnce()
+    public async Task ConnectingAndDisconnecting_OnlyRefreshesListenBrainz()
     {
         var submitter = new FakeSubmitter
         {
@@ -84,9 +84,10 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
         var song = new Song { Title = "Breakwater" };
         _playback.CurrentTrack.Returns(song);
         _playback.CurrentListenHistoryId.Returns(7L);
-        Create(submitter).Start();
+        var lastFm = new FakeSubmitter { Settings = [ScrobblingSettings.LastFmEnabledSinceUtc] };
+        Create(submitter, lastFm).Start();
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
-        await submitter.WaitForRunsAsync(1);
+        await Task.WhenAll(submitter.WaitForRunsAsync(1), lastFm.WaitForRunsAsync(1));
 
         _listenBrainzAccount.Connect("token");
         _time.Advance(ScrobbleCoordinator.CoalesceDelay);
@@ -97,6 +98,8 @@ public sealed class ScrobbleCoordinatorTests : IDisposable
 
         submitter.Runs.Should().Be(3);
         submitter.Announcements.Should().Be(2);
+        lastFm.Runs.Should().Be(1);
+        lastFm.Announcements.Should().Be(0);
     }
 
     [Fact]

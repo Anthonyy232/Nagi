@@ -25,15 +25,16 @@ internal sealed class ExternalLauncher(ILogger<ExternalLauncher> logger) : IExte
         }
     }
 
-    public async Task OpenUriAsync(Uri uri)
+    public async Task<bool> OpenUriAsync(Uri uri)
     {
         try
         {
-            await Launcher.LaunchUriAsync(uri);
+            return await Launcher.LaunchUriAsync(uri);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to open {Uri}", uri);
+            logger.LogError("Failed to open {Host} ({Error}).", uri.Host, ex.HResult);
+            return false;
         }
     }
 }
