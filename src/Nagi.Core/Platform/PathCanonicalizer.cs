@@ -59,6 +59,13 @@ public static class PathCanonicalizer
     public static string NormalizeDirectoryPath(string path) =>
         Path.TrimEndingDirectorySeparator(path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));
 
+    internal static bool IsFileDirectlyIn(string path, string directory)
+    {
+        var file = Path.GetFullPath(path);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        return !Path.EndsInDirectorySeparator(file) && root.Equals(Path.GetDirectoryName(file), Comparison);
+    }
+
     public static bool IsSameOrInside(ReadOnlySpan<char> path, ReadOnlySpan<char> directory)
     {
         return path.StartsWith(directory, Comparison) &&

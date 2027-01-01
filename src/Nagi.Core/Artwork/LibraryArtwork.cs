@@ -285,9 +285,7 @@ public sealed class LibraryArtwork
 
         try
         {
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cachePath));
-            var file = Path.GetFullPath(filePath);
-            return root.Equals(Path.GetDirectoryName(file), PathCanonicalizer.Comparison) && _fileSystem.FileExists(filePath);
+            return PathCanonicalizer.IsFileDirectlyIn(filePath, cachePath) && _fileSystem.FileExists(filePath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
         {

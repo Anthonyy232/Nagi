@@ -31,14 +31,9 @@ internal readonly struct LrcCache(string cacheRoot, string audioIdentity)
 
     public static bool IsOverride(string path) => path.EndsWith(OverrideSuffix, StringComparison.OrdinalIgnoreCase);
 
-    public static bool Contains(string cacheRoot, string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(cacheRoot)) return false;
-
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheRoot));
-        var file = Path.GetFullPath(path);
-        return !Path.EndsInDirectorySeparator(file) && root.Equals(Path.GetDirectoryName(file), PathCanonicalizer.Comparison);
-    }
+    public static bool Contains(string cacheRoot, string? path) =>
+        !string.IsNullOrWhiteSpace(path) && !string.IsNullOrWhiteSpace(cacheRoot) &&
+        PathCanonicalizer.IsFileDirectlyIn(path, cacheRoot);
 
     public static bool IsStale(string cacheRoot, string path, string audioIdentity)
     {
