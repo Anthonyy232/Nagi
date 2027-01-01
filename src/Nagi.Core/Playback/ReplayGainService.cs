@@ -3,18 +3,17 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
-using Nagi.Core.Threading;
+using Nagi.Core.Model;
 
 namespace Nagi.Core.Playback;
 
-public class ReplayGainService : IReplayGainService, IDisposable
+public class ReplayGainService : IReplayGainService
 {
     private const double ReplayGainReference = -18.0;
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly ILogger<ReplayGainService> _logger;
     private readonly ILoudnessAnalyzer _loudnessAnalyzer;
     private readonly IMetadataService _metadataService;
-    private readonly SemaphoreSlim _dbLock = new(1, 1);
     private readonly Lock _passLock = new();
     private bool _isPassRunning;
     private bool _isAnotherRoundRequested;
@@ -115,24 +114,36 @@ public class ReplayGainService : IReplayGainService, IDisposable
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingCount, totalCount), IsIndeterminate = true });
 
         const int BatchSize = 50;
-        var parallelOptions = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2),
-            CancellationToken = cancellationToken
-        };
-
+        using var slots = new SemaphoreSlim(Math.Clamp(Environment.ProcessorCount / 2, 1, 8));
         var processed = 0;
-
-        var songGroups = songsWithoutReplayGain.Chunk(BatchSize);
-
-        await Parallel.ForEachAsync(songGroups, parallelOptions, async (batch, ct) =>
+        foreach (var batch in songsWithoutReplayGain.Chunk(BatchSize))
         {
-            await using var workerContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            var songs = await workerContext.Songs.Where(song => batch.Contains(song.Id)).ToListAsync(ct).ConfigureAwait(false);
-            foreach (var song in songs)
+            var songs = await context.Songs.OnDisk()
+                .Where(song => batch.Contains(song.Id) && song.ReplayGainTrackGain == null)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                var result = await CalculateAsync(song.FilePath, ct).ConfigureAwait(false);
-                ct.ThrowIfCancellationRequested();
+                await Task.WhenAll(songs.Select(ScanSongAsync)).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Completed tag writes survive cancellation, so commit their matching database updates.
+                await context.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            context.ChangeTracker.Clear();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_Complete, processed), Percentage = 100 });
+        _logger.LogInformation("ReplayGain scan complete. Processed {Count} songs.", processed);
+
+        async Task ScanSongAsync(Song song)
+        {
+            await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var result = await CalculateAsync(song.FilePath, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (result is { } values)
                 {
                     _metadataService.WriteReplayGain(song.FilePath, values.GainDb, values.Peak);
@@ -140,28 +151,17 @@ public class ReplayGainService : IReplayGainService, IDisposable
                     song.ReplayGainTrackPeak = values.Peak;
                 }
 
-                var currentProcessed = Interlocked.Increment(ref processed);
+                var current = Interlocked.Increment(ref processed);
                 progress?.Report(new ScanProgress
                 {
-                    StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingProgress, currentProcessed, totalCount),
-                    Percentage = (double)currentProcessed / totalCount * 100
+                    StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingProgress, current, totalCount),
+                    Percentage = (double)current / totalCount * 100
                 });
-            }
-
-            await _dbLock.WaitAsync(ct).ConfigureAwait(false);
-            try
-            {
-                await workerContext.SaveChangesAsync(ct).ConfigureAwait(false);
             }
             finally
             {
-                _dbLock.Release();
+                slots.Release();
             }
-        }).ConfigureAwait(false);
-
-        progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_Complete, processed), Percentage = 100 });
-        _logger.LogInformation("ReplayGain scan complete. Processed {Count} songs.", processed);
+        }
     }
-
-    public void Dispose() => _dbLock.DisposeWhenIdle();
 }

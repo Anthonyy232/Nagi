@@ -50,6 +50,36 @@ public class ReplayGainServiceTests
     }
 
     [Fact]
+    public async Task CancellationDuringTagWrite_PreservesCompletedGainOnTheNextScan()
+    {
+        const string filePath = @"C:\Music\one.mp3";
+        using var database = new DbContextFactoryTestHelper();
+        await using (var context = database.ContextFactory.CreateDbContext())
+        {
+            context.Songs.Add(new Song { FilePath = filePath, Folder = new Folder { Path = @"C:\Music" } });
+            await context.SaveChangesAsync();
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        var analyzer = Substitute.For<ILoudnessAnalyzer>();
+        analyzer.AnalyzeAsync(filePath, Arg.Any<CancellationToken>()).Returns((-15, 0.75));
+        var metadata = Substitute.For<IMetadataService>();
+        metadata.When(m => m.WriteReplayGain(filePath, -3, 0.75)).Do(_ => cancellation.Cancel());
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata,
+            NullLogger<ReplayGainService>.Instance);
+
+        Func<Task> scan = () => service.ScanLibraryAsync(cancellationToken: cancellation.Token);
+        await scan.Should().ThrowAsync<OperationCanceledException>();
+        await service.ScanLibraryAsync();
+
+        await analyzer.Received(1).AnalyzeAsync(filePath, Arg.Any<CancellationToken>());
+        await using var saved = database.ContextFactory.CreateDbContext();
+        var song = await saved.Songs.SingleAsync();
+        song.ReplayGainTrackGain.Should().Be(-3);
+        song.ReplayGainTrackPeak.Should().Be(0.75);
+    }
+
+    [Fact]
     public async Task ScanLibraryAsync_DuringAPass_ReturnsAtOnceAndThePassRunsOneMoreRound()
     {
         using var database = new DbContextFactoryTestHelper();
