@@ -35,8 +35,9 @@ internal readonly struct LrcCache(string cacheRoot, string audioIdentity)
     {
         if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(cacheRoot)) return false;
 
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheRoot)) + Path.DirectorySeparatorChar;
-        return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheRoot));
+        var file = Path.GetFullPath(path);
+        return file.Length > root.Length && PathCanonicalizer.IsSameOrInside(file, root);
     }
 
     public static bool IsStale(string cacheRoot, string path, string audioIdentity)
@@ -51,7 +52,8 @@ internal readonly struct LrcCache(string cacheRoot, string audioIdentity)
 
     private static string IdentityHash(string audioIdentity)
     {
-        var normalizedIdentity = PathCanonicalizer.Normalize(audioIdentity).ToUpperInvariant();
+        var normalizedIdentity = PathCanonicalizer.Normalize(audioIdentity);
+        if (OperatingSystem.IsWindows()) normalizedIdentity = normalizedIdentity.ToUpperInvariant();
         var size = Encoding.UTF8.GetByteCount(normalizedIdentity);
         Span<byte> bytes = size <= 512 ? stackalloc byte[size] : new byte[size];
         Encoding.UTF8.GetBytes(normalizedIdentity, bytes);

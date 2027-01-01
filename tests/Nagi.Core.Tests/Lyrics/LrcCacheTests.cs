@@ -6,16 +6,17 @@ namespace Nagi.Core.Tests.Lyrics;
 
 public class LrcCacheTests
 {
-    private const string CacheRoot = @"C:\Lyrics";
+    private static readonly string CacheRoot = OperatingSystem.IsWindows() ? @"C:\Lyrics" : "/Lyrics";
 
     [Fact]
     public void Paths_PreserveSavedEditsAndSanitizeOnlyInvalidNameCharacters()
     {
-        var cache = new LrcCache(CacheRoot, @"C:\Music\Song.flac");
+        var cache = new LrcCache(CacheRoot, OperatingSystem.IsWindows() ? @"C:\Music\Song.flac" : "/Music/Song.flac");
+        var hash = OperatingSystem.IsWindows() ? "36E22101FAB33CC1DD400A69" : "8750A9CAD2E3B124985C3EAD";
 
-        cache.OverridePath.Should().Be(@"C:\Lyrics\36E22101FAB33CC1DD400A69.override.lrc");
+        cache.OverridePath.Should().Be(Path.Combine(CacheRoot, $"{hash}.override.lrc"));
         cache.CachedPath("Cafe\u0301", " Album ", "Song/One")
-            .Should().Be(@"C:\Lyrics\Café - Album - SongOne - 36E22101FAB33CC1DD400A69.lrc");
+            .Should().Be(Path.Combine(CacheRoot, $"Café - Album - SongOne - {hash}.lrc"));
     }
 
     [Fact]
@@ -30,10 +31,18 @@ public class LrcCacheTests
     [Fact]
     public void CachedPath_PathFormattingDifferencesProduceSameName()
     {
-        var first = new LrcCache(CacheRoot, @"c:\music\Song.flac").CachedPath("Artist", "Album", "Song");
-        var second = new LrcCache(CacheRoot, "C:/MUSIC/Song.flac").CachedPath("Artist", "Album", "Song");
+        var first = new LrcCache(CacheRoot, OperatingSystem.IsWindows() ? @"c:\music\Song.flac" : "/Music//Song.flac");
+        var second = new LrcCache(CacheRoot, OperatingSystem.IsWindows() ? "C:/MUSIC/Song.flac" : "/Music/Song.flac");
 
-        first.Should().Be(second);
+        first.CachedPath("Artist", "Album", "Song").Should().Be(second.CachedPath("Artist", "Album", "Song"));
+    }
+
+    [Fact]
+    public void Contains_OnlyTreatsCaseVariantsAsManagedFilesOnWindows()
+    {
+        var path = Path.Combine(CacheRoot, "..", "lyrics", "Song.lrc");
+
+        LrcCache.Contains(CacheRoot, path).Should().Be(OperatingSystem.IsWindows());
     }
 
     [Fact]

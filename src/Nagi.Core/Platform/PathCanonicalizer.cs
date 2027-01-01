@@ -9,10 +9,10 @@ public static class PathCanonicalizer
     internal static string Normalize(string path, char directorySeparator)
     {
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        if (directorySeparator == '/') return NormalizeUnixPath(path);
 
         // NOCASE collation handles ASCII case but not Unicode equivalence.
         var normalized = path.Normalize(NormalizationForm.FormC);
-        if (directorySeparator == '/') return NormalizeUnixPath(normalized);
 
         var isUnc = IsUncPath(normalized);
         normalized = normalized.Replace('/', '\\');
@@ -42,7 +42,8 @@ public static class PathCanonicalizer
 
     public static bool IsSameOrInside(ReadOnlySpan<char> path, ReadOnlySpan<char> directory)
     {
-        return path.StartsWith(directory, StringComparison.OrdinalIgnoreCase) &&
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return path.StartsWith(directory, comparison) &&
                (path.Length == directory.Length || Path.EndsInDirectorySeparator(directory) ||
                 path[directory.Length] == Path.DirectorySeparatorChar);
     }
