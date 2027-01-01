@@ -970,6 +970,27 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task DeduplicateLibraryAsync_MergesCanonicalPathsThatDifferOnlyInUnicodeCase()
+    {
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            foreach (var name in new[] { "Música", "MÚSICA" })
+            {
+                var folder = new Folder { Name = name, Path = $@"C:\{name}" };
+                context.Songs.Add(new Song { Folder = folder, FilePath = $@"{folder.Path}\song.mp3", PlayCount = 1 });
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        await _library.Folders.DeduplicateLibraryAsync();
+
+        await using var db = _dbHelper.ContextFactory.CreateDbContext();
+        (await db.Folders.CountAsync()).Should().Be(1);
+        (await db.Songs.SingleAsync()).PlayCount.Should().Be(2);
+    }
+
+    [Fact]
     public async Task DeduplicateLibraryAsync_NormalizesThePathOfASingleSong()
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };

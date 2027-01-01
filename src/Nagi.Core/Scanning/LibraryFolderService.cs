@@ -685,9 +685,23 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
     }
 
+    private async Task<bool> NeedsPathRepairAsync(IQueryable<string> paths, CancellationToken ct)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await foreach (var path in paths.AsAsyncEnumerable().WithCancellation(ct).ConfigureAwait(false))
+        {
+            if (_fileSystem.NormalizePath(path) != path || !seen.Add(path)) return true;
+        }
+
+        return false;
+    }
+
     private async Task<int> CollapseDuplicateFoldersAsync(MusicDbContext context, CancellationToken ct)
     {
-        var folders = await context.Folders.AsNoTracking().OnDisk().ToListAsync(ct).ConfigureAwait(false);
+        var onDisk = context.Folders.AsNoTracking().OnDisk();
+        if (!await NeedsPathRepairAsync(onDisk.Select(f => f.Path), ct).ConfigureAwait(false)) return 0;
+
+        var folders = await onDisk.ToListAsync(ct).ConfigureAwait(false);
         var groups = folders
             .GroupBy(f => _fileSystem.NormalizePath(f.Path), StringComparer.OrdinalIgnoreCase);
 
@@ -731,9 +745,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
     private async Task<int> CollapseDuplicateSongsAsync(MusicDbContext context, CancellationToken ct)
     {
-        var songs = await context.Songs
-            .AsNoTracking()
-            .OnDisk()
+        var onDisk = context.Songs.AsNoTracking().OnDisk();
+        if (!await NeedsPathRepairAsync(onDisk.Select(s => s.FilePath), ct).ConfigureAwait(false)) return 0;
+
+        var songs = await onDisk
             .Select(s => new
             {
                 s.Id,
