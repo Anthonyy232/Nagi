@@ -39,12 +39,10 @@ public partial class MusicPlaybackService
         var pending = _successor = new Successor(id);
         RunInBackground(async () =>
         {
-            var song = _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
+            var song = _transientTracks.GetValueOrDefault(id) ?? await Task.Run(() => _libraryReader.GetSongByIdAsync(id));
             if (_isDisposed || pending != _successor || song is not { IsFromServer: false }) return;
             pending.Song = song;
-            var gain = _settingsService.Get(PlaybackSettings.VolumeNormalization)
-                ? new TrackGain(song, song.ReplayGainTrackGain, song.ReplayGainTrackPeak).Adjustment
-                : 0;
+            var gain = _settingsService.Get(PlaybackSettings.VolumeNormalization) ? TrackGain(song) : 0;
             await _audioPlayer.SetNextAsync(song, gain);
         }, "Preparing the next local track");
     }
@@ -72,7 +70,7 @@ public partial class MusicPlaybackService
         }
 
         _successor = null;
-        _replayGainCts.Cancel();
+        ++_replayGainVersion;
         _ = EndListenSession(PlaybackEndReason.Finished, previousDuration);
         _queue.SetCurrent(song.Id);
         return next;
@@ -93,7 +91,6 @@ public partial class MusicPlaybackService
         if (selection?.Request.IsCancellationRequested == true) selection = null;
         if (selection != null) selection.Started = true;
         CurrentTrack = song;
-        _trackGain = null;
         RunInBackground(() => StartSuccessorListenAsync(song, selection?.Listen), "Starting the next listen");
         TrackChanged?.Invoke();
         ScheduleSave();

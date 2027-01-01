@@ -2217,16 +2217,66 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ReplayGain_UntaggedSong_UsesTheMetadataAlreadyLoadedForPlayback()
+    {
+        var song = _testSongs[0];
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+
+        await _service.PlayAsync(song.Id);
+
+        await _library.Reader.Received(1).GetSongByIdAsync(song.Id);
+        await _audioPlayer.Received(1).SetReplayGainAsync(0);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(-3d)]
+    public async Task ReplayGain_ReenabledAfterAScan_AppliesTheNewGainAndPeakToTheCurrentSong(double? previousGain)
+    {
+        var song = _testSongs[0];
+        song.ReplayGainTrackGain = previousGain;
+        song.ReplayGainTrackPeak = 0.25;
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        await _service.PlayAsync(song.Id);
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, false);
+        _library.Reader.GetSongByIdAsync(song.Id).Returns(new Song
+        {
+            Id = song.Id,
+            ReplayGainTrackGain = 8,
+            ReplayGainTrackPeak = 0.5
+        });
+
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        await _service.AwaitPendingOperationsAsync();
+
+        await _audioPlayer.Received(1).SetReplayGainAsync(Arg.Is<double>(gain => Math.Abs(gain - 6.021) < 0.001));
+    }
+
+    [Fact]
+    public async Task ReplayGain_FirstPlayAfterRestore_UsesTagsEditedWhileStopped()
+    {
+        var song = _testSongs[0];
+        song.ReplayGainTrackGain = 3;
+        _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
+        await RestoreAtAsync(20);
+        _library.Reader.GetSongByIdAsync(song.Id).Returns(new Song { Id = song.Id, ReplayGainTrackGain = -5 });
+
+        await _service.PlayPauseAsync();
+
+        await _audioPlayer.Received(1).SetReplayGainAsync(-5);
+    }
+
+    [Fact]
     public async Task ReplayGain_WhenDisabledDuringDatabaseRead_DoesNotApplyLateGain()
     {
         var release = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _service.PlayAsync(_testSongs[0].Id);
+        _audioPlayer.ClearReceivedCalls();
+        _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(release.Task);
         _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
-        _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(Task.FromResult<Song?>(_testSongs[0]), release.Task);
-        var playback = _service.PlayAsync(_testSongs[0].Id);
 
         _settingsService.Set(PlaybackSettings.VolumeNormalization, false);
         release.SetResult(new Song { Id = _testSongs[0].Id, ReplayGainTrackGain = -6 });
-        await playback;
         await _service.AwaitPendingOperationsAsync();
 
         await _audioPlayer.Received(1).SetReplayGainAsync(0);

@@ -29,8 +29,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     private CancellationTokenSource _requestCts = new();
     private Task _request = Task.CompletedTask;
     private CancellationTokenSource _queueCts = new();
-    private CancellationTokenSource _replayGainCts = new();
-    private TrackGain? _trackGain;
+    private int _replayGainVersion;
     private bool _isDisposed;
     private bool _isInitialized;
     private Task? _initializationTask;
@@ -244,7 +243,8 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task ResumeLoadedTrackAsync(Song song, CancellationToken request)
     {
-        if (_listen == null)
+        var restored = _listen == null;
+        if (restored)
         {
             var listenId = await StartListenAsync(song, _currentContext);
             if (request.IsCancellationRequested)
@@ -254,12 +254,12 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             }
             BeginListen(listenId);
         }
-        await StartAudioAsync(request);
+        await StartAudioAsync(request, refreshGain: restored);
     }
 
-    private async Task StartAudioAsync(CancellationToken request)
+    private async Task StartAudioAsync(CancellationToken request, bool refreshGain = false)
     {
-        await ApplyReplayGainIfEnabledAsync();
+        await ApplyReplayGainIfEnabledAsync(refreshGain);
         if (request.IsCancellationRequested) return;
 
         var listenId = CurrentListenHistoryId;
@@ -422,9 +422,9 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         {
             tried = id;
             selection = null;
-            if (replacement == null && _successor is { } next && next.Id == id)
-                selection = next.Selection = new QueueSelection(request);
-            song = _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
+            var prepared = replacement == null && _successor?.Id == id ? _successor : null;
+            if (prepared != null) selection = prepared.Selection = new QueueSelection(request);
+            song = prepared?.Song ?? _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
             if (request.IsCancellationRequested || selection?.Started == true) return;
             if (song != null) break;
             if (selection != null) InvalidateSuccessor();
@@ -512,7 +512,6 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _stopTimerCts?.Cancel();
         _requestCts.Cancel();
         _queueCts.Cancel();
-        _replayGainCts.Cancel();
 
         _audioPlayer.PlaybackEnded -= OnAudioPlayerPlaybackEnded;
         _audioPlayer.NextTrackStarted -= OnNextTrackStarted;

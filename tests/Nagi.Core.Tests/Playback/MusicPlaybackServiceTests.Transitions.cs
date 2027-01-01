@@ -16,6 +16,12 @@ public partial class MusicPlaybackServiceTests
         RaisePositionChanged();
     }
 
+    private async Task PrepareNextTrackAsync()
+    {
+        ApproachTrackEnd();
+        await _service.AwaitPendingOperationsAsync();
+    }
+
     private void StartPreparedTrack(Song song)
     {
         _audioPlayer.CurrentPosition.Returns(TimeSpan.Zero);
@@ -35,7 +41,7 @@ public partial class MusicPlaybackServiceTests
         var next = _testSongs[1];
         _library.Listening.StartListenSessionAsync(_testSongs[0].Id, Arg.Any<PlaybackContext>()).Returns(101L);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
         FailPreparedTrack(next);
         await _service.AwaitPendingOperationsAsync();
 
@@ -55,14 +61,14 @@ public partial class MusicPlaybackServiceTests
     {
         var next = _testSongs[1];
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
-        var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _library.Reader.GetSongByIdAsync(next.Id).Returns(lookup.Task);
+        await PrepareNextTrackAsync();
+        var lookup = new TaskCompletionSource<Uri?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _musicServers.GetStreamUriAsync(next).Returns(lookup.Task);
         var selecting = _service.NextAsync();
 
         if (starts) StartPreparedTrack(next);
         else FailPreparedTrack(next);
-        lookup.SetResult(next);
+        lookup.SetResult(null);
         await selecting;
         await _service.AwaitPendingOperationsAsync();
 
@@ -79,7 +85,7 @@ public partial class MusicPlaybackServiceTests
         var listen = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Listening.StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>()).Returns(listen.Task);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
         var selecting = _service.NextAsync();
 
         StartPreparedTrack(next);
@@ -102,7 +108,7 @@ public partial class MusicPlaybackServiceTests
     {
         var requested = _testSongs[3];
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
         var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Reader.GetSongByIdAsync(requested.Id).Returns(lookup.Task);
         var selecting = _service.PlayQueueItemAsync(requested.Id);
@@ -121,7 +127,7 @@ public partial class MusicPlaybackServiceTests
     public async Task NextTrackFailed_AfterTheQueueChanges_FollowsTheUpdatedOrder()
     {
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
         await _service.PlayNextAsync([_testSongs[3].Id]);
 
         FailPreparedTrack(_testSongs[1]);
@@ -140,7 +146,7 @@ public partial class MusicPlaybackServiceTests
         _audioPlayer.LoadAsync(requested).Returns(load.Task);
         _library.Listening.StartListenSessionAsync(requested.Id, Arg.Any<PlaybackContext>()).Returns(103L);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
         var selecting = _service.PlayQueueItemAsync(requested.Id);
 
         if (starts) StartPreparedTrack(_testSongs[1]);
@@ -153,6 +159,20 @@ public partial class MusicPlaybackServiceTests
         _service.CurrentListenHistoryId.Should().Be(103L);
         await _library.Listening.DidNotReceive().FinalizeListenSessionAsync(
             103L, Arg.Any<TimeSpan>(), Arg.Any<PlaybackEndReason>());
+    }
+
+    [Fact]
+    public async Task NextAsync_ReusesPreparedMetadataAndStartsTheSelectedSong()
+    {
+        var next = _testSongs[1];
+        await _service.PlayAsync(Ids(_testSongs));
+        await PrepareNextTrackAsync();
+
+        await _service.NextAsync();
+
+        await _library.Reader.Received(1).GetSongByIdAsync(next.Id);
+        await _audioPlayer.Received(1).LoadAsync(next);
+        _service.CurrentTrack.Should().BeSameAs(next);
     }
 
     [Fact]
@@ -182,7 +202,7 @@ public partial class MusicPlaybackServiceTests
         var next = _testSongs[1];
         next.ReplayGainTrackGain = -6;
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
+        await PrepareNextTrackAsync();
 
         _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         RaisePositionChanged();
@@ -203,8 +223,7 @@ public partial class MusicPlaybackServiceTests
         _library.Listening.StartListenSessionAsync(_testSongs[0].Id, album).Returns(101L);
         _library.Listening.StartListenSessionAsync(_testSongs[1].Id, album).Returns(102L);
         await _service.PlayAsync(Ids(_testSongs), context: album);
-        ApproachTrackEnd();
-        await _service.AwaitPendingOperationsAsync();
+        await PrepareNextTrackAsync();
 
         _service.CurrentTrack.Should().BeSameAs(_testSongs[0]);
         await _library.Listening.DidNotReceive().StartListenSessionAsync(_testSongs[1].Id, Arg.Any<PlaybackContext>());
@@ -232,8 +251,7 @@ public partial class MusicPlaybackServiceTests
         var listen = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Listening.StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>()).Returns(listen.Task);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
-        await _service.AwaitPendingOperationsAsync();
+        await PrepareNextTrackAsync();
         Song? announced = null;
         _service.TrackChanged += () => announced = _service.CurrentTrack;
 
@@ -255,8 +273,7 @@ public partial class MusicPlaybackServiceTests
         var listen = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Listening.StartListenSessionAsync(next.Id, Arg.Any<PlaybackContext>()).Returns(listen.Task);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
-        await _service.AwaitPendingOperationsAsync();
+        await PrepareNextTrackAsync();
         StartPreparedTrack(next);
 
         _audioPlayer.CurrentPosition.Returns(TimeSpan.FromSeconds(2));
@@ -295,9 +312,16 @@ public partial class MusicPlaybackServiceTests
         await _service.PlayAsync(Ids(_testSongs));
         var gain = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(gain.Task);
+        var prepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _audioPlayer.SetNextAsync(next, Arg.Any<double>()).Returns(_ =>
+        {
+            prepared.SetResult();
+            return Task.CompletedTask;
+        });
 
         _settingsService.Set(PlaybackSettings.VolumeNormalization, true);
         ApproachTrackEnd();
+        await prepared.Task.WaitAsync(TimeSpan.FromSeconds(5));
         StartPreparedTrack(next);
         gain.SetResult(new Song { Id = _testSongs[0].Id, ReplayGainTrackGain = -8 });
         await _service.AwaitPendingOperationsAsync();
@@ -314,8 +338,7 @@ public partial class MusicPlaybackServiceTests
     {
         await _service.PlayAsync(Ids(_testSongs.Take(2)), startIndex);
         await _service.SetRepeatModeAsync(repeat);
-        ApproachTrackEnd();
-        await _service.AwaitPendingOperationsAsync();
+        await PrepareNextTrackAsync();
 
         _service.ScheduleStop(stop);
         RaisePositionChanged();
@@ -339,8 +362,7 @@ public partial class MusicPlaybackServiceTests
         var stream = new Uri("https://music.example.com/rest/stream.view?id=s1");
         _musicServers.GetStreamUriAsync(next).Returns(stream);
         await _service.PlayAsync(Ids(_testSongs));
-        ApproachTrackEnd();
-        await _service.AwaitPendingOperationsAsync();
+        await PrepareNextTrackAsync();
 
         await _audioPlayer.DidNotReceive().SetNextAsync(next, Arg.Any<double>());
 

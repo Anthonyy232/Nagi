@@ -104,37 +104,31 @@ public partial class MusicPlaybackService
         RunInBackground(() => SeekAsync(position), "Media controls Seek");
     }
 
-    private async Task ApplyReplayGainIfEnabledAsync()
+    private static double TrackGain(Song song) =>
+        song.ReplayGainTrackGain is { } gain && song.ReplayGainTrackPeak is > 0 and { } peak
+            ? Math.Min(gain, -20 * Math.Log10(peak))
+            : song.ReplayGainTrackGain.GetValueOrDefault();
+
+    private async Task ApplyReplayGainIfEnabledAsync(bool refresh)
     {
-        _replayGainCts.Cancel();
-        _replayGainCts = new CancellationTokenSource();
-        var superseded = _replayGainCts.Token;
-        var request = _requestCts.Token;
+        if (refresh) ++_replayGainVersion;
         var song = CurrentTrack;
         if (song == null) return;
         var isEnabled = _settingsService.Get(PlaybackSettings.VolumeNormalization);
 
-        if (isEnabled && !ReferenceEquals(_trackGain?.Song, song))
+        if (isEnabled && refresh && !_transientTracks.ContainsKey(song.Id))
         {
-            var trackGain = new TrackGain(song, song.ReplayGainTrackGain, song.ReplayGainTrackPeak);
-            if (!trackGain.GainDb.HasValue && !_transientTracks.ContainsKey(song.Id))
+            var version = _replayGainVersion;
+            var updated = await _libraryReader.GetSongByIdAsync(song.Id);
+            if (_isDisposed || version != _replayGainVersion || !ReferenceEquals(CurrentTrack, song)) return;
+            if (updated != null)
             {
-                var refreshed = await _libraryReader.GetSongByIdAsync(song.Id);
-                if (request.IsCancellationRequested || superseded.IsCancellationRequested) return;
-                if (refreshed != null)
-                    trackGain = trackGain with { GainDb = refreshed.ReplayGainTrackGain, Peak = refreshed.ReplayGainTrackPeak };
+                song.ReplayGainTrackGain = updated.ReplayGainTrackGain;
+                song.ReplayGainTrackPeak = updated.ReplayGainTrackPeak;
             }
-            _trackGain = trackGain;
         }
 
-        await _audioPlayer.SetReplayGainAsync(isEnabled ? _trackGain!.Adjustment : 0);
-    }
-
-    private sealed record TrackGain(Song Song, double? GainDb, double? Peak)
-    {
-        public double Adjustment => GainDb.HasValue && Peak is > 0
-            ? Math.Min(GainDb.Value, -20 * Math.Log10(Peak.Value))
-            : GainDb.GetValueOrDefault();
+        await _audioPlayer.SetReplayGainAsync(isEnabled ? TrackGain(song) : 0);
     }
 
     private void OnSettingChanged(Setting setting)
@@ -142,7 +136,7 @@ public partial class MusicPlaybackService
         if (setting == PlaybackSettings.VolumeNormalization)
         {
             InvalidateSuccessor();
-            RunInBackground(ApplyReplayGainIfEnabledAsync, "ReplayGain settings change");
+            RunInBackground(() => ApplyReplayGainIfEnabledAsync(refresh: true), "ReplayGain settings change");
         }
         else if (setting == PlaybackSettings.RestorePlaybackState)
             _ = SaveInBackground();
