@@ -1,4 +1,3 @@
-using System.Text;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -9,7 +8,7 @@ internal sealed class MemoryLog : ILogEventSink
     private const int MaxEntries = 200;
 
     private readonly Lock _gate = new();
-    private readonly Queue<LogEvent> _events = new(MaxEntries);
+    private readonly Queue<string> _events = new(MaxEntries);
 
     private MemoryLog()
     {
@@ -22,22 +21,12 @@ internal sealed class MemoryLog : ILogEventSink
         lock (_gate)
         {
             if (_events.Count == MaxEntries) _events.Dequeue();
-            _events.Enqueue(logEvent);
+            _events.Enqueue(logEvent.MessageTemplate.Text);
         }
     }
 
     public string GetContent()
     {
-        LogEvent[] events;
-        lock (_gate) events = _events.ToArray();
-
-        var sb = new StringBuilder();
-        foreach (var ev in events)
-        {
-            sb.AppendLine(ev.RenderMessage());
-            if (ev.Exception != null) sb.AppendLine(ev.Exception.ToString());
-        }
-
-        return sb.ToString();
+        lock (_gate) return string.Join(Environment.NewLine, _events);
     }
 }

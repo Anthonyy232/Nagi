@@ -288,8 +288,9 @@ jobs:
       - name: Patch manifest Publisher for sideload signing
         shell: pwsh
         env:
-          CERT_SUBJECT: ${{ startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_CERT_SUBJECT || vars.SIGNPATH_TEST_CERT_SUBJECT || vars.SIGNPATH_CERT_SUBJECT }}
+          CERT_SUBJECT: ${{ github.ref == 'refs/heads/main' && vars.SIGNPATH_TEST_CERT_SUBJECT || vars.SIGNPATH_CERT_SUBJECT }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:CERT_SUBJECT)) { throw "Missing SignPath certificate subject" }
           $manifest = "src/Nagi.WinUI/Package.appxmanifest"
           $xml = [xml](Get-Content $manifest -Raw)
           $xml.Package.Identity.Publisher = $env:CERT_SUBJECT
