@@ -1747,19 +1747,76 @@ public class LibraryFolderServiceTests : LibraryTestBase
         (await assertContext.Folders.CountAsync()).Should().Be(1);
     }
 
-    [Fact]
-    public async Task ForceRescanMetadataAsync_WhenTheRootCannotBeListed_ReportsFailure()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForceRescanMetadataAsync_WhenLibraryMusicCannotBeListed_ReportsFailure(bool subdirectory)
     {
         var (_, songs) = await _dbHelper.SeedPlaylistAsync(1);
         var song = songs.Single();
+        var unlisted = song.DirectoryPath;
+        if (subdirectory)
+        {
+            unlisted = Path.Combine(song.DirectoryPath, "Album");
+            await using var context = _dbHelper.ContextFactory.CreateDbContext();
+            var track = await context.Songs.SingleAsync();
+            track.FilePath = Path.Combine(unlisted, "track.mp3");
+            track.DirectoryPath = unlisted;
+            await context.SaveChangesAsync();
+        }
         _fileSystem.DirectoryExists(song.DirectoryPath).Returns(true);
-        _fileSystem.ListFolder(song.DirectoryPath).Returns(new FolderListing([], [song.DirectoryPath]));
+        _fileSystem.ListFolder(song.DirectoryPath).Returns(new FolderListing([], [unlisted]));
 
         var act = () => _library.Folders.ForceRescanMetadataAsync();
 
         await act.Should().ThrowAsync<IOException>();
         await using var after = _dbHelper.ContextFactory.CreateDbContext();
         (await after.PlaylistSongs.SingleAsync()).SongId.Should().Be(song.Id);
+    }
+
+    [Fact]
+    public async Task ForceRescanMetadataAsync_WhenAccessIsDenied_ReportsFailureAndKeepsThePlaylist()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1);
+        var song = songs.Single();
+        _fileSystem.DirectoryExists(song.DirectoryPath).Returns(true);
+        _fileSystem.ListFolder(song.DirectoryPath).Returns(new FolderListing([(song.FilePath, DateTime.UtcNow)], []));
+        _metadataService.ExtractMetadataAsync(song.FilePath, song.DirectoryPath, true, Arg.Any<MediaFileFinder?>())
+            .Returns(new SongFileMetadata { FilePath = song.FilePath, Failure = ExtractionFailure.AccessDenied });
+
+        var scan = () => _library.Folders.ForceRescanMetadataAsync();
+
+        await scan.Should().ThrowAsync<IOException>();
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        (await after.PlaylistSongs.SingleAsync()).SongId.Should().Be(song.Id);
+    }
+
+    [Fact]
+    public async Task Rescan_WhenDeletionFailsAfterImport_AnnouncesSavedSongsAndRecoversOnRetry()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1);
+        var missing = songs.Single();
+        var added = Path.Combine(missing.DirectoryPath, "new.mp3");
+        var modified = DateTime.UtcNow;
+        _fileSystem.DirectoryExists(missing.DirectoryPath).Returns(true);
+        _fileSystem.ListFolder(missing.DirectoryPath).Returns(new FolderListing([(added, modified)], []));
+        _metadataService.ExtractMetadataAsync(added, missing.DirectoryPath, true, Arg.Any<MediaFileFinder?>())
+            .Returns(Normalized(new() { FilePath = added, FileModifiedDate = modified, Title = "New" }));
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        await context.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER FailDelete BEFORE DELETE ON Songs BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
+        var changes = new List<LibraryChange>();
+        _library.Notifier.Changed += (_, change) => changes.Add(change);
+
+        (await _library.Folders.RescanFolderForMusicAsync(missing.FolderId)).Should().BeFalse();
+
+        var saved = await context.Songs.AsNoTracking().SingleAsync(song => song.FilePath == added);
+        (await context.PlaylistSongs.SingleAsync()).SongId.Should().Be(missing.Id);
+        changes.Should().Equal(new LibraryChange(LibraryChangeKind.FolderRescanned, missing.FolderId));
+
+        await context.Database.ExecuteSqlRawAsync("DROP TRIGGER FailDelete");
+        (await _library.Folders.RescanFolderForMusicAsync(missing.FolderId)).Should().BeTrue();
+        (await context.Songs.SingleAsync()).Id.Should().Be(saved.Id);
     }
 
     [Fact]

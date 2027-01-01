@@ -170,14 +170,16 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
             {
                 _logger.LogDebug("Server folder {FolderId} was removed while it synced.", folderId);
             }
-            catch (MusicServerException ex) when (ex.Error == MusicServerError.SignInFailed)
-            {
-                _logger.LogWarning(ex, "Server folder {FolderId} rejected the saved sign-in.", folderId);
-                SignInRejected?.Invoke(folderId);
-            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Couldn't sync server folder {FolderId}.", folderId);
+                if (ex is MusicServerException { Error: MusicServerError.SignInFailed }) SignInRejected?.Invoke(folderId);
+                progress?.Report(new ScanProgress
+                {
+                    StatusText = Resources.Strings.Status_ServerSyncIncomplete,
+                    IsWarning = true,
+                    Percentage = 100
+                });
             }
         }
     }

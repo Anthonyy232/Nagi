@@ -170,6 +170,9 @@ public class BackupRestoreService : IBackupRestoreService
                     if (applied.Length < known.Length) await context.Database.MigrateAsync().ConfigureAwait(false);
                     if (!HasRequiredSchema(context, database))
                         return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
+                    check.CommandText = "PRAGMA foreign_key_check;";
+                    if (check.ExecuteScalar() is not null)
+                        return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
                 RestoreResult? failure = null;
@@ -286,12 +289,21 @@ public class BackupRestoreService : IBackupRestoreService
     {
         using var command = database.CreateCommand();
         command.CommandText = """
+            SELECT i.name FROM sqlite_schema AS t, pragma_index_list(t.name) AS i
+            WHERE t.type = 'table' AND i."unique" = 1
+            """;
+        var uniqueIndexes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var reader = command.ExecuteReader())
+            while (reader.Read()) uniqueIndexes.Add(reader.GetString(0));
+
+        command.CommandText = """
             SELECT c.name FROM sqlite_schema AS t, pragma_table_xinfo(t.name) AS c
             WHERE t.type = 'table' AND t.name = $table COLLATE NOCASE
             """;
         var name = command.Parameters.Add("$table", SqliteType.Text);
         foreach (var table in context.Model.GetRelationalModel().Tables)
         {
+            if (table.Indexes.Any(index => index.IsUnique && !uniqueIndexes.Contains(index.Name))) return false;
             name.Value = table.Name;
             using var reader = command.ExecuteReader();
             var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -395,7 +407,7 @@ public class BackupRestoreService : IBackupRestoreService
                 var databasePath = _pathConfiguration.DatabasePath;
                 // SQLite takes a consistent snapshot, including committed WAL data.
                 // A checkpoint followed by a file copy can lose writes or race a writer.
-                if (File.Exists(databasePath))
+                if (EntryExists(databasePath))
                     await Task.Run(() => BackupDatabase(databasePath, snapshot)).ConfigureAwait(false);
 
                 foreach (var folder in BackupDirectories)
