@@ -19,7 +19,6 @@
                 <styles:InsightsTemplates />
                 <styles:SettingCardTemplates />
                 <ResourceDictionary Source="ms-appx:///Styles/LyricsPageColors.xaml" />
-                <ResourceDictionary Source="ms-appx:///Styles/ImageExStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

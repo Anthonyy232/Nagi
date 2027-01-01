@@ -71,7 +71,6 @@
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
         <PackageReference Include="CommunityToolkit.WinUI.Media" />
         <PackageReference Include="H.NotifyIcon.WinUI" />
-        <PackageReference Include="ImageEx.WinUI" />
     </ItemGroup>
 
     <Import Project="..\Nagi.Audio.Mpv\LibMpv.Windows.targets" />

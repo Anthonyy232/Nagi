@@ -11,10 +11,10 @@ public sealed partial class ArtworkImage : UserControl
         nameof(Source), typeof(string), typeof(ArtworkImage), new PropertyMetadata(null));
 
     public static readonly DependencyProperty SizeProperty = DependencyProperty.Register(
-        nameof(Size), typeof(double), typeof(ArtworkImage), new PropertyMetadata(0d, OnShapeChanged));
+        nameof(Size), typeof(double), typeof(ArtworkImage), new PropertyMetadata(0d));
 
     public static readonly DependencyProperty IsCircularProperty = DependencyProperty.Register(
-        nameof(IsCircular), typeof(bool), typeof(ArtworkImage), new PropertyMetadata(false, OnShapeChanged));
+        nameof(IsCircular), typeof(bool), typeof(ArtworkImage), new PropertyMetadata(false));
 
     public static readonly DependencyProperty PlaceholderGlyphProperty = DependencyProperty.Register(
         nameof(PlaceholderGlyph), typeof(string), typeof(ArtworkImage), new PropertyMetadata(string.Empty));
@@ -60,18 +60,9 @@ public sealed partial class ArtworkImage : UserControl
     private ImageSource? Decode(string? source, double size) =>
         BitmapImageFactory.CreateDecoded(source, (int)Math.Round(size));
 
-    private Visibility ImageVisibility(string? source) =>
-        string.IsNullOrEmpty(source) ? Visibility.Collapsed : Visibility.Visible;
+    private CornerRadius ClipRadius(double size, bool isCircular) =>
+        isCircular ? new CornerRadius(size / 2) : CornerRadius;
 
     private Visibility PlaceholderVisibility(string? source) =>
         string.IsNullOrEmpty(source) ? Visibility.Visible : Visibility.Collapsed;
-
-    private static void OnShapeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        var artwork = (ArtworkImage)d;
-        if (!artwork.IsCircular) return;
-        var radius = new CornerRadius(artwork.Size / 2);
-        artwork.Image.CornerRadius = radius;
-        artwork.Placeholder.CornerRadius = radius;
-    }
 }
