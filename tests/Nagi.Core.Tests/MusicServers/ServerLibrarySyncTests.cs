@@ -383,8 +383,10 @@ public class ServerLibrarySyncTests : LibraryTestBase
         client.GetPlaylistsAsync(default).ReturnsForAnyArgs([new ServerPlaylist("p1", "Road Trip", null, ["s59"])]);
         await _library.Servers.SyncAsync(folder.Id, client);
 
-        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s0", "New title")));
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s0", "New title")), progress);
 
+        progress.Received().Report(Arg.Is<ScanProgress>(report => report.IsWarning));
         await using var context = _dbHelper.ContextFactory.CreateDbContext();
         (await context.Songs.CountAsync()).Should().Be(60, "a library offline on the server mustn't take playlists and history with it");
         (await context.Songs.SingleAsync(song => song.RemoteId == "s0")).Title.Should().Be("New title");
@@ -590,6 +592,28 @@ public class ServerLibrarySyncTests : LibraryTestBase
             covers.SetResult(null);
             await sync;
         }
+    }
+
+    [Fact]
+    public async Task SyncServerFolder_CancelledAfterAnUpdate_AnnouncesTheCommittedChangeEvenIfRetryIsUnchanged()
+    {
+        var folder = await AddServerAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("a", "Old")));
+        using var cancellation = new CancellationTokenSource();
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        progress.When(p => p.Report(Arg.Is<ScanProgress>(r => r.StatusText == Resources.Strings.Status_AddingServerSongs)))
+            .Do(_ => cancellation.Cancel());
+        var changes = new List<LibraryChange>();
+        _library.Notifier.Changed += (_, change) => changes.Add(change);
+        var client = ServerWith(ServerSong("a", "Updated"));
+
+        var sync = () => _library.Servers.SyncAsync(folder.Id, client, progress, cancellation.Token);
+
+        await sync.Should().ThrowAsync<OperationCanceledException>();
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.Songs.Select(song => song.Title).SingleAsync()).Should().Be("Updated");
+        changes.Should().Equal(new LibraryChange(LibraryChangeKind.FolderRescanned, folder.Id));
+        (await SyncChangesLibraryAsync(folder.Id, client)).Should().BeFalse();
     }
 
     [Fact]

@@ -91,7 +91,6 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             progress?.Report(FetchingProgress(0));
             var import = await ImportSongsAsync(folderId, client, progress, operationToken).ConfigureAwait(false);
             var importChanged = import.Added + import.Updated + import.Removed > 0;
-            if (importChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
 
             progress?.Report(new ScanProgress
             {
@@ -101,7 +100,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             });
             var playlistCount = import.SyncPlaylists
                 ? await SyncPlaylistsAsync(folderId, client, progress, operationToken).ConfigureAwait(false)
-                : 0;
+                : null;
             if (import.SyncPlaylists && import.CoverPaths.Count > 0)
                 progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_DownloadingServerCovers, IsIndeterminate = true });
             var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
@@ -130,7 +129,12 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                 folderId, import.Added, import.Updated, import.Removed, covers, playlistCount);
             progress?.Report(new ScanProgress
             {
-                StatusText = playlistCount is null ? Resources.Strings.Status_PlaylistSyncIncomplete : Resources.Strings.Status_SyncComplete,
+                StatusText = import.SyncPlaylists switch
+                {
+                    false => Resources.Strings.Status_ServerSyncIncomplete,
+                    true when playlistCount is null => Resources.Strings.Status_PlaylistSyncIncomplete,
+                    _ => Resources.Strings.Status_SyncComplete
+                },
                 IsWarning = playlistCount is null,
                 Percentage = 100
             });
@@ -224,6 +228,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         }
         var canRemoveMissing = !_importer.IsSuspiciousDrop(folderId, folder.Count, missing, added);
 
+        var songsChanged = false;
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -249,6 +254,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                     batch.Add(song);
                     if (batch.Count < batchSize && toImport.Count != 0) continue;
                     await import.WriteBatchAsync(batch, cancellationToken, ApplyServerDetails).ConfigureAwait(false);
+                    songsChanged = true;
                     batch.Clear();
                     progress?.Report(new ScanProgress
                     {
@@ -261,6 +267,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
 
             var removed = await _importer.DeleteSongsAsync(folderId, gone, cancellationToken)
                 .ConfigureAwait(false);
+            songsChanged |= removed > 0;
             if (updatePaths.Count > 0 || removed > 0)
                 await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
 
@@ -269,6 +276,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         finally
         {
             _writeLock.Release();
+            if (songsChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
         }
 
         async Task ComparePageAsync(IReadOnlyList<ServerSongMetadata> page)

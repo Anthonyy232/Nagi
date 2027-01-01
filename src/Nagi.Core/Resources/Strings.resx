@@ -284,6 +284,9 @@
   <data name="Status_PlaylistSyncIncomplete" xml:space="preserve">
     <value>Songs are ready. Playlists couldn't be updated. Nagi will try again on the next sync.</value>
   </data>
+  <data name="Status_ServerSyncIncomplete" xml:space="preserve">
+    <value>Nagi couldn't sync all server songs and playlists. Some items may be out of date.</value>
+  </data>
   <data name="Status_SyncComplete" xml:space="preserve">
     <value>Sync complete.</value>
     <comment>Shown when a music server has finished syncing.</comment>

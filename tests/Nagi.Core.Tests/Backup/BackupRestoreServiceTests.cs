@@ -179,13 +179,16 @@ public class BackupRestoreServiceTests : IDisposable
         read.ExecuteScalar().Should().Be(1L, "the existing reader should retain its original snapshot");
     }
 
-    [Fact]
-    public async Task CreateBackupAsync_WhenDatabaseSnapshotFails_DoesNotPublishArchive()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateBackupAsync_WhenDatabaseSnapshotFails_DoesNotPublishArchive(bool directoryAtDatabasePath)
     {
         var sourceDir = CreateTempDir();
         var destinationDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
-        await File.WriteAllTextAsync(Path.Combine(sourceDir, "nagi.db"), "SQLite format 3\0corrupt data");
+        if (directoryAtDatabasePath) Directory.CreateDirectory(_pathConfig.DatabasePath);
+        else await File.WriteAllTextAsync(_pathConfig.DatabasePath, "SQLite format 3\0corrupt data");
 
         var result = await _service.CreateBackupAsync(destinationDir);
 
@@ -699,10 +702,12 @@ public class BackupRestoreServiceTests : IDisposable
 
     [Theory]
     [InlineData("DROP TABLE Songs")]
+    [InlineData("DROP INDEX IX_Songs_FilePathKey")]
+    [InlineData("PRAGMA foreign_keys = OFF; DELETE FROM Folders")]
     [InlineData("ALTER TABLE Songs RENAME COLUMN Title TO MissingTitle")]
     [InlineData("INSERT INTO __EFMigrationsHistory VALUES ('99990101000000_Future', '12.0.0')")]
     [InlineData("DELETE FROM __EFMigrationsHistory WHERE MigrationId = '20261219181136_Nagi3'")]
-    public async Task Restore_WithIncompleteSchemaOrUnknownMigrationHistory_PreservesLibrary(string sql)
+    public async Task Restore_WithInvalidLibraryDatabase_PreservesLibrary(string sql)
     {
         var path = Path.Combine(CreateTempDir(), "nagi.db");
         using (var database = OpenTestDatabase(path, "Backup"))

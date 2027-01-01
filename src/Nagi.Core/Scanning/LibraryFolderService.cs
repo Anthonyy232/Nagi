@@ -182,7 +182,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                         changed |= await ScanFolderAsync(kind, folder.Id, folderProgress, token).ConfigureAwait(false);
                     }
                 }
-                catch (OperationCanceledException)
+                catch
                 {
                     changed = true;
                     throw;
@@ -249,9 +249,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogCritical(ex, "FATAL: Rescan for folder ID {FolderId} failed.", folderId);
+            _logger.LogError(ex, "Rescan for folder ID {FolderId} failed.", folderId);
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_ScanFailed, Percentage = 100 });
             if (kind == ScanKind.Forced) throw;
+            _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
             return false;
         }
         finally
@@ -310,7 +311,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         if (changes.Removed.Count > 0)
         {
             if (!_fileSystem.DirectoryExists(folder.Path))
-                return Fail(new DirectoryNotFoundException($"Library folder became unavailable: {folder.Path}"), Resources.Strings.Status_ScanFailed);
+                throw new DirectoryNotFoundException($"Library folder became unavailable: {folder.Path}");
 
             if (!_importer.IsSuspiciousDrop(folderId, changes.ExistingCount, changes.Removed.Count, import.AddedCount))
             {
@@ -331,6 +332,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_Finalizing, IsIndeterminate = true });
             await _importer.CleanUpOrphansAsync(token).ConfigureAwait(false);
         }
+
+        if (kind == ScanKind.Forced && changes.HasInaccessibleFiles)
+            throw new IOException($"Could not read all music files in {folder.Path}.");
 
         var lrcUpdates = mediaTask.Result.Lyrics;
         var coverArtUpdates = mediaTask.Result.Covers + covers.Tracks;
@@ -417,6 +421,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         private readonly Dictionary<string, string?> _missingById = [];
 
         public bool IsNetworkFolder => isNetworkFolder;
+        public bool HasInaccessibleFiles { get; set; }
         public List<string> Added { get; } = [];
         public Dictionary<string, string> Updated { get; } = new(PathCanonicalizer.Comparer);
         public HashSet<string> KeepMediaAssets { get; } = new(PathCanonicalizer.Comparer);
@@ -485,7 +490,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
             if (!paths.TryGetValue(storedPath, out var path, out var index) || index == notAudio)
             {
                 var missing = storedPath.ToString();
-                if (listing.UnlistedDirectories.Any(dir => PathCanonicalizer.IsSameOrInside(missing, dir))) continue;
+                if (listing.UnlistedDirectories.Any(dir => PathCanonicalizer.IsSameOrInside(missing, dir)))
+                {
+                    changes.HasInaccessibleFiles = true;
+                    continue;
+                }
                 changes.RecordMissing(missing, reader.IsDBNull(5) ? null : reader.GetString(5));
                 continue;
             }
@@ -673,6 +682,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         if (!failureSummary.IsEmpty)
         {
+            changes.HasInaccessibleFiles |= failureSummary.Keys.Any(failure =>
+                failure is ExtractionFailure.AccessDenied or ExtractionFailure.FileAccess or ExtractionFailure.Timeout);
             var breakdown = string.Join(", ", failureSummary.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}={kv.Value}"));
             _logger.LogWarning("Metadata extraction completed with {TotalFailures} failures ({Breakdown}). Individual paths logged at Debug level.",
                 failureSummary.Values.Sum(), breakdown);

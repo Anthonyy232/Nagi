@@ -272,8 +272,10 @@ public class MusicServerServiceTests : IDisposable
         var rejected = new List<Guid>();
         _service.SignInRejected += rejected.Add;
 
-        await _service.SyncAllAsync();
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        await _service.SyncAllAsync(progress);
 
+        progress.Received().Report(Arg.Is<ScanProgress>(report => report.IsWarning));
         Guid[] expected = reported ? [server.FolderId] : [];
         rejected.Should().Equal(expected);
     }
