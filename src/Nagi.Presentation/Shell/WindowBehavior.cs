@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
-using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 
 namespace Nagi.Presentation.Shell;
@@ -10,25 +9,20 @@ public sealed class WindowBehavior
     private readonly IWindowService _windowService;
     private readonly IApplicationLifecycle _applicationLifecycle;
     private readonly SettingsService _settingsService;
-    private readonly IMusicPlaybackService _playbackService;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<WindowBehavior> _logger;
 
     public WindowBehavior(IWindowService windowService, IApplicationLifecycle applicationLifecycle,
-        SettingsService settingsService, IMusicPlaybackService playbackService, IDispatcherService dispatcherService,
-        ILogger<WindowBehavior> logger)
+        SettingsService settingsService, IDispatcherService dispatcherService, ILogger<WindowBehavior> logger)
     {
         _windowService = windowService;
         _applicationLifecycle = applicationLifecycle;
         _settingsService = settingsService;
-        _playbackService = playbackService;
         _dispatcherService = dispatcherService;
         _logger = logger;
 
         _windowService.Closing += OnClosing;
         _windowService.Minimized += OnMinimized;
-        _windowService.UIStateChanged += OnUIStateChanged;
-        _playbackService.PlaybackStateChanged += OnUIStateChanged;
     }
 
     private bool StartMinimized => _settingsService.Get(ShellSettings.StartMinimized);
@@ -44,20 +38,8 @@ public sealed class WindowBehavior
     {
         if (activatedExternally || !StartMinimized) _windowService.ShowAndActivate();
         else if (MinimizeToMiniPlayer) _windowService.ShowMiniPlayer();
-        else if (!HideToTray) _windowService.ShowMinimized();
-        UpdateEfficiencyMode();
-    }
-
-    private void OnUIStateChanged()
-    {
-        if (_dispatcherService.HasThreadAccess) UpdateEfficiencyMode();
-        else _dispatcherService.TryEnqueue(UpdateEfficiencyMode);
-    }
-
-    private void UpdateEfficiencyMode()
-    {
-        var isOutOfSight = !_windowService.IsVisible || _windowService.IsMiniPlayerActive || _windowService.IsMinimized;
-        _windowService.SetEfficiencyMode(isOutOfSight && !_playbackService.IsPlaying);
+        else if (HideToTray) _windowService.Hide();
+        else _windowService.ShowMinimized();
     }
 
     private void OnMinimized()

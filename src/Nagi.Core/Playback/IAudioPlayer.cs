@@ -38,6 +38,8 @@ public interface IAudioPlayer : IDisposable
 
     string AudioOutputDeviceId { get; }
 
+    bool SupportsExclusiveMode { get; }
+
     Task<IReadOnlyList<AudioOutputDeviceInfo>> GetAudioOutputDevicesAsync();
 
     Task<bool> SetAudioOutputDeviceAsync(string deviceId);

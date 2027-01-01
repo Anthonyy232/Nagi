@@ -90,6 +90,21 @@ public class SettingsViewModelTests : IDisposable
         _settings.Get(LibrarySettings.GenreSplitCharacters).Should().Be("/");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExclusiveMode_OnlySupportedOutputsExposeAndChangeTheSavedPreference(bool supported)
+    {
+        _audioPlayer.SupportsExclusiveMode.Returns(supported);
+        _settings.Set(PlaybackSettings.ExclusiveMode, true);
+
+        _viewModel.Audio.SupportsExclusiveMode.Should().Be(supported);
+        _viewModel.Audio.IsExclusiveModeEnabled.Should().Be(supported);
+        _viewModel.Audio.IsExclusiveModeEnabled = false;
+
+        _settings.Get(PlaybackSettings.ExclusiveMode).Should().Be(!supported);
+    }
+
     [Fact]
     public async Task AudioOutput_MissingSavedDeviceDisplaysDefaultWithoutLosingPreference()
     {

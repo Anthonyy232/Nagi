@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Nagi.Core.Platform;
+using Nagi.Core.Playback;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Controls;
 using Windows.Win32;
@@ -20,13 +21,13 @@ public sealed class WindowService : IWindowService, IDisposable
     private readonly Func<MiniPlayerWindow> _createMiniPlayerWindow;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<WindowService> _logger;
+    private readonly WindowEfficiencyMode _efficiencyMode;
     private MiniPlayerWindow? _miniPlayerWindow;
     private bool _isDisposed;
-    private bool? _lastEfficiencyMode;
     private OverlappedPresenterState? _lastPresenterState;
 
     public WindowService(MainWindow mainWindow, Func<MiniPlayerWindow> createMiniPlayerWindow,
-        IDispatcherService dispatcherService, ILogger<WindowService> logger)
+        IMusicPlaybackService playbackService, IDispatcherService dispatcherService, ILogger<WindowService> logger)
     {
         _mainWindow = mainWindow;
         _appWindow = mainWindow.AppWindow;
@@ -34,6 +35,11 @@ public sealed class WindowService : IWindowService, IDisposable
         _createMiniPlayerWindow = createMiniPlayerWindow;
         _dispatcherService = dispatcherService;
         _logger = logger;
+        _efficiencyMode = new WindowEfficiencyMode(this, playbackService, dispatcherService, enabled =>
+        {
+            _logger.LogDebug("Setting efficiency mode to: {IsEnabled}", enabled);
+            EfficiencyModeUtilities.SetEfficiencyMode(enabled);
+        });
 
         _appWindow.Closing += OnAppWindowClosing;
         _mainWindow.Closed += OnWindowClosed;
@@ -71,7 +77,7 @@ public sealed class WindowService : IWindowService, IDisposable
 
         _logger.LogDebug("Disposing and cleaning up resources.");
 
-        SetEfficiencyMode(false);
+        _efficiencyMode.Dispose();
 
         _appWindow.Closing -= OnAppWindowClosing;
         _mainWindow.Closed -= OnWindowClosed;
@@ -98,11 +104,15 @@ public sealed class WindowService : IWindowService, IDisposable
         }
     }
 
-    public void Hide() => _mainWindow.Hide(false);
+    public void Hide()
+    {
+        if (IsVisible) _mainWindow.Hide(false);
+        _efficiencyMode.Update();
+    }
 
     public void ShowAndActivate()
     {
-        SetEfficiencyMode(false);
+        _efficiencyMode.SetEnabled(false);
 
         var windowHandle = (HWND)WindowNative.GetWindowHandle(_mainWindow);
         if (windowHandle == PInvoke.GetForegroundWindow() && IsVisible && !IsMinimized && !IsMiniPlayerActive)
@@ -153,15 +163,6 @@ public sealed class WindowService : IWindowService, IDisposable
     {
         IsExiting = true;
         _dispatcherService.TryEnqueue(_mainWindow.Close);
-    }
-
-    public void SetEfficiencyMode(bool isEnabled)
-    {
-        if (_lastEfficiencyMode == isEnabled) return;
-
-        _logger.LogDebug("Setting efficiency mode to: {IsEnabled}", isEnabled);
-        EfficiencyModeUtilities.SetEfficiencyMode(isEnabled);
-        _lastEfficiencyMode = isEnabled;
     }
 
     // Windows only lets the foreground process take the foreground, so borrow its input thread while activating.

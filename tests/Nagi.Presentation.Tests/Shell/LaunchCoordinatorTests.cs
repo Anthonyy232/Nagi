@@ -76,7 +76,7 @@ public class LaunchCoordinatorTests : IDisposable
             NullLogger<MusicServerPrompts>.Instance);
 
         _launch = new LaunchCoordinator(_window,
-            new WindowBehavior(_window, _lifecycle, _settings, _playback, _dispatcher,
+            new WindowBehavior(_window, _lifecycle, _settings, _dispatcher,
                 NullLogger<WindowBehavior>.Instance),
             _lifecycle, _library.Reader, _library.Folders, _watcher, _playback, _equalizer, _scrobbling, _discord,
             new TrayIconViewModel(_settings, Substitute.For<ITrayPopupService>(), _trayWindow, appInfo, _dispatcher,

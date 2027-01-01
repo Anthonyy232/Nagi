@@ -14,9 +14,11 @@ internal readonly struct MpvOutput
 
     private MpvOutput(Mode mode) => _mode = mode;
 
+    internal static bool UsesWasapi => OperatingSystem.IsWindows();
+
     internal static MpvOutput Configure(MpvClient client, SettingsService settings)
     {
-        if (!OperatingSystem.IsWindows()) return default;
+        if (!UsesWasapi) return default;
 
         var exclusive = settings.Get(PlaybackSettings.ExclusiveMode);
         client.Set("audio-exclusive", exclusive ? "yes" : "no");
