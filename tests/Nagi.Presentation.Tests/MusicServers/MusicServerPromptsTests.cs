@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Nagi.Core.Library;
 using Nagi.Core.Model;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Playback;
@@ -15,13 +16,14 @@ namespace Nagi.Presentation.Tests.MusicServers;
 public sealed class MusicServerPromptsTests : IDisposable
 {
     private readonly IMusicServerService _musicServers = Substitute.For<IMusicServerService>();
+    private readonly ILibraryNotifier _libraryNotifier = Substitute.For<ILibraryNotifier>();
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
     private readonly MusicServerPrompts _prompts;
 
     public MusicServerPromptsTests()
     {
-        _prompts = new MusicServerPrompts(_musicServers, _playback, _ui, new ImmediateDispatcher(),
+        _prompts = new MusicServerPrompts(_musicServers, _libraryNotifier, _playback, _ui, new ImmediateDispatcher(),
             NullLogger<MusicServerPrompts>.Instance);
         _prompts.Start();
     }
@@ -94,6 +96,39 @@ public sealed class MusicServerPromptsTests : IDisposable
             string.Format(Strings.MusicServer_Error_SavedSignIn_Format, "Living Room"), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>());
     }
 
+    [Theory]
+    [InlineData(LibraryChangeKind.RootRemoved)]
+    [InlineData(LibraryChangeKind.LibraryCleared)]
+    public async Task SignInRejected_ServerRemovedDuringLookup_SkipsTheStalePrompt(LibraryChangeKind kind)
+    {
+        var server = AddServer();
+        var folderId = server.FolderId;
+        _musicServers.GetServerAsync(folderId).Returns(_ =>
+        {
+            var change = new LibraryChange(kind, kind == LibraryChangeKind.RootRemoved ? folderId : null);
+            _libraryNotifier.Changed += Raise.Event<EventHandler<LibraryChange>>(_libraryNotifier, change);
+            return server;
+        });
+
+        _musicServers.SignInRejected += Raise.Event<Action<Guid>>(folderId);
+
+        await _ui.DidNotReceiveWithAnyArgs().ShowConfirmationDialogAsync(default!, default!);
+    }
+
+    [Fact]
+    public async Task SignInRejected_FailedServerLookup_DoesNotSuppressTheNextOffer()
+    {
+        var server = AddServer();
+        var folderId = server.FolderId;
+        _musicServers.GetServerAsync(folderId).Returns(Task.FromException<MusicServer?>(new IOException()),
+            Task.FromResult<MusicServer?>(server));
+
+        _musicServers.SignInRejected += Raise.Event<Action<Guid>>(folderId);
+        _musicServers.SignInRejected += Raise.Event<Action<Guid>>(folderId);
+
+        await _ui.ReceivedWithAnyArgs(1).ShowConfirmationDialogAsync(default!, default!);
+    }
+
     [Fact]
     public async Task SignInRejectedWhileASongMessageIsOpen_IsStillOffered()
     {
@@ -115,10 +150,13 @@ public sealed class MusicServerPromptsTests : IDisposable
         messageOpen.SetResult();
     }
 
-    private Song AddServerSong()
+    private Song AddServerSong() => new() { Title = "Breakwater", FolderId = AddServer().FolderId, RemoteId = "s1" };
+
+    private MusicServer AddServer()
     {
         var folder = new Folder { Name = "Living Room", Path = "nagi-server:0123" };
-        _musicServers.GetServerAsync(folder.Id).Returns(new MusicServer { FolderId = folder.Id, Folder = folder });
-        return new Song { Title = "Breakwater", FolderId = folder.Id, RemoteId = "s1" };
+        var server = new MusicServer { FolderId = folder.Id, Folder = folder };
+        _musicServers.GetServerAsync(folder.Id).Returns(server);
+        return server;
     }
 }
