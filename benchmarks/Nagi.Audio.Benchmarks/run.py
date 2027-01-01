@@ -10,10 +10,8 @@ from statistics import median
 from threading import Thread
 
 PROJECT = Path(__file__).resolve().parent
-ENGINES = ("vlc", "mpv")
 ALBUM = ("one.flac", "two.flac")
 LOSSY = ("mp3", "m4a", "opus")
-KNOWN_VLC_SILENCE = {"short", "short.mp3", "format/aac", "long.aac", "http/transcoded"}
 FORMATS = {
     "aac": "aac -f adts",
     "aiff": "pcm_s16be",
@@ -147,10 +145,9 @@ def streams(directory, measure):
             ]:
                 server.data = (directory / file).read_bytes() if file else None
                 server.media_type = content_type
-                for engine in ENGINES:
-                    server.requests = []
-                    result = measure(engine, f"http/{name}", "tone", f"server.{extension}", "http", url)
-                    result["requests"] = server.requests
+                server.requests = []
+                result = measure(f"http/{name}", "tone", f"server.{extension}", "http", url)
+                result["requests"] = server.requests
         finally:
             server.shutdown()
             thread.join()
@@ -175,8 +172,8 @@ def experiment(options, directory, results):
     timing = options.suite in ("timing", "all")
     generate(directory, features, timing)
 
-    def measure(engine, case, scenario, *extra):
-        command = [app / "Nagi.Audio.Benchmarks.exe", engine, scenario, directory, *extra]
+    def measure(case, scenario, *extra):
+        command = [app / "Nagi.Audio.Benchmarks.exe", scenario, directory, *extra]
         try:
             run = subprocess.run(command, capture_output=True, timeout=25, check=True)
             result = json.loads(run.stdout)
@@ -184,62 +181,55 @@ def experiment(options, directory, results):
                 result.update(compare_pcm(directory, *extra))
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             result = {"failure": (error.stderr or b"").decode(errors="replace") or str(error)}
-        print(engine, case, json.dumps(result, ensure_ascii=True), flush=True)
-        results.setdefault(case, {}).setdefault(engine, []).append(result)
+        print(case, json.dumps(result, ensure_ascii=True), flush=True)
+        results.setdefault(case, []).append(result)
         return result
 
     if options.suite != "timing":
-        measure("mpv", "pcm/flac", "pcm", *ALBUM)
-        for engine in ENGINES:
-            measure(engine, "controls", "controls")
-            measure(engine, "mixer", "mixer")
-            measure(engine, "short", "tone", "short.flac", "flat")
+        measure("pcm/flac", "pcm", *ALBUM)
+        measure("controls", "controls")
+        measure("mixer", "mixer")
+        measure("short", "tone", "short.flac", "flat")
+        measure("repeat", "repeat", *ALBUM)
     if features:
         for extension in FORMATS:
-            for engine in ENGINES:
-                measure(engine, f"format/{extension}", "tone", f"sample.{extension}", "flat")
-        for engine in ENGINES:
-            if not timing:
-                measure(engine, "live", "live")
-            for file in ("short.mp3", "long.aac", "padded.flac", "hires.flac", "surround.flac", "mono.mp3"):
-                measure(engine, file, "tone", file, "flat")
-            measure(engine, "level/tagged", "tone", "tagged.flac", "gain")
-            measure(engine, "level/mono-eq", "tone", "mono.mp3", "treble")
-            for mode in ("flat", "eq", "adjacent", "preamp", "gain", "quiet", "half", "speed", "mute", "fade"):
-                row = measure(engine, f"level/{mode}", "tone", "one.flac", mode)
-                if mode == "quiet" and engine == "mpv":
-                    reference = results["level/flat"][engine][0].get("rms")
-                    if reference and "rms" in row and abs(row["rms"] / reference - 10 ** (14 / 20)) > 0.25:
-                        row["failure"] = "Quiet track did not receive the requested +14 dB gain"
-            measure(engine, "unicode", "tone", "夜 [1], # & %.flac", "flat")
-            measure(engine, "corrupt", "tone", "broken.mp3", "flat")
-            measure(engine, "preseek", "tone", "seek.flac", "preseek")
+            measure(f"format/{extension}", "tone", f"sample.{extension}", "flat")
+        for file in ("short.mp3", "long.aac", "padded.flac", "hires.flac", "surround.flac", "mono.mp3"):
+            measure(file, "tone", file, "flat")
+        reference = measure("level/flat", "tone", "one.flac", "flat").get("rms")
+        for mode, db in (("eq", 6), ("preamp", -6), ("gain", -6), ("quiet", 14), ("tagged", -6)):
+            file = "tagged.flac" if mode == "tagged" else "one.flac"
+            row = measure(f"level/{mode}", "tone", file, "gain" if mode == "tagged" else mode)
+            expected = 10 ** (db / 20)
+            if reference and "rms" in row and abs(row["rms"] / reference - expected) > expected * 0.05:
+                row["failure"] = f"Expected {db:+} dB relative to flat playback"
+        for mode in ("adjacent", "half", "speed", "mute", "fade"):
+            measure(f"level/{mode}", "tone", "one.flac", mode)
+        measure("level/mono-eq", "tone", "mono.mp3", "treble")
+        measure("unicode", "tone", "夜 [1], # & %.flac", "flat")
+        measure("corrupt", "tone", "broken.mp3", "flat")
+        measure("preseek", "tone", "seek.flac", "preseek")
         streams(directory, measure)
         for extension in LOSSY:
             pair = (f"sample.{extension}", f"next.{extension}")
-            measure("mpv", f"pcm/{extension}", "pcm", *pair)
-            for engine in ENGINES:
-                measure(engine, f"queued/{extension}", "queued", *pair)
+            measure(f"pcm/{extension}", "pcm", *pair)
+            measure(f"gap/{extension}", "gap", *pair)
         for extension in ("flac", "mp3"):
-            for engine in ENGINES:
-                measure(engine, f"44100/{extension}", "queued", f"first-44100.{extension}", f"next-44100.{extension}")
-        for mode in ("weak", "yes"):
-            measure("mpv", f"rate/{mode}", "queued", "one.flac", "next-44100.flac", mode)
-        measure("mpv", "queued/off", "queued", *ALBUM, "no")
-    if timing or options.suite == "quick":
-        for index in range(options.rounds if timing else 1):
-            for engine in reversed(ENGINES) if index % 2 else ENGINES:
-                measure(engine, "latency", "latency")
-                measure(engine, "previous", "previous")
-                measure(engine, "gap", "gap")
-                if timing:
-                    measure(engine, "live", "live")
-                    for extension in ("flac", "mp3"):
-                        measure(engine, f"steady/{extension}", "steady", f"long.{extension}")
-                measure(engine, "queued", "queued", *ALBUM)
+            measure(f"gap/44100/{extension}", "gap", f"first-44100.{extension}", f"next-44100.{extension}")
+        measure("gap/mixed", "gap", "one.flac", "next-44100.flac")
+    for _ in range(options.rounds if timing else 1):
+        measure("gap", "gap", *ALBUM)
+        if options.suite != "features":
+            measure("latency", "latency")
+            measure("previous", "previous")
+        if features or timing:
+            measure("live", "live")
+        if timing:
+            for extension in ("flac", "mp3"):
+                measure(f"steady/{extension}", "steady", f"long.{extension}")
 
 
-def unexpected(engine, case, row):
+def unexpected(case, row):
     if "failure" in row or row.get("exact") is False:
         return True
     if case in ("corrupt", "http/missing"):
@@ -250,10 +240,24 @@ def unexpected(engine, case, row):
         if case == "level/mute":
             return row["signalMs"] > 0
         if row["signalMs"] == 0:
-            return engine != "vlc" or case not in KNOWN_VLC_SILENCE
+            return True
+        if case == "short" and row["signalMs"] < 950:
+            return True
         if case == "level/speed" and not 1700 <= row["signalMs"] <= 2200:
             return True
         return abs(row["hz"] - 1000) > 3
+    if case == "repeat" and (
+        row["replayGapMs"] >= 1 or abs(row["replayMs"] - 3000) > 250 or abs(row["spanMs"] - 9000) > 250
+    ):
+        return True
+    if case in ("gap", "repeat"):
+        return (
+            row["gapMs"] >= 1
+            or row["trackChangedMs"] is None
+            or abs(row["trackChangedMs"]) > 250
+            or abs(row["beforeRatio"] - 1) > 0.05
+            or abs(row["afterRatio"] - 10 ** (-6 / 20)) > 0.05
+        )
     if case == "controls":
         return (
             row["ends"] != 0
@@ -300,19 +304,14 @@ def main():
         options.out.parent.mkdir(parents=True, exist_ok=True)
         options.out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     failed = False
-    for case, engines in results.items():
-        for engine, runs in engines.items():
-            if any(unexpected(engine, case, row) for row in runs):
-                print("Failed", case, engine, file=sys.stderr)
-                failed = True
-            elif runs[0].get("signalMs") == 0 and runs[0].get("outcome") == "eof" and case != "level/mute":
-                print("No signal", case, engine)
-            elif len(runs) > 1:
-                print(
-                    case,
-                    engine,
-                    {k: round(median(r[k] for r in runs), 2) for k in runs[0] if all(r[k] is not None for r in runs)},
-                )
+    for case, runs in results.items():
+        if any(unexpected(case, row) for row in runs):
+            print("Failed", case, file=sys.stderr)
+            failed = True
+        elif len(runs) > 1:
+            print(
+                case, {k: round(median(r[k] for r in runs), 2) for k in runs[0] if all(r[k] is not None for r in runs)}
+            )
     return int(failed)
 
 

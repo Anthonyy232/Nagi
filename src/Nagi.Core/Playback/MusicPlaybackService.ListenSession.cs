@@ -7,6 +7,17 @@ public partial class MusicPlaybackService
 {
     private bool _isEligibilityMarked;
     private TimeSpan? _listenStartPosition;
+    private Task<long?>? _listen;
+
+    public long? CurrentListenHistoryId => _listen is { IsCompletedSuccessfully: true } listen ? listen.Result : null;
+
+    private async Task StartSuccessorListenAsync(Song song)
+    {
+        var pending = _listen = StartListenAsync(song, _currentContext, CancellationToken.None);
+        _isEligibilityMarked = false;
+        _listenStartPosition = TimeSpan.Zero;
+        if (await pending != null && _listen == pending && !_isDisposed) PlaybackStateChanged?.Invoke();
+    }
 
     private async Task<long?> StartListenAsync(Song song, PlaybackContext context, CancellationToken request)
     {
@@ -22,7 +33,7 @@ public partial class MusicPlaybackService
 
     private void BeginListen(long? sessionId)
     {
-        CurrentListenHistoryId = sessionId;
+        _listen = Task.FromResult(sessionId);
         _listenStartPosition = null;
         _isEligibilityMarked = false;
     }
@@ -32,11 +43,14 @@ public partial class MusicPlaybackService
 
     private Task EndListenSession(PlaybackEndReason reason, TimeSpan? position = null)
     {
-        if (CurrentListenHistoryId is not { } sessionId) return Task.CompletedTask;
+        if (_listen is not { } listen) return Task.CompletedTask;
+        _listen = null;
         var listened = ListenDuration(position ?? _audioPlayer.CurrentPosition);
-        CurrentListenHistoryId = null;
-        return RunInBackground(() => _listening.FinalizeListenSessionAsync(sessionId, listened, reason),
-            "Finalizing a listen");
+        return RunInBackground(async () =>
+        {
+            if (await listen is { } sessionId)
+                await _listening.FinalizeListenSessionAsync(sessionId, listened, reason);
+        }, "Finalizing a listen");
     }
 
     private void MaybeMarkEligibleForScrobbling()

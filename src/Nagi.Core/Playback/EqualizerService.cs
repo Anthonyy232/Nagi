@@ -65,7 +65,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
         if (settings == null || bandIndex >= settings.BandGains.Count) return Task.CompletedTask;
         var gains = new List<float>(settings.BandGains);
         gains[(int)bandIndex] = gain;
-        return ApplyAsync(new EqualizerSettings { Preamp = settings.Preamp, BandGains = gains });
+        return ApplyAsync(new EqualizerSettings { PreampDb = settings.PreampDb, BandGains = gains });
     }
 
     public Task SetBandGainsAsync(IEnumerable<float> gains)
@@ -74,7 +74,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
         if (settings == null) return Task.CompletedTask;
         var updatedGains = gains.Take(settings.BandGains.Count).ToList();
         updatedGains.AddRange(settings.BandGains.Skip(updatedGains.Count));
-        return ApplyAsync(new EqualizerSettings { Preamp = settings.Preamp, BandGains = updatedGains });
+        return ApplyAsync(new EqualizerSettings { PreampDb = settings.PreampDb, BandGains = updatedGains });
     }
 
     public Task SetPreampAsync(float gain)
@@ -82,7 +82,7 @@ public sealed class EqualizerService(IAudioPlayer audioPlayer, SettingsService s
         var settings = CurrentSettings;
         return settings == null
             ? Task.CompletedTask
-            : ApplyAsync(new EqualizerSettings { Preamp = gain, BandGains = new List<float>(settings.BandGains) });
+            : ApplyAsync(new EqualizerSettings { PreampDb = gain, BandGains = new List<float>(settings.BandGains) });
     }
 
     public Task ResetAsync() => CurrentSettings == null

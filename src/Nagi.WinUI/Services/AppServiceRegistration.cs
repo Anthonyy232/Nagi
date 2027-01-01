@@ -1,11 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
-#if LIBMPV
-using AudioPlayer = Nagi.Audio.Mpv.MpvAudioPlayer;
-#else
-using AudioPlayer = Nagi.Audio.LibVlc.LibVlcAudioPlayerService;
-#endif
+using Nagi.Audio.Mpv;
 using Nagi.Core;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
@@ -54,7 +50,7 @@ public static class AppServiceRegistration
         services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
         services.AddSingleton<ITrayPopupService, TrayPopupService>();
         services.AddSingleton<ISystemMediaControls, SmtcMediaControls>();
-        services.AddSingleton<IAudioPlayer, AudioPlayer>();
+        services.AddSingleton<IAudioPlayer, MpvAudioPlayer>();
         services.AddSingleton<TaskbarService>();
         services.AddSingleton<JumpListService>();
     }

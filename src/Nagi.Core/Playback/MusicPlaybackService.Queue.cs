@@ -8,6 +8,7 @@ public partial class MusicPlaybackService
 {
     private void CommitQueueChanges()
     {
+        InvalidateSuccessor();
         _transientTracks.RetainOnly(_queue);
         _queueId = Guid.NewGuid();
         ScheduleSave();

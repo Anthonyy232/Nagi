@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nagi.Audio.LibVlc;
 using Nagi.Audio.Mpv;
 using Nagi.Core.Library;
 using Nagi.Core.Listening;
@@ -26,15 +25,10 @@ internal sealed class PlayerHost : IDispatcherService, ISettingsStore, IAppInfoS
     public bool IsStoreInstall => false;
     public bool HasThreadAccess => Task.CurrentId == _dispatcher.Id;
 
-    internal PlayerHost(string engine)
+    internal PlayerHost()
     {
         Settings = new SettingsService(this, [], NullLogger<SettingsService>.Instance);
-        Player = engine switch
-        {
-            "vlc" => new LibVlcAudioPlayerService(this, this, Settings, NullLogger<LibVlcAudioPlayerService>.Instance),
-            "mpv" => new MpvAudioPlayer(this, this, Settings, NullLogger<MpvAudioPlayer>.Instance),
-            _ => throw new ArgumentException("Expected vlc or mpv.", nameof(engine))
-        };
+        Player = new MpvAudioPlayer(this, this, Settings, NullLogger<MpvAudioPlayer>.Instance);
         _dispatcher = Task.Factory.StartNew(() =>
         {
             foreach (var action in _events.GetConsumingEnumerable()) action();

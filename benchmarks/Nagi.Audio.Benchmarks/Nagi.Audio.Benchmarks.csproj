@@ -7,12 +7,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\src\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" />
         <ProjectReference Include="..\..\src\Nagi.Audio.Mpv\Nagi.Audio.Mpv.csproj" />
         <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
         <PackageReference Include="NSubstitute" />
     </ItemGroup>
 
-    <Import Project="..\..\src\Nagi.Audio.LibVlc\LibVlc.Windows.props" />
     <Import Project="..\..\src\Nagi.Audio.Mpv\LibMpv.Windows.targets" />
 </Project>

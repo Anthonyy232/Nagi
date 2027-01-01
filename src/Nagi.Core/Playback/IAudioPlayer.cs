@@ -6,6 +6,9 @@ public interface IAudioPlayer : IDisposable
 {
     event Action? PlaybackEnded;
 
+    /// <summary>Raised instead of PlaybackEnded when a prepared song starts, with the previous track's duration.</summary>
+    event Action<Song, TimeSpan>? NextTrackStarted;
+
     event Action? PositionChanged;
 
     event Action? StateChanged;
@@ -37,6 +40,9 @@ public interface IAudioPlayer : IDisposable
     Task<bool> SetAudioOutputDeviceAsync(string deviceId);
 
     Task LoadAsync(Song song, Uri? streamUri = null);
+
+    /// <summary>Replace the local successor, or clear it with null. Loading or stopping also clears it.</summary>
+    Task SetNextAsync(Song? song, double gainDb = 0);
 
     /// <returns>The accepted start position on first play, or null on resume or failure.</returns>
     Task<TimeSpan?> PlayAsync();

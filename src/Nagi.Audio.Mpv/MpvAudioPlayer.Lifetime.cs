@@ -44,7 +44,6 @@ public sealed partial class MpvAudioPlayer
             var saved = settings.Get(PlaybackSettings.AudioOutputDeviceId);
             if (saved.Length > 0 && !SelectDevice(client, saved))
                 logger.LogWarning("Saved audio output is unavailable. Using the system default.");
-            ApplyGain(client);
 
             lock (_gate) _client = client;
             while (!_disposed)

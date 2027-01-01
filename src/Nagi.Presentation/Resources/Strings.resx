@@ -2344,7 +2344,8 @@ Pin smart playlists to the navigation menu.
 Customize your Discord status and hide it when you pause.</value>
   </data>
   <data name="Release_3_0_0_Improved" xml:space="preserve">
-    <value>Large libraries open faster when your music hasn’t changed.
+    <value>Local tracks with matching audio formats play back to back without a pause.
+Large libraries open faster when your music hasn’t changed.
 Start listening while Nagi downloads album covers from your server.</value>
   </data>
   <data name="Release_3_0_0_Fixed" xml:space="preserve">

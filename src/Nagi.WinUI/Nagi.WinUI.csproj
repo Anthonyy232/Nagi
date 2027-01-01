@@ -54,8 +54,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Nagi.Core\Nagi.Core.csproj" />
         <ProjectReference Include="..\Nagi.Presentation\Nagi.Presentation.csproj" />
-        <ProjectReference Include="..\Nagi.Audio.LibVlc\Nagi.Audio.LibVlc.csproj" Condition="'$(UseLibMpv)' != 'true'" />
-        <ProjectReference Include="..\Nagi.Audio.Mpv\Nagi.Audio.Mpv.csproj" Condition="'$(UseLibMpv)' == 'true'" />
+        <ProjectReference Include="..\Nagi.Audio.Mpv\Nagi.Audio.Mpv.csproj" />
 
         <PackageReference Include="Microsoft.WindowsAppSDK.Runtime">
             <TreatAsUsed>true</TreatAsUsed>
@@ -75,8 +74,7 @@
         <PackageReference Include="ImageEx.WinUI" />
     </ItemGroup>
 
-    <Import Project="..\Nagi.Audio.LibVlc\LibVlc.Windows.props" Condition="'$(UseLibMpv)' != 'true'" />
-    <Import Project="..\Nagi.Audio.Mpv\LibMpv.Windows.targets" Condition="'$(UseLibMpv)' == 'true'" />
+    <Import Project="..\Nagi.Audio.Mpv\LibMpv.Windows.targets" />
 
     <ItemGroup>
         <Content Include="Assets\SplashScreen.scale-200.png" />

@@ -8,8 +8,6 @@ namespace Nagi.Audio.Mpv;
 public sealed partial class MpvAudioPlayer
 {
     private const string EqualizerName = "nagi";
-    private const double MinVolumeGainDb = -96;
-    private const double MaxVolumeGainDb = 12;
 
     private static string BandName(int index) => $"equalizer@band{index}";
 
@@ -22,8 +20,6 @@ public sealed partial class MpvAudioPlayer
     private sealed record Fade(double From, double To, int DurationMs, bool Pause, long Start);
 
     private readonly float[] _gains = new float[Bands.Count];
-    private bool _filtersChanged = true;
-    private float _preamp = EqualizerSettings.DefaultPreampDb;
     private double _replayGain;
     private bool _exclusive;
     private bool _session;
@@ -68,36 +64,47 @@ public sealed partial class MpvAudioPlayer
             }
 
             _gains[i] = gain;
-            _filtersChanged = true;
+            if (_track != null) _track.FiltersChanged = true;
+            if (_next != null) _next.Track.FiltersChanged = true;
         }
 
         if (!live && _track is { EntryId: > 0 }) ConfigureEqualizer(client);
-        _preamp = Math.Clamp(settings.Preamp, EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb);
-        ApplyGain(client);
+        var preamp = Math.Clamp(settings.PreampDb, EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb);
+        client.Set("volume-gain", preamp);
     });
 
     private void ConfigureEqualizer(MpvClient client)
     {
         // Live commands avoid an output gap, but mpv recreates the filters on seek and track change.
-        if (!_filtersChanged) return;
-        // Automatic precision attenuates quiet 16-bit input even when all bands are flat.
-        var filters = Bands.Select((band, i) =>
-            FormattableString.Invariant($"{BandName(i)}=f={band.Frequency}:t=o:w=1:r=f32:g={_gains[i]}"));
-        client.Set("af", $"@{EqualizerName}:lavfi=[{string.Join(',', filters)}]:o=[threads=1]");
-        _filtersChanged = false;
+        var next = _next?.Track.EntryId == _activeEntry ? _next : null;
+        if ((next?.Track ?? _track) is not { FiltersChanged: true } track) return;
+        client.Set("af", Filters(next?.Gain ?? _replayGain));
+        track.FiltersChanged = false;
     }
 
     public Task SetReplayGainAsync(double gainDb) => RunAsync(client =>
     {
+        if (_replayGain == gainDb) return;
         _replayGain = gainDb;
-        ApplyGain(client);
+        if (_track != null) _track.FiltersChanged = true;
+        if (_track is { EntryId: > 0 }) ConfigureEqualizer(client);
     });
 
-    private void ApplyGain(MpvClient client)
+    private string Filters(double gainDb)
     {
-        // VLC's flat equalizer multiplies the signal by 0.25 before applying the saved preamp.
-        var gain = _preamp + 20 * Math.Log10(0.25) + _replayGain;
-        client.Set("volume-gain", Math.Clamp(gain, MinVolumeGainDb, MaxVolumeGainDb));
+        // Automatic precision attenuates quiet 16-bit input even when all bands are flat.
+        var filters = Bands.Select((band, i) =>
+            FormattableString.Invariant($"{BandName(i)}=f={band.Frequency}:t=o:w=1:r=f32:g={_gains[i]}"));
+        var gain = double.IsFinite(gainDb) ? Math.Clamp(gainDb, -96, 20) : 0;
+        return FormattableString.Invariant($"@{EqualizerName}:lavfi=[{string.Join(',', filters)},volume={gain}dB]:o=[threads=1]");
+    }
+
+    private string FileOptions(double gainDb, TimeSpan start = default)
+    {
+        // File-local filters apply ReplayGain to the decoded samples before the two tracks share an output buffer.
+        var filters = Filters(gainDb);
+        var options = $"af=%{filters.Length}%{filters}";
+        return start == TimeSpan.Zero ? options : options + FormattableString.Invariant($",start={start.TotalSeconds}");
     }
 
     public Task SetVolumeAsync(double volume) => RunAsync(client =>
@@ -153,10 +160,16 @@ public sealed partial class MpvAudioPlayer
         if (_fade == null) client.Set("pause", "yes");
     }
 
-    private double NextUpdate() => _fade != null ? 0.01 : _session ? 0.25 : -1;
+    private double NextUpdate() => _fade != null || _track?.DrainingSince != null ? 0.01 : _session ? 0.25 : -1;
 
     private void UpdateOutput(MpvClient client)
     {
+        // WASAPI may still have the final block queued when mpv reports EOF.
+        if (_track is { DrainingSince: { } start } track && Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 100)
+        {
+            track.DrainingSince = null;
+            client.Set("keep-open", "no");
+        }
         if (_fade is { } fade)
         {
             var fraction = Math.Min(1, Stopwatch.GetElapsedTime(fade.Start).TotalMilliseconds / fade.DurationMs);

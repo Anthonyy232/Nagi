@@ -145,8 +145,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
                 SelectedAudioOutputDevice = null;
                 AudioOutputDevices = refreshedDevices;
             }
-            // VLC can fall back after a disconnect. Display the live route, keeping
-            // the saved preference for the next launch until the user changes it.
+            // Keep an unavailable device saved for the next launch.
             var currentId = _audioPlayer.AudioOutputDeviceId;
             SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(d => d.Id == currentId) ?? AudioOutputDevices[0];
             AudioOutputDeviceMessage = !string.IsNullOrEmpty(savedId) && !devices.Any(d => d.Id == savedId)
@@ -220,9 +219,9 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
             return;
         }
 
-        _logger.LogDebug("Loaded Settings - Preamp: {Preamp}, Bands: {Bands}", eqSettings.Preamp, string.Join(", ", eqSettings.BandGains));
+        _logger.LogDebug("Loaded Settings - Preamp: {Preamp}, Bands: {Bands}", eqSettings.PreampDb, string.Join(", ", eqSettings.BandGains));
 
-        EqualizerPreamp = eqSettings.Preamp;
+        EqualizerPreamp = eqSettings.PreampDb;
 
         DisposeBands();
         EqualizerBands.Clear();
@@ -296,7 +295,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
                 var eqSettings = _equalizer.CurrentSettings;
                 if (eqSettings != null)
                 {
-                    EqualizerPreamp = eqSettings.Preamp;
+                    EqualizerPreamp = eqSettings.PreampDb;
                     foreach (var band in EqualizerBands)
                         band.SetGainFromService(eqSettings.BandGains.ElementAtOrDefault((int)band.Index));
                 }

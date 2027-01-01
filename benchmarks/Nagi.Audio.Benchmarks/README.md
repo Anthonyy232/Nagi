@@ -1,0 +1,39 @@
+# Nagi audio regression checks
+
+Run from the repository root with Nagi's build prerequisites, Python 3 and FFmpeg on PATH. The full suite needs the LAME, Vorbis and Opus encoders. [Process loopback](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) requires Windows build 20348 or newer and an active shared audio output.
+
+```powershell
+python benchmarks/Nagi.Audio.Benchmarks/run.py
+python benchmarks/Nagi.Audio.Benchmarks/run.py --suite all --rounds 6
+```
+
+The runner builds a Release x64 console app and starts a fresh process per case. It plays quiet synthetic tones and noise through the default output, changes its own mixer session and captures that process's audio. Fixtures live in a temporary directory. Settings and the library stay in memory.
+
+- `quick` checks controls, mixer state, short audio, start and seek latency, Previous, and a two-track FLAC album.
+- `features` exercises formats, HTTP streams, errors, gain, EQ, speed, fades and transitions across sample rates.
+- `timing` repeats the album transition, latency, Previous, live adjustments and steady playback costs. `all` combines the suites.
+
+The runner exits nonzero on regressions and writes each case's runs to `bin/measurements.json` here. Use `--out` to keep a separate run. Repeated cases also print medians.
+
+The `gap` case plays a 1 kHz tone followed by a 500 Hz tone through Nagi's playback queue. It checks for a continuous join and a 6 dB ReplayGain cut on the second track. The 20 ms windows around the pitch change should measure about 1.0 and 0.5 relative to the first tone. Negative `trackChangedMs` means Nagi announced the track early. Other format pairs report gaps for inspection. The independent `pcm/*` cases compare libmpv's joined output byte for byte with the two files decoded separately by FFmpeg.
+
+The `repeat` case starts the same album in repeat-one mode and turns repeat off one second into the replay. It checks that the first track plays twice and the second plays once, with both joins continuous and the track announcements within 250 ms of the expected boundaries.
+
+## Nagi 3.0 migration measurements
+
+One full run with `--rounds 1` and three quick runs on the same x64 PC gave the following medians. The earlier baseline used eight runs. Each run starts a new console process. The test excludes WinUI startup and database work.
+
+| Measurement | Earlier baseline | Nagi 3.0 |
+| --- | ---: | ---: |
+| Gap between local 48 kHz FLAC tracks | 200 ms | <1 ms |
+| Load and play to first sound | 140 ms | 62 ms |
+| Seek to sound | 59 ms | 40 ms |
+| First progress update | 1,294 ms | 111 ms |
+
+The full run also measured gaps below 1 ms for matching MP3, M4A and Opus pairs. The native PCM checks matched FFmpeg for all four formats. Switching from 48 kHz to 44.1 kHz left a 56 ms gap. Windows loopback captured about 980 ms of the one-second unpadded FLAC at the end of the queue. Server streams still advance after EOF.
+
+The original engine comparison and raw measurements are preserved in Git at `9ea2107e` under this directory in `REPORT.md`, `results.json` and `probes.json`.
+
+```powershell
+git show 9ea2107e:benchmarks/Nagi.Audio.Benchmarks/REPORT.md
+```

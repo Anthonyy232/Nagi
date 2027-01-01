@@ -9,10 +9,9 @@ using Windows.Win32.Media.Audio;
 using Windows.Win32.System.Com;
 
 const float threshold = 0.000002f;
-var engine = args[0];
-var scenario = args[1];
-var directory = args[2];
-using var host = new PlayerHost(engine);
+var scenario = args[0];
+var directory = args[1];
+using var host = new PlayerHost();
 var player = host.Player;
 var timeout = TimeSpan.FromSeconds(8);
 
@@ -25,11 +24,11 @@ try
     switch (scenario)
     {
         case "gap":
-        case "queued":
-            await GapAsync();
+        case "repeat":
+            await GapAsync(args[2], args[3], repeat: scenario == "repeat");
             break;
         case "pcm":
-            PlayMpvQueue(Path.Combine(directory, "joined.wav"));
+            RenderPcm(args[2], args[3]);
             Report(new { outcome = "eof" });
             break;
         case "latency":
@@ -39,10 +38,10 @@ try
             await PreviousAsync();
             break;
         case "steady":
-            await SteadyAsync(args[3]);
+            await SteadyAsync(args[2]);
             break;
         case "tone":
-            await ToneAsync(args[3], args[4]);
+            await ToneAsync(args[2], args[3]);
             break;
         case "controls":
             await ControlsAsync();
@@ -194,10 +193,12 @@ async Task ToneAsync(string name, string mode)
     if (mode == "adjacent") gains[4] = 6;
     if (mode == "treble") gains[9] = 6;
     if (mode == "fade") host.Settings.Set(PlaybackSettings.FadeOnPlayPause, true);
-    await player.ApplyEqualizerSettingsAsync(new EqualizerSettings { BandGains = [.. gains], Preamp = mode == "preamp" ? 4 : 10 });
+    var equalizer = new EqualizerSettings { BandGains = [.. gains] };
+    if (mode == "preamp") equalizer.PreampDb = -6;
+    await player.ApplyEqualizerSettingsAsync(equalizer);
     await player.SetReplayGainAsync(mode switch { "gain" => -6, "quiet" => 14, _ => 0 });
     if (mode == "speed") await player.SetPlaybackRateAsync(1.5);
-    var stream = mode == "http" ? new Uri(args[5]) : null;
+    var stream = mode == "http" ? new Uri(args[4]) : null;
     if (stream != null && !stream.IsLoopback) throw new ArgumentException("Expected the loopback fixture server.");
     using var audio = new ProcessAudio();
     var start = ClockMs();
@@ -236,139 +237,97 @@ async Task ToneAsync(string name, string mode)
     });
 }
 
-async Task GapAsync()
+async Task GapAsync(string firstFile, string secondFile, bool repeat)
 {
+    var first = Track(firstFile);
+    var second = Track(secondFile);
+    first.Duration = second.Duration = TimeSpan.FromSeconds(3);
+    first.ReplayGainTrackGain = 0;
+    second.ReplayGainTrackGain = -6;
+    host.Settings.Set(PlaybackSettings.VolumeNormalization, true);
     using var audio = new ProcessAudio();
-    double? change = null;
-    double? position = null;
-    double? audioPts = null;
-    if (scenario == "queued")
+    await using var queue = host.QueueFor(first, second);
+    await queue.InitializeAsync(false);
+    if (repeat) await queue.SetRepeatModeAsync(RepeatMode.RepeatOne);
+    var replay = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var played = new List<Guid>();
+    double? changed = null;
+    queue.TrackChanged += () =>
     {
-        if (engine == "vlc") change = await PlayVlcQueueAsync();
-        else (change, position, audioPts) = PlayMpvQueue();
-    }
-    else
-    {
-        var first = Track("one.flac");
-        var second = Track("two.flac");
-        await using var queue = host.QueueFor(first, second);
-        await queue.InitializeAsync(false);
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var played = new List<Guid>();
-        player.PlaybackEnded += () => change ??= ClockMs();
-        queue.TrackChanged += () =>
+        if (queue.CurrentTrack is { } track)
         {
-            if (queue.CurrentTrack != null) played.Add(queue.CurrentTrack.Id);
-            else done.TrySetResult();
-        };
-        await queue.PlayAsync([first.Id, second.Id]);
-        await done.Task.WaitAsync(timeout);
-        if (!played.SequenceEqual([first.Id, second.Id])) throw new InvalidOperationException("Unexpected queue order.");
+            played.Add(track.Id);
+            if (repeat && played.Count == 2) replay.TrySetResult(ClockMs());
+            if (track.Id == second.Id) changed = ClockMs();
+        }
+        else done.TrySetResult();
+    };
+    await queue.PlayAsync([first.Id, second.Id]);
+    double? replayAt = null;
+    if (repeat)
+    {
+        replayAt = await replay.Task.WaitAsync(timeout);
+        await FirstProgressAsync(1, beforeSeconds: 2);
+        await queue.SetRepeatModeAsync(RepeatMode.Off);
     }
+
+    await done.Task.WaitAsync(timeout);
+    Guid[] expected = repeat ? [first.Id, first.Id, second.Id] : [first.Id, second.Id];
+    if (!played.SequenceEqual(expected)) throw new InvalidOperationException("Unexpected queue order.");
 
     await Task.Delay(150);
     var samples = audio.Finish();
     var start = samples.FindIndex(IsSignal);
     var finish = samples.FindLastIndex(IsSignal);
-    if (start < 0 || finish - start < ProcessAudio.SampleRate * 5.5 ||
+    if (start < 0 || finish - start < ProcessAudio.SampleRate * (repeat ? 8.5 : 5.5) ||
         Math.Abs(Frequency(samples, start + ProcessAudio.SampleRate) - 1000) > 3 ||
+        (repeat && Math.Abs(Frequency(samples, start + ProcessAudio.SampleRate * 4) - 1000) > 3) ||
         Math.Abs(Frequency(samples, finish - ProcessAudio.SampleRate) - 500) > 3)
         throw new InvalidOperationException("Missing or out-of-order test tones.");
-    var center = (start + finish) / 2;
+    var replayMs = replayAt - audio.TimeMs(start);
+    var replayGapMs = repeat ? audio.LongestGapMs(start + ProcessAudio.SampleRate * 3, threshold) : (double?)null;
+    var center = finish - ProcessAudio.SampleRate * 3;
     var gapMs = audio.LongestGapMs(center, threshold);
     var spanMs = audio.TimeMs(finish) - audio.TimeMs(start);
-    double? boundaryMs = null;
-    if (scenario == "queued" && gapMs < 1)
+    double? trackChangedMs = null;
+    double? beforeRatio = null;
+    double? afterRatio = null;
+    if (gapMs < 1)
     {
         var crossings = Enumerable.Range(center - ProcessAudio.SampleRate, 2 * ProcessAudio.SampleRate)
             .Where(i => samples[i] > 0 && samples[i - 1] <= 0).ToArray();
-        var boundary = crossings.Zip(crossings.Skip(1)).First(pair => pair.Second - pair.First > 72).First;
-        boundaryMs = audio.TimeMs(boundary);
+        const int midpointPeriod = ProcessAudio.SampleRate * 3 / 2000;
+        var boundary = crossings.Zip(crossings.Skip(1)).First(pair => pair.Second - pair.First > midpointPeriod).First;
+        trackChangedMs = changed - audio.TimeMs(boundary);
+        var reference = Rms(samples, boundary - ProcessAudio.SampleRate, 200);
+        beforeRatio = Rms(samples, boundary - ProcessAudio.SampleRate / 50, 20) / reference;
+        afterRatio = Rms(samples, boundary, 20) / reference;
     }
 
-    Report(new
-    {
-        gapMs,
-        spanMs,
-        signalMs = spanMs - gapMs,
-        changeMs = change - audio.TimeMs(start),
-        leadMs = boundaryMs - change,
-        timePosMinusBoundaryMs = position - boundaryMs,
-        audioPtsMinusBoundaryMs = audioPts - boundaryMs
-    });
+    Report(new { gapMs, spanMs, trackChangedMs, beforeRatio, afterRatio, replayMs, replayGapMs });
 }
 
-async Task<double> PlayVlcQueueAsync()
-{
-    LibVLCSharp.Core.Initialize();
-    using var vlc = new LibVLCSharp.LibVLC(false, "--no-video", "--no-volume-save");
-    using var first = Open(args[3]);
-    using var second = Open(args[4]);
-    using var native = new LibVLCSharp.MediaPlayer(vlc);
-    var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    var opened = 0;
-    double? change = null;
-    native.Stopped += (_, _) => done.TrySetResult();
-    native.EncounteredError += (_, _) => done.TrySetException(new InvalidOperationException("VLC queue failed."));
-    native.MediaChanged += (_, e) =>
-    {
-        if (e.Media != null && ++opened == 2) change = ClockMs();
-    };
-    native.Media = first;
-    native.NextMedia = second;
-    if (!native.Play()) throw new InvalidOperationException("VLC did not start the queue.");
-    await done.Task.WaitAsync(timeout);
-    return change ?? throw new InvalidOperationException("VLC did not change media.");
-
-    LibVLCSharp.Media Open(string file)
-    {
-        var media = new LibVLCSharp.Media(Track(file).FilePath, LibVLCSharp.FromType.FromPath);
-        media.AddOption(":no-sub-autodetect-file");
-        var extension = Path.GetExtension(file);
-        if (extension != ".opus")
-        {
-            media.AddOption(":demux=avcodec");
-            media.AddOption(":avformat-format=" + (extension == ".m4a" ? "mp4" : extension[1..]));
-        }
-
-        return media;
-    }
-}
-
-(double Change, double? Position, double? AudioPts) PlayMpvQueue(string? output = null)
+void RenderPcm(string firstFile, string secondFile)
 {
     using var mpv = new MpvClient();
     mpv.Initialize(host.GetAppName(), exclusive: false);
-    if (output != null)
-    {
-        mpv.Set("ao", "pcm");
-        mpv.Set("ao-pcm-file", output);
-    }
-
-    mpv.Set("gapless-audio", args.Length > 5 ? args[5] : "weak");
-    mpv.ObserveDouble(MpvClient.Property.AudioPts, "audio-pts");
-    mpv.Set("prefetch-playlist", "yes");
+    mpv.Set("ao", "pcm");
+    mpv.Set("ao-pcm-file", Path.Combine(directory, "joined.wav"));
+    mpv.Set("gapless-audio", "weak");
     mpv.Set("pause", "yes");
-    var first = mpv.LoadFile(Track(args[3]).FilePath);
-    var last = mpv.LoadFile(Track(args[4]).FilePath, "append");
+    var first = mpv.LoadFile(Track(firstFile).FilePath);
+    var last = mpv.LoadFile(Track(secondFile).FilePath, "append");
     mpv.Set("pause", "no");
     var until = ClockMs() + timeout.TotalMilliseconds;
-    double? firstEnd = null;
-    double? position = null;
-    double? audioPts = null;
+    var firstEnded = false;
     while (ClockMs() < until)
     {
         var message = mpv.Wait(0.5);
-        if (firstEnd.HasValue && message.Kind == MpvClient.Event.PropertyChange && message.Value >= 0)
-        {
-            if (message.Property == MpvClient.Property.Position) position ??= ClockMs();
-            if (message.Property == MpvClient.Property.AudioPts) audioPts ??= ClockMs();
-        }
-
         if (message.Kind != MpvClient.Event.EndFile) continue;
         if (message.Reason != MpvClient.EndReason.Eof) throw new InvalidOperationException(message.ToString());
-        if (message.EntryId == first) firstEnd = ClockMs();
-        if (message.EntryId == last && firstEnd.HasValue) return (firstEnd.Value, position, audioPts);
+        if (message.EntryId == first) firstEnded = true;
+        if (message.EntryId == last && firstEnded) return;
     }
 
     throw new TimeoutException("The native queue did not play both tracks.");

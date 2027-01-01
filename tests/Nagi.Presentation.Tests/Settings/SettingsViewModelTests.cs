@@ -103,7 +103,7 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task AudioOutput_ReconnectedDeviceDoesNotMisrepresentVlcFallbackAsAnActiveSelection()
+    public async Task AudioOutput_ReconnectedDeviceRemainsUnselectedUntilTheUserSelectsIt()
     {
         var device = new AudioOutputDeviceInfo("dac", "DAC");
         _settings.Set(PlaybackSettings.AudioOutputDeviceId, device.Id);

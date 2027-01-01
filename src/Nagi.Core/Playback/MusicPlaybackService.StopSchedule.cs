@@ -23,6 +23,7 @@ public partial class MusicPlaybackService
         _stopTimerCts?.Cancel();
         _stopTimerCts = null;
         StopMode = mode;
+        InvalidateSuccessor();
         _stopDeadline = null;
         if (mode == PlaybackStopMode.Timer)
         {

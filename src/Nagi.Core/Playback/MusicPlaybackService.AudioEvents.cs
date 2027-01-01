@@ -6,11 +6,14 @@ namespace Nagi.Core.Playback;
 
 public partial class MusicPlaybackService
 {
-    private void OnAudioPlayerPlaybackEnded()
+    private void OnAudioPlayerPlaybackEnded() => FinishTrack(Duration);
+
+    private void FinishTrack(TimeSpan duration)
     {
+        _successor = null;
         var ended = CurrentTrack;
         var request = _requestCts.Token;
-        var finishing = IsRequestPending ? Task.CompletedTask : EndListenSession(PlaybackEndReason.Finished, Duration);
+        var finishing = IsRequestPending ? Task.CompletedTask : EndListenSession(PlaybackEndReason.Finished, duration);
         RunInBackground(async () =>
         {
             await finishing;
@@ -18,7 +21,7 @@ public partial class MusicPlaybackService
             {
                 while (IsRequestPending) await Task.WhenAny(_request);
                 if (ended is null || !ReferenceEquals(CurrentTrack, ended) || PlayRequested) return;
-                await EndListenSession(PlaybackEndReason.Finished, Duration);
+                await EndListenSession(PlaybackEndReason.Finished, duration);
             }
 
             await RunPlaybackRequest(AdvanceAfterTrackEndAsync);
@@ -42,6 +45,7 @@ public partial class MusicPlaybackService
     private void OnAudioPlayerPositionChanged()
     {
         PositionChanged?.Invoke();
+        PrepareSuccessor();
         MaybeMarkEligibleForScrobbling();
         if (!_sessionCleared && _pendingSave is null && _timeProvider.GetElapsedTime(_lastSave) >= TimeSpan.FromSeconds(15) && IsPlaying)
             _ = SaveInBackground();
@@ -123,18 +127,23 @@ public partial class MusicPlaybackService
             _trackGain = trackGain;
         }
 
-        var gain = isEnabled ? _trackGain!.GainDb.GetValueOrDefault() : 0;
-        if (isEnabled && _trackGain!.GainDb.HasValue && _trackGain.Peak is > 0)
-            gain = Math.Min(gain, -20 * Math.Log10(_trackGain.Peak.Value));
-        await _audioPlayer.SetReplayGainAsync(gain);
+        await _audioPlayer.SetReplayGainAsync(isEnabled ? _trackGain!.Adjustment : 0);
     }
 
-    private sealed record TrackGain(Song Song, double? GainDb, double? Peak);
+    private sealed record TrackGain(Song Song, double? GainDb, double? Peak)
+    {
+        public double Adjustment => GainDb.HasValue && Peak is > 0
+            ? Math.Min(GainDb.Value, -20 * Math.Log10(Peak.Value))
+            : GainDb.GetValueOrDefault();
+    }
 
     private void OnSettingChanged(Setting setting)
     {
         if (setting == PlaybackSettings.VolumeNormalization)
+        {
+            InvalidateSuccessor();
             RunInBackground(ApplyReplayGainIfEnabledAsync, "ReplayGain settings change");
+        }
         else if (setting == PlaybackSettings.RestorePlaybackState)
             _ = SaveInBackground();
     }

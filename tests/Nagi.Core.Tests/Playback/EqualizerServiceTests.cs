@@ -24,13 +24,13 @@ public class EqualizerServiceTests
     [Fact]
     public async Task InitializeAsync_WithSavedSettingsForOtherBands_StartsFlatAndAppliesIt()
     {
-        _settings.Set(PlaybackSettings.Equalizer, new EqualizerSettings { Preamp = 3, BandGains = [1, 2, 3] });
+        _settings.Set(PlaybackSettings.Equalizer, new EqualizerSettings { PreampDb = 3, BandGains = [1, 2, 3] });
 
         await _service.InitializeAsync();
 
         _service.Bands.Should().HaveCount(2);
         _service.CurrentSettings!.BandGains.Should().Equal(0, 0);
-        _service.CurrentSettings.Preamp.Should().Be(EqualizerSettings.DefaultPreampDb);
+        _service.CurrentSettings.PreampDb.Should().Be(0);
         _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(_service.CurrentSettings);
     }
@@ -38,7 +38,7 @@ public class EqualizerServiceTests
     [Fact]
     public async Task InitializeAsync_WhenThePlayerFailsToStart_LeavesTheEqualizerEmpty()
     {
-        _audioPlayer.GetEqualizerBandsAsync().ThrowsAsync(new InvalidOperationException("LibVLC missing"));
+        _audioPlayer.GetEqualizerBandsAsync().ThrowsAsync(new InvalidOperationException("Audio player unavailable"));
 
         await _service.InitializeAsync();
 
@@ -53,7 +53,7 @@ public class EqualizerServiceTests
     {
         await _service.InitializeAsync();
         var bandsBefore = _service.CurrentSettings!.BandGains.ToList();
-        var preampBefore = _service.CurrentSettings.Preamp;
+        var preampBefore = _service.CurrentSettings.PreampDb;
         _audioPlayer.ClearReceivedCalls();
         var changes = 0;
         _service.SettingsChanged += () => changes++;
@@ -62,7 +62,7 @@ public class EqualizerServiceTests
         else await _service.SetBandGainAsync(1, 3.5f);
 
         var after = _service.CurrentSettings!;
-        after.Preamp.Should().Be(preamp ? 5.0f : preampBefore);
+        after.PreampDb.Should().Be(preamp ? 5.0f : preampBefore);
         after.BandGains.Should().Equal(preamp ? bandsBefore : bandsBefore.Select((gain, i) => i == 1 ? 3.5f : gain));
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(after);
         _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(after);
@@ -79,7 +79,7 @@ public class EqualizerServiceTests
 
         await _service.ResetAsync();
 
-        _service.CurrentSettings!.Preamp.Should().Be(EqualizerSettings.DefaultPreampDb);
+        _service.CurrentSettings!.PreampDb.Should().Be(0);
         _service.CurrentSettings.BandGains.Should().AllSatisfy(g => g.Should().Be(0.0f));
         await _audioPlayer.Received(1).ApplyEqualizerSettingsAsync(_service.CurrentSettings);
         _settings.Get(PlaybackSettings.Equalizer).Should().BeEquivalentTo(_service.CurrentSettings);

@@ -1,10 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-#if LIBMPV
-using AudioPlayer = Nagi.Audio.Mpv.MpvAudioPlayer;
-#else
-using AudioPlayer = Nagi.Audio.LibVlc.LibVlcAudioPlayerService;
-#endif
+using Nagi.Audio.Mpv;
 using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
@@ -17,12 +13,12 @@ public class AudioPlayerTests
 {
     private readonly IDispatcherService _dispatcher = Substitute.For<IDispatcherService>();
 
-    private AudioPlayer CreatePlayer()
+    private MpvAudioPlayer CreatePlayer()
     {
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(new Dictionary<string, object>());
         var settings = new SettingsService(store, [], NullLogger<SettingsService>.Instance);
-        return new AudioPlayer(_dispatcher, Substitute.For<IAppInfoService>(), settings, NullLogger<AudioPlayer>.Instance);
+        return new MpvAudioPlayer(_dispatcher, Substitute.For<IAppInfoService>(), settings, NullLogger<MpvAudioPlayer>.Instance);
     }
 
     [Fact]
@@ -69,7 +65,6 @@ public class AudioPlayerTests
         player.IsPlaying.Should().BeFalse();
     }
 
-#if LIBMPV
     [Fact]
     public async Task PauseWhileWaitingForStreamHeaders_CancelsThePendingPlayUntilResumed()
     {
@@ -121,5 +116,4 @@ public class AudioPlayerTests
         DeliverEvents();
         failures.Should().Be(1);
     }
-#endif
 }

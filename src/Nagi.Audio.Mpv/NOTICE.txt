@@ -1,3 +1,13 @@
+libmpv for Windows
+
+This package includes the unmodified libmpv-2.dll from the mpv project's
+Windows LGPL build. See libmpv-LICENSE.LGPL for the license text.
+
+Release: https://github.com/mpv-player/mpv/releases/tag/v0.42.0
+Source: https://github.com/mpv-player/mpv/tree/v0.42.0
+Build: https://github.com/mpv-player/mpv/blob/v0.42.0/ci/build-mingw64-full.sh
+Copyright notices: https://github.com/mpv-player/mpv/blob/v0.42.0/Copyright
+
 mpv client API (include/mpv/client.h)
 
 Copyright (C) 2017 the mpv developers

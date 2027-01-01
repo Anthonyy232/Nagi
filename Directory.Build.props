@@ -6,13 +6,12 @@
         <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <DefineConstants Condition="'$(UseLibMpv)' == 'true'">$(DefineConstants);LIBMPV</DefineConstants>
 
         <AnalysisLevel>latest-recommended</AnalysisLevel>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.LibVlc' Or '$(MSBuildProjectName)' == 'Nagi.Audio.Mpv'">
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.Mpv'">
         <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     </PropertyGroup>
 </Project>

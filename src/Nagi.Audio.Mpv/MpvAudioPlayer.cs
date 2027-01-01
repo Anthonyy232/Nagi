@@ -22,13 +22,19 @@ public sealed partial class MpvAudioPlayer(
         internal bool Started;
         internal bool Paused;
         internal bool Seeking;
+        internal bool FiltersChanged;
         internal TimeSpan Position;
         internal TimeSpan Duration;
+        internal long? DrainingSince;
     }
 
+    private sealed record Successor(Song Song, double Gain, Track Track);
+
     private volatile Track? _track;
+    private Successor? _next;
     private long _activeEntry;
 
+    public event Action<Song, TimeSpan>? NextTrackStarted;
     public event Action? PlaybackEnded, PositionChanged, StateChanged, VolumeChanged, MediaOpened, DurationChanged, ErrorOccurred;
 
     public bool IsPlaying => _track is { Started: true, Paused: false };
@@ -42,11 +48,53 @@ public sealed partial class MpvAudioPlayer(
         var source = streamUri switch
         {
             { IsAbsoluteUri: true, Scheme: "https" or "http" } => streamUri.AbsoluteUri,
-            null when Path.IsPathFullyQualified(song.FilePath) && !song.FilePath.Contains('\0') => song.FilePath,
+            null => LocalPath(song),
             _ => null
         };
         _track = new Track(source);
     });
+
+    private static string? LocalPath(Song song) =>
+        Path.IsPathFullyQualified(song.FilePath) && !song.FilePath.Contains('\0') ? song.FilePath : null;
+
+    public Task SetNextAsync(Song? song, double gainDb = 0) => RunAsync(client =>
+    {
+        if (_track is not { Started: true } current) return;
+        if (_next != null)
+        {
+            _next = null;
+            ConfigureTransition(client, false);
+            if (!client.ClearOtherEntries(current.EntryId))
+            {
+                if (current.Paused)
+                {
+                    Reopen(client, current, current.Position);
+                    return;
+                }
+                client.Command("stop");
+                current.Started = false;
+                current.EntryId = 0;
+                Notify(PlaybackEnded, current);
+                return;
+            }
+        }
+
+        if (song == null || LocalPath(song) is not { } source) return;
+        Append(client, song, source, gainDb);
+    });
+
+    private void Append(MpvClient client, Song song, string source, double gainDb)
+    {
+        var entry = client.LoadFile(source, "append+play", FileOptions(gainDb));
+        _next = new Successor(song, gainDb, new Track(source) { EntryId = entry });
+        ConfigureTransition(client, true);
+    }
+
+    private static void ConfigureTransition(MpvClient client, bool hasNext)
+    {
+        client.Set("gapless-audio", hasNext ? "weak" : "no");
+        client.Set("keep-open", hasNext ? "no" : "yes");
+    }
 
     public Task<TimeSpan?> PlayAsync() => RunAsync<TimeSpan?>(client =>
     {
@@ -65,13 +113,7 @@ public sealed partial class MpvAudioPlayer(
             return null;
         }
 
-        // Open paused so the Windows session has the saved volume and mute before the first sample.
-        client.Set("pause", "yes");
-        ConfigureEqualizer(client);
-        var options = track.Position == TimeSpan.Zero
-            ? null
-            : FormattableString.Invariant($"start={track.Position.TotalSeconds}");
-        track.EntryId = client.LoadFile(track.Source, options: options);
+        Open(client, track);
         Notify(StateChanged, track);
         return track.Position;
     });
@@ -86,10 +128,10 @@ public sealed partial class MpvAudioPlayer(
 
     public Task StopAsync() => RunAsync(client =>
     {
-        var entry = _track?.EntryId;
+        var entry = _activeEntry;
         StopCurrent(client);
         // The stop command returns before the file closes. Only START_FILE guarantees a matching END_FILE.
-        if (entry is > 0 && entry == _activeEntry)
+        if (entry > 0)
         {
             var start = Stopwatch.GetTimestamp();
             while (!_disposed)
@@ -97,7 +139,11 @@ public sealed partial class MpvAudioPlayer(
                 var remaining = 5 - Stopwatch.GetElapsedTime(start).TotalSeconds;
                 if (remaining <= 0) throw new TimeoutException("libmpv did not finish stopping playback.");
                 var message = client.Wait(remaining);
-                if (message.Kind == Event.EndFile && message.EntryId == entry) break;
+                if (message.Kind == Event.EndFile && message.EntryId == entry)
+                {
+                    _activeEntry = 0;
+                    break;
+                }
                 HandleEvent(client, message);
             }
         }
@@ -111,17 +157,41 @@ public sealed partial class MpvAudioPlayer(
         _track = null;
         _fade = null;
         _session = false;
-        if (previous is { EntryId: > 0 }) client.Command("stop");
+        if (previous != null || _activeEntry > 0) client.Command("stop");
+        _next = null;
     }
 
     public Task SeekAsync(TimeSpan position) => RunAsync(client =>
     {
         if (_track is not { } track) return;
         var target = position < TimeSpan.Zero ? TimeSpan.Zero : position;
+        if (_next is { } next && _activeEntry != track.EntryId)
+        {
+            Reopen(client, track, target);
+            Append(client, next.Song, next.Track.Source!, next.Gain);
+            return;
+        }
+        track.DrainingSince = null;
         if (track.Loaded) Seek(client, target);
         else track.SeekOnLoad = track.EntryId > 0;
         track.Position = target;
     });
+
+    private void Reopen(MpvClient client, Track track, TimeSpan target)
+    {
+        StopCurrent(client);
+        _track = new Track(track.Source) { Position = target, Paused = track.Paused };
+        Open(client, _track);
+    }
+
+    private void Open(MpvClient client, Track track)
+    {
+        // Bind the Windows session with the saved volume and mute before playing the first sample.
+        client.Set("pause", "yes");
+        ConfigureTransition(client, false);
+        track.EntryId = client.LoadFile(track.Source!, options: FileOptions(_replayGain, track.Position));
+        track.FiltersChanged = false;
+    }
 
     private void Seek(MpvClient client, TimeSpan position)
     {
@@ -137,12 +207,31 @@ public sealed partial class MpvAudioPlayer(
             throw new InvalidOperationException($"Unexpected mpv event: {message.Kind}.");
 
         if (message.Kind == Event.StartFile) _activeEntry = message.EntryId;
-        if (_track is not { EntryId: > 0 } track || _activeEntry != track.EntryId) return;
+        var active = _activeEntry;
+        if (message.Kind == Event.EndFile) _activeEntry = 0;
+        if (_track is not { EntryId: > 0 } current) return;
+        var next = _next?.Track.EntryId == active ? _next : null;
+        var track = next?.Track ?? current;
+        if (active != track.EntryId) return;
 
         switch (message.Kind)
         {
+            case Event.PropertyChange when message.Property == Property.Eof:
+                track.DrainingSince = message.Value > 0 ? Stopwatch.GetTimestamp() : null;
+                if (track.DrainingSince != null && next != null && track.Started) Promote(current, next);
+                break;
+            case Event.PropertyChange when message.Property == Property.AudioPts && next != null && track.Started && message.Value >= 0:
+                // END_FILE precedes the audible boundary by the amount of audio still buffered on the device.
+                track.Position = Seconds(message.Value);
+                Promote(current, next);
+                break;
             case Event.FileLoaded:
                 track.Loaded = true;
+                if (next != null)
+                {
+                    ConfigureEqualizer(client);
+                    break;
+                }
                 if (track.SeekOnLoad)
                 {
                     track.SeekOnLoad = false;
@@ -159,6 +248,12 @@ public sealed partial class MpvAudioPlayer(
                 if (track.Started) break;
                 track.Started = true;
                 BindOutput(client);
+                if (next != null)
+                {
+                    client.Command("playlist-clear");
+                    ConfigureTransition(client, false);
+                    break;
+                }
                 if (!track.Paused) Resume(client);
                 Notify(StateChanged, track);
                 break;
@@ -167,13 +262,22 @@ public sealed partial class MpvAudioPlayer(
                 break;
             case Event.PropertyChange when message.Property == Property.Duration:
                 track.Duration = Seconds(message.Value);
-                Notify(DurationChanged, track);
+                if (next == null) Notify(DurationChanged, track);
                 break;
-            case Event.PropertyChange when message.Property == Property.Position && !track.Seeking && track.Started:
+            case Event.PropertyChange when message.Property == Property.Position && next == null && !track.Seeking && track.Started:
                 track.Position = Seconds(message.Value);
                 Notify(PositionChanged, track);
                 break;
             case Event.EndFile when message.EntryId == track.EntryId:
+                if (next == null && _next != null && message.Reason == EndReason.Eof)
+                {
+                    track.DrainingSince = null;
+                    return;
+                }
+                if (next != null && message.Reason == EndReason.Eof) Promote(current, next);
+                else if (next != null) track = current;
+                _next = null;
+                track.DrainingSince = null;
                 track.Started = false;
                 track.EntryId = 0;
                 track.Loaded = false;
@@ -189,6 +293,23 @@ public sealed partial class MpvAudioPlayer(
                 }
                 break;
         }
+    }
+
+    private void Promote(Track previous, Successor next)
+    {
+        var track = next.Track;
+        track.Paused = previous.Paused;
+        _track = track;
+        _next = null;
+        _replayGain = next.Gain;
+        Notify(() =>
+        {
+            NextTrackStarted?.Invoke(next.Song, previous.Duration);
+            MediaOpened?.Invoke();
+            DurationChanged?.Invoke();
+            StateChanged?.Invoke();
+            PositionChanged?.Invoke();
+        }, track);
     }
 
     private static TimeSpan Seconds(double value) =>

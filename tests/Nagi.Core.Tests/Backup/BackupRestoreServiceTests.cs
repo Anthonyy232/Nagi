@@ -250,7 +250,7 @@ public class BackupRestoreServiceTests : IDisposable
             Directory.CreateDirectory(Path.Combine(sourceDir, folder));
             await File.WriteAllTextAsync(Path.Combine(sourceDir, folder, file), "content");
         }
-        foreach (var file in new[] { ".libvlc-cache-version", "temp.tmp", "data.lock" })
+        foreach (var file in new[] { ".cache-version", "temp.tmp", "data.lock" })
             await File.WriteAllTextAsync(Path.Combine(sourceDir, file), "stray");
         _pathConfig.AppDataRoot.Returns(sourceDir);
 

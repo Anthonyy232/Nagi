@@ -78,7 +78,7 @@ public class JsonFormatTests
         IsLoaded = true
     };
 
-    private static readonly EqualizerSettings Equalizer = new() { Preamp = 10.5f, BandGains = [1.5f, -3.2f, 0f, 20f, -0.1f] };
+    private static readonly EqualizerSettings Equalizer = new() { PreampDb = 10.5f, BandGains = [1.5f, -3.2f, 0f, 20f, -0.1f] };
 
     private static readonly RomanizationPackCatalog Catalog = new()
     {
@@ -209,7 +209,7 @@ public class JsonFormatTests
          "ShuffledQueueTrackIds":"","ShuffleMode":"Rediscover","PositionId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","IsLoaded":true}
         """;
 
-    private const string SavedEqualizer = """{"Preamp":10,"BandGains":[1.5,-3.2000000476837158,0,20]}""";
+    private const string SavedEqualizer = """{"PreampDb":10,"BandGains":[1.5,-3.2000000476837158,0,20]}""";
 
     private const string SavedProviders = """
         [{"Id":"NetEase","IsEnabled":false},{"Id":"LrcLib"},{"Id":"Removed","DisplayName":"Old","Order":2,"IsEnabled":true}]

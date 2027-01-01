@@ -16,15 +16,15 @@
 
     <ItemGroup>
         <Content Include="$(MpvDirectory)libmpv-2.dll" Link="libmpv-2.dll"
-                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+                 CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
         <Content Include="$(MpvDirectory)LICENSE.LGPL" Link="libmpv-LICENSE.LGPL"
-                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+                 CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
         <Content Include="$(MSBuildThisFileDirectory)NOTICE.txt" Link="libmpv-NOTICE.txt"
-                 CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+                 CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
     </ItemGroup>
 
     <Target Name="PrepareLibMpv" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
-        <Error Condition="'$(MpvArchitecture)' == ''" Text="Select x64 or ARM64 for the libmpv experiment." />
+        <Error Condition="'$(MpvArchitecture)' == ''" Text="Select x64 or ARM64 for libmpv." />
         <PropertyGroup>
             <MpvArchive>libmpv-$(MpvVersion)-$(MpvArchitecture)-w64-mingw32-lgpl.zip</MpvArchive>
         </PropertyGroup>

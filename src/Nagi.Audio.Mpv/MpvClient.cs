@@ -37,18 +37,30 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         Set("user-agent", userAgent);
         Set("tls-verify", "yes");
         Set("audio-client-name", "Nagi");
+        Set("volume-gain-max", EqualizerSettings.MaxGainDb);
         Set("audio-exclusive", exclusive ? "yes" : "no");
         Set("gapless-audio", "no");
+        Set("prefetch-playlist", "yes");
+        Set("keep-open-pause", "no");
         Check(InitializeNative(this), "initialize");
         ObserveDouble(Property.Position, "time-pos");
         ObserveDouble(Property.Duration, "duration");
+        ObserveDouble(Property.AudioPts, "audio-pts");
+        Check(Observe(this, Property.Eof, "eof-reached", Format.Flag), "eof-reached");
     }
 
-    internal void ObserveDouble(Property id, string name) => Check(Observe(this, id, name, Format.Double), name);
+    private void ObserveDouble(Property id, string name) => Check(Observe(this, id, name, Format.Double), name);
 
     internal void Set(string name, string value) => Check(SetProperty(this, name, value), name);
 
     internal void Set(string name, double value) => Set(name, value.ToString(CultureInfo.InvariantCulture));
+
+    internal bool ClearOtherEntries(long expected)
+    {
+        Command("playlist-clear");
+        long retained;
+        return GetProperty(this, "playlist/0/id", Format.Int64, &retained) >= 0 && retained == expected;
+    }
 
     internal double? GetSessionVolume()
     {
@@ -102,17 +114,15 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     {
         var status = CommandRet(this,
             ["af-command", filter, "gain", gain.ToString(CultureInfo.InvariantCulture), target, null],
-            out var result);
+            null);
         if (status == CommandError) return false;
         Check(status, "af-command");
-        FreeNode(&result);
         return true;
     }
 
     internal void Command(params string[] args)
     {
-        Check(CommandRet(this, [.. args, null], out var result), args[0]);
-        FreeNode(&result);
+        Check(CommandRet(this, [.. args, null], null), args[0]);
     }
 
     internal long LoadFile(string source, string mode = "replace", string? options = null)
@@ -120,7 +130,8 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         string?[] args = options == null
             ? ["loadfile", source, mode, null]
             : ["loadfile", source, mode, "-1", options, null];
-        Check(CommandRet(this, args, out var result), "loadfile");
+        Node result;
+        Check(CommandRet(this, args, &result), "loadfile");
         try
         {
             var entry = result.Field("playlist_entry_id");
@@ -147,6 +158,8 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
                 return new(message->Kind, end->EntryId, end->Reason, end->Error);
             case Event.PropertyChange:
                 var property = (EventProperty*)message->Data;
+                if (property->Format == Format.Flag)
+                    return new(message->Kind, Property: message->Property, Value: *(int*)property->Data);
                 if (property->Format == Format.Double)
                     return new(message->Kind, Property: message->Property, Value: *(double*)property->Data);
                 return default;
@@ -177,7 +190,7 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     }
 
     internal enum EndReason { Eof = 0, Stop = 2, Quit = 3, Error = 4, Redirect = 5 }
-    internal enum Property : ulong { Position = 1, Duration = 2, AudioPts = 3 }
+    internal enum Property : ulong { Position = 1, Duration = 2, AudioPts = 3, Eof = 4 }
     private enum Format { String = 1, Flag = 3, Int64 = 4, Double = 5, Node = 6, Array = 7, Map = 8 }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -256,7 +269,7 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     private static partial nint ErrorString(int error);
 
     [LibraryImport(Library, EntryPoint = "mpv_command_ret", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int CommandRet(MpvClient client, [In] string?[] args, out Node result);
+    private static partial int CommandRet(MpvClient client, [In] string?[] args, Node* result);
 
     [LibraryImport(Library, EntryPoint = "mpv_set_property_string", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int SetProperty(MpvClient client, string name, string value);
