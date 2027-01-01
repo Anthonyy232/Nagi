@@ -91,9 +91,11 @@ public sealed partial class MpvAudioPlayer(
         ConfigureTransition(client, true);
     }
 
-    private static void ConfigureTransition(MpvClient client, bool hasNext)
+    private void ConfigureTransition(MpvClient client, bool hasNext)
     {
-        client.Set("gapless-audio", hasNext ? "weak" : "no");
+        // Shared WASAPI already uses the Windows mix rate. Exclusive output must renegotiate on format changes.
+        var gapless = _exclusive ? "weak" : "yes";
+        client.Set("gapless-audio", hasNext ? gapless : "no");
         client.Set("keep-open", hasNext ? "no" : "yes");
     }
 

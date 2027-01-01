@@ -217,6 +217,8 @@ def experiment(options, directory, results):
         for extension in ("flac", "mp3"):
             measure(f"gap/44100/{extension}", "gap", f"first-44100.{extension}", f"next-44100.{extension}")
         measure("gap/mixed", "gap", "one.flac", "next-44100.flac")
+        measure("gap/44100-to-48000", "gap", "first-44100.flac", "two.flac")
+        measure("gap/96000-to-44100", "gap", "hires.flac", "next-44100.flac")
     for _ in range(options.rounds if timing else 1):
         measure("gap", "gap", *ALBUM)
         if options.suite != "features":
@@ -250,7 +252,7 @@ def unexpected(case, row):
         row["replayGapMs"] >= 1 or abs(row["replayMs"] - 3000) > 250 or abs(row["spanMs"] - 9000) > 250
     ):
         return True
-    if case in ("gap", "repeat"):
+    if case in ("gap", "repeat") or case.startswith("gap/"):
         return (
             row["gapMs"] >= 1
             or row["trackChangedMs"] is None

@@ -15,7 +15,7 @@ The runner builds a Release x64 console app and starts a fresh process per case.
 
 The runner exits nonzero on regressions and writes each case's runs to `bin/measurements.json` here. Use `--out` to keep a separate run. Repeated cases also print medians.
 
-The `gap` case plays a 1 kHz tone followed by a 500 Hz tone through Nagi's playback queue. It checks for a continuous join and a 6 dB ReplayGain cut on the second track. The 20 ms windows around the pitch change should measure about 1.0 and 0.5 relative to the first tone. Negative `trackChangedMs` means Nagi announced the track early. Other format pairs report gaps for inspection. The independent `pcm/*` cases compare libmpv's joined output byte for byte with the two files decoded separately by FFmpeg.
+The `gap` cases play a 1 kHz tone followed by a 500 Hz tone through Nagi's playback queue. Each pair must stay below 1 ms of silence, including changes between 44.1, 48 and 96 kHz on shared WASAPI. The second track has a 6 dB ReplayGain cut, so the 20 ms windows around the pitch change should measure about 1.0 and 0.5 relative to the first tone. Negative `trackChangedMs` means Nagi announced the track early. The independent `pcm/*` cases compare libmpv's joined output byte for byte with the two files decoded separately by FFmpeg.
 
 The `repeat` case starts the same album in repeat-one mode and turns repeat off one second into the replay. It checks that the first track plays twice and the second plays once, with both joins continuous and the track announcements within 250 ms of the expected boundaries.
 
@@ -30,7 +30,7 @@ One full run with `--rounds 1` and three quick runs on the same x64 PC gave the 
 | Seek to sound | 59 ms | 40 ms |
 | First progress update | 1,294 ms | 111 ms |
 
-The full run also measured gaps below 1 ms for matching MP3, M4A and Opus pairs. The native PCM checks matched FFmpeg for all four formats. Switching from 48 kHz to 44.1 kHz left a 56 ms gap. Windows loopback captured about 980 ms of the one-second unpadded FLAC at the end of the queue. Server streams still advance after EOF.
+The full run also measured gaps below 1 ms for matching MP3, M4A and Opus pairs. The native PCM checks matched FFmpeg for all four formats. Switching from 48 kHz to 44.1 kHz originally left a 56 ms gap. Keeping the shared output open brought that below 1 ms. Exclusive mode still renegotiates the format. Windows loopback captured about 980 ms of the one-second unpadded FLAC at the end of the queue. Server streams still advance after EOF.
 
 The original engine comparison and raw measurements are preserved in Git at `9ea2107e` under this directory in `REPORT.md`, `results.json` and `probes.json`.
 
