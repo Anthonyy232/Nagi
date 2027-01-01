@@ -2362,28 +2362,36 @@ Do you want to continue?</value>
     <value>Got it</value>
   </data>
   <data name="Release_3_0_0_New" xml:space="preserve">
-    <value>Use the full-screen button on the album cover to see artwork and lyrics.
-Search without accents. Typing “Bjork” finds Björk.
+    <value>Open the full-screen player from the album cover to see artwork and lyrics.
+Search without accents. Type “Bjork” to find Björk.
+Filter and sort smart playlists by custom tags.
 Pin smart playlists to the navigation menu.
+Sort songs by Date Modified to find recent edits.
 Customize your Discord status and hide it when you pause.
 Restore a Nagi 3 backup from the welcome screen.
-Export playlists and favorites from your previous Nagi 2.9 library, along with a record of your play counts and listening history.</value>
+Export playlists and favorites from Nagi 2.9 as M3U8 files.
+Save a copy of your Nagi 2.9 play counts and listening history for your records.</value>
   </data>
   <data name="Release_3_0_0_Improved" xml:space="preserve">
-    <value>Local tracks with matching audio formats play back to back without a pause.
-Use volume normalization without installing extra software.
-Choose when to start sharing listens with Last.fm. Earlier plays stay private.
-Large libraries open faster when your music hasn’t changed.
-Start listening while Nagi downloads album covers from your server.
+    <value>Search results load faster in large libraries, especially when many songs match.
+When your music hasn’t changed, Nagi checks your library faster and uses less memory.
+Rescans finish sooner when you edit just a few songs.
+The Settings page opens faster and uses less memory.
+Local tracks with matching audio formats play back to back without a gap.
+Start listening to server tracks while playlists and album covers sync.
+Volume normalization is built in. Scans run faster and use less CPU.
+If you stop a normalization scan, Nagi saves your progress.
+Choose whether to share scrobbles, Now Playing, or both with Last.fm. Earlier plays stay private.
 Player controls stay visible while you navigate them with the keyboard.</value>
   </data>
   <data name="Release_3_0_0_Fixed" xml:space="preserve">
     <value>Reopening Nagi restores your place in a paused track.
-Previous now skips deleted tracks without jumping forward.
+The Previous button skips deleted tracks without jumping forward.
 Turning on shuffle no longer skips part of the queue.
-Server sync preserves changes you make to favorites while it runs.
-If a scan can’t save new songs, Nagi keeps your existing tracks and listening history.
-Nagi keeps your favorites, playlists and listening history when it recognizes a renamed or moved local file.</value>
+Server sync no longer undoes changes you make to favorites.
+Nagi keeps your favorites, playlists and listening history when it recognizes a moved or renamed song.
+If a scan can’t save new songs, your existing tracks and listening history stay intact.
+Turning off sharing stops queued updates from going to Last.fm or ListenBrainz.</value>
   </data>
   <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
     <value>Nagi 3 starts with an empty library and keeps your earlier profile separate. You can export regular playlists and favorites as M3U8 files, plus a record of folders, play counts and listening history. Only paths with a drive letter are included.</value>
