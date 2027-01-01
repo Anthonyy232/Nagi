@@ -102,8 +102,11 @@ internal sealed partial class OpenSubsonicClient : IMusicServerClient
             var summary = listed[index];
             try
             {
-                playlists.Add(await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
-                    .ConfigureAwait(false));
+                var playlist = await GetPlaylistAsync(summary.Id, previous.Find(summary.Id), updated, cancellationToken)
+                    .ConfigureAwait(false);
+                if (summary.SongCount is { } count && count != playlist.SongIds.Count)
+                    throw IncompleteListing(_baseUrl, "getPlaylist");
+                playlists.Add(playlist);
             }
             catch (MusicServerException ex) when (ex.Error == MusicServerError.NotFound)
             {

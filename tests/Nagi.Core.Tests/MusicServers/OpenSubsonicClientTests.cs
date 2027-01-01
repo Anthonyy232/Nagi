@@ -367,6 +367,33 @@ public class OpenSubsonicClientTests : IDisposable
         (await fetch.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.ServerError);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetPlaylistsAsync_RejectsFewerEntriesThanTheSummaryReports(bool revalidated)
+    {
+        var client = Client();
+        static string Listing(int songCount) =>
+            Response(new { status = "ok", playlists = new { playlist = new[] { new { id = "p1", songCount } } } });
+
+        var details = Response(new { status = "ok", playlist = new { id = "p1", entry = new[] { new { id = "s1" } } } });
+        if (revalidated)
+        {
+            _handler.RespondSequence((HttpStatusCode.OK, Listing(1)));
+            _handler.SendAsyncFunc = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(details),
+                Headers = { ETag = new("\"v1\"") }
+            });
+            await client.GetPlaylistsAsync(CancellationToken.None);
+        }
+
+        _handler.RespondSequence((HttpStatusCode.OK, Listing(2)),
+            revalidated ? (HttpStatusCode.NotModified, "") : (HttpStatusCode.OK, details));
+        var fetch = () => client.GetPlaylistsAsync(CancellationToken.None);
+        (await fetch.Should().ThrowAsync<MusicServerException>()).Which.Error.Should().Be(MusicServerError.ServerError);
+    }
+
     [Fact]
     public async Task GetCoverArtAsync_MissingImage_ReturnsNull()
     {
