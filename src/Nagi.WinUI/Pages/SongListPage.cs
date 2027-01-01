@@ -10,6 +10,7 @@ using Nagi.Presentation.Player;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Converters;
 using Nagi.WinUI.Helpers;
+using Windows.System;
 
 namespace Nagi.WinUI.Pages;
 
@@ -30,6 +31,7 @@ public abstract class SongListPage : ViewModelPage
         {
             list.SelectionChanged += OnSelectionChanged;
             list.DoubleTapped += OnDoubleTapped;
+            list.PreviewKeyDown += OnPreviewKeyDown;
             list.ContainerContentChanging += OnContainerContentChanging;
         }
         Loaded += AttachNowPlayingBinders;
@@ -65,6 +67,16 @@ public abstract class SongListPage : ViewModelPage
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.ItemContainer.ContentTemplateRoot is SongRow row) row.ViewModel = _viewModel;
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || e.OriginalSource is not ListViewItem { Content: var item } ||
+            GetSong(item) is not { } song) return;
+
+        e.Handled = true;
+        var play = _viewModel!.PlaySongCommand;
+        if (!e.KeyStatus.WasKeyDown && play.CanExecute(song)) play.Execute(song);
     }
 
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

@@ -56,16 +56,13 @@ public sealed partial class CompactPlayerView : UserControl
 
     public event Action? ViewChanged;
 
-    public void ShowPlayer()
-    {
-        SetQueueShown(false);
-        GoToView("PlayerView");
-    }
+    public void ShowPlayer() => SetQueueShown(false);
 
-    private void ShowQueue()
+    private void ToggleQueue_Click(object sender, RoutedEventArgs e)
     {
-        SetQueueShown(true);
-        GoToView("QueueView");
+        var keyboard = sender is Button { FocusState: FocusState.Keyboard };
+        SetQueueShown(!_isQueueShown);
+        if (keyboard) (_isQueueShown ? BackButton : QueueButton).Focus(FocusState.Keyboard);
     }
 
     private void SetQueueShown(bool shown)
@@ -73,11 +70,7 @@ public sealed partial class CompactPlayerView : UserControl
         if (_isQueueShown == shown) return;
         _isQueueShown = shown;
         ViewModel!.SetCompactQueueShown(shown);
-    }
-
-    private void GoToView(string state)
-    {
-        VisualStateManager.GoToState(this, state, false);
+        VisualStateManager.GoToState(this, shown ? "QueueView" : "PlayerView", false);
         ViewChanged?.Invoke();
     }
 
@@ -87,10 +80,6 @@ public sealed partial class CompactPlayerView : UserControl
         PlayerInputHelper.AttachSeekSlider(MediaSeekerSlider, viewModel);
         Bindings.Update();
     }
-
-    private void QueueButton_Click(object sender, RoutedEventArgs e) => ShowQueue();
-
-    private void BackButton_Click(object sender, RoutedEventArgs e) => ShowPlayer();
 
     private void VolumeButton_PointerWheelChanged(object sender, PointerRoutedEventArgs e) =>
         PlayerInputHelper.StepVolumeWithWheel(sender, e, ViewModel!);

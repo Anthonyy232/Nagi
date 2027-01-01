@@ -8,24 +8,20 @@
              xmlns:resources="using:Nagi.Presentation.Resources"
              mc:Ignorable="d">
 
+    <UserControl.ContextFlyout>
+        <MenuFlyout Closed="SongMenu_Closed" Opening="SongMenu_Opening" />
+    </UserControl.ContextFlyout>
+
     <Grid x:Name="RowGrid"
           Height="54"
           Padding="0,0,12,0"
           Background="Transparent">
-        <Grid.ContextFlyout>
-            <MenuFlyout Closed="SongMenu_Closed" Opening="SongMenu_Opening" />
-        </Grid.ContextFlyout>
-
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition x:Name="TitleColumn" Width="*" />
-            <ColumnDefinition x:Name="ArtistColumn"
-                              Width="*"
-                              MinWidth="112" />
-            <ColumnDefinition x:Name="AlbumColumn"
-                              Width="*"
-                              MinWidth="112" />
+            <ColumnDefinition x:Name="ArtistColumn" Width="*" />
+            <ColumnDefinition x:Name="AlbumColumn" Width="*" />
         </Grid.ColumnDefinitions>
 
         <Button x:Name="PlayButton"
@@ -53,7 +49,8 @@
                    Style="{StaticResource BodyStrongTextBlockStyle}"
                    Text="{x:Bind Song.Title, Mode=OneWay}"
                    TextTrimming="CharacterEllipsis"
-                   TextWrapping="NoWrap" />
+                   TextWrapping="NoWrap"
+                   ToolTipService.ToolTip="{x:Bind Song.Title, Mode=OneWay}" />
 
         <local:ArtistLinks x:Name="ArtistCell"
                            Grid.Column="3"

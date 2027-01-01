@@ -5,16 +5,16 @@
 
     <Grid>
         <TextBox x:Name="SearchTextBox"
-                 Width="0"
+                 Width="{StaticResource SearchBoxExpandedWidth}"
                  HorizontalAlignment="Right"
+                 AutomationProperties.Name="{x:Bind PlaceholderText, Mode=OneWay}"
                  Canvas.ZIndex="0"
-                 IsHitTestVisible="False"
-                 IsTabStop="False"
                  KeyDown="SearchTextBox_KeyDown"
                  Opacity="0"
                  PlaceholderText="{x:Bind PlaceholderText, Mode=OneWay}"
                  Style="{StaticResource SearchTextBoxStyle}"
-                 TextChanged="SearchTextBox_TextChanged">
+                 TextChanged="SearchTextBox_TextChanged"
+                 Visibility="Collapsed">
             <TextBox.OpacityTransition>
                 <ScalarTransition Duration="0:0:0.15" />
             </TextBox.OpacityTransition>
@@ -30,21 +30,11 @@
         </Button>
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="SearchStates">
-                <VisualState x:Name="SearchCollapsed">
-                    <VisualState.Setters>
-                        <Setter Target="SearchTextBox.Width" Value="0" />
-                        <Setter Target="SearchTextBox.Opacity" Value="0" />
-                        <Setter Target="SearchTextBox.IsHitTestVisible" Value="False" />
-                        <Setter Target="SearchTextBox.IsTabStop" Value="False" />
-                        <Setter Target="SearchIcon.Glyph" Value="&#xE721;" />
-                    </VisualState.Setters>
-                </VisualState>
+                <VisualState x:Name="SearchCollapsed" />
                 <VisualState x:Name="SearchExpanded">
                     <VisualState.Setters>
-                        <Setter Target="SearchTextBox.Width" Value="{StaticResource SearchBoxExpandedWidth}" />
+                        <Setter Target="SearchTextBox.Visibility" Value="Visible" />
                         <Setter Target="SearchTextBox.Opacity" Value="1" />
-                        <Setter Target="SearchTextBox.IsHitTestVisible" Value="True" />
-                        <Setter Target="SearchTextBox.IsTabStop" Value="True" />
                         <Setter Target="SearchIcon.Glyph" Value="&#xE711;" />
                     </VisualState.Setters>
                 </VisualState>

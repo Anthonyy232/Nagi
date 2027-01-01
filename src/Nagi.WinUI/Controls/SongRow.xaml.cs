@@ -125,7 +125,7 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
     private void BecomeHeader()
     {
         RowGrid.Height = 32;
-        RowGrid.ContextFlyout = null;
+        ContextFlyout = null;
         PlayButton.Opacity = 0;
         PlayButton.IsHitTestVisible = false;
         PlayButton.IsTabStop = false;
@@ -146,13 +146,13 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         return label;
     }
 
-    // A hidden cell collapses its Auto column, but a star column keeps its share and MinWidth.
+    // A hidden cell collapses its Auto column, but a star column keeps its share.
     private void ApplyColumns()
     {
         var columns = Columns;
-        SetStarColumn(TitleColumn, _titleCell, columns.HasFlag(SongListColumns.Title), minWidth: 0);
-        SetStarColumn(ArtistColumn, _artistCell, columns.HasFlag(SongListColumns.Artist), minWidth: 112);
-        SetStarColumn(AlbumColumn, _albumCell, columns.HasFlag(SongListColumns.Album), minWidth: 112);
+        SetStarColumn(TitleColumn, _titleCell, columns.HasFlag(SongListColumns.Title));
+        SetStarColumn(ArtistColumn, _artistCell, columns.HasFlag(SongListColumns.Artist));
+        SetStarColumn(AlbumColumn, _albumCell, columns.HasFlag(SongListColumns.Album));
 
         foreach (var (column, cell) in _textCells)
         {
@@ -173,10 +173,9 @@ public sealed partial class SongRow : UserControl, INowPlayingRow
         UpdateTextCells();
     }
 
-    private static void SetStarColumn(ColumnDefinition column, FrameworkElement cell, bool isVisible, double minWidth)
+    private static void SetStarColumn(ColumnDefinition column, FrameworkElement cell, bool isVisible)
     {
         column.Width = isVisible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        column.MinWidth = isVisible ? minWidth : 0;
         cell.Visibility = ToVisibility(isVisible);
     }
 

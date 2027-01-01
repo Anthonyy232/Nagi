@@ -131,7 +131,8 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         var confirmed = await _uiService.ShowConfirmationDialogAsync(
             Strings.SettingsPage_ListenBrainz_Disconnect_Title,
             Strings.SettingsPage_ListenBrainz_Disconnect_Content,
-            Strings.Generic_Disconnect);
+            Strings.Generic_Disconnect,
+            defaultToCancel: true);
 
         if (!confirmed || _isDisposed) return;
         ++_listenBrainzConnectionVersion;

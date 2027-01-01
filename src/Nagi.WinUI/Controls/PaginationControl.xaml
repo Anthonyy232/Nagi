@@ -20,6 +20,7 @@
 
         <controls:PageSizeComboBox MinWidth="80"
                                    Margin="0,0,16,0"
+                                   AutomationProperties.Name="{x:Bind resources:Strings.PaginationControl_ItemsPerPage}"
                                    DisplayMemberPath="DisplayName"
                                    FontSize="{StaticResource CaptionTextBlockFontSize}"
                                    ItemsSource="{x:Bind ViewModel.PageSize.Options, Mode=OneWay}"

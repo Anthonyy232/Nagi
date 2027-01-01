@@ -48,7 +48,8 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         var confirmed = await _uiService.ShowConfirmationDialogAsync(
             Strings.Settings_Reset_Title,
             Strings.Settings_Reset_Message,
-            Strings.Settings_Reset_Button);
+            Strings.Settings_Reset_Button,
+            defaultToCancel: true);
 
         if (!confirmed) return;
 
@@ -153,7 +154,8 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         var confirmed = await _uiService.ShowConfirmationDialogAsync(
             Strings.Settings_Restore_Confirm_Title,
             Strings.Settings_Restore_Confirm_Message,
-            Strings.Settings_Restore_Confirm_Button);
+            Strings.Settings_Restore_Confirm_Button,
+            defaultToCancel: true);
 
         if (!confirmed) return;
 
