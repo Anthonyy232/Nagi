@@ -31,7 +31,7 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
     private readonly Dictionary<string, IRomanizationProvider> _providers;
     private readonly IRomanizationCatalogVerifier _catalogVerifier;
     private readonly IFileSystemService _fileSystem;
-    private readonly IAppInfoService _appInfo;
+    private readonly AppIdentity _appInfo;
     private RomanizationPackCatalog? _cachedCatalog;
     private readonly Lock _installedLock = new();
     private IReadOnlyList<InstalledRomanizationPack>? _installedPacks;
@@ -45,7 +45,7 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
         IEnumerable<IRomanizationProvider> providers,
         IRomanizationCatalogVerifier catalogVerifier,
         IFileSystemService fileSystem,
-        IAppInfoService appInfo,
+        AppIdentity appInfo,
         ILogger<RomanizationPackManager> logger)
     {
         _httpClient = httpClientFactory.CreateClient();
@@ -62,7 +62,7 @@ public sealed class RomanizationPackManager : IRomanizationPackManager
         var catalog = await GetCatalogAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
         var installed = await GetInstalledPacksAsync(cancellationToken).ConfigureAwait(false);
         var installedById = installed.ToDictionary(p => p.Manifest.Id, StringComparer.OrdinalIgnoreCase);
-        var appVersion = ToFourPartVersion(_appInfo.GetAppVersion()) ?? new Version(0, 0, 0, 0);
+        var appVersion = ToFourPartVersion(_appInfo.Version) ?? new Version(0, 0, 0, 0);
 
         return catalog.Packs
             .Where(p => _providers.ContainsKey(p.EngineId))

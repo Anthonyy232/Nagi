@@ -62,10 +62,10 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         }
     }
 
-    public bool IsWasapiExclusiveModeEnabled
+    public bool IsExclusiveModeEnabled
     {
-        get => Get(PlaybackSettings.WasapiExclusiveMode);
-        set => Set(PlaybackSettings.WasapiExclusiveMode, value);
+        get => Get(PlaybackSettings.ExclusiveMode);
+        set => Set(PlaybackSettings.ExclusiveMode, value);
     }
 
     public bool IsFadeOnPlayPauseEnabled

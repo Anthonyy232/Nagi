@@ -387,7 +387,7 @@
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7F6;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch HorizontalAlignment="Right" IsOn="{x:Bind ViewModel.Audio.IsWasapiExclusiveModeEnabled, Mode=TwoWay}" />
+                        <ToggleSwitch HorizontalAlignment="Right" IsOn="{x:Bind ViewModel.Audio.IsExclusiveModeEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
                     <controls:SettingsCard Description="{x:Bind resources:Strings.SettingsPage_AudioOutput_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_AudioOutput_Header, Mode=OneTime}">

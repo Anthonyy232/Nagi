@@ -18,7 +18,7 @@ public class AudioPlayerTests
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(new Dictionary<string, object>());
         var settings = new SettingsService(store, [], NullLogger<SettingsService>.Instance);
-        return new MpvAudioPlayer(_dispatcher, Substitute.For<IAppInfoService>(), settings, NullLogger<MpvAudioPlayer>.Instance);
+        return new MpvAudioPlayer(_dispatcher, new AppIdentity("Nagi", "3.0.0"), settings, NullLogger<MpvAudioPlayer>.Instance);
     }
 
     [Fact]

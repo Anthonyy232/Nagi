@@ -18,7 +18,7 @@ internal readonly struct MpvOutput
     {
         if (!OperatingSystem.IsWindows()) return default;
 
-        var exclusive = settings.Get(PlaybackSettings.WasapiExclusiveMode);
+        var exclusive = settings.Get(PlaybackSettings.ExclusiveMode);
         client.Set("audio-exclusive", exclusive ? "yes" : "no");
         return new MpvOutput(exclusive ? Mode.WasapiExclusive : Mode.WasapiShared);
     }

@@ -33,7 +33,7 @@ public class SettingsViewModelTests : IDisposable
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();
     private readonly IEqualizerService _equalizer = Substitute.For<IEqualizerService>();
     private readonly IAudioPlayer _audioPlayer = Substitute.For<IAudioPlayer>();
-    private readonly IAppInfoService _appInfo = Substitute.For<IAppInfoService>();
+    private readonly IAppPackage _package = Substitute.For<IAppPackage>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
@@ -52,8 +52,8 @@ public class SettingsViewModelTests : IDisposable
         _settings = TestSettings.Create();
         _listenBrainzAccount = TestSettings.ListenBrainzAccount(_settings, _credentials);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
-        _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
-            new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
+        _viewModel = new SettingsViewModel(_settings, new AppIdentity("Nagi", "3.0.0"), _autoLaunch, _dispatcher,
+            new AppearanceSettingsViewModel(_settings, _ui, _package, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _timeProvider),
             new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _replayGain, _operation, _dispatcher,
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
@@ -553,7 +553,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task DelayedLanguageList_DoesNotSaveLanguageOrUpdateDisposedView(bool dispose)
     {
         var languages = new TaskCompletionSource<IReadOnlyList<string>>();
-        _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
+        _package.GetAvailableLanguagesAsync().Returns(languages.Task);
         _settings.Set(ShellSettings.Language, "ja");
         await _viewModel.LoadSettingsAsync();
         var originalSelection = _viewModel.Appearance.SelectedLanguage;
@@ -653,7 +653,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task Open_LoadsSettingsOnceAndShowsTheAutoLaunchStateWithoutWritingItBack()
     {
         _autoLaunch.IsEnabledAsync().Returns(true);
-        _appInfo.GetAvailableLanguagesAsync().Returns(new[] { "ja-JP" });
+        _package.GetAvailableLanguagesAsync().Returns(new[] { "ja-JP" });
         _audioPlayer.GetAudioOutputDevicesAsync().Returns(Array.Empty<AudioOutputDeviceInfo>());
 
         await _viewModel.OpenAsync();
@@ -662,7 +662,7 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.IsAutoLaunchEnabled.Should().BeTrue();
         _viewModel.Appearance.AvailableLanguages.Select(language => language.Code).Should().Contain("ja-JP");
         await _autoLaunch.Received(1).IsEnabledAsync();
-        await _appInfo.Received(1).GetAvailableLanguagesAsync();
+        await _package.Received(1).GetAvailableLanguagesAsync();
         await _audioPlayer.Received(2).GetAudioOutputDevicesAsync();
         await _autoLaunch.DidNotReceive().SetEnabledAsync(Arg.Any<bool>());
     }

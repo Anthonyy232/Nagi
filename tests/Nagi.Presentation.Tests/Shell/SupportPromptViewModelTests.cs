@@ -12,9 +12,9 @@ public class SupportPromptViewModelTests
 {
     private readonly SettingsService _settings = TestSettings.Create();
     private readonly IUIService _uiService = Substitute.For<IUIService>();
-    private readonly IAppInfoService _appInfo = Substitute.For<IAppInfoService>();
+    private readonly IAppPackage _package = Substitute.For<IAppPackage>();
 
-    private SupportPromptViewModel Launch() => new(_settings, _uiService, _appInfo);
+    private SupportPromptViewModel Launch() => new(_settings, _uiService, _package);
 
     private SupportPromptViewModel LaunchUntilAsked()
     {
@@ -38,12 +38,14 @@ public class SupportPromptViewModelTests
 
     [Theory]
     [InlineData(false, AppLinks.Repository)]
-    [InlineData(true, AppLinks.StoreReview)]
+    [InlineData(true, "https://store.example/review")]
     public async Task OpenPage_OpensWhereNagiCameFrom_AndNeverAsksAgain(bool isStoreInstall, string page)
     {
-        _appInfo.IsStoreInstall.Returns(isStoreInstall);
+        if (isStoreInstall) _package.StoreReview.Returns(new SupportLink(new Uri(page), "Enjoying Nagi?", "Rate it"));
 
-        await LaunchUntilAsked().OpenPageCommand.ExecuteAsync(null);
+        var prompt = LaunchUntilAsked();
+        if (isStoreInstall) prompt.ActionText.Should().Be("Rate it");
+        await prompt.OpenPageCommand.ExecuteAsync(null);
 
         await _uiService.Received(1).OpenUriAsync(new Uri(page));
         Launch().IsOpen.Should().BeFalse();

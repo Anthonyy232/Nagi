@@ -124,7 +124,7 @@ public static class CoreServiceRegistration
     {
         services.ConfigureHttpClientDefaults(builder =>
             builder.ConfigureHttpClient((provider, client) => client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                ProviderUserAgent.For(provider.GetRequiredService<IAppInfoService>().GetAppVersion()))));
+                ProviderUserAgent.For(provider.GetRequiredService<AppIdentity>().Version))));
         services.AddHttpClient("")
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
             .ConfigurePrimaryHttpMessageHandler(() =>

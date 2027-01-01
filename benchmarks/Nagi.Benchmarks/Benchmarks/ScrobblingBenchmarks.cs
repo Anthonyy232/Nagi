@@ -37,7 +37,7 @@ public class ScrobblingBenchmarks : IDisposable
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_client);
         _service = new ListenBrainzScrobblerService(factory, _pipelines, _fixture.ContextFactory, _fixture.Settings,
-            account, Substitute.For<IAppInfoService>(), NullLogger<ListenBrainzScrobblerService>.Instance);
+            account, new AppIdentity("Nagi", "3.0.0"), NullLogger<ListenBrainzScrobblerService>.Instance);
         await using var context = await _fixture.ContextFactory.CreateDbContextAsync();
         await context.Database.ExecuteSqlRawAsync("""
             INSERT INTO ListenHistory (SongId, ListenTimestampUtc, IsEligibleForScrobbling, ListenDurationTicks,

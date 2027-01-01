@@ -51,7 +51,7 @@ public class ScrobbleQueueCancellationTests
         }
 
         var submitter = new ListenBrainzScrobblerService(httpFactory, pipeline, db.ContextFactory, settings, account,
-            Substitute.For<IAppInfoService>(), NullLogger<ListenBrainzScrobblerService>.Instance);
+            new AppIdentity("Nagi", "3.0.0"), NullLogger<ListenBrainzScrobblerService>.Instance);
         const string successBody = "{}";
         handler.RespondSequence((HttpStatusCode.OK, successBody));
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

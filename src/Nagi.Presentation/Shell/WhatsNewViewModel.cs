@@ -5,9 +5,9 @@ using Nagi.Presentation.Common;
 namespace Nagi.Presentation.Shell;
 
 public partial class WhatsNewViewModel(
-    ISettingsStore settings, IAppInfoService appInfo, IUIService ui, IWindowService window)
+    ISettingsStore settings, AppIdentity appInfo, IUIService ui, IWindowService window)
 {
-    private readonly string _version = appInfo.GetAppVersion();
+    private readonly string _version = appInfo.Version;
 
     public void OnShellLoaded()
     {

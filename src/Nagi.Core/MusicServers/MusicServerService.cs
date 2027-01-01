@@ -39,7 +39,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         LibraryWriteLock writeLock,
         ICredentialLockerService credentials,
         IHttpClientFactory httpClientFactory,
-        IAppInfoService appInfo,
+        AppIdentity appInfo,
         ILogger<MusicServerService> logger,
         TimeProvider? timeProvider = null)
     {
@@ -53,7 +53,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         _timeProvider = timeProvider ?? TimeProvider.System;
         _connectors = new Dictionary<MusicServerKind, MusicServerConnector>
         {
-            [MusicServerKind.OpenSubsonic] = new OpenSubsonicConnector(appInfo.GetAppName()),
+            [MusicServerKind.OpenSubsonic] = new OpenSubsonicConnector(appInfo.Name),
             [MusicServerKind.Jellyfin] = new JellyfinConnector(appInfo)
         };
         _libraryNotifier.Changed += OnLibraryChanged;

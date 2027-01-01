@@ -85,7 +85,7 @@ public sealed class RomanizationPackTests : IDisposable
         var verifier = Substitute.For<IRomanizationCatalogVerifier>();
         verifier.Verify(Arg.Any<RomanizationCatalogEnvelope>()).Returns(true);
         var manager = new RomanizationPackManager(factory, CreatePathConfiguration(),
-            [new DevanagariRomanizationProvider()], verifier, new FileSystemService(), AppInfo(),
+            [new DevanagariRomanizationProvider()], verifier, new FileSystemService(), new AppIdentity("Nagi", "2.7.0"),
             NullLogger<RomanizationPackManager>.Instance);
         await manager.GetAvailablePacksAsync();
 
@@ -408,15 +408,8 @@ public sealed class RomanizationPackTests : IDisposable
             new IRomanizationProvider[] { validationProvider ?? new DevanagariRomanizationProvider(), new JapaneseRomanizationProvider(), new KoreanRomanizationProvider() },
             verifier,
             new FileSystemService(),
-            AppInfo(),
+            new AppIdentity("Nagi", "2.7.0"),
             NullLogger<RomanizationPackManager>.Instance);
-    }
-
-    private static IAppInfoService AppInfo()
-    {
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppVersion().Returns("2.7.0");
-        return appInfo;
     }
 
     private static IRomanizationProvider DevanagariProviderThat(Action beforeValidation)

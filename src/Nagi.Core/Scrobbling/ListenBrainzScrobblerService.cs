@@ -27,7 +27,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
     private readonly ILogger<ListenBrainzScrobblerService> _logger;
     private readonly SettingsService _settingsService;
     private readonly IListenBrainzAccount _account;
-    private readonly IAppInfoService _appInfoService;
+    private readonly AppIdentity _appInfo;
 
     public ListenBrainzScrobblerService(
         IHttpClientFactory httpClientFactory,
@@ -35,7 +35,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         IDbContextFactory<MusicDbContext> contextFactory,
         SettingsService settingsService,
         IListenBrainzAccount account,
-        IAppInfoService appInfoService,
+        AppIdentity appInfo,
         ILogger<ListenBrainzScrobblerService> logger)
     {
         _httpClient = httpClientFactory.CreateClient(HttpClientName);
@@ -43,7 +43,7 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         _contextFactory = contextFactory;
         _settingsService = settingsService;
         _account = account;
-        _appInfoService = appInfoService;
+        _appInfo = appInfo;
         _logger = logger;
     }
 
@@ -222,8 +222,8 @@ public partial class ListenBrainzScrobblerService : IListenBrainzScrobblerServic
         ListenBrainzConnection connection, ListenBrainzSubmitPayload payload, CancellationToken cancellationToken)
     {
         var url = $"{connection.BaseUrl}{SubmitListensPath}";
-        var appName = _appInfoService.GetAppName();
-        var version = _appInfoService.GetAppVersion();
+        var appName = _appInfo.Name;
+        var version = _appInfo.Version;
         foreach (var listen in payload.Payload)
         {
             var info = listen.TrackMetadata.AdditionalInfo;

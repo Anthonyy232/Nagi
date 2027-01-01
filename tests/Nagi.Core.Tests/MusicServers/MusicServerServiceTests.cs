@@ -34,9 +34,7 @@ public class MusicServerServiceTests : IDisposable
 
     public MusicServerServiceTests()
     {
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppName().Returns("Nagi");
-        appInfo.GetAppVersion().Returns("2.6.0");
+        var appInfo = new AppIdentity("Nagi", "2.6.0");
         _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(true);
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "secret"));
         _serverLibrary.AddAsync(Arg.Any<MusicServer>(), Arg.Any<string>())

@@ -73,7 +73,7 @@ public class LaunchCoordinatorTests : IDisposable
             Substitute.For<IListenBrainzAccount>(), NullLogger<ScrobbleCoordinator>.Instance, _time);
         _watcher = new LibraryFolderWatcher(_watcherReader, _library.Notifier, _library.Folders,
             NullLogger<LibraryFolderWatcher>.Instance, _time);
-        var appInfo = Substitute.For<IAppInfoService>();
+        var appInfo = new AppIdentity("Nagi", "3.0.0");
         _player = new PlayerViewModel(_playback, Substitute.For<IMusicNavigationService>(), _dispatcher, _settings,
             _window, _library.Reader, _library.Listening, _library.Notifier, NullLogger<PlayerViewModel>.Instance, _ui,
             _time);

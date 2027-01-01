@@ -15,15 +15,15 @@ public partial class SupportPromptViewModel : ObservableObject
     private readonly IUIService _uiService;
     private readonly Uri _page;
 
-    public SupportPromptViewModel(SettingsService settings, IUIService uiService, IAppInfoService appInfo)
+    public SupportPromptViewModel(SettingsService settings, IUIService uiService, IAppPackage package)
     {
         _settings = settings;
         _uiService = uiService;
 
-        var isStoreInstall = appInfo.IsStoreInstall;
-        _page = new Uri(isStoreInstall ? AppLinks.StoreReview : AppLinks.Repository);
-        Message = isStoreInstall ? Strings.SupportPrompt_Message_Store : Strings.SupportPrompt_Message_GitHub;
-        ActionText = isStoreInstall ? Strings.SupportPrompt_Action_Store : Strings.SupportPrompt_Action_GitHub;
+        var review = package.StoreReview;
+        _page = review?.Page ?? new Uri(AppLinks.Repository);
+        Message = review?.Message ?? Strings.SupportPrompt_Message_GitHub;
+        ActionText = review?.ActionText ?? Strings.SupportPrompt_Action_GitHub;
 
         var launches = settings.Get(ShellSettings.SupportPromptLaunches);
         if (launches < LaunchesBeforeAsking) settings.Set(ShellSettings.SupportPromptLaunches, ++launches);

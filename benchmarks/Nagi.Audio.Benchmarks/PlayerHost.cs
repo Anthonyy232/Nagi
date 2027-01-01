@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace Nagi.Audio.Benchmarks;
 
-internal sealed class PlayerHost : IDispatcherService, ISettingsStore, IAppInfoService, IDisposable
+internal sealed class PlayerHost : IDispatcherService, ISettingsStore, IDisposable
 {
     private readonly BlockingCollection<Action> _events = [];
     private readonly Task _dispatcher;
@@ -22,13 +22,13 @@ internal sealed class PlayerHost : IDispatcherService, ISettingsStore, IAppInfoS
     internal IAudioPlayer Player { get; }
     public IDictionary<string, object> Values { get; } = new ConcurrentDictionary<string, object>();
     public string? LastSeenVersion { get; set; }
-    public bool IsStoreInstall => false;
+    internal AppIdentity Identity { get; } = new("Nagi", "3.0.0");
     public bool HasThreadAccess => Task.CurrentId == _dispatcher.Id;
 
     internal PlayerHost()
     {
         Settings = new SettingsService(this, [], NullLogger<SettingsService>.Instance);
-        Player = new MpvAudioPlayer(this, this, Settings, NullLogger<MpvAudioPlayer>.Instance);
+        Player = new MpvAudioPlayer(this, Identity, Settings, NullLogger<MpvAudioPlayer>.Instance);
         _dispatcher = Task.Factory.StartNew(() =>
         {
             foreach (var action in _events.GetConsumingEnumerable()) action();
@@ -54,9 +54,6 @@ internal sealed class PlayerHost : IDispatcherService, ISettingsStore, IAppInfoS
             NullLogger<MusicPlaybackService>.Instance);
     }
 
-    public string GetAppName() => "Nagi";
-    public string GetAppVersion() => "3.0.0";
-    public Task<IReadOnlyList<string>> GetAvailableLanguagesAsync() => throw new NotSupportedException();
     public bool TryEnqueue(Action action) => _events.TryAdd(action);
     public Task EnqueueAsync(Func<Task> function) => throw new NotSupportedException();
     public Task<T> EnqueueAsync<T>(Func<T> function) => throw new NotSupportedException();

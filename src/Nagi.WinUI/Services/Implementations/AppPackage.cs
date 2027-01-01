@@ -3,33 +3,27 @@ using Windows.ApplicationModel;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using Nagi.Core.Threading;
+using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
 
 namespace Nagi.WinUI.Services.Implementations;
 
-public class AppInfoService : IAppInfoService, IDisposable
+internal sealed class AppPackage(ILogger<AppPackage> logger) : IAppPackage, IDisposable
 {
-    private readonly ILogger<AppInfoService> _logger;
     private readonly SemaphoreSlim _languageCacheLock = new(1, 1);
     private IReadOnlyList<string>? _cachedAvailableLanguages;
 
-    public AppInfoService(ILogger<AppInfoService> logger)
+    public static AppIdentity GetIdentity()
     {
-        _logger = logger;
+        var package = Package.Current;
+        var version = package.Id.Version;
+        return new AppIdentity(package.DisplayName, $"{version.Major}.{version.Minor}.{version.Build}");
     }
 
-    public bool IsStoreInstall => Package.Current.SignatureKind == PackageSignatureKind.Store;
-
-    public string GetAppName()
-    {
-        return Package.Current.DisplayName;
-    }
-
-    public string GetAppVersion()
-    {
-        var version = Package.Current.Id.Version;
-        return $"{version.Major}.{version.Minor}.{version.Build}";
-    }
+    public SupportLink? StoreReview => Package.Current.SignatureKind == PackageSignatureKind.Store
+        ? new SupportLink(new Uri("ms-windows-store://review/?ProductId=9P1V1PPML3QT"),
+            Strings.SupportPrompt_Message_Store, Strings.SupportPrompt_Action_Store)
+        : null;
 
     public async Task<IReadOnlyList<string>> GetAvailableLanguagesAsync()
     {
@@ -56,13 +50,13 @@ public class AppInfoService : IAppInfoService, IDisposable
                     results.Add(folder.Name);
             }
 
-            _logger.LogDebug("Found {Count} UI languages in the package", results.Count);
+            logger.LogDebug("Found {Count} UI languages in the package", results.Count);
             _cachedAvailableLanguages = results;
             return _cachedAvailableLanguages;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to enumerate available languages from package.");
+            logger.LogWarning(ex, "Failed to enumerate available languages from package.");
             return Array.Empty<string>();
         }
         finally

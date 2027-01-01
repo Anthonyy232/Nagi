@@ -416,7 +416,7 @@ internal sealed partial class JellyfinClient : IMusicServerClient
     private sealed partial class JellyfinJson : JsonSerializerContext;
 }
 
-internal sealed class JellyfinConnector(IAppInfoService appInfo) : MusicServerConnector
+internal sealed class JellyfinConnector(AppIdentity appInfo) : MusicServerConnector
 {
     public override bool SupportsApiKey => false;
 
@@ -427,7 +427,7 @@ internal sealed class JellyfinConnector(IAppInfoService appInfo) : MusicServerCo
         new JellyfinClient(httpClient, server.BaseUrl, server.UserId!, secret, Identity(server));
 
     private JellyfinClientIdentity Identity(MusicServer server) =>
-        new(appInfo.GetAppName(), appInfo.GetAppVersion(), Environment.MachineName, server.FolderId.ToString("N"));
+        new(appInfo.Name, appInfo.Version, Environment.MachineName, server.FolderId.ToString("N"));
 }
 
 // Jellyfin keeps one sign-in per device ID. Keep that ID stable for the lifetime of the server entry.

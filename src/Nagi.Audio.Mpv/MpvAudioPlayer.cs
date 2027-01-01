@@ -10,7 +10,7 @@ using static Nagi.Audio.Mpv.MpvClient;
 namespace Nagi.Audio.Mpv;
 
 public sealed partial class MpvAudioPlayer(
-    IDispatcherService dispatcher, IAppInfoService appInfo, SettingsService settings, ILogger<MpvAudioPlayer> logger)
+    IDispatcherService dispatcher, AppIdentity appInfo, SettingsService settings, ILogger<MpvAudioPlayer> logger)
     : IAudioPlayer, IAsyncDisposable
 {
     private sealed class Track(string? source)

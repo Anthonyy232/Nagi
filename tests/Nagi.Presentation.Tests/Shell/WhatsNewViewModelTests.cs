@@ -14,8 +14,7 @@ public class WhatsNewViewModelTests
 
     private WhatsNewViewModel Launch(string version)
     {
-        var app = Substitute.For<IAppInfoService>();
-        app.GetAppVersion().Returns(version);
+        var app = new AppIdentity("Nagi", version);
         var notes = new WhatsNewViewModel(_settings, app, _ui, _window);
         notes.OnShellLoaded();
         return notes;

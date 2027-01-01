@@ -26,7 +26,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     private readonly ILogger<ListenBrainzScrobblerService> _logger;
     private readonly ICredentialLockerService _credentials;
     private readonly SettingsService _settingsService;
-    private readonly IAppInfoService _appInfoService = Substitute.For<IAppInfoService>();
 
     private string? _capturedRequestBody;
 
@@ -42,7 +41,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
         _dbHelper = new DbContextFactoryTestHelper();
 
         TestSettings.ListenBrainzAccount(_settingsService, _credentials, new FakeTimeProvider()).Connect(Token);
-        _appInfoService.GetAppName().Returns("Nagi");
         _settingsService.Set(ScrobblingSettings.ListenBrainzNowPlaying, true);
         _settingsService.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
 
@@ -64,7 +62,7 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
             _dbHelper.ContextFactory,
             _settingsService,
             TestSettings.ListenBrainzAccount(_settingsService, _credentials),
-            _appInfoService,
+            new AppIdentity("Nagi", "2.3.0"),
             _logger);
     }
 
@@ -72,7 +70,6 @@ public class ListenBrainzScrobblerServiceTests : IDisposable
     public async Task SubmitPendingAsync_SendsMusicBrainzIdsAndClientDetails()
     {
         SetupHttpResponse(HttpStatusCode.OK, "{\"status\":\"ok\"}");
-        _appInfoService.GetAppVersion().Returns("2.3.0");
         var song = CreateTestSong();
         song.MusicBrainzTrackId = "33333333-3333-3333-3333-333333333333";
         song.MusicBrainzReleaseId = "44444444-4444-4444-4444-444444444444";

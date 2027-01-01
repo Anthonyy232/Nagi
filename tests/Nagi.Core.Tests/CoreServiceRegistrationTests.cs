@@ -23,8 +23,7 @@ public class CoreServiceRegistrationTests
         services.AddSingleton(Substitute.For<IPathConfiguration>());
         services.AddSingleton(Substitute.For<ISettingsStore>());
         services.AddSingleton(Substitute.For<IAutoLaunchService>());
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppVersion().Returns("2.7.0");
+        var appInfo = new AppIdentity("Nagi", "2.7.0");
         services.AddSingleton(appInfo);
         services.AddSingleton(Substitute.For<ICredentialLockerService>());
         services.AddSingleton(Substitute.For<IDispatcherService>());

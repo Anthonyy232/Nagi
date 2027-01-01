@@ -45,7 +45,8 @@ public static class AppServiceRegistration
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<ApplicationLifecycle>();
         services.AddSingleton<IApplicationLifecycle>(sp => sp.GetRequiredService<ApplicationLifecycle>());
-        services.AddSingleton<IAppInfoService, AppInfoService>();
+        services.AddSingleton(_ => AppPackage.GetIdentity());
+        services.AddSingleton<IAppPackage, AppPackage>();
         services.AddSingleton<NavigationService>();
         services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
         services.AddSingleton<ITrayPopupService, TrayPopupService>();

@@ -15,7 +15,7 @@ public static class PlaybackSettings
         Setting.OptionalJson("EqualizerSettings", CoreJsonContext.Default.EqualizerSettings);
 
     public static readonly Setting<bool> VolumeNormalization = Setting.Value("VolumeNormalizationEnabled", false);
-    public static readonly Setting<bool> WasapiExclusiveMode = Setting.Value("WasapiExclusiveModeEnabled", false);
+    public static readonly Setting<bool> ExclusiveMode = Setting.Value("WasapiExclusiveModeEnabled", false);
 
     public static readonly Setting<string> AudioOutputDeviceId = Setting.Value("AudioOutputDeviceId", string.Empty);
 

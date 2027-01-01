@@ -15,7 +15,7 @@ namespace Nagi.Presentation.Settings;
 
 public partial class SettingsViewModel : SettingsSectionViewModel
 {
-    private readonly IAppInfoService _appInfoService;
+    private readonly AppIdentity _appInfo;
     private readonly IAutoLaunchService _autoLaunchService;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
 
@@ -23,7 +23,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
 
     public SettingsViewModel(
         SettingsService settingsService,
-        IAppInfoService appInfoService,
+        AppIdentity appInfo,
         IAutoLaunchService autoLaunchService,
         IDispatcherService dispatcherService,
         AppearanceSettingsViewModel appearance,
@@ -36,7 +36,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         TimeProvider? timeProvider = null)
         : base(settingsService, dispatcherService, logger)
     {
-        _appInfoService = appInfoService;
+        _appInfo = appInfo;
         _autoLaunchService = autoLaunchService;
         Appearance = appearance;
         Audio = audio;
@@ -128,7 +128,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
 
     public ReorderableToggleList<PlayerButtonSetting> PlayerButtons { get; }
 
-    public string ApplicationVersion => _appInfoService.GetAppVersion();
+    public string ApplicationVersion => _appInfo.Version;
 
     protected override void OnDisposing()
     {

@@ -38,7 +38,7 @@ public sealed partial class MpvAudioPlayer
         try
         {
             client = new MpvClient();
-            var version = appInfo.GetAppVersion();
+            var version = appInfo.Version;
             _output = MpvOutput.Configure(client, settings);
             client.Initialize(string.IsNullOrWhiteSpace(version) ? "Nagi" : $"Nagi/{version.Trim()}");
             var saved = settings.Get(PlaybackSettings.AudioOutputDeviceId);

@@ -1027,9 +1027,7 @@ public class ServerLibrarySyncTests : LibraryTestBase
     {
         var credentials = Substitute.For<ICredentialLockerService>();
         credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "test-token"));
-        var app = Substitute.For<IAppInfoService>();
-        app.GetAppName().Returns("Nagi");
-        app.GetAppVersion().Returns("2.6.0");
+        var app = new AppIdentity("Nagi", "2.6.0");
         return new MusicServerService(_dbHelper.ContextFactory, _library.Servers, _library.Notifier, _library.WriteLock,
             credentials, _httpClientFactory, app, NullLogger<MusicServerService>.Instance, _time);
     }
