@@ -18,9 +18,8 @@ public class PathConfiguration : IPathConfiguration
         RomanizationPacksPath = Path.Combine(AppDataRoot, "RomanizationPacks");
         DatabasePath = Path.Combine(AppDataRoot, "nagi.db");
         LogsDirectory = Path.Combine(AppDataRoot, "Logs");
-        LibraryCacheFolders = [AlbumArtCachePath, ArtistImageCachePath, PlaylistImageCachePath, LrcCachePath];
 
-        foreach (var folder in LibraryCacheFolders.Append(RomanizationPacksPath).Append(LogsDirectory))
+        foreach (var folder in this.LibraryDirectories().Append(RomanizationPacksPath).Append(LogsDirectory))
             Directory.CreateDirectory(folder);
     }
 
@@ -37,8 +36,6 @@ public class PathConfiguration : IPathConfiguration
     public string PlaylistImageCachePath { get; }
 
     public string LrcCachePath { get; }
-
-    public IReadOnlyList<string> LibraryCacheFolders { get; }
 
     public string RomanizationPacksPath { get; }
 

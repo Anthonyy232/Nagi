@@ -65,8 +65,6 @@ public abstract class LibraryTestBase : IDisposable
         _pathConfig.ArtistImageCachePath.Returns("C:\\cache\\artistimages");
         _pathConfig.PlaylistImageCachePath.Returns("C:\\cache\\playlistimages");
         _pathConfig.LrcCachePath.Returns("C:\\cache\\lrc");
-        _pathConfig.LibraryCacheFolders.Returns([Local("cache/albumart"), "C:\\cache\\artistimages",
-            "C:\\cache\\playlistimages", "C:\\cache\\lrc"]);
 
         _pipelines = TestProviderPipeline.Build(ProviderCatalog.ImageDownload.ProviderId);
 

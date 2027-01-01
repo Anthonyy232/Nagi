@@ -12,7 +12,6 @@ namespace Nagi.Core.Backup;
 
 public class BackupRestoreService : IBackupRestoreService
 {
-    private static readonly string[] SqliteSidecarSuffixes = ["-wal", "-shm", "-journal"];
     private const string ArchiveRoot = PathConfiguration.ProfileName + "/";
     private const string SettingsFileName = "settings.json";
 
@@ -40,6 +39,17 @@ public class BackupRestoreService : IBackupRestoreService
     }
 
     private string DatabaseFileName => Path.GetFileName(_pathConfiguration.DatabasePath);
+
+    private IEnumerable<string> BackupDirectories =>
+        _pathConfiguration.LibraryDirectories().Append(_pathConfiguration.RomanizationPacksPath);
+
+    private IEnumerable<(string Path, bool IsDirectory)> RestoreTargets()
+    {
+        yield return (_pathConfiguration.DatabasePath, false);
+        // Older backups may include the playback session. New snapshots omit it.
+        foreach (var file in _pathConfiguration.PlaybackFiles()) yield return (file, false);
+        foreach (var folder in BackupDirectories) yield return (folder, true);
+    }
 
     public async Task<BackupResult> CreateBackupAsync(string destinationFolderPath)
     {
@@ -94,8 +104,7 @@ public class BackupRestoreService : IBackupRestoreService
             }
 
             var destinationDirectory = new DirectoryInfo(Path.GetFullPath(_pathConfiguration.AppDataRoot));
-            var destPath = destinationDirectory.FullName;
-            Directory.CreateDirectory(destPath);
+            destinationDirectory.Create();
 
             var destinationParent = destinationDirectory.Parent?.FullName
                 ?? throw new InvalidOperationException("The application data directory must have a parent directory.");
@@ -112,23 +121,32 @@ public class BackupRestoreService : IBackupRestoreService
                 Directory.CreateDirectory(rollbackPath);
                 await archive.ExtractToDirectoryAsync(stagingPath).ConfigureAwait(false);
 
+                var existingDatabase = _pathConfiguration.DatabasePath;
+                var incomingDatabase = Path.Combine(incomingPath, DatabaseFileName);
                 var incomingSettings = Path.Combine(incomingPath, SettingsFileName);
+                var hasDatabase = File.Exists(incomingDatabase);
+                if (Directory.Exists(incomingSettings) || ProfilePaths.DatabaseSidecars(incomingDatabase).Any(EntryExists)
+                    || hasDatabase && ProfilePaths.DatabaseSidecars(existingDatabase).Any(Directory.Exists))
+                    return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
+
+                var items = new List<(string Source, string Destination)>();
+                foreach (var (destination, isDirectory) in RestoreTargets())
+                {
+                    var source = Path.Combine(incomingPath, Path.GetFileName(destination));
+                    if (!EntryExists(source)) continue;
+                    if (isDirectory
+                        ? File.Exists(source) || File.Exists(destination)
+                        : Directory.Exists(source) || Directory.Exists(destination))
+                        return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
+                    items.Add((source, destination));
+                }
+
                 Action? importSettings = null;
                 if (File.Exists(incomingSettings))
-                {
                     importSettings = _settingsService.PrepareImport(await File.ReadAllTextAsync(incomingSettings).ConfigureAwait(false));
-                    File.Delete(incomingSettings);
-                }
 
                 var journal = new List<RestoreJournalEntry>();
                 var restoredCount = 0;
-                var incomingDatabase = Path.Combine(incomingPath, DatabaseFileName);
-                var existingDatabase = Path.Combine(destPath, DatabaseFileName);
-                var hasDatabase = File.Exists(incomingDatabase);
-                if (Directory.Exists(incomingDatabase) ||
-                    SqliteSidecarSuffixes.Any(suffix => EntryExists(incomingDatabase + suffix)))
-                    return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
-
                 if (hasDatabase)
                 {
                     using var database = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -183,29 +201,23 @@ public class BackupRestoreService : IBackupRestoreService
                     {
                         if (incomingDatabaseLock is not null)
                         {
-                            foreach (var suffix in SqliteSidecarSuffixes)
+                            foreach (var existingJournal in ProfilePaths.DatabaseSidecars(existingDatabase))
                             {
-                                var journalName = DatabaseFileName + suffix;
-                                var existingJournal = Path.Combine(destPath, journalName);
-                                if (!EntryExists(existingJournal)) continue;
+                                if (!File.Exists(existingJournal)) continue;
 
-                                var savedJournal = Path.Combine(rollbackPath, journalName);
-                                MoveEntry(existingJournal, savedJournal);
+                                var savedJournal = Path.Combine(rollbackPath, Path.GetFileName(existingJournal));
+                                File.Move(existingJournal, savedJournal);
                                 journal.Add(new RestoreJournalEntry(existingJournal, savedJournal));
                             }
                         }
 
-                        foreach (var incomingItem in Directory
-                            .EnumerateFileSystemEntries(incomingPath, "*", SearchOption.TopDirectoryOnly)
-                            .OrderBy(item => Path.GetFileName(item), StringComparer.OrdinalIgnoreCase))
+                        foreach (var (incomingItem, destinationItem) in items)
                         {
-                            var itemName = Path.GetFileName(incomingItem);
-                            var destinationItem = Path.Combine(destPath, itemName);
                             string? originalItem = null;
 
                             if (EntryExists(destinationItem))
                             {
-                                originalItem = Path.Combine(rollbackPath, itemName);
+                                originalItem = Path.Combine(rollbackPath, Path.GetFileName(destinationItem));
                                 MoveEntry(destinationItem, originalItem);
                             }
 
@@ -386,10 +398,11 @@ public class BackupRestoreService : IBackupRestoreService
                 if (File.Exists(databasePath))
                     await Task.Run(() => BackupDatabase(databasePath, snapshot)).ConfigureAwait(false);
 
-                foreach (var folder in _pathConfiguration.LibraryCacheFolders.Append(_pathConfiguration.RomanizationPacksPath))
+                foreach (var folder in BackupDirectories)
                 {
                     if (!Directory.Exists(folder)) continue;
                     var directory = new DirectoryInfo(folder);
+                    if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                     await AddDirectoryAsync(archive, directory, ArchiveRoot + directory.Name, archivePath).ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
@@ -410,7 +423,8 @@ public class BackupRestoreService : IBackupRestoreService
         var empty = true;
         foreach (var item in directory.EnumerateFileSystemInfos())
         {
-            if (string.Equals(item.FullName, archivePath, PathCanonicalizer.Comparison)) continue;
+            if ((item.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                string.Equals(item.FullName, archivePath, PathCanonicalizer.Comparison)) continue;
             empty = false;
             var name = $"{prefix}/{item.Name}";
             if (item is DirectoryInfo child)

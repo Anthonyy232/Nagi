@@ -103,6 +103,18 @@ public class LibraryResetTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task ClearAllLibraryDataAsync_WhenAlbumArtIsLocked_StillClearsOtherLibraryContent()
+    {
+        _fileSystem.DirectoryExists(Arg.Any<string>()).Returns(true);
+        _fileSystem.When(fs => fs.DeleteDirectory(_pathConfig.AlbumArtCachePath, true)).Do(_ => throw new IOException("Locked"));
+
+        await _library.Reset.ClearAllLibraryDataAsync();
+
+        _fileSystem.Received().DeleteDirectory(_pathConfig.LrcCachePath, true);
+        _fileSystem.Received().CreateDirectory(_pathConfig.LrcCachePath);
+    }
+
+    [Fact]
     public async Task ClearAllLibraryDataAsync_WhenATableCannotBeCleared_RollsBackAndThrows()
     {
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())

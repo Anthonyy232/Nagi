@@ -62,9 +62,8 @@ public sealed class AppDataReset : IAppDataReset
             _logger.LogWarning(ex, "Could not disable launch at sign-in.");
         }
 
-        TryDelete(_paths.PlaybackStateFilePath);
-        TryDelete(_paths.PlaybackPositionFilePath);
-        TryDelete(_paths.RomanizationPacksPath);
+        foreach (var file in _paths.PlaybackFiles()) TryDeleteFile(file);
+        TryDeleteDirectory(_paths.RomanizationPacksPath);
     }
 
     private void DeleteFilesDirectly()
@@ -79,25 +78,36 @@ public sealed class AppDataReset : IAppDataReset
         }
 
         SqliteConnection.ClearAllPools();
-        if (TryDelete(_paths.DatabasePath))
-            foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
-                TryDelete(_paths.DatabasePath + suffix);
+        if (TryDeleteFile(_paths.DatabasePath))
+            foreach (var file in ProfilePaths.DatabaseSidecars(_paths.DatabasePath))
+                TryDeleteFile(file);
 
-        foreach (var folder in _paths.LibraryCacheFolders) TryDelete(folder);
+        foreach (var folder in _paths.LibraryDirectories()) TryDeleteDirectory(folder);
     }
 
-    private bool TryDelete(string path)
+    private bool TryDeleteFile(string path)
+    {
+        try
+        {
+            _fileSystem.DeleteFile(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not delete {Path} during the reset.", path);
+            return false;
+        }
+    }
+
+    private void TryDeleteDirectory(string path)
     {
         try
         {
             if (_fileSystem.DirectoryExists(path)) _fileSystem.DeleteDirectory(path, true);
-            else _fileSystem.DeleteFile(path);
-            return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not delete {Path} during the reset.", path);
-            return false;
         }
     }
 }
