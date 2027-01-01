@@ -138,6 +138,33 @@ public class GenreViewModelTests
     }
 
     [Fact]
+    public async Task ResetState_IgnoresLateFailureAndKeepsDisplayedGenres()
+    {
+        var library = new LibraryFakes();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<IEnumerable<GenreSummary>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new GenreSummary(Guid.NewGuid(), "Jazz", 1) });
+        using var viewModel = CreateViewModel(library);
+        await viewModel.LoadAsync(CancellationToken.None);
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var reload = viewModel.LoadAsync(CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.ResetState();
+        pending.SetException(new IOException());
+        await reload;
+
+        viewModel.Items.Should().ContainSingle().Which.Name.Should().Be("Jazz");
+        viewModel.HasLoadError.Should().BeFalse();
+        viewModel.IsLoading.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CancelledLoad_StopsWaitingForGenresWithoutDisplayingAnError()
     {
         var library = new LibraryFakes();

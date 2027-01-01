@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
 using Nagi.Core.Platform;
@@ -6,71 +5,34 @@ using Nagi.Presentation.Common;
 
 namespace Nagi.Presentation.Lists;
 
-public abstract partial class ClientFilteredListViewModelBase<TItem> : SearchableViewModelBase
+public abstract partial class ClientFilteredListViewModelBase<TItem> : LibraryListViewModelBase
 {
-    private readonly ILibraryNotifier _libraryNotifier;
-    private readonly Debouncer _libraryChangeDebouncer;
-    private CancellationTokenSource? _loadCts;
     private int _loadVersion;
-    protected bool _isDisposed;
-    private bool _hasLoaded;
 
     protected ClientFilteredListViewModelBase(ILibraryNotifier libraryNotifier, IDispatcherService dispatcherService,
         ILogger logger, TimeProvider? timeProvider = null)
-        : base(dispatcherService, logger)
+        : base(libraryNotifier, dispatcherService, logger, timeProvider)
     {
-        _libraryNotifier = libraryNotifier;
-        _libraryChangeDebouncer = new Debouncer(TimeSpan.FromSeconds(1), timeProvider);
-        _libraryNotifier.Changed += OnLibraryChanged;
         Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyState));
     }
 
     public ObservableRangeCollection<TItem> Items { get; } = new();
 
-    public bool ShowEmptyState => _hasLoaded && !IsLoading && !HasLoadError && Items.Count == 0;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    public partial bool IsLoading { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    public partial bool HasLoadError { get; set; }
+    protected override bool IsListEmpty => Items.Count == 0;
 
     protected List<TItem> AllItems { get; private set; } = [];
 
     protected abstract Task<IEnumerable<TItem>> LoadItemsAsync(CancellationToken token);
 
-    protected abstract bool ShouldReloadOnLibraryChange(LibraryChange change);
-
     protected abstract string SearchName(TItem item);
 
     protected abstract IEnumerable<TItem> Arrange(IEnumerable<TItem> items);
 
-    protected virtual void OnLoadingChanged() { }
-
-    partial void OnIsLoadingChanged(bool value) => OnLoadingChanged();
-
-    private void OnLibraryChanged(object? sender, LibraryChange change)
-    {
-        if (!ShouldReloadOnLibraryChange(change)) return;
-
-        _libraryChangeDebouncer.Trigger(async token =>
-        {
-            _logger.LogDebug("Library changed ({ChangeKind}). Reloading the list.", change.Kind);
-            await _dispatcherService.EnqueueAsync(() => token.IsCancellationRequested ? Task.CompletedTask : LoadAsync(token));
-        });
-    }
-
-    public async Task LoadAsync(CancellationToken cancellationToken)
+    public override async Task LoadAsync(CancellationToken cancellationToken)
     {
         if (_isDisposed) return;
         var version = ++_loadVersion;
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var previous = Interlocked.Exchange(ref _loadCts, cts);
-        previous?.Cancel();
-        previous?.Dispose();
-        var token = cts.Token;
+        var token = BeginLoad(cancellationToken);
         IsLoading = true;
         HasLoadError = false;
 
@@ -79,7 +41,6 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
             // SQLite's async APIs still perform native I/O, so the query is kept off the UI thread.
             var items = await Task.Run(() => LoadItemsAsync(token), token);
             token.ThrowIfCancellationRequested();
-            if (_isDisposed || version != _loadVersion) return;
             AllItems = items.ToList();
             _hasLoaded = true;
             ApplyFilter();
@@ -90,7 +51,7 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
         }
         catch (Exception ex)
         {
-            if (_isDisposed || version != _loadVersion) return;
+            if (token.IsCancellationRequested) return;
             _logger.LogError(ex, "Failed to load the list");
             HasLoadError = true;
             AllItems = [];
@@ -116,28 +77,4 @@ public abstract partial class ClientFilteredListViewModelBase<TItem> : Searchabl
             if (!token.IsCancellationRequested && !_isDisposed) ApplyFilter();
             return Task.CompletedTask;
         });
-
-    private void CancelLoad()
-    {
-        var cts = Interlocked.Exchange(ref _loadCts, null);
-        cts?.Cancel();
-        cts?.Dispose();
-    }
-
-    public override void ResetState()
-    {
-        base.ResetState();
-        _libraryChangeDebouncer.Cancel();
-        CancelLoad();
-    }
-
-    public override void Dispose()
-    {
-        if (_isDisposed) return;
-        _isDisposed = true;
-        _libraryNotifier.Changed -= OnLibraryChanged;
-        ResetState();
-        _libraryChangeDebouncer.Dispose();
-        base.Dispose();
-    }
 }

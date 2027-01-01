@@ -9,26 +9,14 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Lists;
 
-public abstract partial class PagedListViewModelBase<TItem> : SearchableViewModelBase, IPagedListViewModel
+public abstract partial class PagedListViewModelBase<TItem> : LibraryListViewModelBase, IPagedListViewModel
 {
-    protected readonly ILibraryNotifier _libraryNotifier;
     protected readonly SettingsService _settingsService;
 
     private readonly Lock _loadLock = new();
-    private readonly Debouncer _libraryChangeDebouncer;
 
     private bool _pendingReload;
-    private bool _hasLoaded;
-    protected bool _isDisposed;
-    private CancellationTokenSource? _loadCts;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    public partial bool IsLoading { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
-    public partial bool HasLoadError { get; set; }
     [ObservableProperty] public partial string TotalItemsText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -46,7 +34,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     [NotifyPropertyChangedFor(nameof(CanPaginate), nameof(ShowEmptyState))]
     public partial int TotalItemCount { get; set; }
 
-    public bool ShowEmptyState => _hasLoaded && !IsLoading && !HasLoadError && TotalItemCount == 0;
+    protected override bool IsListEmpty => TotalItemCount == 0;
 
     public bool CanPaginate => PageSizeSelection.IsUsefulFor(TotalItemCount);
 
@@ -63,14 +51,11 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         IDispatcherService dispatcherService,
         ILogger logger,
         TimeProvider? timeProvider = null)
-        : base(dispatcherService, logger)
+        : base(libraryNotifier, dispatcherService, logger, timeProvider)
     {
-        _libraryNotifier = libraryNotifier;
         _settingsService = settingsService;
-        _libraryChangeDebouncer = new Debouncer(TimeSpan.FromSeconds(1), timeProvider);
         PageSize = new PageSizeSelection(settingsService, dispatcherService);
         PageSize.Changed += ReloadFromFirstPage;
-        _libraryNotifier.Changed += OnLibraryChanged;
         _settingsService.SettingChanged += OnSettingChanged;
     }
 
@@ -83,10 +68,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
     protected virtual void OnPageLoaded() { }
 
     protected virtual Task OnAuxiliaryLoadAsync(CancellationToken token) => Task.CompletedTask;
-
-    protected virtual void OnLoadingChanged() { }
-
-    protected virtual bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsSongs;
 
     protected virtual void ApplyItemsToCollection(PagedResult<TItem> result, bool append) { }
 
@@ -111,8 +92,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         ApplyItemsToCollection(result, append);
     }
 
-    partial void OnIsLoadingChanged(bool value) => OnLoadingChanged();
-
     private void OnSettingChanged(Setting setting)
     {
         if (setting == LibrarySettings.IgnoreLeadingArticlesOnSort) _dispatcherService.TryEnqueue(ReloadFromFirstPage);
@@ -128,18 +107,6 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         CancelLoad();
         CurrentPage = 1;
         _ = LoadAsync(CancellationToken.None);
-    }
-
-    private void OnLibraryChanged(object? sender, LibraryChange change)
-    {
-        if (!ShouldReloadOnLibraryChange(change)) return;
-
-        _libraryChangeDebouncer.Trigger(async token =>
-        {
-            _logger.LogDebug("Library changed ({ChangeKind}). Refreshing paged list.", change.Kind);
-            await _dispatcherService.EnqueueAsync(() => token.IsCancellationRequested
-                ? Task.CompletedTask : LoadAsync(token));
-        });
     }
 
     [RelayCommand(CanExecute = nameof(HasNextPage))]
@@ -168,7 +135,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         });
     }
 
-    public Task LoadAsync(CancellationToken cancellationToken) => RunLoadAsync(stepsPage: false, cancellationToken);
+    public override Task LoadAsync(CancellationToken cancellationToken) => RunLoadAsync(stepsPage: false, cancellationToken);
 
     private async Task RunLoadAsync(bool stepsPage, CancellationToken cancellationToken)
     {
@@ -179,12 +146,7 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
             IsLoading = true;
         }
 
-        var newCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var token = newCts.Token;
-        var oldCts = Interlocked.Exchange(ref _loadCts, newCts);
-        oldCts?.Cancel();
-        oldCts?.Dispose();
-
+        var token = BeginLoad(cancellationToken);
         HasLoadError = false;
 
         try
@@ -298,32 +260,19 @@ public abstract partial class PagedListViewModelBase<TItem> : SearchableViewMode
         });
     }
 
-    protected void CancelLoad()
-    {
-        var cts = Interlocked.Exchange(ref _loadCts, null);
-        cts?.Cancel();
-        cts?.Dispose();
-    }
-
     public override void ResetState()
     {
         base.ResetState();
-        _libraryChangeDebouncer.Cancel();
-        CancelLoad();
         lock (_loadLock) _pendingReload = false;
     }
 
     public override void Dispose()
     {
         if (_isDisposed) return;
-        _isDisposed = true;
         base.Dispose();
 
-        _libraryNotifier.Changed -= OnLibraryChanged;
         _settingsService.SettingChanged -= OnSettingChanged;
         PageSize.Changed -= ReloadFromFirstPage;
         PageSize.Dispose();
-        CancelLoad();
-        _libraryChangeDebouncer.Dispose();
     }
 }
