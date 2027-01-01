@@ -15,9 +15,21 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     private const int PropertyError = -11;
     private const int CommandError = -12;
 
+    static MpvClient()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        NativeLibrary.SetDllImportResolver(typeof(MpvClient).Assembly, static (name, assembly, searchPath) =>
+        {
+            if (name != Library) return 0;
+            var file = OperatingSystem.IsMacOS() ? "libmpv.2.dylib" : "libmpv.so.2";
+            return NativeLibrary.Load(file, assembly, searchPath);
+        });
+    }
+
     internal MpvClient() : base(true)
     {
-        var version = ClientApiVersion();
+        var version = ClientApiVersion().Value;
         if (version >> 16 != 2 || (version & 0xffff) < 6)
             throw new NotSupportedException($"Expected libmpv client API 2.6 or later in major version 2, got {version >> 16}.{version & 0xffff}.");
         SetHandle(Create());
@@ -281,7 +293,7 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     }
 
     [LibraryImport(Library, EntryPoint = "mpv_client_api_version")]
-    private static partial uint ClientApiVersion();
+    private static partial CULong ClientApiVersion();
 
     [LibraryImport(Library, EntryPoint = "mpv_create")]
     private static partial nint Create();
