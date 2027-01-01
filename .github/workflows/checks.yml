@@ -36,6 +36,34 @@ jobs:
       - name: Build Bicep template
         run: az bicep build --file api/infra/main.bicep --outfile "$RUNNER_TEMP/nagi-infra.json"
 
+  shared-linux:
+    name: Check shared projects on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Build the audio backend
+        run: dotnet build src/Nagi.Audio.Mpv/Nagi.Audio.Mpv.csproj -c Release -warnaserror
+
+      - name: Test native paths and media lookups
+        run: >-
+          dotnet test --project tests/Nagi.Core.Tests/Nagi.Core.Tests.csproj -c Release
+          --filter-class Nagi.Core.Tests.Platform.PathCanonicalizerTests
+          --filter-class Nagi.Core.Tests.Scanning.LibraryFolderWatcherTests
+          --filter-class Nagi.Core.Tests.Metadata.MediaFileFinderTests
+          --filter-class Nagi.Core.Tests.Playback.TransientTrackCacheTests
+          --filter-class Nagi.Core.Tests.Playlists.M3uPlaylistExportServiceTests
+          --filter-class Nagi.Core.Tests.Lyrics.LrcCacheTests
+
+      - name: Test shared presentation
+        run: dotnet test --project tests/Nagi.Presentation.Tests/Nagi.Presentation.Tests.csproj -c Release
+
   test:
     name: Run Unit Tests
     runs-on: windows-latest
