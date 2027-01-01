@@ -29,7 +29,6 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
     private readonly ConcurrentDictionary<Guid, IMusicServerClient> _clients = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _syncLocks = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _runningSyncs = new();
-    private readonly SemaphoreSlim _favoritesLock = new(1, 1);
     private readonly SemaphoreSlim _playsLock = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
 
@@ -119,7 +118,7 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         CancellationToken cancellationToken = default)
     {
         using var syncCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
-        var syncLock = _syncLocks.GetOrAdd(folderId, _ => new SemaphoreSlim(1, 1));
+        var syncLock = SyncLockFor(folderId);
         await syncLock.WaitAsync(syncCts.Token).ConfigureAwait(false);
         _runningSyncs[folderId] = syncCts;
         try
@@ -389,7 +388,12 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         if (!change.AffectsFavorites) return;
         try
         {
-            await PushPendingFavoritesAsync(null, _shutdownCts.Token).ConfigureAwait(false);
+            var token = _shutdownCts.Token;
+            List<Guid> folders;
+            await using (var context = await _contextFactory.CreateDbContextAsync(token).ConfigureAwait(false))
+                folders = await context.Songs.Where(s => s.IsLovedSyncPending)
+                    .Select(s => s.FolderId).Distinct().ToListAsync(token).ConfigureAwait(false);
+            await Task.WhenAll(folders.Select(id => SyncFavoritesAsync(id, token))).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_shutdownCts.IsCancellationRequested)
         {
@@ -418,52 +422,58 @@ public sealed class MusicServerService : IMusicServerService, IListenSubmitter, 
         _credentials.RemoveCredential(CredentialResource(folderId));
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
-    private async Task PushPendingFavoritesAsync(Guid? folderId, CancellationToken cancellationToken)
+    private SemaphoreSlim SyncLockFor(Guid folderId) => _syncLocks.GetOrAdd(folderId, _ => new SemaphoreSlim(1, 1));
+
+    private async Task SyncFavoritesAsync(Guid folderId, CancellationToken cancellationToken)
     {
-        await _favoritesLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var syncLock = SyncLockFor(folderId);
+        await syncLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await PushPendingFavoritesAsync(folderId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            syncLock.Release();
+        }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private async Task PushPendingFavoritesAsync(Guid folderId, CancellationToken cancellationToken)
+    {
         try
         {
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var pending = await context.Songs
-                .Where(s => s.IsLovedSyncPending && (folderId == null || s.FolderId == folderId))
-                .Select(s => new { s.Id, s.FolderId, RemoteId = s.RemoteId!, s.IsLoved })
+                .Where(s => s.IsLovedSyncPending && s.FolderId == folderId)
+                .Select(s => new { s.Id, RemoteId = s.RemoteId!, s.IsLoved })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (pending.Count == 0) return;
 
-            foreach (var server in pending.GroupBy(song => song.FolderId))
+            var client = await GetClientAsync(folderId, cancellationToken).ConfigureAwait(false);
+            if (client is null) return;
+            foreach (var change in pending.GroupBy(song => song.IsLoved))
             {
+                await client.SetFavoriteAsync(change.Select(song => song.RemoteId).ToList(), change.Key, cancellationToken)
+                    .ConfigureAwait(false);
+                var ids = change.Select(song => song.Id).ToList();
+                await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    var client = await GetClientAsync(server.Key, cancellationToken).ConfigureAwait(false);
-                    if (client is null) continue;
-                    foreach (var change in server.GroupBy(song => song.IsLoved))
-                    {
-                        await client.SetFavoriteAsync(change.Select(song => song.RemoteId).ToList(), change.Key, cancellationToken)
-                            .ConfigureAwait(false);
-                        var ids = change.Select(song => song.Id).ToList();
-                        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-                        try
-                        {
-                            await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
-                                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false)
-                                    .SetProperty(s => s.RemoteHash, (string?)null), cancellationToken)
-                                .ConfigureAwait(false);
-                        }
-                        finally
-                        {
-                            _writeLock.Release();
-                        }
-                    }
+                    await context.Songs.Where(s => ids.Contains(s.Id) && s.IsLoved == change.Key)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsLovedSyncPending, false)
+                            .SetProperty(s => s.RemoteHash, (string?)null), cancellationToken)
+                        .ConfigureAwait(false);
                 }
-                catch (MusicServerException ex)
+                finally
                 {
-                    _logger.LogWarning(ex, "Couldn't send favorites to server folder {FolderId}; will retry.", server.Key);
+                    _writeLock.Release();
                 }
             }
         }
-        finally
+        catch (MusicServerException ex)
         {
-            _favoritesLock.Release();
+            _logger.LogWarning(ex, "Couldn't send favorites to server folder {FolderId}; will retry.", folderId);
         }
     }
 

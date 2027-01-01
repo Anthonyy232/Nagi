@@ -196,6 +196,56 @@ public class ServerLibrarySyncTests : LibraryTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task SyncAsync_FavoriteChangedDuringASongFetch_IsKeptAndSentEvenIfTheFetchIsCancelled(bool cancel)
+    {
+        var folder = await AddJellyfinAsync();
+        await _library.Servers.SyncAsync(folder.Id, ServerWith(ServerSong("s1", "One")));
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var id = await context.Songs.Select(song => song.Id).SingleAsync();
+        using var service = CreateServerService();
+        using var cancellation = new CancellationTokenSource();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _httpMessageHandler.SendAsyncFunc = async (request, token) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/UserFavoriteItems/s1" && request.Method == HttpMethod.Post)
+            {
+                sent.TrySetResult();
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+            var favorite = sent.Task.IsCompleted;
+            if (!favorite && request.RequestUri.Query.Contains("includeItemTypes=Audio"))
+            {
+                requested.SetResult();
+                await resume.Task.WaitAsync(token);
+            }
+            return JellyfinListing(request, [new { Id = "s1", Name = "Edited", UserData = new { IsFavorite = favorite } }]);
+        };
+
+        var sync = service.SyncAsync(folder.Id, cancellationToken: cancellation.Token);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await _library.Listening.SetSongsLovedAsync([id], true).WaitAsync(TimeSpan.FromSeconds(5));
+        if (cancel)
+        {
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sync.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        else
+        {
+            resume.SetResult();
+            await sync.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        (await context.Songs.Select(song => song.IsLoved).SingleAsync()).Should().BeTrue();
+        await service.SyncAsync(folder.Id).WaitAsync(TimeSpan.FromSeconds(5));
+        _httpMessageHandler.Requests.Count(request => request.Method == HttpMethod.Post).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task SyncServerFolder_AfterFavoriteRetry_AcceptsAReversalMatchingThePendingRead(bool retryDuringImport)
     {
         var folder = await AddJellyfinAsync();
