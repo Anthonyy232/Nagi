@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -79,6 +80,42 @@ public partial class PlayerViewModelTests
         await _playback.Received(1).PlayQueueItemAsync(historical);
         await _playback.DidNotReceive().PlayAsync(Arg.Any<Guid>());
         await _playback.DidNotReceive().NextAsync();
+    }
+
+    [Fact]
+    public async Task FavoriteWriteFinishingAfterDisposal_LeavesThePlayerAndTrackUntouched()
+    {
+        var song = new Song { FolderId = Guid.NewGuid() };
+        _playback.CurrentTrack.Returns(song);
+        _playback.TrackChanged += Raise.Event<Action>();
+        var write = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.SetSongsLovedAsync(Arg.Any<IEnumerable<Guid>>(), true).Returns(write.Task);
+
+        var favoriting = _viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
+        _viewModel.Dispose();
+        write.SetResult(true);
+        await favoriting;
+
+        song.IsLoved.Should().BeFalse();
+        _viewModel.IsCurrentTrackFavorite.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FavoriteWriteFinishingAfterANewerLibraryChange_PreservesTheLatestFavorite()
+    {
+        var song = new Song { FolderId = Guid.NewGuid() };
+        _playback.CurrentTrack.Returns(song);
+        _playback.TrackChanged += Raise.Event<Action>();
+        var write = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.SetSongsLovedAsync(Arg.Any<IEnumerable<Guid>>(), true).Returns(write.Task);
+        _library.Reader.GetSongByIdAsync(song.Id).Returns(new Song { Id = song.Id, IsLoved = false });
+
+        var favoriting = _viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
+        _library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(_library.Notifier, new LibraryChange(LibraryChangeKind.FavoritesChanged));
+        write.SetResult(true);
+        await favoriting;
+
+        _viewModel.IsCurrentTrackFavorite.Should().BeFalse();
     }
 
     [Fact]

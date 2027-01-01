@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
-using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
@@ -21,7 +20,7 @@ public partial class PlayerViewModelTests : IDisposable
 {
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
     private readonly SettingsService _settings = TestSettings.Create();
-    private readonly IDispatcherService _dispatcher = new ImmediateDispatcher();
+    private readonly QueuedDispatcher _dispatcher = new() { Hold = false };
     private readonly FakeTimeProvider _time = new();
     private readonly IWindowService _window = Substitute.For<IWindowService>();
     private readonly PlayerViewModel _viewModel;
@@ -62,6 +61,27 @@ public partial class PlayerViewModelTests : IDisposable
         _playback.IsOpening.Returns(false);
         _playback.PlaybackStateChanged += Raise.Event<Action>();
         _viewModel.IsOpening.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task OpeningIndicator_QueuedForAnEarlierLoad_DoesNotSkipTheNewDelay()
+    {
+        _playback.IsOpening.Returns(true);
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _dispatcher.Hold = true;
+        _time.Advance(TimeSpan.FromMilliseconds(500));
+        var showPrevious = await _dispatcher.NextAsync();
+
+        _dispatcher.Hold = false;
+        _playback.CurrentTrack.Returns(new Song { Title = "Next" });
+        _playback.TrackChanged += Raise.Event<Action>();
+        await showPrevious();
+
+        _viewModel.IsOpening.Should().BeFalse();
+        _playback.PlaybackStateChanged += Raise.Event<Action>();
+        _time.Advance(TimeSpan.FromMilliseconds(500));
+        await _viewModel.PendingOpeningIndicator.WaitAsync(TimeSpan.FromSeconds(5));
+        _viewModel.IsOpening.Should().BeTrue();
     }
 
     [Fact]

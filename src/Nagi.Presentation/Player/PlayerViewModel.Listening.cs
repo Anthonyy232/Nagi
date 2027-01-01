@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
+using Nagi.Core.Model;
 using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
@@ -12,6 +13,7 @@ namespace Nagi.Presentation.Player;
 public partial class PlayerViewModel
 {
     private ITimer? _countdownTimer;
+    private int _favoriteVersion;
     public RecentHistoryViewModel History { get; }
 
     [ObservableProperty]
@@ -75,16 +77,20 @@ public partial class PlayerViewModel
     {
         var current = CurrentPlayingTrack;
         if (current is null) return;
+        var version = ++_favoriteVersion;
         try
         {
             var song = await _libraryReader.GetSongByIdAsync(current.Id);
-            if (!_isDisposed && ReferenceEquals(current, CurrentPlayingTrack) && song is not null)
-            {
-                current.IsLoved = song.IsLoved;
-                IsCurrentTrackFavorite = song.IsLoved;
-            }
+            if (song is not null) ApplyFavorite(current, version, song.IsLoved);
         }
         catch (Exception ex) { _logger.LogError(ex, "Failed to refresh current track favorite"); }
+    }
+
+    private void ApplyFavorite(Song track, int version, bool loved)
+    {
+        if (_isDisposed || version != _favoriteVersion || !ReferenceEquals(track, CurrentPlayingTrack)) return;
+        track.IsLoved = loved;
+        IsCurrentTrackFavorite = loved;
     }
 
     private bool CanFavorite() => CurrentPlayingTrack is { FolderId: var folderId } && folderId != Guid.Empty;
@@ -95,11 +101,9 @@ public partial class PlayerViewModel
         var current = CurrentPlayingTrack;
         if (current is null) return;
         var loved = !IsCurrentTrackFavorite;
-        if (await Task.Run(() => _listening.SetSongsLovedAsync([current.Id], loved)) && ReferenceEquals(current, CurrentPlayingTrack))
-        {
-            current.IsLoved = loved;
-            IsCurrentTrackFavorite = loved;
-        }
+        var version = ++_favoriteVersion;
+        if (await Task.Run(() => _listening.SetSongsLovedAsync([current.Id], loved)))
+            ApplyFavorite(current, version, loved);
     });
 
     public IAsyncRelayCommand? GetFavoriteShortcutCommand(IAsyncRelayCommand? toggleSelectedFavorite, bool hasSelectedSongs)

@@ -607,22 +607,25 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         RunOnUIThread(() =>
         {
             IsPlaying = _playbackService.IsPlaying;
-            UpdateOpening();
+            UpdateOpening(_playbackService.IsOpening);
         });
     }
 
-    private void UpdateOpening()
+    private void UpdateOpening(bool opening)
     {
-        if (!_playbackService.IsOpening)
+        if (!opening)
         {
             _openingIndicator.Cancel();
             IsOpening = false;
         }
         else if (!IsOpening)
         {
-            _openingIndicator.Trigger(_ =>
+            _openingIndicator.Trigger(token =>
             {
-                RunOnUIThread(() => IsOpening = _playbackService.IsOpening);
+                RunOnUIThread(() =>
+                {
+                    if (!token.IsCancellationRequested) IsOpening = _playbackService.IsOpening;
+                });
                 return Task.CompletedTask;
             });
         }
@@ -634,6 +637,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         RunOnUIThread(() =>
         {
+            UpdateOpening(false);
             if (IsUserDraggingSlider) _trackChangedDuringDrag = true;
             _lastDisplayedSecond = -1;
             ShowPosition(0);

@@ -111,6 +111,30 @@ public class AudioPlayerTests
     }
 
     [Fact]
+    public async Task QueuedVolumeChange_SkipsListenersRemovedBeforeDispatch()
+    {
+        var pending = new Queue<Action>();
+        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call =>
+        {
+            pending.Enqueue(call.Arg<Action>());
+            return true;
+        });
+        await using var player = CreatePlayer();
+        var removed = 0;
+        var active = 0;
+        void OnVolumeChanged() => removed++;
+        player.VolumeChanged += OnVolumeChanged;
+        player.VolumeChanged += () => active++;
+
+        await player.SetVolumeAsync(0.25);
+        player.VolumeChanged -= OnVolumeChanged;
+        while (pending.TryDequeue(out var notify)) notify();
+
+        removed.Should().Be(0);
+        active.Should().Be(1);
+    }
+
+    [Fact]
     public async Task UnsupportedStream_ReportsAnErrorOnlyWhileItsLoadIsCurrent()
     {
         var pending = new Queue<Action>();

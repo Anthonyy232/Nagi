@@ -76,6 +76,59 @@ public class RecentHistoryViewModelTests
     }
 
     [Fact]
+    public async Task PlaybackRefreshDuringPaging_KeepsThePageAndPrependsTheNewListen()
+    {
+        var listening = Substitute.For<IListeningService>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        var first = Enumerable.Range(1, 100)
+            .Select(i => new RecentListen(i, Guid.NewGuid(), $"Song {i}", "Artist", now.AddMinutes(-i))).ToArray();
+        var older = new RecentListen(101, Guid.NewGuid(), "Older", "Artist", now.AddMinutes(-101));
+        var latest = new RecentListen(102, Guid.NewGuid(), "Latest", "Artist", now);
+        var page = new TaskCompletionSource<IReadOnlyList<RecentListen>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns(first);
+        listening.GetRecentListensAsync("", 100, 100, Arg.Any<CancellationToken>()).Returns(page.Task);
+        using var history = new RecentHistoryViewModel(Substitute.For<ILibraryReader>(), listening, new ImmediateDispatcher(), NullLogger.Instance, _time);
+        history.SetActive(true);
+        await history.SearchAsync();
+        var loading = ((IIncrementalItemSource)history.Entries).LoadMoreItemsAsync();
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([latest, .. first.Take(99)]);
+
+        var refresh = history.RefreshAsync();
+        page.SetResult([older]);
+        await Task.WhenAll(loading, refresh);
+
+        history.Entries.OfType<RecentListenEntry>().Select(row => row.Listen).Should().Equal(first.Prepend(latest).Append(older));
+    }
+
+    [Fact]
+    public async Task DisposalDuringSearch_IgnoresLateResultsAndLoadingNotifications()
+    {
+        var listening = Substitute.For<IListeningService>();
+        var pending = new TaskCompletionSource<IReadOnlyList<RecentListen>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            entered.TrySetResult();
+            return pending.Task;
+        });
+        var dispatcher = new QueuedDispatcher();
+        using var history = new RecentHistoryViewModel(Substitute.For<ILibraryReader>(), listening, dispatcher, NullLogger.Instance, _time);
+        history.SetActive(true);
+        var search = await dispatcher.NextAsync();
+        var loading = search();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        history.Dispose();
+        var changes = new List<string?>();
+        history.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        pending.SetResult([new RecentListen(1, Guid.NewGuid(), "Late", "Artist", _time.GetUtcNow().UtcDateTime)]);
+        await loading;
+
+        changes.Should().BeEmpty();
+        history.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task SearchDuringIncrementalLoad_DoesNotBlockNewPagesOrAppendOldResults()
     {
         RecentListen[] FullPage(string title) => Enumerable.Range(0, 100)
