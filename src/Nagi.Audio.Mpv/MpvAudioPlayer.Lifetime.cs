@@ -12,6 +12,8 @@ public sealed partial class MpvAudioPlayer
     private Exception? _failure;
     private volatile bool _disposed;
 
+    internal bool UseNullOutput { get; init; }
+
     private Task RunAsync(Action<MpvClient> command) => RunAsync(client =>
     {
         command(client);
@@ -38,6 +40,7 @@ public sealed partial class MpvAudioPlayer
         try
         {
             client = new MpvClient();
+            if (UseNullOutput) client.Set("ao", "null");
             var version = appInfo.Version;
             _output = MpvOutput.Configure(client, settings);
             client.Initialize(string.IsNullOrWhiteSpace(version) ? "Nagi" : $"Nagi/{version.Trim()}");

@@ -252,6 +252,8 @@ public sealed partial class MpvAudioPlayer(
                 track.Loaded = true;
                 if (next != null)
                 {
+                    // mpv can omit a duration change when consecutive tracks have the same length.
+                    track.Duration = Seconds(client.GetDuration());
                     ConfigureEqualizer(client);
                     break;
                 }

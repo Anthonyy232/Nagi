@@ -7,5 +7,6 @@
     <ItemGroup>
         <ProjectReference Include="..\Nagi.Core\Nagi.Core.csproj" />
         <InternalsVisibleTo Include="Nagi.Audio.Benchmarks" />
+        <InternalsVisibleTo Include="Nagi.WinUI.Tests" />
     </ItemGroup>
 </Project>

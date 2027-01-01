@@ -105,6 +105,15 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         return GetProperty(this, "playlist/0/id", Format.Int64, &retained) >= 0 && retained == expected;
     }
 
+    internal double GetDuration()
+    {
+        double value;
+        var status = GetProperty(this, "duration", Format.Double, &value);
+        if (status == PropertyUnavailable) return 0;
+        Check(status, "duration");
+        return value;
+    }
+
     internal double? GetSessionVolume()
     {
         double value;
