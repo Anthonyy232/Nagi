@@ -410,11 +410,10 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         update.Parameters.Add("$coverId", SqliteType.Text);
         update.Parameters.Add("$paths", SqliteType.Blob);
         update.Prepare();
-        using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             await Parallel.ForEachAsync(covers,
-                new ParallelOptions { MaxDegreeOfParallelism = maxConcurrentDownloads, CancellationToken = downloadCts.Token },
+                new ParallelOptions { MaxDegreeOfParallelism = maxConcurrentDownloads, CancellationToken = cancellationToken },
                 async (cover, token) =>
                 {
                     try
@@ -424,14 +423,8 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                             Interlocked.Add(ref updated, await ApplyCoverAsync(update, image, cover.Key.CacheKey, cover.Value, token)
                                 .ConfigureAwait(false));
                     }
-                    catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable
-                                                              or MusicServerError.SecureConnectionFailed
-                                                              or MusicServerError.SignInFailed)
-                    {
-                        _logger.LogWarning(ex, "Stopped downloading covers for server folder {FolderId}.", folderId);
-                        await downloadCts.CancelAsync().ConfigureAwait(false);
-                    }
-                    catch (MusicServerException ex)
+                    catch (MusicServerException ex) when (ex.Error is not (MusicServerError.Unreachable
+                        or MusicServerError.SecureConnectionFailed or MusicServerError.SignInFailed))
                     {
                         _logger.LogDebug(ex, "Couldn't download cover {CoverArtId} for server folder {FolderId}.", cover.Key.Id, folderId);
                     }
@@ -443,8 +436,9 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                     });
                 }).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable or MusicServerError.SecureConnectionFailed)
         {
+            _logger.LogWarning(ex, "Stopped downloading covers for server folder {FolderId}.", folderId);
         }
 
         return updated;
