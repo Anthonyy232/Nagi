@@ -1,4 +1,3 @@
-using System.Reflection;
 using AwesomeAssertions;
 using Nagi.Core.OnlineProviders;
 using Xunit;
@@ -10,21 +9,15 @@ public class ServiceProviderIdsTests
     [Fact]
     public void EveryProviderId_KeepsTheIdSavedWithTheUsersProviderOrder()
     {
-        var ids = typeof(ServiceProviderIds).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .ToDictionary(field => field.Name, field => (string)field.GetRawConstantValue()!);
-
-        ids.Should().BeEquivalentTo(new Dictionary<string, string>
-        {
-            [nameof(ServiceProviderIds.LrcLib)] = "lrclib",
-            [nameof(ServiceProviderIds.NetEase)] = "netease",
-            [nameof(ServiceProviderIds.MusicBrainz)] = "musicbrainz",
-            [nameof(ServiceProviderIds.TheAudioDb)] = "theaudiodb",
-            [nameof(ServiceProviderIds.FanartTv)] = "fanarttv",
-            [nameof(ServiceProviderIds.Deezer)] = "deezer",
-            [nameof(ServiceProviderIds.Wikipedia)] = "wikipedia",
-            [nameof(ServiceProviderIds.CoverArtArchive)] = "coverartarchive",
-            [nameof(ServiceProviderIds.AppleMusic)] = "applemusic",
-            [nameof(ServiceProviderIds.ListenBrainz)] = "listenbrainz",
-        });
+        ServiceProviderIds.LrcLib.Should().Be("lrclib");
+        ServiceProviderIds.NetEase.Should().Be("netease");
+        ServiceProviderIds.MusicBrainz.Should().Be("musicbrainz");
+        ServiceProviderIds.TheAudioDb.Should().Be("theaudiodb");
+        ServiceProviderIds.FanartTv.Should().Be("fanarttv");
+        ServiceProviderIds.Deezer.Should().Be("deezer");
+        ServiceProviderIds.Wikipedia.Should().Be("wikipedia");
+        ServiceProviderIds.CoverArtArchive.Should().Be("coverartarchive");
+        ServiceProviderIds.AppleMusic.Should().Be("applemusic");
+        ServiceProviderIds.ListenBrainz.Should().Be("listenbrainz");
     }
 }

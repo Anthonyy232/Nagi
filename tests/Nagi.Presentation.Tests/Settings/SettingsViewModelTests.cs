@@ -13,6 +13,7 @@ using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
+using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
@@ -27,21 +28,24 @@ namespace Nagi.Presentation.Tests.Settings;
 
 public class SettingsViewModelTests : IDisposable
 {
-    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
+    private readonly ILastFmAccount _lastFm = Substitute.For<ILastFmAccount>();
+    private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
+    private readonly ICredentialLockerService _credentials = TestSettings.CredentialLocker("ListenBrainz");
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();
     private readonly IEqualizerService _equalizer = Substitute.For<IEqualizerService>();
     private readonly IAudioPlayer _audioPlayer = Substitute.For<IAudioPlayer>();
-    private readonly IAppInfoService _appInfo = Substitute.For<IAppInfoService>();
+    private readonly IAppPackage _package = Substitute.For<IAppPackage>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
+    private readonly IPlaylistExportService _playlists = Substitute.For<IPlaylistExportService>();
     private readonly ImmediateDispatcher _dispatcher = new();
     private readonly IListenBrainzScrobblerService _listenBrainz = Substitute.For<IListenBrainzScrobblerService>();
     private readonly LibraryFakes _library = new LibraryFakes();
-    private readonly ILoudnessAnalyzer _loudness = Substitute.For<ILoudnessAnalyzer>();
     private readonly IReplayGainService _replayGain = Substitute.For<IReplayGainService>();
     private readonly GlobalOperationViewModel _operation = new();
     private readonly SettingsViewModel _viewModel;
@@ -51,21 +55,20 @@ public class SettingsViewModelTests : IDisposable
     {
         _settings = TestSettings.Create();
         _listenBrainzAccount = TestSettings.ListenBrainzAccount(_settings, _credentials);
-        _credentials.SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _equalizer.Presets.Returns(Array.Empty<EqualizerPreset>());
-        _viewModel = new SettingsViewModel(_settings, _appInfo, _autoLaunch, _dispatcher,
-            new AppearanceSettingsViewModel(_settings, _ui, _appInfo, _lifecycle, _dispatcher,
+        _viewModel = new SettingsViewModel(_settings, new AppIdentity("Nagi", "3.0.0"), _autoLaunch, _dispatcher,
+            new AppearanceSettingsViewModel(_settings, _ui, _package, _lifecycle, _dispatcher,
                 NullLogger<AppearanceSettingsViewModel>.Instance, _timeProvider),
-            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _loudness, _replayGain, _operation, _dispatcher,
+            new AudioSettingsViewModel(_equalizer, _audioPlayer, _settings, _ui, _replayGain, _operation, _dispatcher,
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, Substitute.For<IMusicServerService>(), _operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
-            new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _listenBrainzAccount, _dispatcher,
+            new ScrobblingSettingsViewModel(_settings, _ui, _lastFm, _launcher, _listenBrainz, _listenBrainzAccount, _dispatcher,
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
-            new DataManagementSettingsViewModel(_ui, Substitute.For<IPlaylistExportService>(),
-                _backup, _lifecycle, _appDataReset,
+            new DataManagementSettingsViewModel(_ui, _filePicker, _playlists,
+                _backup, _lifecycle, _appDataReset, Substitute.For<IPathConfiguration>(),
                 NullLogger<DataManagementSettingsViewModel>.Instance),
             NullLogger<SettingsViewModel>.Instance, _timeProvider);
     }
@@ -90,6 +93,21 @@ public class SettingsViewModelTests : IDisposable
         _settings.Get(LibrarySettings.GenreSplitCharacters).Should().Be("/");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExclusiveMode_OnlySupportedOutputsExposeAndChangeTheSavedPreference(bool supported)
+    {
+        _audioPlayer.SupportsExclusiveMode.Returns(supported);
+        _settings.Set(PlaybackSettings.ExclusiveMode, true);
+
+        _viewModel.Audio.SupportsExclusiveMode.Should().Be(supported);
+        _viewModel.Audio.IsExclusiveModeEnabled.Should().Be(supported);
+        _viewModel.Audio.IsExclusiveModeEnabled = false;
+
+        _settings.Get(PlaybackSettings.ExclusiveMode).Should().Be(!supported);
+    }
+
     [Fact]
     public async Task AudioOutput_MissingSavedDeviceDisplaysDefaultWithoutLosingPreference()
     {
@@ -104,7 +122,7 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task AudioOutput_ReconnectedDeviceDoesNotMisrepresentVlcFallbackAsAnActiveSelection()
+    public async Task AudioOutput_ReconnectedDeviceRemainsUnselectedUntilTheUserSelectsIt()
     {
         var device = new AudioOutputDeviceInfo("dac", "DAC");
         _settings.Set(PlaybackSettings.AudioOutputDeviceId, device.Id);
@@ -207,12 +225,53 @@ public class SettingsViewModelTests : IDisposable
         _settings.Get(PlaybackSettings.AudioOutputDeviceId).Should().Be(device.Id);
     }
 
+    [Fact]
+    public async Task PreviousLibrary_OnlyAttemptsRecoveryAfterChoosingADestination()
+    {
+        var root = Directory.CreateTempSubdirectory("Nagi-SettingsTests-");
+        try
+        {
+            var local = root.CreateSubdirectory("LocalState").FullName;
+            var paths = PathConfiguration.ForLocalFolder(local);
+            DataManagementSettingsViewModel CreateSettings() => new(_ui, _filePicker, _playlists,
+                _backup, _lifecycle, _appDataReset, paths, NullLogger<DataManagementSettingsViewModel>.Instance);
+            CreateSettings().ExportPreviousLibraryCommand.CanExecute(null).Should().BeFalse();
+
+            File.WriteAllText(Path.Combine(local, "nagi.db"), "invalid");
+            var settings = CreateSettings();
+            settings.ExportPreviousLibraryCommand.CanExecute(null).Should().BeTrue();
+            _filePicker.PickSingleFolderAsync().Returns((string?)null, root.FullName);
+            await settings.ExportPreviousLibraryCommand.ExecuteAsync(null);
+            await _ui.DidNotReceiveWithAnyArgs().ShowMessageDialogAsync(default!, default!);
+
+            await settings.ExportPreviousLibraryCommand.ExecuteAsync(null);
+            await _ui.Received().ShowMessageDialogAsync(Strings.Generic_Error, Strings.Onboarding_RecoveryFailed);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task ImportPlaylists_WhenNoSongsMatch_ReportsMissingSongs()
+    {
+        string[] paths = ["mix.m3u"];
+        _filePicker.PickMultipleFilesAsync(Arg.Any<IEnumerable<string>>()).Returns(paths);
+        _playlists.ImportMultiplePlaylistsAsync(paths).Returns(new BatchImportResult(0, 0, 12, 1));
+
+        await _viewModel.DataManagement.ImportMultiplePlaylistsCommand.ExecuteAsync(null);
+
+        await _ui.Received().ShowMessageDialogAsync(Strings.Settings_Import_FailedTotal_Title,
+            Arg.Is<string>(message => message.Contains("12")));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task RestoreFromBackup_RestartsOnlyAfterASuccessfulRestore(bool success)
     {
-        _ui.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns("backup.zip");
+        _filePicker.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns("backup.zip");
         _backup.ValidateBackupAsync("backup.zip").Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
             Arg.Any<bool>()).Returns(true);
@@ -241,15 +300,40 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Accounts_SignedOutElsewhere_ShowAsDisconnected()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "lb-token"));
+        _listenBrainzAccount.Connect("lb-token");
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeTrue();
-        _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
 
         _listenBrainzAccount.Disconnect();
 
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzUserToken.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ListenBrainz_OnlySuccessfulValidationActivatesTheEditedDestination()
+    {
+        const string custom = "https://example.test/music";
+        _listenBrainzAccount.Connect("saved");
+        await _viewModel.LoadSettingsAsync();
+        var section = _viewModel.Scrobbling;
+        section.ListenBrainzServerUrl = custom;
+        section.ListenBrainzUserToken.Should().BeEmpty();
+        section.ListenBrainzIsConnected.Should().BeTrue();
+        _listenBrainz.ValidateTokenAsync("new", custom).Returns(
+            new ValidateTokenResult(false, null, "Invalid"), new ValidateTokenResult(true, "user", null));
+        section.ListenBrainzUserToken = "new";
+
+        await section.TestListenBrainzConnectionCommand.ExecuteAsync(null);
+
+        _settings.Get(ScrobblingSettings.ListenBrainzServerUrl).Should().BeNull();
+        _listenBrainzAccount.Connection!.Value.Token.Should().Be("saved");
+
+        await section.TestListenBrainzConnectionCommand.ExecuteAsync(null);
+
+        _settings.Get(ScrobblingSettings.ListenBrainzServerUrl).Should().Be(custom);
+        section.ListenBrainzIsConnected.Should().BeTrue();
+        _listenBrainzAccount.Connection!.Value.Token.Should().Be("new");
     }
 
     [Fact]
@@ -269,7 +353,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ListenBrainz_ATokenThatFailsTheTest_LeavesTheSavedAccountConnected()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
+        _listenBrainzAccount.Connect("saved");
         await _viewModel.LoadSettingsAsync();
         _listenBrainz.ValidateTokenAsync("mistyped", string.Empty).Returns(new ValidateTokenResult(false, null, "Invalid token"));
         _viewModel.Scrobbling.ListenBrainzUserToken = "mistyped";
@@ -295,18 +379,36 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task LastFm_ReenablingSharingStartsANewQueueWithoutChangingOtherDestinations()
+    {
+        _lastFm.UserName.Returns("Listener");
+        _settings.Set(ScrobblingSettings.LastFmEnabledSinceUtc, DateTime.UnixEpoch);
+        await _viewModel.LoadSettingsAsync();
+        var section = _viewModel.Scrobbling;
+        section.LastFmIsConnected.Should().BeTrue();
+
+        section.LastFmScrobblingEnabled = false;
+        _settings.Get(ScrobblingSettings.LastFmEnabledSinceUtc).Should().BeNull();
+        var before = DateTime.UtcNow;
+        section.LastFmScrobblingEnabled = true;
+
+        _settings.Get(ScrobblingSettings.LastFmEnabledSinceUtc).Should().BeOnOrAfter(before);
+        section.LastFmNowPlayingEnabled.Should().BeFalse();
+        section.ListenBrainzScrobblingEnabled.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ListenBrainz_Disconnect_TurnsScrobblingAndNowPlayingOff()
     {
-        _credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "saved"));
+        _listenBrainzAccount.Connect("saved");
         await _viewModel.LoadSettingsAsync();
         _viewModel.Scrobbling.ListenBrainzScrobblingEnabled = true;
         _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled = true;
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
-        _credentials.RetrieveCredential(Arg.Any<string>()).Returns((ValueTuple<string?, string?>?)null);
 
         await _viewModel.Scrobbling.DisconnectListenBrainzCommand.ExecuteAsync(null);
 
-        _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
+        _credentials.Received(1).RemoveCredential("ListenBrainz");
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzScrobblingEnabled.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzNowPlayingEnabled.Should().BeFalse();
@@ -367,7 +469,6 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task ReplayGain_UsesGlobalCancelAndReleasesOperationState()
     {
-        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         CancellationToken scanToken = default;
         _replayGain.ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -389,6 +490,7 @@ public class SettingsViewModelTests : IDisposable
 
         scanToken.IsCancellationRequested.Should().BeTrue();
         _operation.IsCancellable.Should().BeFalse();
+        _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeTrue();
     }
 
     [Fact]
@@ -422,7 +524,6 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Normalization_StaysOffAndSaysWhyWhenAnotherLibraryOperationBlocksItsScan()
     {
-        _loudness.IsAvailableAsync().Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
         using var otherOperation = _operation.TryBegin("Rescanning");
 
@@ -434,12 +535,9 @@ public class SettingsViewModelTests : IDisposable
         await _ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Strings.Settings_Dialog_VolumeNorm_Busy);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Normalization_BackingOutOfFFmpegSetupOrTheConfirmation_LeavesItOffAndPutsTheSwitchBack(bool ffmpegInstalled)
+    [Fact]
+    public async Task Normalization_DecliningTagWrites_ResetsTheSwitchWithoutScanning()
     {
-        _loudness.IsAvailableAsync().Returns(ffmpegInstalled);
         var switchNotifications = 0;
         _viewModel.Audio.PropertyChanged += (_, e) =>
         {
@@ -450,31 +548,17 @@ public class SettingsViewModelTests : IDisposable
 
         _settings.Get(PlaybackSettings.VolumeNormalization).Should().BeFalse();
         switchNotifications.Should().Be(1);
-        await _ui.Received(ffmpegInstalled ? 0 : 1).ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>());
-        await _ui.Received(ffmpegInstalled ? 1 : 0).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
+        await _ui.Received(1).ShowConfirmationDialogAsync(Arg.Any<string>(), Strings.Settings_Dialog_VolumeNorm_Content,
             Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
         await _replayGain.DidNotReceive().ScanLibraryAsync(Arg.Any<IProgress<ScanProgress>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Normalization_FFmpegSetupCheckAgain_AsksTheAnalyzerAgainAndContinuesOnceFound()
+    public async Task Normalization_DisablingWhileConfirmationIsOpen_IgnoresLateApproval()
     {
-        _loudness.IsAvailableAsync().Returns(false, true);
-        _ui.ShowFFmpegSetupDialogAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
-
-        _viewModel.Audio.IsVolumeNormalizationEnabled = true;
-
-        await _loudness.Received(2).IsAvailableAsync();
-        await _ui.Received(1).ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>());
-    }
-
-    [Fact]
-    public async Task Normalization_DisableSupersedesPendingEnableCheck()
-    {
-        var ffmpeg = new TaskCompletionSource<bool>();
-        _loudness.IsAvailableAsync().Returns(ffmpeg.Task);
-        _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>()).Returns(true);
+        var confirmation = new TaskCompletionSource<bool>();
+        _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>())
+            .Returns(confirmation.Task);
         var context = new QueuedContext();
         var previous = SynchronizationContext.Current;
         try
@@ -485,7 +569,7 @@ public class SettingsViewModelTests : IDisposable
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
 
-        ffmpeg.SetResult(true);
+        confirmation.SetResult(true);
         context.RunAll();
 
         _viewModel.Audio.IsVolumeNormalizationEnabled.Should().BeFalse();
@@ -535,7 +619,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task DelayedLanguageList_DoesNotSaveLanguageOrUpdateDisposedView(bool dispose)
     {
         var languages = new TaskCompletionSource<IReadOnlyList<string>>();
-        _appInfo.GetAvailableLanguagesAsync().Returns(languages.Task);
+        _package.GetAvailableLanguagesAsync().Returns(languages.Task);
         _settings.Set(ShellSettings.Language, "ja");
         await _viewModel.LoadSettingsAsync();
         var originalSelection = _viewModel.Appearance.SelectedLanguage;
@@ -632,13 +716,20 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Load_ShowsTheAutoLaunchStateWithoutWritingItBack()
+    public async Task Open_LoadsSettingsOnceAndShowsTheAutoLaunchStateWithoutWritingItBack()
     {
         _autoLaunch.IsEnabledAsync().Returns(true);
+        _package.GetAvailableLanguagesAsync().Returns(new[] { "ja-JP" });
+        _audioPlayer.GetAudioOutputDevicesAsync().Returns(Array.Empty<AudioOutputDeviceInfo>());
 
-        await _viewModel.LoadSettingsAsync();
+        await _viewModel.OpenAsync();
+        await _viewModel.OpenAsync();
 
         _viewModel.IsAutoLaunchEnabled.Should().BeTrue();
+        _viewModel.Appearance.AvailableLanguages.Select(language => language.Code).Should().Contain("ja-JP");
+        await _autoLaunch.Received(1).IsEnabledAsync();
+        await _package.Received(1).GetAvailableLanguagesAsync();
+        await _audioPlayer.Received(2).GetAudioOutputDevicesAsync();
         await _autoLaunch.DidNotReceive().SetEnabledAsync(Arg.Any<bool>());
     }
 

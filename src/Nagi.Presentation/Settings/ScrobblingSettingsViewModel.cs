@@ -5,6 +5,7 @@ using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
+using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
 using CoreStrings = Nagi.Core.Resources.Strings;
 
@@ -13,6 +14,8 @@ namespace Nagi.Presentation.Settings;
 public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 {
     private readonly IUIService _uiService;
+    private readonly ILastFmAccount _lastFm;
+    private readonly IExternalLauncher _launcher;
     private readonly IListenBrainzScrobblerService _listenBrainzScrobblerService;
     private readonly IListenBrainzAccount _listenBrainzAccount;
     private int _listenBrainzConnectionVersion;
@@ -20,6 +23,8 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     public ScrobblingSettingsViewModel(
         SettingsService settingsService,
         IUIService uiService,
+        ILastFmAccount lastFm,
+        IExternalLauncher launcher,
         IListenBrainzScrobblerService listenBrainzScrobblerService,
         IListenBrainzAccount listenBrainzAccount,
         IDispatcherService dispatcherService,
@@ -27,6 +32,9 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         : base(settingsService, dispatcherService, logger)
     {
         _uiService = uiService;
+        _lastFm = lastFm;
+        _lastFm.Changed += OnLastFmChanged;
+        _launcher = launcher;
         _listenBrainzScrobblerService = listenBrainzScrobblerService;
         _listenBrainzAccount = listenBrainzAccount;
         _listenBrainzAccount.Changed += OnListenBrainzAccountChanged;
@@ -46,15 +54,14 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         set => Set(ScrobblingSettings.ListenBrainzNowPlaying, value);
     }
 
-    public string ListenBrainzServerUrl
+    [ObservableProperty] public partial string ListenBrainzServerUrl { get; set; } = string.Empty;
+
+    partial void OnListenBrainzServerUrlChanged(string oldValue, string newValue)
     {
-        get => Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
-        set
-        {
-            if (value == ListenBrainzServerUrl) return;
-            ++_listenBrainzConnectionVersion;
-            Set(ScrobblingSettings.ListenBrainzServerUrl, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
-        }
+        ++_listenBrainzConnectionVersion;
+        ListenBrainzConnectionStatus = null;
+        if (ListenBrainzAccount.NormalizeBaseUrl(oldValue) != ListenBrainzAccount.NormalizeBaseUrl(newValue))
+            ReadListenBrainzAccount();
     }
 
     [ObservableProperty] public partial string? ListenBrainzConnectionStatus { get; set; }
@@ -62,11 +69,84 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
 
     public void Load()
     {
+        if (_isDisposed) return;
+        LastFmUserName = _lastFm.UserName;
+        ListenBrainzServerUrl = _settingsService.Get(ScrobblingSettings.ListenBrainzServerUrl) ?? string.Empty;
         ReadListenBrainzAccount();
-        if (!_isDisposed) ListenBrainzConnectionStatus = null;
+        ListenBrainzConnectionStatus = null;
     }
 
-    protected override void OnDisposing() => _listenBrainzAccount.Changed -= OnListenBrainzAccountChanged;
+    protected override void OnDisposing()
+    {
+        ConnectLastFmCommand.Cancel();
+        _lastFm.Changed -= OnLastFmChanged;
+        _listenBrainzAccount.Changed -= OnListenBrainzAccountChanged;
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastFmIsConnected))]
+    public partial string? LastFmUserName { get; private set; }
+
+    public bool LastFmIsConnected => LastFmUserName is not null;
+
+    public bool LastFmScrobblingEnabled
+    {
+        get => Get(ScrobblingSettings.LastFmEnabledSinceUtc).HasValue;
+        set
+        {
+            if (value != LastFmScrobblingEnabled)
+                Set(ScrobblingSettings.LastFmEnabledSinceUtc, value ? DateTime.UtcNow : null);
+        }
+    }
+
+    public bool LastFmNowPlayingEnabled
+    {
+        get => Get(ScrobblingSettings.LastFmNowPlaying);
+        set => Set(ScrobblingSettings.LastFmNowPlaying, value);
+    }
+
+    private void OnLastFmChanged()
+    {
+        void Refresh() => LastFmUserName = _lastFm.UserName;
+        if (_dispatcherService.HasThreadAccess) Refresh();
+        else _dispatcherService.TryEnqueue(Refresh);
+    }
+
+    [RelayCommand]
+    private async Task ConnectLastFmAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _lastFm.SignInAsync(ApproveAsync, cancellationToken);
+            if (_isDisposed || result is LastFmSignInResult.Cancelled or LastFmSignInResult.Connected) return;
+            await _uiService.ShowMessageDialogAsync(Strings.LastFm_SignIn,
+                result == LastFmSignInResult.NotSaved ? Strings.Generic_SignInNotSaved : Strings.LastFm_Failed);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+
+        async Task<bool> ApproveAsync(Uri page)
+        {
+            if (!await _launcher.OpenUriAsync(page))
+            {
+                if (!_isDisposed) await _uiService.ShowMessageDialogAsync(Strings.LastFm_SignIn, Strings.LastFm_Failed);
+                return false;
+            }
+            return !_isDisposed && await _uiService.ShowConfirmationDialogAsync(Strings.LastFm_SignIn,
+                Strings.LastFm_Approve, Strings.LastFm_Continue);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DisconnectLastFmAsync()
+    {
+        if (!await _uiService.ShowConfirmationDialogAsync(Strings.LastFm_Disconnect,
+                Strings.LastFm_DisconnectDetails, Strings.Generic_Disconnect, defaultToCancel: true) || _isDisposed)
+            return;
+
+        _lastFm.Disconnect();
+    }
 
     private void OnListenBrainzAccountChanged()
     {
@@ -77,9 +157,11 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
     private void ReadListenBrainzAccount()
     {
         if (_isDisposed) return;
-        var token = _listenBrainzAccount.Token;
-        ListenBrainzUserToken = token ?? string.Empty;
-        ListenBrainzIsConnected = !string.IsNullOrEmpty(token);
+        var connection = _listenBrainzAccount.Connection;
+        ListenBrainzIsConnected = connection.HasValue;
+        ListenBrainzUserToken = connection is { } saved && saved.BaseUrl == ListenBrainzAccount.NormalizeBaseUrl(ListenBrainzServerUrl)
+            ? saved.Token
+            : string.Empty;
     }
 
     [RelayCommand]
@@ -90,9 +172,10 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         try
         {
             var token = ListenBrainzUserToken;
-            var result = await _listenBrainzScrobblerService.ValidateTokenAsync(token, ListenBrainzServerUrl);
+            var serverUrl = ListenBrainzServerUrl;
+            var result = await _listenBrainzScrobblerService.ValidateTokenAsync(token, serverUrl);
             if (_isDisposed || version != _listenBrainzConnectionVersion) return;
-            if (result.IsValid && !_listenBrainzAccount.Connect(token))
+            if (result.IsValid && !_listenBrainzAccount.Connect(token, serverUrl))
             {
                 ListenBrainzConnectionStatus = ResourceFormatter.Format(
                     Strings.SettingsPage_ListenBrainz_ConnectionFailed,
@@ -127,7 +210,8 @@ public partial class ScrobblingSettingsViewModel : SettingsSectionViewModel
         var confirmed = await _uiService.ShowConfirmationDialogAsync(
             Strings.SettingsPage_ListenBrainz_Disconnect_Title,
             Strings.SettingsPage_ListenBrainz_Disconnect_Content,
-            Strings.Generic_Disconnect);
+            Strings.Generic_Disconnect,
+            defaultToCancel: true);
 
         if (!confirmed || _isDisposed) return;
         ++_listenBrainzConnectionVersion;

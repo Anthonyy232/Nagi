@@ -18,11 +18,15 @@
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <TextBlock x:Name="TitleText"
                    HorizontalAlignment="Center"
-                   Style="{StaticResource TitleTextBlockStyle}" />
+                   Style="{StaticResource TitleTextBlockStyle}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
         <TextBlock x:Name="SubtitleText"
                    HorizontalAlignment="Center"
                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                   Style="{StaticResource SubtitleTextBlockStyle}" />
+                   Style="{StaticResource SubtitleTextBlockStyle}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
         <ContentPresenter x:Name="ActionHost" HorizontalAlignment="Center" />
     </StackPanel>
 </UserControl>

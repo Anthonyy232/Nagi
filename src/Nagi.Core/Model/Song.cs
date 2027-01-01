@@ -5,7 +5,7 @@ namespace Nagi.Core.Model;
 
 public class Song
 {
-    [Key] public Guid Id { get; set; } = Guid.NewGuid();
+    [Key] public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public static string UnknownTitle { get; } = string.Format(Resources.Strings.Format_Unknown, Resources.Strings.Label_Title);
 
@@ -40,6 +40,8 @@ public class Song
     [StringLength(2000)] public string? AlbumArtUriFromTrack { get; set; }
 
     [Required][StringLength(1000)] public string FilePath { get; set; } = string.Empty;
+    internal string FilePathKey { get; private set; } = null!;
+    public string? LocalFileId { get; set; }
 
     [StringLength(200)] public string? RemoteId { get; set; }
 
@@ -56,6 +58,7 @@ public class Song
     [Required]
     [StringLength(1000)]
     public string DirectoryPath { get; set; } = string.Empty;
+    internal string DirectoryPathKey { get; private set; } = null!;
 
     public int? Year { get; set; }
     public int? TrackNumber { get; set; }
@@ -118,10 +121,10 @@ public class Song
     public string? Tags { get; set; }
 
     public virtual EmbeddedLyrics? EmbeddedLyrics { get; set; }
-    public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();
-    public virtual ICollection<Genre> Genres { get; set; } = new List<Genre>();
-    public virtual ICollection<PlaylistSong> PlaylistSongs { get; set; } = new List<PlaylistSong>();
-    public virtual ICollection<ListenHistory> ListenHistory { get; set; } = new List<ListenHistory>();
+    public virtual ICollection<SongArtist> SongArtists { get => field ??= []; set; }
+    public virtual ICollection<Genre> Genres { get => field ??= []; set; }
+    public virtual ICollection<PlaylistSong> PlaylistSongs { get => field ??= []; set; }
+    public virtual ICollection<ListenHistory> ListenHistory { get => field ??= []; set; }
 
     [StringLength(Artist.MaxCreditLength)]
     public string ArtistName { get; set; } = Artist.UnknownArtistName;
@@ -139,14 +142,7 @@ public class Song
     public void SyncDenormalizedFields()
     {
         SortTitle = TaggedSortTitle ?? SortKeyHelper.Normalize(Title);
-
-        if (SongArtists.Count == 1 && SongArtists.First().Artist?.Name is { Length: > 0 } name)
-        {
-            (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = (name, name, SortKeyHelper.Normalize(name));
-            return;
-        }
-
-        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(GetCreditedArtists().Select(artist => artist.Name));
+        (ArtistName, PrimaryArtistName, PrimaryArtistSortName) = Artist.GetCreditNames(SongArtists);
     }
 
     public override string ToString()

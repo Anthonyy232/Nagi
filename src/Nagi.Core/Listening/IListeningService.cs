@@ -19,5 +19,6 @@ public interface IListeningService
 
     Task<RediscoverySuggestion?> GetRediscoverySuggestionAsync(CancellationToken token = default);
 
-    Task<IReadOnlyList<MixCandidate>> GetMixCandidatesAsync(IEnumerable<Guid> songIds, CancellationToken token = default);
+    Task<IReadOnlyList<MixCandidate>> GetMixCandidatesAsync(IEnumerable<Guid> songIds, ShuffleMode mode = ShuffleMode.Random,
+        int avoidRecentDays = PlaybackLimits.DefaultAvoidRecentDays, CancellationToken token = default);
 }

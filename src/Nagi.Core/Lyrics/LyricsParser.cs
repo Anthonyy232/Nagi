@@ -9,18 +9,16 @@ public static partial class LyricsParser
     public static SongLyrics? Parse(string? rawLyrics)
     {
         if (string.IsNullOrWhiteSpace(rawLyrics)) return null;
-        if (TtmlLyricsParser.Parse(rawLyrics) is { } ttmlLyrics) return ttmlLyrics;
+        if (rawLyrics.AsSpan().TrimStart().StartsWith("<") && TtmlLyricsParser.Parse(rawLyrics) is { } ttmlLyrics)
+            return ttmlLyrics;
 
-        var document = LrcParser.Parse(rawLyrics).Document;
-        // LRC has no translation syntax, so files commonly repeat the original line's timestamp for it.
-        var timedLines = document.Lines
-            .GroupBy(line => document.GetEffectiveTime(line.Timestamp))
-            .Select(group => CreateLine(document, group.Key, group))
-            .OrderBy(line => line.StartTime)
-            .ToList();
-        if (timedLines.Count > 0) return new SongLyrics(rawLyrics, timedLines, IsSynced: true);
+        if (rawLyrics.AsSpan().ContainsAny('[', '<') && ParseLrc(rawLyrics) is { } lrcLyrics)
+            return lrcLyrics;
 
-        var plainLines = MultipleNewlines().Replace(rawLyrics.ReplaceLineEndings("\n"), "\n\n")
+        var normalized = rawLyrics.ReplaceLineEndings("\n");
+        if (normalized.Contains("\n\n\n", StringComparison.Ordinal))
+            normalized = MultipleNewlines().Replace(normalized, "\n\n");
+        var plainLines = normalized
             .Split('\n', StringSplitOptions.TrimEntries)
             .Select(text => new LyricLine(TimeSpan.Zero, text))
             .ToList();
@@ -47,17 +45,51 @@ public static partial class LyricsParser
         return bestMatchIndex != -1 ? lines[bestMatchIndex] : null;
     }
 
-    private static LyricLine CreateLine(LrcDocument document, TimeSpan startTime, IEnumerable<LrcLine> sourceLines)
+    private static SongLyrics? ParseLrc(string rawLyrics)
     {
-        var nonEmpty = sourceLines.Where(line => !string.IsNullOrWhiteSpace(line.GetText())).ToList();
-        var original = nonEmpty.FirstOrDefault();
-        return new LyricLine(startTime, original?.GetText() ?? string.Empty)
+        var document = LrcParser.Parse(rawLyrics).Document;
+        var lines = document.Lines;
+        if (lines.Count == 0) return null;
+
+        // LRC has no translation syntax, so files commonly repeat the original line's timestamp for it.
+        var timedLines = new List<LyricLine>(lines.Count);
+        for (var i = 0; i < lines.Count;)
         {
-            TranslatedText = nonEmpty.Count > 1 ? string.Join('\n', nonEmpty.Skip(1).Select(line => line.GetText())) : null,
-            Words = original is LrcEnhancedLine enhanced
-                ? enhanced.Words.Select(word => new LyricWord(document.GetEffectiveTime(word.Timestamp), word.Text)).ToList()
-                : []
-        };
+            var timestamp = lines[i].Timestamp;
+            string? text = null;
+            LrcEnhancedLine? enhanced = null;
+            List<string>? translations = null;
+            do
+            {
+                var line = lines[i++];
+                var value = line.GetText();
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                if (text is null)
+                {
+                    text = value;
+                    enhanced = line as LrcEnhancedLine;
+                }
+                else (translations ??= []).Add(value);
+            } while (i < lines.Count && lines[i].Timestamp == timestamp);
+
+            timedLines.Add(new LyricLine(document.GetEffectiveTime(timestamp), text ?? string.Empty)
+            {
+                TranslatedText = translations is null ? null : string.Join('\n', translations),
+                Words = enhanced is null ? [] : GetWords(document, enhanced)
+            });
+        }
+        return new SongLyrics(rawLyrics, timedLines, IsSynced: true);
+    }
+
+    private static LyricWord[] GetWords(LrcDocument document, LrcEnhancedLine line)
+    {
+        var words = new LyricWord[line.Words.Count];
+        for (var i = 0; i < words.Length; i++)
+        {
+            var word = line.Words[i];
+            words[i] = new LyricWord(document.GetEffectiveTime(word.Timestamp), word.Text);
+        }
+        return words;
     }
 
     private static int FindLastStartedIndex(IReadOnlyList<LyricLine> lines, TimeSpan currentTime)

@@ -11,6 +11,10 @@ on:
       - .github/readme/**
       - .github/ISSUE_TEMPLATE/**
   workflow_dispatch:
+    inputs:
+      libmpv_commit:
+        description: Commit proposed by the libmpv updater
+        type: string
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -21,7 +25,6 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
 jobs:
   validate-infra:
@@ -37,16 +40,61 @@ jobs:
       - name: Build Bicep template
         run: az bicep build --file api/infra/main.bicep --outfile "$RUNNER_TEMP/nagi-infra.json"
 
-  test:
-    name: Run Unit Tests
-    runs-on: windows-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
+  shared-linux:
+    name: Check shared projects on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Build the audio backend
+        run: dotnet build src/Nagi.Audio.Mpv/Nagi.Audio.Mpv.csproj -c Release -warnaserror
+
+      - name: Test native paths and media lookups
+        run: >-
+          dotnet test --project tests/Nagi.Core.Tests/Nagi.Core.Tests.csproj -c Release
+          --filter-class Nagi.Core.Tests.Data.DatabaseMigrationTests
+          --filter-class Nagi.Core.Tests.Library.LibraryPathIdentityTests
+          --filter-class Nagi.Core.Tests.Library.LibraryReaderTests
+          --filter-class Nagi.Core.Tests.MusicServers.ServerLibrarySyncTests
+          --filter-class Nagi.Core.Tests.Scanning.LibraryFolderServiceTests
+          --filter-class Nagi.Core.Tests.Playlists.SmartPlaylistServiceTests
+          --filter-class Nagi.Core.Tests.Platform.PathCanonicalizerTests
+          --filter-class Nagi.Core.Tests.Scanning.LibraryFolderWatcherTests
+          --filter-class Nagi.Core.Tests.Metadata.MediaFileFinderTests
+          --filter-class Nagi.Core.Tests.Playback.TransientTrackCacheTests
+          --filter-class Nagi.Core.Tests.Playlists.M3uPlaylistExportServiceTests
+          --filter-class Nagi.Core.Tests.Lyrics.LrcCacheTests
+
+      - name: Test shared presentation
+        run: dotnet test --project tests/Nagi.Presentation.Tests/Nagi.Presentation.Tests.csproj -c Release
+
+  test:
+    name: Run Unit Tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Check GitHub workflows
+        run: ruby .github/check-workflows.rb
+
+      - name: Check repository files
+        run: pipx run prek==0.6.2 run --all-files --show-diff-on-failure --skip dotnet-format --skip xaml-styler
+
+      - name: Check bundled release notes
+        run: python -X utf8 .github/release-notes.py
 
       - name: Check the tag matches the manifest version
         if: startsWith(github.ref, 'refs/tags/')
@@ -69,16 +117,20 @@ jobs:
       - name: XAML format
         run: dotnet tool run xstyler -- -c Settings.XamlStyler -p -l Minimal -f (git ls-files '*.xaml')
 
-      - name: Pre-commit hooks
+      - name: Verify both pinned Nagi.Native packages
+        if: inputs.libmpv_commit
         env:
-          SKIP: dotnet-format,xaml-styler
-        run: pipx run pre-commit==4.2.0 run --all-files --show-diff-on-failure
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/update-libmpv.py --verify-current
 
       - name: Build with warnings as errors
         run: dotnet build Nagi.sln -c Debug -p:Platform=x64 -warnaserror
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
+
+      - name: Build the ARM64 player
+        if: inputs.libmpv_commit
+        run: dotnet build src/Nagi.WinUI/Nagi.WinUI.csproj -c Debug -p:Platform=ARM64 -warnaserror
 
       - name: Run tests
         run: dotnet test --solution Nagi.sln -p:Platform=x64 --no-build --report-xunit-trx
@@ -86,8 +138,11 @@ jobs:
       - name: Check the tree is clean
         shell: bash
         run: |
-          git status --porcelain
-          test -z "$(git status --porcelain)"
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            exit 1
+          fi
 
       - name: Upload test results
         if: failure()
@@ -95,6 +150,29 @@ jobs:
         with:
           name: test-results
           path: '**/TestResults/*.trx'
+
+  merge-libmpv:
+    needs: [test, validate-infra]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      startsWith(github.ref, 'refs/heads/automation/libmpv-') &&
+      inputs.libmpv_commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge only the tested libmpv pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          change=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA")
+          jq -e '.status == "ahead" and .ahead_by == 1 and
+            [.files[].filename] == ["src/Nagi.Audio.Mpv/LibMpv.Windows.targets"]' <<<"$change"
+          gh pr merge "$GITHUB_REF_NAME" --squash --match-head-commit "$GITHUB_SHA"
 
   detect-api-changes:
     name: Detect API changes
@@ -107,6 +185,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Check API paths
         id: api
@@ -156,7 +235,7 @@ jobs:
           }
           exit 0
 
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -249,8 +328,9 @@ jobs:
       - name: Patch manifest Publisher for sideload signing
         shell: pwsh
         env:
-          CERT_SUBJECT: ${{ startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_CERT_SUBJECT || vars.SIGNPATH_TEST_CERT_SUBJECT || vars.SIGNPATH_CERT_SUBJECT }}
+          CERT_SUBJECT: ${{ github.ref == 'refs/heads/main' && vars.SIGNPATH_TEST_CERT_SUBJECT || vars.SIGNPATH_CERT_SUBJECT }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:CERT_SUBJECT)) { throw "Missing SignPath certificate subject" }
           $manifest = "src/Nagi.WinUI/Package.appxmanifest"
           $xml = [xml](Get-Content $manifest -Raw)
           $xml.Package.Identity.Publisher = $env:CERT_SUBJECT
@@ -284,7 +364,7 @@ jobs:
           path: ${{ github.workspace }}/bundle-output/Nagi.msixbundle
           if-no-files-found: error
 
-  # Own job: the sideload build patches the manifest Publisher, and the Store needs the original identity.
+  # The Store needs the original Publisher, which the sideload build changes.
   build-store:
     name: Build Store Package
     runs-on: windows-latest
@@ -352,7 +432,7 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'

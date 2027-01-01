@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -38,9 +39,10 @@ public class RecentHistoryViewModelTests
         await viewModel.SearchAsync();
         await ((IIncrementalItemSource)viewModel.Entries).LoadMoreItemsAsync();
         var originalTracks = viewModel.Entries.OfType<RecentListenEntry>().ToArray();
-        var changes = new List<System.Collections.Specialized.NotifyCollectionChangedAction>();
+        var changes = new List<NotifyCollectionChangedAction>();
         viewModel.Entries.CollectionChanged += (_, args) => changes.Add(args.Action);
-        var latest = new RecentListen(102, listens[0].SongId, "Played again", "Artist", today.AddDays(daysLater).AddMinutes(1));
+        _time.Advance(daysLater == 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromHours(12));
+        var latest = new RecentListen(102, listens[0].SongId, "Played again", "Artist", _time.GetUtcNow().UtcDateTime);
         listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>())
             .Returns(new[] { latest }.Concat(listens.Take(99)).ToArray());
 
@@ -51,13 +53,79 @@ public class RecentHistoryViewModelTests
         tracks.Skip(1).Should().Equal(originalTracks, (actual, original) => ReferenceEquals(actual, original));
         viewModel.Entries.OfType<RecentListenDateHeader>().Select(header => header.Date)
             .Should().Equal(daysLater == 0 ? [Today] : new[] { Today.AddDays(1), Today });
-        changes.Should().NotContain(System.Collections.Specialized.NotifyCollectionChangedAction.Reset);
+        viewModel.Entries.OfType<RecentListenDateHeader>().Select(header => header.Title)
+            .Should().Equal(daysLater == 0
+                ? [Strings.Listening_Today]
+                : new[] { Strings.Listening_Today, Strings.Listening_Yesterday });
+        changes.Should().NotContain(NotifyCollectionChangedAction.Reset);
         viewModel.HasMore.Should().BeFalse();
         changes.Clear();
 
         await viewModel.RefreshAsync();
 
         changes.Should().BeEmpty();
+
+        _time.Advance(TimeSpan.FromDays(1));
+        await viewModel.RefreshAsync();
+
+        viewModel.Entries.OfType<RecentListenDateHeader>().Select(header => header.Title)
+            .Should().Equal(daysLater == 0
+                ? [Strings.Listening_Yesterday]
+                : new[] { Strings.Listening_Yesterday, Today.ToString("D") });
+        changes.Should().OnlyContain(action => action == NotifyCollectionChangedAction.Replace);
+    }
+
+    [Fact]
+    public async Task PlaybackRefreshDuringPaging_KeepsThePageAndPrependsTheNewListen()
+    {
+        var listening = Substitute.For<IListeningService>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        var first = Enumerable.Range(1, 100)
+            .Select(i => new RecentListen(i, Guid.NewGuid(), $"Song {i}", "Artist", now.AddMinutes(-i))).ToArray();
+        var older = new RecentListen(101, Guid.NewGuid(), "Older", "Artist", now.AddMinutes(-101));
+        var latest = new RecentListen(102, Guid.NewGuid(), "Latest", "Artist", now);
+        var page = new TaskCompletionSource<IReadOnlyList<RecentListen>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns(first);
+        listening.GetRecentListensAsync("", 100, 100, Arg.Any<CancellationToken>()).Returns(page.Task);
+        using var history = new RecentHistoryViewModel(Substitute.For<ILibraryReader>(), listening, new ImmediateDispatcher(), NullLogger.Instance, _time);
+        history.SetActive(true);
+        await history.SearchAsync();
+        var loading = ((IIncrementalItemSource)history.Entries).LoadMoreItemsAsync();
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([latest, .. first.Take(99)]);
+
+        var refresh = history.RefreshAsync();
+        page.SetResult([older]);
+        await Task.WhenAll(loading, refresh);
+
+        history.Entries.OfType<RecentListenEntry>().Select(row => row.Listen).Should().Equal(first.Prepend(latest).Append(older));
+    }
+
+    [Fact]
+    public async Task DisposalDuringSearch_IgnoresLateResultsAndLoadingNotifications()
+    {
+        var listening = Substitute.For<IListeningService>();
+        var pending = new TaskCompletionSource<IReadOnlyList<RecentListen>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            entered.TrySetResult();
+            return pending.Task;
+        });
+        var dispatcher = new QueuedDispatcher();
+        using var history = new RecentHistoryViewModel(Substitute.For<ILibraryReader>(), listening, dispatcher, NullLogger.Instance, _time);
+        history.SetActive(true);
+        var search = await dispatcher.NextAsync();
+        var loading = search();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        history.Dispose();
+        var changes = new List<string?>();
+        history.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        pending.SetResult([new RecentListen(1, Guid.NewGuid(), "Late", "Artist", _time.GetUtcNow().UtcDateTime)]);
+        await loading;
+
+        changes.Should().BeEmpty();
+        history.Entries.Should().BeEmpty();
     }
 
     [Fact]
@@ -94,8 +162,10 @@ public class RecentHistoryViewModelTests
         viewModel.Entries.OfType<RecentListenEntry>().Should().HaveCount(101).And.OnlyContain(entry => entry.Title.StartsWith("New"));
     }
 
-    [Fact]
-    public async Task IncrementalHistory_CoalescesRequestsAndPreservesDateGroupsAcrossPages()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task IncrementalHistory_CoalescesRequestsAndPreservesDateGroupsAcrossPages(int daysLater)
     {
         var library = Substitute.For<ILibraryReader>();
         var listening = Substitute.For<IListeningService>();
@@ -118,6 +188,7 @@ public class RecentHistoryViewModelTests
         var firstLoad = entries.LoadMoreItemsAsync();
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var duplicateLoad = entries.LoadMoreItemsAsync();
+        _time.Advance(TimeSpan.FromDays(daysLater));
         nextPage.SetResult([
             new RecentListen(100, Guid.NewGuid(), "Earlier today", "Artist", today.AddHours(-2)),
             new RecentListen(101, Guid.NewGuid(), "Yesterday", "Artist", today.AddDays(-1))
@@ -127,7 +198,9 @@ public class RecentHistoryViewModelTests
 
         viewModel.Entries.OfType<RecentListenEntry>().Should().HaveCount(102);
         viewModel.Entries.OfType<RecentListenDateHeader>().Select(header => header.Title)
-            .Should().Equal(Strings.Listening_Today, Strings.Listening_Yesterday);
+            .Should().Equal(daysLater == 0
+                ? [Strings.Listening_Today, Strings.Listening_Yesterday]
+                : new[] { Strings.Listening_Yesterday, Today.AddDays(-1).ToString("D") });
         entries.HasMoreItems.Should().BeFalse();
         await listening.Received(1).GetRecentListensAsync("", 100, 100, Arg.Any<CancellationToken>());
     }

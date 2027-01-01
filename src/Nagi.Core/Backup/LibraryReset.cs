@@ -88,18 +88,17 @@ public sealed class LibraryReset : ILibraryReset
 
         _musicServers.ForgetSignIns(serverFolderIds);
 
-        try
+        foreach (var path in _pathConfig.LibraryDirectories())
         {
-            foreach (var path in _pathConfig.LibraryCacheFolders)
+            try
             {
                 if (_fileSystem.DirectoryExists(path)) _fileSystem.DeleteDirectory(path, true);
                 _fileSystem.CreateDirectory(path);
             }
-            _logger.LogInformation("Successfully cleared and recreated cache directories.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to clear and recreate cache directories during library reset.");
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Failed to reset library directory {Path}.", path);
+            }
         }
     }
 }

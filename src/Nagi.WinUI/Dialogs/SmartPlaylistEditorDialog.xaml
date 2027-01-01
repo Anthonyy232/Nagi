@@ -136,7 +136,7 @@
                                                 <ComboBox HorizontalAlignment="Stretch"
                                                           AutomationProperties.Name="{x:Bind resources:Strings.SmartPlaylist_RuleField_Name, Mode=OneTime}"
                                                           DisplayMemberPath="DisplayName"
-                                                          ItemsSource="{x:Bind playlists:RuleViewModel.AvailableFields}"
+                                                          ItemsSource="{x:Bind AvailableFields}"
                                                           SelectedItem="{x:Bind SelectedField, Mode=TwoWay}" />
                                                 <TextBox HorizontalAlignment="Stretch"
                                                          PlaceholderText="{x:Bind resources:Strings.SmartPlaylist_TagNameTextBox_Placeholder, Mode=OneTime}"

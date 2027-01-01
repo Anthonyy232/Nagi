@@ -59,6 +59,24 @@ public sealed class LyricRomanizationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyChecksScriptsWithInstalledRules()
+    {
+        var settings = TestSettings.Create();
+        settings.Set(LyricsSettings.LyricsRomanization, true);
+        var packManager = Substitute.For<IRomanizationPackManager>();
+        packManager.GetInstalledPacksAsync(Arg.Any<CancellationToken>()).Returns([CreateInstalledDevanagariPack()]);
+        var missing = Substitute.For<IRomanizationProvider>();
+        missing.EngineId.Returns("japanese-v1");
+        var service = new LyricRomanizationService(settings, packManager,
+            [missing, new DevanagariRomanizationProvider()], new FileSystemService());
+
+        var lines = await service.ApplyRomanizationAsync([new LyricLine(TimeSpan.Zero, HindiText)]);
+
+        lines[0].RomanizedText.Should().Be("hindi");
+        missing.DidNotReceive().Supports(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task WithInstalledPack_RomanizesMixedScriptLine()
     {
         var service = CreateLyricService(isEnabled: true, installedPack: CreateInstalledDevanagariPack());

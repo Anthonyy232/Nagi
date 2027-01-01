@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
+using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Shell;
@@ -12,18 +13,18 @@ public partial class SupportPromptViewModel : ObservableObject
     public const int LaunchesBeforeAsking = 5;
 
     private readonly SettingsService _settings;
-    private readonly IUIService _uiService;
+    private readonly IExternalLauncher _launcher;
     private readonly Uri _page;
 
-    public SupportPromptViewModel(SettingsService settings, IUIService uiService, IAppInfoService appInfo)
+    public SupportPromptViewModel(SettingsService settings, IExternalLauncher launcher, IAppPackage package)
     {
         _settings = settings;
-        _uiService = uiService;
+        _launcher = launcher;
 
-        var isStoreInstall = appInfo.IsStoreInstall;
-        _page = new Uri(isStoreInstall ? AppLinks.StoreReview : AppLinks.Repository);
-        Message = isStoreInstall ? Strings.SupportPrompt_Message_Store : Strings.SupportPrompt_Message_GitHub;
-        ActionText = isStoreInstall ? Strings.SupportPrompt_Action_Store : Strings.SupportPrompt_Action_GitHub;
+        var review = package.StoreReview;
+        _page = review?.Page ?? new Uri(AppLinks.Repository);
+        Message = review?.Message ?? Strings.SupportPrompt_Message_GitHub;
+        ActionText = review?.ActionText ?? Strings.SupportPrompt_Action_GitHub;
 
         var launches = settings.Get(ShellSettings.SupportPromptLaunches);
         if (launches < LaunchesBeforeAsking) settings.Set(ShellSettings.SupportPromptLaunches, ++launches);
@@ -36,10 +37,10 @@ public partial class SupportPromptViewModel : ObservableObject
     [ObservableProperty] public partial bool IsOpen { get; private set; }
 
     [RelayCommand]
-    private async Task OpenPageAsync()
+    private Task OpenPageAsync()
     {
         Dismiss();
-        await _uiService.OpenUriAsync(_page);
+        return _launcher.OpenUriAsync(_page);
     }
 
     [RelayCommand]

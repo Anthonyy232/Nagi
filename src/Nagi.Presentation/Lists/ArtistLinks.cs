@@ -1,23 +1,41 @@
 using Nagi.Core.Model;
+using Nagi.Presentation.Navigation;
 
 namespace Nagi.Presentation.Lists;
 
+public sealed record ArtistLink(string Name, ArtistNavigationRequest Target);
+
 public static class ArtistLinks
 {
-    public static List<string> GetNames(Song? song, ICollection<AlbumArtist>? albumArtists, string? artistName)
+    public static IReadOnlyList<ArtistLink> GetLinks(Song? song, ICollection<AlbumArtist>? albumArtists, string? artistName)
     {
-        var names = (song?.SongArtists.Count > 0
-                ? song.GetCreditedArtists().Select(artist => artist.Name)
-                : albumArtists?.OrderBy(a => a.Order).Select(a => a.Artist?.Name) ?? [])
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name!)
-            .ToList();
+        if (song?.SongArtists.Count == 1 && song.SongArtists.First().Artist is { } only && !string.IsNullOrWhiteSpace(only.Name))
+            return [Link(only)];
 
-        if (names.Count == 0 && !string.IsNullOrWhiteSpace(artistName)) names.Add(artistName);
-        return names;
+        var links = new List<ArtistLink>();
+        if (song?.SongArtists.Count > 0)
+        {
+            foreach (var credit in song.SongArtists.OrderBy(credit => credit.Order))
+                if (!string.IsNullOrWhiteSpace(credit.Artist?.Name)) links.Add(Link(credit.Artist));
+        }
+        else if (albumArtists is not null)
+        {
+            foreach (var credit in albumArtists.OrderBy(credit => credit.Order))
+                if (!string.IsNullOrWhiteSpace(credit.Artist?.Name)) links.Add(Link(credit.Artist));
+        }
+
+        if (links.Count == 0 && !string.IsNullOrWhiteSpace(artistName))
+        {
+            var resolveFromSong = song is not null && albumArtists is not { Count: > 0 };
+            links.Add(new ArtistLink(artistName, new ArtistNavigationRequest
+            {
+                Song = song,
+                ArtistName = resolveFromSong ? null : artistName
+            }));
+        }
+        return links;
     }
 
-    public static bool ShowsStoredSongName(Song? song, ICollection<AlbumArtist>? albumArtists) =>
-        song is not null && !song.SongArtists.Any(link => !string.IsNullOrWhiteSpace(link.Artist?.Name)) &&
-        (albumArtists is null || albumArtists.Count == 0);
+    private static ArtistLink Link(Artist artist) =>
+        new(artist.Name, new ArtistNavigationRequest { ArtistId = artist.Id, ArtistName = artist.Name });
 }

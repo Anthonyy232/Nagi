@@ -5,29 +5,49 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      - id: check-case-conflict
       - id: check-merge-conflict
       - id: check-json
+      - id: check-toml
       - id: check-xml
       - id: check-yaml
       - id: detect-private-key
       - id: trailing-whitespace
       - id: end-of-file-fixer
+      - id: mixed-line-ending
+        name: enforce LF line endings
+        args: [--fix=lf]
+        exclude: \.xaml$
+      - id: mixed-line-ending
+        name: enforce CRLF line endings
+        files: \.xaml$
+        args: [--fix=crlf]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        args: ['-shellcheck=', '-pyflakes=']
 
   - repo: local
     hooks:
       - id: dotnet-format
         name: dotnet format
         language: system
-        entry: dotnet format --include
+        entry: dotnet format whitespace --folder --include
         types: [c#]
-        pass_filenames: true
 
       - id: xaml-styler
         name: xaml styler
         language: system
         entry: dotnet tool run xstyler -- -c Settings.XamlStyler -f
         files: \.xaml$
-        pass_filenames: true
 
       - id: commit-message
         name: commit message

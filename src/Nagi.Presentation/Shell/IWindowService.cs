@@ -1,4 +1,4 @@
-﻿namespace Nagi.Presentation.Shell;
+namespace Nagi.Presentation.Shell;
 
 public interface IWindowService
 {
@@ -27,8 +27,6 @@ public interface IWindowService
     void ShowMiniPlayer();
 
     void Exit();
-
-    void SetEfficiencyMode(bool isEnabled);
 
     void SetFullScreen(bool isFullScreen);
 }

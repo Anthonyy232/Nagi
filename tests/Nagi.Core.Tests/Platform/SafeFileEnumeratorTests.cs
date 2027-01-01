@@ -28,6 +28,20 @@ public sealed class SafeFileEnumeratorTests : IDisposable
     }
 
     [Fact]
+    public void ListFolder_PreservesFullPathsAndUtcTimestampsForHiddenFiles()
+    {
+        var path = Path.Combine(_root, "folder.jpg");
+        File.WriteAllText(path, "cover");
+        File.SetLastWriteTimeUtc(path, new DateTime(2025, 8, 9, 10, 11, 12, DateTimeKind.Utc));
+        File.SetAttributes(path, FileAttributes.Hidden);
+
+        var listing = SafeFileEnumerator.ListFolder(_root);
+
+        listing.UnlistedDirectories.Should().BeEmpty();
+        listing.Files.Should().ContainSingle().Which.Should().Be((path, File.GetLastWriteTimeUtc(path)));
+    }
+
+    [Fact]
     public void ListFolder_ReportsAMissingRootUnlisted()
     {
         var missing = Path.Combine(_root, "missing");

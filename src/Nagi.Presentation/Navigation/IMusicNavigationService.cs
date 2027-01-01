@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Model;
+using Nagi.Core.Model;
 
 namespace Nagi.Presentation.Navigation;
 
@@ -15,6 +15,8 @@ public interface IMusicNavigationService
     void OpenGenre(Guid genreId, string name);
 
     void OpenFolder(Guid folderId, string name);
+
+    Task ShowInFolderAsync(Song song);
 
     void OpenPlaylist(Guid playlistId, string name, string? coverImageUri);
 

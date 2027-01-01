@@ -145,6 +145,43 @@ public class ArtworkServiceTests : LibraryTestBase
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rescan_FindsArtistImagesOutsideTheListedRoot(bool sharedArtist)
+    {
+        var (folder, artist, song) = await SeedUpToDateSongAsync();
+        var path = sharedArtist ? SongPath : Path.Combine(FolderPath, "song.mp3");
+        var image = sharedArtist ? @"D:\Albums\artist.jpg" : @"C:\Music\artist.jpg";
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            if (sharedArtist)
+            {
+                context.Songs.Add(new Song
+                {
+                    Folder = new Folder { Path = @"D:\Albums", Name = "Albums" },
+                    FilePath = @"D:\Albums\other.mp3",
+                    DirectoryPath = @"D:\Albums",
+                    SongArtists = [new() { Artist = await context.Artists.SingleAsync(a => a.Id == artist.Id) }]
+                });
+            }
+            else
+            {
+                var stored = await context.Songs.SingleAsync(s => s.Id == song.Id);
+                stored.FilePath = path;
+                stored.DirectoryPath = FolderPath;
+            }
+            await context.SaveChangesAsync();
+        }
+        SetupArtistImageAt(image);
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing([(path, Timestamp)], []));
+
+        await _library.Folders.RescanFolderForMusicAsync(folder.Id);
+
+        (await GetArtistLocalImagePathAsync(artist.Id)).Should().Be(Path.Combine(ArtistImageCachePath, $"{artist.Id}.local.jpg"));
+        await _fileSystem.Received(1).ReadAllBytesAsync(image);
+    }
+
+    [Theory]
     [InlineData(".custom")]
     [InlineData(".local")]
     public async Task RescanFolder_ArtistWithPriorityImage_SkipsLocalFolderScan(string suffix)

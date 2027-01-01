@@ -1,6 +1,7 @@
 <Project>
     <PropertyGroup>
         <NetVersion>11.0</NetVersion>
+        <SixLaborsLicenseFile>$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
         <WindowsSdkVersion>10.0.26100</WindowsSdkVersion>
         <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -10,7 +11,7 @@
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.LibVlc'">
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nagi.WinUI' Or '$(MSBuildProjectName)' == 'Nagi.Presentation' Or '$(MSBuildProjectName)' == 'Nagi.Core' Or '$(MSBuildProjectName)' == 'Nagi.Audio.Mpv'">
         <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     </PropertyGroup>
 </Project>

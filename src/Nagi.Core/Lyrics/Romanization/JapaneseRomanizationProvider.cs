@@ -13,7 +13,7 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
 
     public override bool Supports(string text)
     {
-        return text.Any(c => c is >= '\u3040' and <= '\u30FF' or >= '\u3400' and <= '\u9FFF');
+        return text.AsSpan().ContainsAnyInRange('\u3040', '\u30FF') || text.AsSpan().ContainsAnyInRange('\u3400', '\u9FFF');
     }
 
     protected override string Romanize(string text, JapaneseRuleSet rules)
@@ -21,13 +21,14 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
         if (rules.Phrases.TryGetValue(text, out var wholePhrase)) return wholePhrase;
 
         var builder = new StringBuilder(text.Length * 2);
+        var kana = NormalizeKana(text);
         var geminateNext = false;
         var index = 0;
 
         while (index < text.Length)
         {
-            if (TryMatchLongest(text, index, rules.Phrases, out var matchedLength, out var replacement)
-                || TryMatchLongest(text, index, rules.Sequences, out matchedLength, out replacement, NormalizeKana))
+            if (rules.Phrases.TryMatchLongest(text.AsSpan(index), out var matchedLength, out var replacement)
+                || rules.Sequences.TryMatchLongest(kana.AsSpan(index), out matchedLength, out replacement))
             {
                 AppendReplacement(builder, replacement, ref geminateNext);
                 index += matchedLength;
@@ -50,9 +51,8 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
                 continue;
             }
 
-            var normalizedCurrent = NormalizeKana(current).ToString();
-            if (rules.Characters.TryGetValue(normalizedCurrent, out replacement)
-                || rules.Characters.TryGetValue(current.ToString(), out replacement))
+            if (rules.Characters.TryGetValue(kana[index], out replacement)
+                || kana[index] != current && rules.Characters.TryGetValue(current, out replacement))
             {
                 AppendReplacement(builder, replacement, ref geminateNext);
             }
@@ -79,17 +79,12 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
 
     private static string NormalizeKana(string text)
     {
-        var builder = new StringBuilder(text.Length);
-        foreach (var c in text)
-            builder.Append(NormalizeKana(c));
-        return builder.ToString();
-    }
-
-    private static char NormalizeKana(char c)
-    {
-        return c is >= '\u30A1' and <= '\u30F6'
-            ? (char)(c - 0x60)
-            : c;
+        if (!text.AsSpan().ContainsAnyInRange('\u30A1', '\u30F6')) return text;
+        return string.Create(text.Length, text, static (kana, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+                kana[i] = source[i] is >= '\u30A1' and <= '\u30F6' ? (char)(source[i] - 0x60) : source[i];
+        });
     }
 
     private static bool IsGeminationCandidate(char c)
@@ -110,8 +105,8 @@ internal sealed class JapaneseRomanizationProvider : RomanizationProvider<Japane
 
     internal sealed class JapaneseRuleSet
     {
-        public Dictionary<string, string> Phrases { get; set; } = new();
-        public Dictionary<string, string> Sequences { get; set; } = new();
-        public Dictionary<string, string> Characters { get; set; } = new();
+        public RomanizationPatterns Phrases { get; set; } = new();
+        public RomanizationPatterns Sequences { get; set; } = new();
+        public Dictionary<char, string> Characters { get; set; } = new();
     }
 }

@@ -4,6 +4,7 @@ using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
+using Nagi.Presentation.Shell;
 
 namespace Nagi.WinUI.Pages;
 
@@ -13,9 +14,11 @@ public sealed partial class SettingsPage : ViewModelPage
     {
         InitializeComponent();
         ViewModel = GetViewModel<SettingsViewModel>();
+        WhatsNew = GetViewModel<WhatsNewViewModel>();
     }
 
     public SettingsViewModel ViewModel { get; }
+    public WhatsNewViewModel WhatsNew { get; }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -28,6 +31,9 @@ public sealed partial class SettingsPage : ViewModelPage
     private string Decibels(float value) => ResourceFormatter.Format(Strings.SettingsPage_Decibels_Format, value);
 
     private string Version(string version) => ResourceFormatter.Format(Strings.SettingsPage_About_Version_Format, version);
+
+    private async void Romanization_Expanded(object sender, object e) =>
+        await ViewModel.Romanization.LoadRomanizationPacksAsync();
 
     private async void AudioOutput_DropDownOpened(object sender, object e) =>
         await ViewModel.Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);

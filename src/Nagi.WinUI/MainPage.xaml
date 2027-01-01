@@ -9,6 +9,7 @@
              xmlns:resources="using:Nagi.Presentation.Resources"
              xmlns:uihelpers="using:Nagi.WinUI.Helpers"
              x:Name="Root"
+             ContextRequested="OnContextRequested"
              KeyboardAcceleratorPlacementMode="Hidden"
              mc:Ignorable="d">
 
@@ -167,7 +168,9 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center" Spacing="4">
-                                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.ListeningPaneTitle, Mode=OneWay}" />
+                                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
+                                                           Text="{x:Bind ViewModel.ListeningPaneTitle, Mode=OneWay}"
+                                                           TextWrapping="Wrap" />
                                                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
                                                            Text="{x:Bind ViewModel.Queue.TrackCountText, Mode=OneWay}"
@@ -239,12 +242,15 @@
                                             <ListView x:Name="QueueListView"
                                                       uihelpers:ScrollEdgeFade.IsEnabled="True"
                                                       AllowDrop="True"
+                                                      AutomationProperties.Name="{x:Bind resources:Strings.Player_UpNextHeader}"
                                                       CanDragItems="True"
                                                       CanReorderItems="True"
+                                                      DataContext="{x:Bind ViewModel}"
                                                       DragItemsCompleted="QueueListView_DragItemsCompleted"
                                                       DragItemsStarting="QueueListView_DragItemsStarting"
                                                       ItemContainerStyle="{StaticResource PaddedListViewItemStyle}"
                                                       ItemsSource="{x:Bind ViewModel.Queue, Converter={StaticResource IncrementalLoadingConverter}}"
+                                                      PreviewKeyDown="ListeningList_PreviewKeyDown"
                                                       SelectionMode="Single"
                                                       VirtualizingStackPanel.VirtualizationMode="Recycling">
                                                 <ListView.Footer>
@@ -264,17 +270,17 @@
                                                                                       ToolTipService.ToolTip="{x:Bind Title}">
                                                             <Grid.ContextFlyout>
                                                                 <MenuFlyout>
-                                                                    <MenuFlyoutItem Command="{Binding ViewModel.PlayQueueEntryCommand, ElementName=Root}"
+                                                                    <MenuFlyoutItem Command="{Binding DataContext.PlayQueueEntryCommand, ElementName=QueueListView}"
                                                                                     CommandParameter="{x:Bind}"
                                                                                     Text="{x:Bind resources:Strings.Generic_Play}" />
-                                                                    <MenuFlyoutItem Command="{Binding ViewModel.MoveQueueEntryUpCommand, ElementName=Root}"
+                                                                    <MenuFlyoutItem Command="{Binding DataContext.MoveQueueEntryUpCommand, ElementName=QueueListView}"
                                                                                     CommandParameter="{x:Bind}"
                                                                                     Text="{x:Bind resources:Strings.QueuePanel_MoveUp}" />
-                                                                    <MenuFlyoutItem Command="{Binding ViewModel.MoveQueueEntryDownCommand, ElementName=Root}"
+                                                                    <MenuFlyoutItem Command="{Binding DataContext.MoveQueueEntryDownCommand, ElementName=QueueListView}"
                                                                                     CommandParameter="{x:Bind}"
                                                                                     Text="{x:Bind resources:Strings.QueuePanel_MoveDown}" />
                                                                     <MenuFlyoutSeparator />
-                                                                    <MenuFlyoutItem Command="{Binding ViewModel.RemoveQueueEntryCommand, ElementName=Root}"
+                                                                    <MenuFlyoutItem Command="{Binding DataContext.RemoveQueueEntryCommand, ElementName=QueueListView}"
                                                                                     CommandParameter="{x:Bind}"
                                                                                     Text="{x:Bind resources:Strings.QueuePanel_Remove}" />
                                                                 </MenuFlyout>
@@ -288,7 +294,7 @@
                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                                        Style="{StaticResource CaptionTextBlockStyle}"
                                                                        Text="{x:Bind Position, Mode=OneWay}"
-                                                                       Visibility="{Binding ViewModel.QueueDisplaySettings.ShowPosition, ElementName=Root, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                       Visibility="{Binding DataContext.QueueDisplaySettings.ShowPosition, ElementName=QueueListView, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                             <StackPanel Grid.Column="1"
                                                                         Margin="0,0,12,0"
                                                                         Spacing="4">
@@ -297,23 +303,22 @@
                                                                            Text="{x:Bind Title}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            TextWrapping="NoWrap" />
-                                                                <localControls:ArtistLinks ArtistName="{x:Bind ArtistName}"
-                                                                                           Command="{Binding ViewModel.GoToArtistCommand, ElementName=Root}"
-                                                                                           Song="{x:Bind Song}"
+                                                                <localControls:ArtistLinks Command="{Binding DataContext.GoToArtistCommand, ElementName=QueueListView}"
+                                                                                           Credits="{x:Bind Credits}"
                                                                                            Style="{StaticResource SongListArtistLinksStyle}"
-                                                                                           Visibility="{Binding ViewModel.QueueDisplaySettings.ShowArtist, ElementName=Root, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                                           Visibility="{Binding DataContext.QueueDisplaySettings.ShowArtist, ElementName=QueueListView, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                                            Style="{StaticResource CaptionTextBlockStyle}"
                                                                            Text="{x:Bind GenreText}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            TextWrapping="NoWrap"
-                                                                           Visibility="{Binding ViewModel.QueueDisplaySettings.ShowGenre, ElementName=Root, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                           Visibility="{Binding DataContext.QueueDisplaySettings.ShowGenre, ElementName=QueueListView, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                             </StackPanel>
                                                             <TextBlock Grid.Column="2"
                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                                        Style="{StaticResource CaptionTextBlockStyle}"
                                                                        Text="{x:Bind Duration, Converter={StaticResource TimeSpanToTimeStringConverter}}"
-                                                                       Visibility="{Binding ViewModel.QueueDisplaySettings.ShowDuration, ElementName=Root, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                       Visibility="{Binding DataContext.QueueDisplaySettings.ShowDuration, ElementName=QueueListView, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                         </localControls:NowPlayingGrid>
                                                     </DataTemplate>
                                                 </ListView.ItemTemplate>
@@ -347,7 +352,8 @@
                                               RowDefinitions="Auto,Auto,*"
                                               RowSpacing="12"
                                               Visibility="{x:Bind ViewModel.IsHistoryVisible, Mode=OneWay}">
-                                            <TextBox PlaceholderText="{x:Bind resources:Strings.Listening_HistorySearch}"
+                                            <TextBox AutomationProperties.Name="{x:Bind resources:Strings.Listening_HistorySearch}"
+                                                     PlaceholderText="{x:Bind resources:Strings.Listening_HistorySearch}"
                                                      Style="{StaticResource SearchTextBoxStyle}"
                                                      Text="{x:Bind ViewModel.History.SearchTerm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                             <InfoBar Grid.Row="1"
@@ -362,7 +368,10 @@
                                             <ListView x:Name="HistoryListView"
                                                       Grid.Row="2"
                                                       uihelpers:ScrollEdgeFade.IsEnabled="True"
+                                                      AutomationProperties.Name="{x:Bind resources:Strings.Listening_RecentlyPlayed}"
+                                                      DataContext="{x:Bind ViewModel}"
                                                       ItemsSource="{x:Bind ViewModel.History.Entries, Converter={StaticResource IncrementalLoadingConverter}}"
+                                                      PreviewKeyDown="ListeningList_PreviewKeyDown"
                                                       SelectionMode="Single">
                                                 <ListView.ItemContainerStyleSelector>
                                                     <uihelpers:HeaderedListStyleSelector SongStyle="{StaticResource PaddedListViewItemStyle}">
@@ -403,10 +412,10 @@
                                                                                               ToolTipService.ToolTip="{x:Bind Title}">
                                                                     <Grid.ContextFlyout>
                                                                         <MenuFlyout>
-                                                                            <MenuFlyoutItem Command="{Binding ViewModel.PlayHistoryNowCommand, ElementName=Root}"
+                                                                            <MenuFlyoutItem Command="{Binding DataContext.PlayHistoryNowCommand, ElementName=HistoryListView}"
                                                                                             CommandParameter="{x:Bind}"
                                                                                             Text="{x:Bind resources:Strings.Generic_Play}" />
-                                                                            <MenuFlyoutItem Command="{Binding ViewModel.PlayHistoryNextCommand, ElementName=Root}"
+                                                                            <MenuFlyoutItem Command="{Binding DataContext.PlayHistoryNextCommand, ElementName=HistoryListView}"
                                                                                             CommandParameter="{x:Bind}"
                                                                                             Text="{x:Bind resources:Strings.SongList_Context_PlayNext}" />
                                                                         </MenuFlyout>
@@ -418,7 +427,7 @@
                                                                                    TextTrimming="CharacterEllipsis"
                                                                                    TextWrapping="NoWrap" />
                                                                         <localControls:ArtistLinks ArtistName="{x:Bind ArtistName}"
-                                                                                                   Command="{Binding ViewModel.GoToArtistCommand, ElementName=Root}"
+                                                                                                   Command="{Binding DataContext.GoToArtistCommand, ElementName=HistoryListView}"
                                                                                                    Song="{x:Bind Song}"
                                                                                                    Style="{StaticResource SongListArtistLinksStyle}" />
                                                                     </StackPanel>
@@ -481,6 +490,8 @@
                           Height="{x:Bind ExpandedPlayerHeight}"
                           Margin="12,0,12,12"
                           VerticalAlignment="Bottom"
+                          GotFocus="PlayerHitBox_FocusChanged"
+                          LostFocus="PlayerHitBox_FocusChanged"
                           PointerEntered="FloatingPlayerContainer_PointerEntered"
                           PointerExited="FloatingPlayerContainer_PointerExited">
                         <Grid.Resources>
@@ -517,20 +528,48 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0"
-                                                Margin="0,0,12,0"
-                                                Padding="0"
-                                                HorizontalContentAlignment="Stretch"
-                                                VerticalContentAlignment="Stretch"
-                                                AutomationProperties.Name="{x:Bind resources:Strings.Player_GoToAlbumButton_ToolTip, Mode=OneTime}"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Command="{x:Bind ViewModel.GoToAlbumCommand, Mode=OneWay}"
-                                                Style="{StaticResource DefaultButtonStyle}"
-                                                ToolTipService.ToolTip="{x:Bind resources:Strings.Player_GoToAlbumButton_ToolTip, Mode=OneTime}"
-                                                Visibility="{x:Bind ViewModel.IsArtworkAvailable, Mode=OneWay}">
-                                            <localControls:ArtworkImage Size="{StaticResource FloatingPlayerArtSize}" Source="{x:Bind ViewModel.AlbumArtUri, Mode=OneWay}" />
-                                        </Button>
+                                        <Grid Grid.Column="0"
+                                              Margin="0,0,12,0"
+                                              VerticalAlignment="Center"
+                                              GotFocus="PlayerArtwork_FocusChanged"
+                                              LostFocus="PlayerArtwork_FocusChanged"
+                                              PointerEntered="PlayerArtwork_PointerEntered"
+                                              PointerExited="PlayerArtwork_PointerExited"
+                                              Visibility="{x:Bind ViewModel.IsArtworkAvailable, Mode=OneWay}">
+                                            <Button x:Name="GoToAlbumButton"
+                                                    Padding="0"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    VerticalContentAlignment="Stretch"
+                                                    AutomationProperties.Name="{x:Bind resources:Strings.Player_GoToAlbumButton_ToolTip, Mode=OneTime}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Command="{x:Bind ViewModel.GoToAlbumCommand, Mode=OneWay}"
+                                                    Style="{StaticResource DefaultButtonStyle}"
+                                                    ToolTipService.ToolTip="{x:Bind resources:Strings.Player_GoToAlbumButton_ToolTip, Mode=OneTime}">
+                                                <localControls:ArtworkImage Size="{StaticResource FloatingPlayerArtSize}" Source="{x:Bind ViewModel.AlbumArtUri, Mode=OneWay}" />
+                                            </Button>
+                                            <Button x:Name="ArtworkFullScreenButton"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Margin="0,2,2,0"
+                                                    Padding="0"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{x:Bind ViewModel.FullScreenButtonToolTip, Mode=OneWay}"
+                                                    Command="{x:Bind ViewModel.ToggleFullScreenCommand}"
+                                                    CornerRadius="{StaticResource ArtworkCornerRadius}"
+                                                    IsHitTestVisible="False"
+                                                    Opacity="0"
+                                                    Style="{StaticResource MediaOnImageControlButtonStyle}"
+                                                    ToolTipService.ToolTip="{x:Bind ViewModel.FullScreenButtonToolTip, Mode=OneWay}">
+                                                <Border Width="24"
+                                                        Height="24"
+                                                        Background="{StaticResource MediaOnImageControlsScrimBrush}"
+                                                        CornerRadius="{StaticResource ArtworkCornerRadius}">
+                                                    <FontIcon FontSize="14" Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(ViewModel.FullScreenIcon), Mode=OneWay}" />
+                                                </Border>
+                                            </Button>
+                                        </Grid>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <Grid HorizontalAlignment="Left"
                                                   ColumnDefinitions="*,Auto"
@@ -662,13 +701,13 @@
                                                    VerticalAlignment="Top"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Text="{x:Bind ViewModel.CurrentTimeText, Mode=OneWay, FallbackValue='0:00'}" />
+                                                   Text="{x:Bind ViewModel.CurrentTimeText, Mode=OneWay}" />
                                         <TextBlock Grid.Column="1"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Top"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Text="{x:Bind ViewModel.TotalDurationText, Mode=OneWay, FallbackValue='0:00'}" />
+                                                   Text="{x:Bind ViewModel.TotalDurationText, Mode=OneWay}" />
                                     </Grid>
                                 </Grid>
                             </Grid>
@@ -751,6 +790,9 @@
                 </VisualState>
                 <VisualState x:Name="PlayerHidden">
                     <Storyboard>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlayerHitBox" Storyboard.TargetProperty="Visibility">
+                            <DiscreteObjectKeyFrame KeyTime="0:0:0.3" Value="Collapsed" />
+                        </ObjectAnimationUsingKeyFrames>
                         <DoubleAnimation x:Name="HiddenPageHeightAnimation"
                                          EnableDependentAnimation="True"
                                          FillBehavior="Stop"

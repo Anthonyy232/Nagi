@@ -85,7 +85,7 @@ public sealed class RomanizationPackTests : IDisposable
         var verifier = Substitute.For<IRomanizationCatalogVerifier>();
         verifier.Verify(Arg.Any<RomanizationCatalogEnvelope>()).Returns(true);
         var manager = new RomanizationPackManager(factory, CreatePathConfiguration(),
-            [new DevanagariRomanizationProvider()], verifier, new FileSystemService(), AppInfo(),
+            [new DevanagariRomanizationProvider()], verifier, new FileSystemService(), new AppIdentity("Nagi", "2.7.0"),
             NullLogger<RomanizationPackManager>.Instance);
         await manager.GetAvailablePacksAsync();
 
@@ -172,6 +172,18 @@ public sealed class RomanizationPackTests : IDisposable
 
         result.Succeeded.Should().BeFalse();
         (await manager.GetInstalledPacksAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task InstallPackAsync_RejectsDuplicateFilesInsteadOfOverwritingThem()
+    {
+        var bytes = CreateDevanagariPack(("NOTICE.txt", "replacement"));
+        var manager = CreateManager(CreateCatalogJson(CreateEntry("hindi", "devanagari-v1", bytes)), bytes);
+
+        var result = await manager.InstallPackAsync("hindi");
+
+        result.Succeeded.Should().BeFalse();
+        Directory.EnumerateFileSystemEntries(Path.Combine(_tempRoot, "RomanizationPacks")).Should().BeEmpty();
     }
 
     [Fact]
@@ -334,6 +346,22 @@ public sealed class RomanizationPackTests : IDisposable
     }
 
     [Fact]
+    public void JapaneseProvider_NormalizesSequencesOnceAndKeepsUnmappedText()
+    {
+        var provider = new JapaneseRomanizationProvider();
+        var rules = provider.ParseRules("""
+            {
+                "sequences": { "き": "ki", "きゃ": "kya", "きゃく": "kyaku" },
+                "characters": { "か": "ka", "カ": "other", "ヱ": "we" }
+            }
+            """);
+
+        var result = provider.Romanize("ッキャク キャ ッカーー ヱ Ω🌙 キ", rules);
+
+        result.Should().Be("kkyaku kya kkaaa we Ω🌙 ki");
+    }
+
+    [Fact]
     public void DistCatalog_IsSignedAndMatchesGeneratedPackHashes()
     {
         var distDirectory = Path.Combine(FindRepoRoot(), "tools", "romanization-packs", "dist");
@@ -392,15 +420,8 @@ public sealed class RomanizationPackTests : IDisposable
             new IRomanizationProvider[] { validationProvider ?? new DevanagariRomanizationProvider(), new JapaneseRomanizationProvider(), new KoreanRomanizationProvider() },
             verifier,
             new FileSystemService(),
-            AppInfo(),
+            new AppIdentity("Nagi", "2.7.0"),
             NullLogger<RomanizationPackManager>.Instance);
-    }
-
-    private static IAppInfoService AppInfo()
-    {
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppVersion().Returns("2.7.0");
-        return appInfo;
     }
 
     private static IRomanizationProvider DevanagariProviderThat(Action beforeValidation)

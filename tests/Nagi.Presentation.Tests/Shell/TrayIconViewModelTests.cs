@@ -17,7 +17,7 @@ public class TrayIconViewModelTests
     private readonly TrayIconViewModel _viewModel;
 
     public TrayIconViewModelTests() =>
-        _viewModel = new TrayIconViewModel(_settings, _popup, _window, Substitute.For<IAppInfoService>(),
+        _viewModel = new TrayIconViewModel(_settings, _popup, _window, new AppIdentity("Nagi", "3.0.0"),
             new ImmediateDispatcher(), NullLogger<TrayIconViewModel>.Instance);
 
     [Theory]

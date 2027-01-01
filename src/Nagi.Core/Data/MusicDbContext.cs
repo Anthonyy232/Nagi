@@ -20,7 +20,11 @@ public class MusicDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        base.OnConfiguring(optionsBuilder);
+        if (!optionsBuilder.Options.IsFrozen) Configure(optionsBuilder);
+    }
+
+    internal static void Configure(DbContextOptionsBuilder optionsBuilder)
+    {
         optionsBuilder.AddInterceptors(_interceptor, Interceptors.SqliteConnectionInterceptor.Instance);
         optionsBuilder.UseSqlite(sqlite => sqlite.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter));
     }
@@ -66,28 +70,28 @@ public class MusicDbContext : DbContext
             entity.Property(s => s.Title).UseCollation("NOCASE");
             entity.Property(s => s.SortTitle).UseCollation("NOCASE");
             entity.Property(s => s.PrimaryArtistSortName).UseCollation("NOCASE");
-            entity.Property(s => s.FilePath).UseCollation("NOCASE");
-            entity.Property(s => s.DirectoryPath).UseCollation("NOCASE");
+            entity.Property(s => s.FilePathKey).HasComputedColumnSql("nagi_path_key(FilePath)");
+            entity.Property(s => s.DirectoryPathKey).HasComputedColumnSql("nagi_path_key(DirectoryPath)");
 
-            entity.HasIndex(s => new { s.Title, s.PrimaryArtistName, s.Id });
-            entity.HasIndex(s => new { s.SortTitle, s.PrimaryArtistSortName, s.Id });
-            entity.HasIndex(s => s.ArtistName);
+            entity.HasIndex(s => new { s.Title, s.PrimaryArtistName, s.Id, s.DurationTicks });
+            entity.HasIndex(s => new { s.SortTitle, s.PrimaryArtistSortName, s.Id, s.Title, s.ArtistName, s.Year, s.AlbumId })
+                .HasDatabaseName("IX_Songs_TitleSearch");
             entity.HasIndex(s => s.PrimaryArtistName);
             entity.HasIndex(s => s.PrimaryArtistSortName);
-            entity.HasIndex(s => s.FilePath).IsUnique();
-            entity.HasIndex(s => s.DirectoryPath);
-            entity.HasIndex(s => s.AlbumId);
-            entity.HasIndex(s => s.FolderId);
+            entity.HasIndex(s => s.FilePathKey).IsUnique();
+            entity.HasIndex(s => s.FileCreatedDate);
+            entity.HasIndex(s => s.FileModifiedDate);
+            entity.HasIndex(s => s.DurationTicks);
             entity.HasIndex(s => s.DateAddedToLibrary);
-            entity.HasIndex(s => s.LastPlayedDate);
-            entity.HasIndex(s => s.PlayCount);
-            entity.HasIndex(s => s.IsLoved);
+            entity.HasIndex(s => new { s.LastPlayedDate, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.PlayCount, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.Bpm, s.PrimaryArtistSortName });
+            entity.HasIndex(s => new { s.PlayCount, s.IsLoved }).HasFilter("\"IsLoved\"");
             entity.HasIndex(s => s.Year);
-            entity.HasIndex(s => s.TotalListenTimeTicks);
-
             entity.HasIndex(s => new { s.AlbumId, s.DiscNumber, s.TrackNumber });
-
-            entity.HasIndex(s => new { s.FolderId, s.DirectoryPath });
+            entity.HasIndex(s => new { s.FolderId, s.DirectoryPathKey });
+            entity.HasIndex(s => s.FolderId).HasDatabaseName("IX_Songs_PendingFavorites").HasFilter("\"IsLovedSyncPending\"");
+            entity.HasIndex(s => s.Id).IsUnique().HasDatabaseName("IX_Songs_ServerSongs").HasFilter("\"RemoteId\" IS NOT NULL");
 
             entity.HasOne(s => s.Folder)
                 .WithMany(f => f.Songs)
@@ -141,17 +145,24 @@ public class MusicDbContext : DbContext
 
         modelBuilder.Entity<ListenHistory>(entity =>
         {
-            entity.HasIndex(lh => lh.SongId);
             entity.HasIndex(lh => lh.ListenTimestampUtc);
-            entity.HasIndex(lh => new { lh.ContextType, lh.ContextId });
-
-            entity.HasIndex(lh => new { lh.ListenTimestampUtc, lh.SongId });
+            entity.HasIndex(lh => new { lh.SongId, lh.IsEligibleForScrobbling, lh.EndReason, lh.ListenDurationTicks })
+                .HasDatabaseName("IX_ListenHistory_SongStats");
+            entity.HasIndex(lh => new { lh.ContextType, lh.ContextId, lh.IsEligibleForScrobbling, lh.EndReason })
+                .HasDatabaseName("IX_ListenHistory_ContextStats");
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingServer")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToServer\"");
+            entity.Property(lh => lh.IsSubmittedToLastFm).HasDefaultValue(false);
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingLastFm")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToLastFm\"");
+            entity.HasIndex(lh => lh.ListenTimestampUtc, "IX_ListenHistory_PendingListenBrainz")
+                .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");
         });
 
         modelBuilder.Entity<Folder>(entity =>
         {
-            entity.Property(f => f.Path).UseCollation("NOCASE");
-            entity.HasIndex(f => f.Path).IsUnique();
+            entity.Property(f => f.PathKey).HasComputedColumnSql("nagi_path_key(Path)");
+            entity.HasIndex(f => f.PathKey).IsUnique();
             entity.HasIndex(f => f.ParentFolderId);
 
             entity.HasOne(f => f.ParentFolder)
@@ -201,22 +212,10 @@ public class MusicDbContext : DbContext
         modelBuilder.HasDbFunction(() => ToNumber(default))
             .HasTranslation(arguments => new SqlUnaryExpression(ExpressionType.Convert, arguments[0], typeof(double), null));
 
-        // LIKE folds only ASCII. The Unicode-aware lower() SqliteConnectionInterceptor registers calls into .NET per row,
-        // so only text with more bytes than characters takes it.
         modelBuilder.HasDbFunction(() => LikePatternHelper.Matches(default, default!))
-            .HasTranslation(arguments =>
-            {
-                var (text, pattern) = (arguments[0], arguments[1]);
-                var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
-                var intMapping = new IntTypeMapping("INTEGER");
-                var notAscii = new SqlBinaryExpression(ExpressionType.NotEqual,
-                    new SqlFunctionExpression("length", [text], true, [true], typeof(int), intMapping),
-                    new SqlFunctionExpression("octet_length", [text], true, [true], typeof(int), intMapping),
-                    typeof(bool), new BoolTypeMapping("INTEGER"));
-                var lowered = new SqlFunctionExpression("lower", [text], true, [true], typeof(string), text.TypeMapping);
-                return new CaseExpression([new CaseWhenClause(notAscii, new LikeExpression(lowered, pattern, escape, null))],
-                    new LikeExpression(text, pattern, escape, null));
-            });
+            .HasTranslation(arguments => TranslateLike(arguments, "nagi_search_key"));
+        modelBuilder.HasDbFunction(() => LikePatternHelper.MatchesRule(default, default!))
+            .HasTranslation(arguments => TranslateLike(arguments, "lower"));
 
         modelBuilder.Entity<SmartPlaylist>(entity =>
         {
@@ -248,7 +247,6 @@ public class MusicDbContext : DbContext
                 .HasForeignKey(sa => sa.ArtistId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(sa => new { sa.SongId, sa.Order });
             entity.HasIndex(sa => sa.ArtistId);
         });
 
@@ -266,7 +264,6 @@ public class MusicDbContext : DbContext
                 .HasForeignKey(aa => aa.ArtistId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(aa => new { aa.AlbumId, aa.Order });
             entity.HasIndex(aa => aa.ArtistId);
         });
 
@@ -277,4 +274,16 @@ public class MusicDbContext : DbContext
             property.SetValueConverter(utc);
     }
 
+    private static SqlExpression TranslateLike(IReadOnlyList<SqlExpression> arguments, string function)
+    {
+        var (text, pattern) = (arguments[0], arguments[1]);
+        var escape = new SqlConstantExpression(LikePatternHelper.EscapeCharacter, pattern.TypeMapping);
+        // UTF-8 ASCII has one byte per character. Let SQLite LIKE handle it without a managed callback.
+        SqlFunctionExpression Length(string name) => new(name, [text], true, [true], typeof(int), new IntTypeMapping("INTEGER"));
+        var ascii = new SqlBinaryExpression(ExpressionType.Equal, Length("length"), Length("octet_length"),
+            typeof(bool), new BoolTypeMapping("INTEGER"));
+        var folded = new SqlFunctionExpression(function, [text], true, [true], typeof(string), text.TypeMapping);
+        var key = new CaseExpression([new CaseWhenClause(ascii, text)], folded);
+        return new LikeExpression(key, pattern, escape, null);
+    }
 }

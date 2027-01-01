@@ -6,8 +6,7 @@ namespace Nagi.Core.Scrobbling;
 
 public sealed class ListenBrainzAccount : IListenBrainzAccount
 {
-    private const string TokenResource = "Nagi/ListenBrainz";
-    private const string TokenUserName = "token";
+    private const string TokenResource = "ListenBrainz";
 
     private readonly SettingsService _settingsService;
     private readonly ICredentialLockerService _credentials;
@@ -25,19 +24,45 @@ public sealed class ListenBrainzAccount : IListenBrainzAccount
 
     public event Action? Changed;
 
-    public string? Token => _credentials.RetrieveCredential(TokenResource)?.Password;
-
-    public bool Connect(string token)
+    public ListenBrainzConnection? Connection
     {
-        if (!_credentials.SaveCredential(TokenResource, TokenUserName, token))
+        get
+        {
+            var baseUrl = NormalizeBaseUrl(_settingsService.Get(ScrobblingSettings.ListenBrainzServerUrl));
+            return baseUrl is null ? null : ReadConnection(baseUrl);
+        }
+    }
+
+    private ListenBrainzConnection? ReadConnection(string baseUrl) =>
+        ScrobblingCredential.Read(_credentials, TokenResource) is { } saved && saved.Identity == baseUrl
+            ? new ListenBrainzConnection(baseUrl, saved.Secret, saved.SinceUtc)
+            : null;
+
+    public static string? NormalizeBaseUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "https://api.listenbrainz.org";
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.UserInfo.Length != 0 ||
+            uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
+            uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            return null;
+        return uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
+    }
+
+    public bool Connect(string token, string? serverUrl = null)
+    {
+        if (NormalizeBaseUrl(serverUrl) is not { } baseUrl || string.IsNullOrWhiteSpace(token)) return false;
+        var since = ReadConnection(baseUrl)?.SinceUtc ?? _timeProvider.GetUtcNow().UtcDateTime;
+        var credential = new ScrobblingCredential(baseUrl, token, since);
+        if (!credential.Save(_credentials, TokenResource))
         {
             _logger.LogWarning("The credential store refused the sign-in for {Resource}.", TokenResource);
             return false;
         }
 
+        _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, since);
+        _settingsService.Set(ScrobblingSettings.ListenBrainzServerUrl,
+            string.IsNullOrWhiteSpace(serverUrl) ? null : serverUrl.Trim());
         Changed?.Invoke();
-        if (_settingsService.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc) is null)
-            _settingsService.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, _timeProvider.GetUtcNow().UtcDateTime);
         return true;
     }
 

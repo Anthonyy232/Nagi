@@ -32,7 +32,6 @@ public class DiscordPresenceService : IDisposable
     private readonly ConcurrentDictionary<Guid, string?> _coverUrls = new();
     private volatile SongCover? _cover;
     private volatile bool _isPlaying;
-    private volatile bool _isReady;
 
     private Timer? _debounceTimer;
     private bool _isStarted;
@@ -65,12 +64,7 @@ public class DiscordPresenceService : IDisposable
     {
         if (_isStarted) return;
         _isStarted = true;
-        _playbackService.TrackChanged += OnTrackChanged;
-        _playbackService.PlaybackStateChanged += OnPlaybackStateChanged;
-        _playbackService.PositionChanged += OnPositionChanged;
         _settingsService.SettingChanged += OnSettingChanged;
-        OnTrackChanged();
-        OnPlaybackStateChanged();
         if (_settingsService.Get(PresenceSettings.DiscordRichPresence)) Connect();
     }
 
@@ -78,9 +72,6 @@ public class DiscordPresenceService : IDisposable
     {
         if (!_isStarted) return;
         _isStarted = false;
-        _playbackService.TrackChanged -= OnTrackChanged;
-        _playbackService.PlaybackStateChanged -= OnPlaybackStateChanged;
-        _playbackService.PositionChanged -= OnPositionChanged;
         _settingsService.SettingChanged -= OnSettingChanged;
         Disconnect();
     }
@@ -103,29 +94,24 @@ public class DiscordPresenceService : IDisposable
 
         lock (_clientLock)
         {
-            if (_client != null) return;
+            if (!_isStarted || _client != null) return;
             _logger.LogDebug("Starting the Discord client.");
-            _isReady = false;
             var client = _createClient(_discordAppId);
+            _playbackService.TrackChanged += OnTrackChanged;
+            _playbackService.PlaybackStateChanged += OnPlaybackStateChanged;
+            _playbackService.PositionChanged += OnPositionChanged;
+            OnTrackChanged();
+            OnPlaybackStateChanged();
             _client = client;
-            client.Ready += () => _ = OnReadyAsync(client);
+            client.Ready += () => OnReady(client);
             client.Start();
         }
     }
 
-    private async Task OnReadyAsync(DiscordIpcClient client)
+    private void OnReady(DiscordIpcClient client)
     {
-        _logger.LogInformation("Discord Rich Presence is Ready. Waiting for warm-up...");
-
-        await Task.Delay(2000).ConfigureAwait(false);
-        lock (_clientLock)
-        {
-            if (!ReferenceEquals(_client, client)) return;
-            _isReady = true;
-            _logger.LogInformation("Discord warm-up complete. Syncing state.");
-            RequestUpdate();
-        }
-
+        if (!ReferenceEquals(_client, client)) return;
+        RequestUpdate();
         if (_currentSong is { } song) _ = ShowAlbumCoverAsync(song);
     }
 
@@ -150,7 +136,7 @@ public class DiscordPresenceService : IDisposable
         _timestamps = BuildTimestamps(TimeSpan.Zero);
         RequestUpdate();
 
-        if (_isReady) _ = ShowAlbumCoverAsync(song);
+        if (_client is { IsReady: true }) _ = ShowAlbumCoverAsync(song);
     }
 
     private async Task ShowAlbumCoverAsync(Song song)
@@ -196,7 +182,7 @@ public class DiscordPresenceService : IDisposable
     {
         lock (_clientLock)
         {
-            if (_client == null) return;
+            if (_client is not { IsReady: true }) return;
             _debounceTimer ??= new Timer(_ => UpdatePresenceInternal(), null, Timeout.Infinite, Timeout.Infinite);
             _debounceTimer.Change(500, Timeout.Infinite);
         }
@@ -207,7 +193,7 @@ public class DiscordPresenceService : IDisposable
         try
         {
             var client = _client;
-            if (client == null || !_isReady) return;
+            if (client is not { IsReady: true }) return;
 
             if (!_isPlaying && _settingsService.Get(PresenceSettings.DiscordHideWhenPaused))
             {
@@ -236,9 +222,9 @@ public class DiscordPresenceService : IDisposable
                 (false, true) => string.Format(Resources.Strings.Presence_PausedProgress, progress, duration)
             };
 
-            var details = Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), song) ?? song.Title;
+            var details = PresenceSettings.Fill(_settingsService.Get(PresenceSettings.DiscordDetailsFormat), song) ?? song.Title;
             // Discord's clock stops while paused, so the paused text keeps the progress.
-            if (_isPlaying) stateText = Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), song) ?? stateText;
+            if (_isPlaying) stateText = PresenceSettings.Fill(_settingsService.Get(PresenceSettings.DiscordStateFormat), song) ?? stateText;
 
             var activity = new DiscordActivity
             {
@@ -253,7 +239,7 @@ public class DiscordPresenceService : IDisposable
                     _isPlaying ? Resources.Strings.Presence_Playing : Resources.Strings.Presence_Paused)
             };
 
-            _logger.LogDebug("Sending Discord Presence Update: {Details}", activity.Details);
+            _logger.LogDebug("Sending Discord presence update.");
             _ = client.SetActivityAsync(activity);
         }
         catch (Exception ex)
@@ -262,24 +248,14 @@ public class DiscordPresenceService : IDisposable
         }
     }
 
-    // Null for a blank format, or a result too short for Discord, which rejects text under 2 characters.
-    private static string? Fill(string format, Song song)
-    {
-        var text = format
-            .Replace(PresenceSettings.TitleField, song.Title, StringComparison.Ordinal)
-            .Replace(PresenceSettings.ArtistField, song.ArtistName, StringComparison.Ordinal)
-            .Replace(PresenceSettings.AlbumField, song.Album?.Title, StringComparison.Ordinal)
-            .Trim();
-        return text.Length < 2 ? null : text;
-    }
-
     private void OnPositionChanged()
     {
-        if (_currentSong is null || _playbackService.Duration <= TimeSpan.Zero) return;
+        if (_currentSong is null) return;
 
         var now = Stopwatch.GetTimestamp();
         if (_lastPositionCheck is { } lastCheck && Stopwatch.GetElapsedTime(lastCheck, now) < PositionCheckInterval) return;
         _lastPositionCheck = now;
+        if (_playbackService.Duration <= TimeSpan.Zero) return;
 
         var progress = _playbackService.CurrentPosition;
         var previousProgress = _currentProgress;
@@ -318,17 +294,22 @@ public class DiscordPresenceService : IDisposable
 
     private void Disconnect()
     {
-        DiscordIpcClient? client;
+        DiscordIpcClient client;
         lock (_clientLock)
         {
-            _isReady = false;
+            if (_client == null) return;
+            _playbackService.TrackChanged -= OnTrackChanged;
+            _playbackService.PlaybackStateChanged -= OnPlaybackStateChanged;
+            _playbackService.PositionChanged -= OnPositionChanged;
+            _currentSong = null;
+            _currentListenId = null;
+            _cover = null;
             _debounceTimer?.Dispose();
             _debounceTimer = null;
             client = _client;
             _client = null;
         }
 
-        if (client == null) return;
         _logger.LogDebug("Stopping the Discord client.");
         client.Dispose();
     }

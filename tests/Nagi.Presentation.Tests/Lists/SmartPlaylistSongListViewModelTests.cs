@@ -107,23 +107,29 @@ public class SmartPlaylistSongListViewModelTests
         viewModel.Songs.Should().Equal(currentSong);
     }
 
-    [Fact]
-    public async Task RandomOrder_ShowsAndPlaysOneShuffleUntilSortedAgain()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(51)]
+    public async Task RandomOrder_ShowsAndPlaysOneShuffleUntilSortedAgain(int trackCount)
     {
         var playlist = new SmartPlaylist { Name = "Random", SortOrder = SongSortOrder.Random };
         _playlists.GetSmartPlaylistByIdAsync(playlist.Id).Returns(playlist);
+        var songs = Enumerable.Range(0, trackCount).Select(_ => new Song()).ToList();
+        var ids = songs.Select(song => song.Id).ToList();
         var seeds = new List<int?>();
         _playlists.GetMatchingSongsPagedAsync(playlist.Id, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), SongSortOrder.Random,
                 Arg.Do<int?>(seeds.Add), Arg.Any<CancellationToken>())
-            .Returns(new PagedResult<Song> { Items = [new Song()], TotalCount = 1 });
+            .Returns(new PagedResult<Song> { Items = songs.Take(50), PageSize = 50, PageNumber = 1, TotalCount = trackCount });
         _playlists.GetMatchingSongIdsAsync(playlist.Id, Arg.Any<string?>(), SongSortOrder.Random, Arg.Do<int?>(seeds.Add),
                 Arg.Any<CancellationToken>())
-            .Returns(_ => [Guid.NewGuid()]);
+            .Returns(ids);
         using var viewModel = CreateViewModel();
 
         await viewModel.OpenAsync(new SmartPlaylistSongViewNavigationParameter { Title = "Random", SmartPlaylistId = playlist.Id });
         await viewModel.PlayAllSongsCommand.ExecuteAsync(null);
-        seeds.Should().HaveCount(2).And.OnlyContain(seed => seed == seeds[0]);
+        seeds.Should().HaveCount(trackCount > 50 ? 2 : 1).And.OnlyContain(seed => seed == seeds[0]);
+        await _playback.Received(1).PlayAsync(Arg.Is<IEnumerable<Guid>>(played => played.SequenceEqual(ids)),
+            0, null, Arg.Any<PlaybackContext>());
 
         await viewModel.Sort.ChangeCommand.ExecuteAsync(SongSortOrder.TitleAsc);
         await viewModel.Sort.ChangeCommand.ExecuteAsync(SongSortOrder.Random);

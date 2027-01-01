@@ -1,21 +1,17 @@
-using Nagi.Core.Scanning;
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
-using Nagi.Core.Platform;
 using Nagi.Core.Playback;
 using Nagi.Core.Presence;
+using Nagi.Core.Scanning;
 using Nagi.Core.Scrobbling;
 using Nagi.Presentation.MusicServers;
-using Nagi.Presentation.Player;
-using Nagi.Presentation.Settings;
 using Nagi.Presentation.Theme;
 
 namespace Nagi.Presentation.Shell;
 
 public sealed class LaunchCoordinator
 {
-    private readonly ConcurrentQueue<string> _queuedFiles = new();
+    private readonly Queue<Activation> _activations = new();
     private readonly IWindowService _windowService;
     private readonly WindowBehavior _windowBehavior;
     private readonly IApplicationLifecycle _applicationLifecycle;
@@ -27,26 +23,33 @@ public sealed class LaunchCoordinator
     private readonly ScrobbleCoordinator _scrobbleCoordinator;
     private readonly DiscordPresenceService _discordPresenceService;
     private readonly TrayIconViewModel _trayIconViewModel;
-    private readonly PlayerViewModel _playerViewModel;
-    private readonly SettingsViewModel _settingsViewModel;
     private readonly ThemeCoordinator _themeCoordinator;
     private readonly MusicServerPrompts _musicServerPrompts;
-    private readonly IDispatcherService _dispatcherService;
-    private readonly ICredentialLockerService _credentials;
     private readonly ILogger<LaunchCoordinator> _logger;
-    private volatile bool _isActivatedExternally;
-    private LaunchCommand _pendingCommand;
-    private bool _isReady;
-    private bool _isPlayingQueuedFiles;
+    private Task _initialization = Task.CompletedTask;
+    private Task _watcherStart = Task.CompletedTask;
+    private Task _pendingPlayback = Task.CompletedTask;
+    private LaunchState _state;
+
+    private enum LaunchState
+    {
+        Starting,
+        Ready,
+        Stopping
+    }
+
+    private readonly record struct Activation(string? FilePath, LaunchCommand Command)
+    {
+        public bool IsFileOnly => FilePath is not null && Command == LaunchCommand.None;
+    }
 
     public LaunchCoordinator(IWindowService windowService, WindowBehavior windowBehavior,
         IApplicationLifecycle applicationLifecycle, ILibraryReader libraryReader,
         ILibraryFolderService libraryFolderService, LibraryFolderWatcher libraryFolderWatcher,
         IMusicPlaybackService playbackService, IEqualizerService equalizerService,
         ScrobbleCoordinator scrobbleCoordinator, DiscordPresenceService discordPresenceService,
-        TrayIconViewModel trayIconViewModel, PlayerViewModel playerViewModel, SettingsViewModel settingsViewModel,
-        ThemeCoordinator themeCoordinator, MusicServerPrompts musicServerPrompts, IDispatcherService dispatcherService,
-        ICredentialLockerService credentials, ILogger<LaunchCoordinator> logger)
+        TrayIconViewModel trayIconViewModel, ThemeCoordinator themeCoordinator,
+        MusicServerPrompts musicServerPrompts, ILogger<LaunchCoordinator> logger)
     {
         _windowService = windowService;
         _windowBehavior = windowBehavior;
@@ -59,156 +62,125 @@ public sealed class LaunchCoordinator
         _scrobbleCoordinator = scrobbleCoordinator;
         _discordPresenceService = discordPresenceService;
         _trayIconViewModel = trayIconViewModel;
-        _playerViewModel = playerViewModel;
-        _settingsViewModel = settingsViewModel;
         _themeCoordinator = themeCoordinator;
         _musicServerPrompts = musicServerPrompts;
-        _dispatcherService = dispatcherService;
-        _credentials = credentials;
         _logger = logger;
     }
 
+    public bool IsStopping => _state == LaunchState.Stopping || _windowService.IsExiting;
+
+    // Like startup and shutdown, forwarded activations run on the UI thread.
     public void Activate(string? filePath, LaunchCommand command)
     {
-        _isActivatedExternally = true;
-        if (!string.IsNullOrEmpty(filePath)) _queuedFiles.Enqueue(filePath);
-        if (command != LaunchCommand.None) _pendingCommand = command;
+        if (IsStopping) return;
+        var activation = new Activation(string.IsNullOrEmpty(filePath) ? null : filePath, command);
+        _activations.Enqueue(activation);
+        if (_state != LaunchState.Ready) return;
 
-        _dispatcherService.TryEnqueue(() =>
-        {
-            if (!_isReady || _windowService.IsExiting) return;
-
-            _ = PlayQueuedFilesAsync();
-            try
-            {
-                var staysInMiniPlayer = command == LaunchCommand.MiniPlayer ||
-                                        (!string.IsNullOrEmpty(filePath) && _windowService.IsMiniPlayerActive);
-                if (!staysInMiniPlayer) _windowService.ShowAndActivate();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to show the window for an activation");
-            }
-
-            _ = RunPendingCommandAsync();
-        });
+        var startProcessing = _activations.Count == 1;
+        ShowWindow(activation);
+        if (startProcessing) _pendingPlayback = ProcessPlaybackAsync();
     }
 
     public async Task StartAsync(Task databaseReady)
     {
         _windowBehavior.ShowWhileLoading();
 
-        await StartServicesAsync(databaseReady, restoreSession: _queuedFiles.IsEmpty);
-        if (_windowService.IsExiting) return;
+        _discordPresenceService.Start();
+        _trayIconViewModel.Initialize();
+        var equalizerTask = _equalizerService.InitializeAsync();
+        var hasFolders = StartLibraryAsync(databaseReady);
+        _initialization = Task.WhenAll(equalizerTask, hasFolders);
+        await _initialization;
+        if (IsStopping) return;
 
-        await ShowMainContentAsync();
-        if (_windowService.IsExiting) return;
+        _logger.LogInformation("Showing the main content.");
+        if (await hasFolders) _applicationLifecycle.ShowMainShell();
+        else _applicationLifecycle.ShowOnboarding();
+
+        if (IsStopping) return;
         _themeCoordinator.Start();
         _musicServerPrompts.Start();
 
-        _ = PlayQueuedFilesAsync();
-        _windowBehavior.ShowWhenLoaded(_isActivatedExternally);
-        _isReady = true;
-        await RunPendingCommandAsync();
+        _windowBehavior.ShowWhenLoaded(_activations.Count > 0);
+        var windowRequest = _activations.LastOrDefault(a => !a.IsFileOnly);
+        if (windowRequest.Command == LaunchCommand.MiniPlayer) ShowWindow(windowRequest);
+        if (IsStopping) return;
+
+        _state = LaunchState.Ready;
+        _pendingPlayback = ProcessPlaybackAsync();
+    }
+
+    private async Task<bool> StartLibraryAsync(Task databaseReady)
+    {
+        await databaseReady;
+        if (IsStopping) return false;
+
+        var hasFolders = Task.Run(() => _libraryReader.HasAnyFolderAsync());
+        _scrobbleCoordinator.Start();
+        _watcherStart = Task.Run(_libraryFolderWatcher.Start);
+        _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
+        var restoreSession = !_activations.Any(activation => activation.FilePath is not null);
+        var playback = _playbackService.InitializeAsync(restoreSession);
+        await Task.WhenAll(playback, hasFolders);
+        return await hasFolders;
     }
 
     public async Task StopAsync()
     {
+        var saveSession = _state == LaunchState.Ready;
+        _state = LaunchState.Stopping;
         _logger.LogInformation("Shutting down services.");
-
-        _playerViewModel.Dispose();
         _trayIconViewModel.Cleanup();
-        _discordPresenceService.Stop();
 
         try
         {
-            await _playbackService.SavePlaybackStateAsync();
+            if (saveSession) await _playbackService.SavePlaybackStateAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unexpected error saving application state.");
         }
 
-        await _playbackService.DisposeAsync();
+        // Finalize the current listen while the database context factory is still available.
+        await Task.WhenAll(_playbackService.DisposeAsync().AsTask(), _initialization, _watcherStart, _pendingPlayback);
     }
 
-    private async Task StartServicesAsync(Task databaseReady, bool restoreSession)
+    private void ShowWindow(Activation activation)
     {
-        _logger.LogDebug("Starting core services initialization.");
-
-        _discordPresenceService.Start();
-        _trayIconViewModel.Initialize();
-        var equalizerTask = _equalizerService.InitializeAsync();
-
-        await databaseReady;
-        _credentials.RemoveLastFmSessionFromEarlierVersions();
-        _scrobbleCoordinator.Start();
-        _ = Task.Run(_libraryFolderWatcher.Start);
-        _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
-        var playbackTask = _playbackService.InitializeAsync(restoreSession);
-        var settingsTask = _settingsViewModel.LoadSettingsAsync();
-
-        await Task.WhenAll(equalizerTask, playbackTask, settingsTask);
-
-        _logger.LogInformation("Core services initialized successfully.");
-    }
-
-    private async Task ShowMainContentAsync()
-    {
-        _logger.LogInformation("Showing the main content.");
-        var hasFolders = await _libraryReader.HasAnyFolderAsync();
-        if (_windowService.IsExiting) return;
-
-        if (hasFolders) _applicationLifecycle.ShowMainShell();
-        else _applicationLifecycle.ShowOnboarding();
-    }
-
-    private async Task RunPendingCommandAsync()
-    {
-        if (!_isReady || _windowService.IsExiting) return;
-        var command = Interlocked.Exchange(ref _pendingCommand, LaunchCommand.None);
-
+        if (IsStopping) return;
         try
         {
-            switch (command)
+            if (activation.Command == LaunchCommand.MiniPlayer)
             {
-                case LaunchCommand.MiniPlayer:
-                    _windowService.ShowMinimized();
-                    _windowService.ShowMiniPlayer();
-                    break;
-                case LaunchCommand.ShuffleAll:
-                    await _playbackService.PlayScopeAsync(SongScope.Library, startShuffled: true);
-                    break;
+                _windowService.ShowMinimized();
+                _windowService.ShowMiniPlayer();
             }
+            else if (!activation.IsFileOnly || !_windowService.IsMiniPlayerActive)
+                _windowService.ShowAndActivate();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to run launch command {LaunchCommand}", command);
+            _logger.LogError(ex, "Failed to show the window for an activation");
         }
     }
 
-    private async Task PlayQueuedFilesAsync()
+    private async Task ProcessPlaybackAsync()
     {
-        if (_isPlayingQueuedFiles) return;
-
-        _isPlayingQueuedFiles = true;
-        try
+        while (!IsStopping && _activations.TryPeek(out var activation))
         {
-            while (!_windowService.IsExiting && _queuedFiles.TryDequeue(out var filePath))
+            var (filePath, command) = activation;
+            try
             {
-                try
-                {
-                    await _playbackService.PlayTransientFileAsync(filePath);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to process file '{FilePath}'", filePath);
-                }
+                if (filePath is not null) await _playbackService.PlayTransientFileAsync(filePath);
+                if (!IsStopping && command == LaunchCommand.ShuffleAll)
+                    await _playbackService.PlayScopeAsync(SongScope.Library, startShuffled: true);
             }
-        }
-        finally
-        {
-            _isPlayingQueuedFiles = false;
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to process activation {LaunchCommand} for '{FilePath}'", command, filePath);
+            }
+            _activations.Dequeue();
         }
     }
 }

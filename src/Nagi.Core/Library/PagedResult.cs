@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Library;
+namespace Nagi.Core.Library;
 
 public class PagedResult<T>
 {

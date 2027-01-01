@@ -19,6 +19,7 @@ public static class SyntheticAudioGenerator
             throw new InvalidOperationException("FFmpeg could not generate the benchmark audio.");
         var sampleBytes = File.ReadAllBytes(samplePath);
         File.Delete(samplePath);
+        using var tagged = new MemoryStream();
 
         for (int i = 0; i < songCount; i++)
         {
@@ -29,16 +30,17 @@ public static class SyntheticAudioGenerator
             string filePath = Path.Combine(rootPath, artistName, albumName, $"Track {trackIndex:D2}.mp3");
 
             Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-            File.WriteAllBytes(filePath, sampleBytes);
-
-            var track = new Track(filePath);
+            using var sample = new MemoryStream(sampleBytes, writable: false);
+            var track = new Track(sample, ".mp3");
             track.Title = $"Benchmark Track {i:D5}";
             track.Artist = artistName;
             track.Album = albumName;
             track.TrackNumber = trackIndex;
             track.Genre = "Benchmark";
-            if (!track.Save())
+            tagged.SetLength(0);
+            if (!track.SaveTo(tagged))
                 throw new InvalidOperationException($"Could not tag benchmark audio: {filePath}");
+            File.WriteAllBytes(filePath, tagged.GetBuffer().AsSpan(0, (int)tagged.Length));
         }
     }
 }

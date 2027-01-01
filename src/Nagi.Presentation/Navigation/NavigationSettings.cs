@@ -12,12 +12,7 @@ public static class NavigationSettings
 
     public static readonly Setting<bool> RememberPaneState = Setting.Value("RememberPaneStateEnabled", true);
 
-    public static readonly Setting<bool?> LastPaneOpen = new("LastPaneOpen", () => null, stored => stored switch
-    {
-        bool isOpen => isOpen,
-        string legacy when bool.TryParse(legacy, out var isOpen) => isOpen,
-        _ => null
-    }, isOpen => isOpen);
+    public static readonly Setting<bool?> LastPaneOpen = Setting.Value<bool?>("LastPaneOpen", null);
 
     private static List<NavigationItemSetting> DefaultNavigationItems() =>
     [

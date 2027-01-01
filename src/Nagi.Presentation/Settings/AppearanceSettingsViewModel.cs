@@ -19,7 +19,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     private const int VisualSettingDebounceMs = 200;
 
     private readonly IUIService _uiService;
-    private readonly IAppInfoService _appInfoService;
+    private readonly IAppPackage _package;
     private readonly IApplicationLifecycle _applicationLifecycle;
     private readonly Debouncer _playerTintSaveDebouncer;
     private readonly Debouncer _accentColorSaveDebouncer;
@@ -30,7 +30,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
     public AppearanceSettingsViewModel(
         SettingsService settingsService,
         IUIService uiService,
-        IAppInfoService appInfoService,
+        IAppPackage package,
         IApplicationLifecycle applicationLifecycle,
         IDispatcherService dispatcherService,
         ILogger<AppearanceSettingsViewModel> logger,
@@ -38,7 +38,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         : base(settingsService, dispatcherService, logger)
     {
         _uiService = uiService;
-        _appInfoService = appInfoService;
+        _package = package;
         _applicationLifecycle = applicationLifecycle;
         timeProvider ??= TimeProvider.System;
         _playerTintSaveDebouncer = new Debouncer(TimeSpan.FromMilliseconds(VisualSettingDebounceMs), timeProvider);
@@ -219,7 +219,7 @@ public partial class AppearanceSettingsViewModel : SettingsSectionViewModel
         var initialSelection = SelectedLanguage;
         try
         {
-            var languageCodes = await _appInfoService.GetAvailableLanguagesAsync();
+            var languageCodes = await _package.GetAvailableLanguagesAsync();
             var candidates = languageCodes.Select(code =>
                 {
                     try

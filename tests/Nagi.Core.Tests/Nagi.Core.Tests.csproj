@@ -9,6 +9,7 @@
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="AwesomeAssertions" />
+        <PackageReference Include="CsCheck" />
         <PackageReference Include="Microsoft.EntityFrameworkCore" />
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />

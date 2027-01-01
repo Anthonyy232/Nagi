@@ -9,7 +9,7 @@ public class Artist
     public static string ArtistSeparator => Resources.Strings.ArtistSeparator;
 
     [Key]
-    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid Id { get; set; } = Guid.CreateVersion7();
 
     [Required]
     [StringLength(500)]
@@ -44,9 +44,9 @@ public class Artist
     [StringLength(100)]
     public string? MusicBrainzId { get; set; }
 
-    public virtual ICollection<SongArtist> SongArtists { get; set; } = new List<SongArtist>();
+    public virtual ICollection<SongArtist> SongArtists { get => field ??= []; set; }
 
-    public virtual ICollection<AlbumArtist> AlbumArtists { get; set; } = new List<AlbumArtist>();
+    public virtual ICollection<AlbumArtist> AlbumArtists { get => field ??= []; set; }
 
     public const int MaxCreditLength = 2000;
 
@@ -56,9 +56,14 @@ public class Artist
         return displayName.Length == 0 ? UnknownArtistName : displayName;
     }
 
-    internal static (string Display, string Primary, string PrimarySortKey) GetCreditNames(IEnumerable<string?> namesInOrder)
+    internal static (string Display, string Primary, string PrimarySortKey) GetCreditNames<TCredit>(
+        ICollection<TCredit> credits) where TCredit : IArtistCredit
     {
-        var names = namesInOrder.Where(name => !string.IsNullOrEmpty(name)).Cast<string>().ToList();
+        if (credits.Count == 1 && credits.First().Artist?.Name is { Length: > 0 } name)
+            return (name, name, SortKeyHelper.Normalize(name));
+
+        var names = credits.OrderBy(credit => credit.Order).Select(credit => credit.Artist?.Name)
+            .Where(n => !string.IsNullOrEmpty(n)).Cast<string>().ToList();
         if (names.Count == 0) return (UnknownArtistName, UnknownArtistName, SortKeyHelper.Normalize(UnknownArtistName));
 
         var display = GetDisplayName(names);
@@ -71,4 +76,12 @@ public class Artist
     {
         return Name;
     }
+}
+
+internal interface IArtistCredit
+{
+    Guid ArtistId { get; }
+    Artist Artist { get; set; }
+    int Order { get; set; }
+    string? SortName { get; set; }
 }

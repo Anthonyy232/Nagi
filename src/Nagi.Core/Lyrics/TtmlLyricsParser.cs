@@ -11,8 +11,6 @@ internal static class TtmlLyricsParser
 
     public static SongLyrics? Parse(string rawLyrics)
     {
-        if (!rawLyrics.AsSpan().TrimStart().StartsWith("<")) return null;
-
         XDocument document;
         try
         {
@@ -95,16 +93,15 @@ internal static class TtmlLyricsParser
         Visit(paragraph);
 
         var lineText = text.ToString();
-        var words = wordStarts
-            .Select((word, index) =>
-            {
-                var start = index == 0 ? 0 : word.Offset;
-                var end = index + 1 < wordStarts.Count ? wordStarts[index + 1].Offset : lineText.Length;
-                return new LyricWord(word.Time, lineText[start..end]);
-            })
-            .ToList();
+        var words = new LyricWord[wordStarts.Count];
+        for (var i = 0; i < words.Length; i++)
+        {
+            var start = i == 0 ? 0 : wordStarts[i].Offset;
+            var end = i + 1 < words.Length ? wordStarts[i + 1].Offset : lineText.Length;
+            words[i] = new LyricWord(wordStarts[i].Time, lineText[start..end]);
+        }
 
-        var startTime = ParseTime(paragraph.Attribute("begin")?.Value) ?? (words.Count > 0 ? words[0].StartTime : null);
+        var startTime = ParseTime(paragraph.Attribute("begin")?.Value) ?? (words.Length > 0 ? words[0].StartTime : null);
         var line = new LyricLine(startTime ?? TimeSpan.Zero, lineText) { TranslatedText = translation, Words = words };
         return (line, startTime is not null);
     }
@@ -114,9 +111,10 @@ internal static class TtmlLyricsParser
         if (value is null) return null;
 
         var seconds = 0.0;
-        foreach (var part in value.TrimEnd('s').Split(':'))
+        var timestamp = value.AsSpan().TrimEnd('s');
+        foreach (var part in timestamp.Split(':'))
         {
-            if (!double.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)) return null;
+            if (!double.TryParse(timestamp[part], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)) return null;
             seconds = seconds * 60 + number;
         }
 

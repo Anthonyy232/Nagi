@@ -31,6 +31,7 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
     private readonly Dictionary<Guid, ArtistViewModelItem> _artistLookup = new();
     private readonly ILibraryReader _libraryReader;
     private readonly IArtworkService _artwork;
+    private readonly IFilePicker _filePicker;
     private readonly IUIService _uiService;
     private readonly IMusicPlaybackService _musicPlaybackService;
     private readonly IMusicNavigationService _musicNavigationService;
@@ -44,11 +45,13 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
         IDispatcherService dispatcherService,
         IMusicNavigationService musicNavigationService,
         IUIService uiService,
+        IFilePicker filePicker,
         ILogger<ArtistViewModel> logger)
         : base(libraryNotifier, settingsService, dispatcherService, logger)
     {
         _libraryReader = libraryReader;
         _artwork = artwork;
+        _filePicker = filePicker;
         _uiService = uiService;
         _musicPlaybackService = musicPlaybackService;
         _musicNavigationService = musicNavigationService;
@@ -138,7 +141,7 @@ public partial class ArtistViewModel : PagedListViewModelBase<Artist>, ICollecti
 
     [RelayCommand]
     private Task ChangeArtistImageAsync(Guid artistId) =>
-        ArtistImageActions.ChangeAsync(artistId, _uiService, _artwork, _logger, () => _isDisposed);
+        ArtistImageActions.ChangeAsync(artistId, _uiService, _filePicker, _artwork, _logger, () => _isDisposed);
 
     [RelayCommand]
     private Task RemoveArtistImageAsync(Guid artistId) =>

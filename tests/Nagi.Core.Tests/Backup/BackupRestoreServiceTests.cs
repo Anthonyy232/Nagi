@@ -2,8 +2,15 @@ using System.IO.Compression;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Nagi.Core.Backup;
+using Nagi.Core.Data;
+using Nagi.Core.Data.Interceptors;
 using Nagi.Core.Platform;
+using Nagi.Core.Model;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
@@ -27,7 +34,12 @@ public class BackupRestoreServiceTests : IDisposable
     {
         _pathConfig = Substitute.For<IPathConfiguration>();
         _pathConfig.DatabasePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "nagi.db"));
-        _pathConfig.LibraryCacheFolders.Returns(_ => [Path.Combine(_pathConfig.AppDataRoot, "AlbumArt")]);
+        _pathConfig.PlaybackStateFilePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "playback_state.json"));
+        _pathConfig.PlaybackPositionFilePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "playback_position.json"));
+        _pathConfig.AlbumArtCachePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "AlbumArt"));
+        _pathConfig.ArtistImageCachePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "ArtistImages"));
+        _pathConfig.PlaylistImageCachePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "PlaylistImages"));
+        _pathConfig.LrcCachePath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "LrcCache"));
         _pathConfig.RomanizationPacksPath.Returns(_ => Path.Combine(_pathConfig.AppDataRoot, "RomanizationPacks"));
         _libraryReset.RunWhileQuietAsync(Arg.Any<string>(), Arg.Any<Func<Task>>()).Returns(call => call.Arg<Func<Task>>()());
         _dispatcher.EnqueueAsync(Arg.Any<Func<Task>>()).Returns(call => call.Arg<Func<Task>>()());
@@ -50,6 +62,30 @@ public class BackupRestoreServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("Nagi4/")]
+    public async Task Restore_RejectsOtherProfilesBeforeChangingTheLibraryOrSettings(string profile)
+    {
+        var path = Path.Combine(CreateTempDir(), "other.zip");
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry(profile + "nagi.db");
+            using var writer = new StreamWriter(archive.CreateEntry(profile + "settings.json").Open());
+            writer.Write(SnapshotWithVolume(0.1));
+        }
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Current library")) { }
+        _settings.Set(PlaybackSettings.Volume, 0.8);
+
+        (await _service.ValidateBackupAsync(path)).Should().BeFalse();
+        (await _service.RestoreFromBackupAsync(path)).Success.Should().BeFalse();
+
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Current library");
+        _settings.Get(PlaybackSettings.Volume).Should().Be(0.8);
+        await _playback.DidNotReceive().ClearQueueAsync();
+    }
+
+    [Theory]
     [InlineData("nagi.db", true)]
     [InlineData("settings.json", true)]
     [InlineData("some_other_file.txt", false)]
@@ -60,6 +96,28 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.ValidateBackupAsync(zipPath);
 
         result.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task Restore_WithAnUnrelatedDatabaseInsideTheProfile_RejectsItBeforeClearingPlayback()
+    {
+        var databasePath = Path.Combine(CreateTempDir(), "other.db");
+        using (var database = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString()))
+        {
+            database.Open();
+            using var command = database.CreateCommand();
+            command.CommandText = "CREATE TABLE Songs (Title TEXT);";
+            command.ExecuteNonQuery();
+        }
+        var path = CreateTempZip();
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))
+            archive.CreateEntryFromFile(databasePath, "Nagi3/nagi.db");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+
+        (await _service.RestoreFromBackupAsync(path)).Success.Should().BeFalse();
+
+        File.Exists(_pathConfig.DatabasePath).Should().BeFalse();
+        await _playback.DidNotReceive().ClearQueueAsync();
     }
 
     [Fact]
@@ -109,7 +167,7 @@ public class BackupRestoreServiceTests : IDisposable
         ZipFile.ExtractToDirectory(result.BackupFilePath!, extractedDir);
         using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(extractedDir, "nagi.db"),
+            DataSource = Path.Combine(extractedDir, "Nagi3", "nagi.db"),
             Pooling = false
         }.ToString());
         backup.Open();
@@ -121,13 +179,16 @@ public class BackupRestoreServiceTests : IDisposable
         read.ExecuteScalar().Should().Be(1L, "the existing reader should retain its original snapshot");
     }
 
-    [Fact]
-    public async Task CreateBackupAsync_WhenDatabaseSnapshotFails_DoesNotPublishArchive()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateBackupAsync_WhenDatabaseSnapshotFails_DoesNotPublishArchive(bool directoryAtDatabasePath)
     {
         var sourceDir = CreateTempDir();
         var destinationDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(sourceDir);
-        await File.WriteAllTextAsync(Path.Combine(sourceDir, "nagi.db"), "SQLite format 3\0corrupt data");
+        if (directoryAtDatabasePath) Directory.CreateDirectory(_pathConfig.DatabasePath);
+        else await File.WriteAllTextAsync(_pathConfig.DatabasePath, "SQLite format 3\0corrupt data");
 
         var result = await _service.CreateBackupAsync(destinationDir);
 
@@ -158,10 +219,33 @@ public class BackupRestoreServiceTests : IDisposable
         for (var i = 0; i < paths.Count; i++)
         {
             using var archive = ZipFile.OpenRead(paths[i]);
-            using var reader = new StreamReader(archive.GetEntry("settings.json")!.Open());
+            using var reader = new StreamReader(archive.GetEntry("Nagi3/settings.json")!.Open());
             (await reader.ReadToEndAsync()).Should().Be(snapshots[i]);
         }
         Directory.GetFiles(destinationDir, "*.tmp").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateBackupAsync_WritesNestedCacheFilesAndEmptyFoldersWithoutIncludingThePendingArchive()
+    {
+        var source = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(source);
+        var cache = Directory.CreateDirectory(Path.Combine(source, "AlbumArt"));
+        var nested = cache.CreateSubdirectory("nested");
+        cache.CreateSubdirectory("empty");
+        byte[] cover = [0, 1, 2, 255];
+        await File.WriteAllBytesAsync(Path.Combine(nested.FullName, "cover.jpg"), cover);
+
+        var result = await _service.CreateBackupAsync(cache.FullName);
+
+        result.Success.Should().BeTrue();
+        using var archive = ZipFile.OpenRead(result.BackupFilePath!);
+        archive.Entries.Select(entry => entry.FullName).Should().BeEquivalentTo(
+            "Nagi3/AlbumArt/nested/cover.jpg", "Nagi3/AlbumArt/empty/", "Nagi3/settings.json");
+        using var stream = archive.GetEntry("Nagi3/AlbumArt/nested/cover.jpg")!.Open();
+        var restored = new byte[cover.Length];
+        await stream.ReadExactlyAsync(restored);
+        restored.Should().Equal(cover);
     }
 
     [Fact]
@@ -171,13 +255,15 @@ public class BackupRestoreServiceTests : IDisposable
         var destDir = CreateTempDir();
         using (OpenTestDatabase(Path.Combine(sourceDir, "nagi.db"), "Track")) { }
         await File.WriteAllTextAsync(Path.Combine(sourceDir, "playback_state.json"), "{ }");
-        foreach (var (folder, file) in new[] { ("AlbumArt", "cover.jpg"), ("RomanizationPacks", "pack.json"),
+        await File.WriteAllTextAsync(Path.Combine(sourceDir, "playback_position.json"), "{ }");
+        foreach (var (folder, file) in new[] { ("AlbumArt", "cover.jpg"), ("ArtistImages", "artist.custom.jpg"),
+                     ("PlaylistImages", "list.custom.jpg"), ("LrcCache", "song.override.lrc"), ("RomanizationPacks", "pack.json"),
                      ("Logs", "log.txt"), ("EBWebView", "data"), ("crashdumps", "dump.dmp") })
         {
             Directory.CreateDirectory(Path.Combine(sourceDir, folder));
             await File.WriteAllTextAsync(Path.Combine(sourceDir, folder, file), "content");
         }
-        foreach (var file in new[] { ".libvlc-cache-version", "temp.tmp", "data.lock" })
+        foreach (var file in new[] { ".cache-version", "temp.tmp", "data.lock" })
             await File.WriteAllTextAsync(Path.Combine(sourceDir, file), "stray");
         _pathConfig.AppDataRoot.Returns(sourceDir);
 
@@ -186,7 +272,84 @@ public class BackupRestoreServiceTests : IDisposable
         result.Success.Should().BeTrue();
         using var archive = ZipFile.OpenRead(result.BackupFilePath!);
         archive.Entries.Select(e => e.FullName).Should().BeEquivalentTo(
-            "nagi.db", "AlbumArt/cover.jpg", "RomanizationPacks/pack.json", "settings.json");
+            "Nagi3/nagi.db", "Nagi3/AlbumArt/cover.jpg", "Nagi3/ArtistImages/artist.custom.jpg",
+            "Nagi3/PlaylistImages/list.custom.jpg", "Nagi3/LrcCache/song.override.lrc", "Nagi3/RomanizationPacks/pack.json",
+            "Nagi3/settings.json");
+    }
+
+    [Fact]
+    public async Task CurrentProfile_RoundTripsPlaylistHistoryAndSettingsWithoutReadingPreviousFiles()
+    {
+        var local = CreateTempDir();
+        var previous = Path.Combine(local, "nagi.db");
+        await File.WriteAllTextAsync(previous, "previous database");
+        var profile = PathConfiguration.ForLocalFolder(local);
+        _pathConfig.AppDataRoot.Returns(profile.AppDataRoot);
+        _settings.Set(PlaybackSettings.Volume, 0.35);
+        using (var connection = OpenTestDatabase(profile.DatabasePath, "Track"))
+        {
+            using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(connection).Options);
+            var song = await context.Songs.SingleAsync();
+            context.PlaylistSongs.Add(new PlaylistSong { Playlist = new Playlist { Name = "Favorites" }, Song = song });
+            context.ListenHistory.Add(new ListenHistory { Song = song, ListenDurationTicks = 123 });
+            await context.SaveChangesAsync();
+        }
+
+        var backup = await _service.CreateBackupAsync(CreateTempDir());
+        backup.Success.Should().BeTrue();
+        _settings.ResetToDefaults();
+        _pathConfig.AppDataRoot.Returns(PathConfiguration.ForLocalFolder(CreateTempDir()).AppDataRoot);
+        (await _service.RestoreFromBackupAsync(backup.BackupFilePath!)).Success.Should().BeTrue();
+
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath, Pooling = false };
+        using var restored = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(connectionString.ToString()).Options);
+        (await restored.PlaylistSongs.Select(entry => entry.Playlist.Name).SingleAsync()).Should().Be("Favorites");
+        (await restored.ListenHistory.Select(entry => entry.ListenDurationTicks).SingleAsync()).Should().Be(123);
+        _settings.Get(PlaybackSettings.Volume).Should().Be(0.35);
+        (await File.ReadAllTextAsync(previous)).Should().Be("previous database");
+    }
+
+    [Fact]
+    public async Task Restore_OnlyReplacesProfileContentAndLeavesUnrelatedFilesAndLogsAlone()
+    {
+        var path = CreateTempZip(("settings.json", SnapshotWithVolume(0.3)), ("Logs/old.log", "archive"),
+            ("unrelated.txt", "archive"), ("ArtistImages/artist.custom.jpg", "image"),
+            ("PlaylistImages/list.custom.jpg", "cover"), ("LrcCache/song.override.lrc", "lyrics"),
+            ("RomanizationPacks/pack.json", "pack"));
+        var destination = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(destination);
+        var logs = Directory.CreateDirectory(Path.Combine(destination, "Logs"));
+        File.WriteAllText(Path.Combine(logs.FullName, "current.log"), "current");
+        File.WriteAllText(Path.Combine(destination, "unrelated.txt"), "live");
+
+        var result = await _service.RestoreFromBackupAsync(path);
+
+        result.Success.Should().BeTrue();
+        _settings.Get(PlaybackSettings.Volume).Should().Be(0.3);
+        logs.GetFiles().Should().ContainSingle().Which.Name.Should().Be("current.log");
+        File.ReadAllText(Path.Combine(destination, "unrelated.txt")).Should().Be("live");
+        File.ReadAllText(Path.Combine(destination, "ArtistImages", "artist.custom.jpg")).Should().Be("image");
+        File.ReadAllText(Path.Combine(destination, "PlaylistImages", "list.custom.jpg")).Should().Be("cover");
+        File.ReadAllText(Path.Combine(destination, "LrcCache", "song.override.lrc")).Should().Be("lyrics");
+        File.ReadAllText(Path.Combine(destination, "RomanizationPacks", "pack.json")).Should().Be("pack");
+    }
+
+    [Theory]
+    [InlineData("ArtistImages")]
+    [InlineData("playback_position.json/data")]
+    public async Task Restore_RejectsFileDirectoryConflictsBeforeClearingPlayback(string entry)
+    {
+        var path = CreateTempZip(("settings.json", SnapshotWithVolume(0.3)), (entry, "invalid"));
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        Directory.CreateDirectory(_pathConfig.ArtistImageCachePath);
+        var custom = Path.Combine(_pathConfig.ArtistImageCachePath, "artist.custom.jpg");
+        File.WriteAllText(custom, "live");
+
+        var result = await _service.RestoreFromBackupAsync(path);
+
+        result.Success.Should().BeFalse();
+        File.ReadAllText(custom).Should().Be("live");
+        await _playback.DidNotReceive().ClearQueueAsync();
     }
 
     [Fact]
@@ -269,6 +432,33 @@ public class BackupRestoreServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RestoreFromBackupAsync_ReusedContextReadsTheReplacementDatabase()
+    {
+        var zipPath = CreateDatabaseBackup("Restored track");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Old track")) { }
+        var connection = new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath }.ToString();
+        using var services = new ServiceCollection().AddMusicDatabase(_ => connection).BuildServiceProvider();
+        var factory = services.GetRequiredService<IDbContextFactory<MusicDbContext>>();
+        try
+        {
+            await using (var before = factory.CreateDbContext())
+                (await before.Songs.Select(song => song.Title).SingleAsync()).Should().Be("Old track");
+
+            var result = await _service.RestoreFromBackupAsync(zipPath);
+
+            result.Success.Should().BeTrue();
+            await using var after = factory.CreateDbContext();
+            (await after.Songs.Select(song => song.Title).SingleAsync()).Should().Be("Restored track");
+        }
+        finally
+        {
+            using var database = new SqliteConnection(connection);
+            SqliteConnection.ClearPool(database);
+        }
+    }
+
+    [Fact]
     public async Task RestoreFromBackupAsync_WithOldWal_RestoresBackupInsteadOfReplayingOldLibrary()
     {
         var backupDir = CreateTempDir();
@@ -288,7 +478,9 @@ public class BackupRestoreServiceTests : IDisposable
         await File.WriteAllTextAsync(liveDb + "-journal", "old rollback journal");
         var zipPath = Path.Combine(CreateTempDir(), "backup.zip");
         using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
-            archive.CreateEntryFromFile(backupDb, "nagi.db");
+        {
+            archive.CreateEntryFromFile(backupDb, "Nagi3/nagi.db");
+        }
         _pathConfig.AppDataRoot.Returns(destDir);
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
@@ -300,6 +492,7 @@ public class BackupRestoreServiceTests : IDisposable
             Pooling = false
         }.ToString());
         restored.Open();
+        SqliteConnectionInterceptor.RegisterPathKey(restored);
         using var verify = restored.CreateCommand();
         verify.CommandText = "SELECT Title FROM Songs;";
         verify.ExecuteScalar().Should().Be("Backup library", "journals from the replaced database must never replay into the backup");
@@ -341,8 +534,25 @@ public class BackupRestoreServiceTests : IDisposable
         using var verify = connection.CreateCommand();
         verify.CommandText = "SELECT Title FROM Songs;";
         verify.ExecuteScalar().Should().Be("Live library");
-        verify.CommandText = "INSERT INTO Songs VALUES ('Still writable');";
+        verify.CommandText = "UPDATE Songs SET Title = 'Still writable';";
         verify.ExecuteNonQuery().Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("-wal")]
+    [InlineData("-shm")]
+    [InlineData("-journal")]
+    public async Task Restore_RejectsDatabaseWithUntrustedSidecarsBeforeClearingPlayback(string suffix)
+    {
+        var archive = CreateDatabaseBackup("Replacement", ("nagi.db" + suffix, "stale"));
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+
+        var result = await _service.RestoreFromBackupAsync(archive);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        await _playback.DidNotReceive().ClearQueueAsync();
     }
 
     [Theory]
@@ -352,7 +562,7 @@ public class BackupRestoreServiceTests : IDisposable
     [InlineData("nagi.db-journal")]
     public async Task RestoreFromBackupAsync_EmptyDatabaseOrOrphanJournal_PreservesLibrary(string name)
     {
-        var zipPath = CreateTempZip(("settings.json", "backup settings"), (name, ""));
+        var zipPath = CreateTempZip(("settings.json", SnapshotWithVolume(0.5)), (name, ""));
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(destDir);
         var database = Path.Combine(destDir, "nagi.db");
@@ -368,7 +578,7 @@ public class BackupRestoreServiceTests : IDisposable
     [Fact]
     public async Task RestoreFromBackupAsync_WithSettingsOnly_PreservesDatabaseJournals()
     {
-        var zipPath = CreateTempZip(("settings.json", "backup settings"));
+        var zipPath = CreateTempZip(("settings.json", SnapshotWithVolume(0.5)));
         var destDir = CreateTempDir();
         _pathConfig.AppDataRoot.Returns(destDir);
         var databaseFiles = new[] { "nagi.db", "nagi.db-wal", "nagi.db-shm", "nagi.db-journal" };
@@ -415,7 +625,7 @@ public class BackupRestoreServiceTests : IDisposable
         if (truncateDatabase)
         {
             using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Update);
-            var entry = archive.GetEntry("nagi.db")!;
+            var entry = archive.GetEntry("Nagi3/nagi.db")!;
             using var stream = entry.Open();
             stream.SetLength(512);
         }
@@ -447,7 +657,7 @@ public class BackupRestoreServiceTests : IDisposable
         var result = await _service.CreateBackupAsync(destDir);
 
         using var archive = ZipFile.OpenRead(result.BackupFilePath!);
-        using var reader = new StreamReader(archive.GetEntry("settings.json")!.Open());
+        using var reader = new StreamReader(archive.GetEntry("Nagi3/settings.json")!.Open());
         (await reader.ReadToEndAsync()).Should().Be(_settings.Export());
     }
 
@@ -466,7 +676,7 @@ public class BackupRestoreServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RestoreFromBackupAsync_WithSettingsInAnOldFormat_StillRestoresTheLibrary()
+    public async Task RestoreFromBackupAsync_WithInvalidSettings_LeavesTheLibraryUntouched()
     {
         var zipPath = CreateDatabaseBackup("Backup track", ("settings.json", "{\"Volume\":0.5}"));
         var destDir = CreateTempDir();
@@ -474,8 +684,8 @@ public class BackupRestoreServiceTests : IDisposable
 
         var result = await _service.RestoreFromBackupAsync(zipPath);
 
-        result.Success.Should().BeTrue();
-        File.Exists(Path.Combine(destDir, "nagi.db")).Should().BeTrue();
+        result.Success.Should().BeFalse();
+        File.Exists(Path.Combine(destDir, "nagi.db")).Should().BeFalse();
     }
 
     [Fact]
@@ -488,6 +698,85 @@ public class BackupRestoreServiceTests : IDisposable
 
         result.Success.Should().BeFalse();
         _settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE Songs")]
+    [InlineData("DROP INDEX IX_Songs_FilePathKey")]
+    [InlineData("PRAGMA foreign_keys = OFF; DELETE FROM Folders")]
+    [InlineData("ALTER TABLE Songs RENAME COLUMN Title TO MissingTitle")]
+    [InlineData("INSERT INTO __EFMigrationsHistory VALUES ('99990101000000_Future', '12.0.0')")]
+    [InlineData("DELETE FROM __EFMigrationsHistory WHERE MigrationId = '20261219181136_Nagi3'")]
+    public async Task Restore_WithInvalidLibraryDatabase_PreservesLibrary(string sql)
+    {
+        var path = Path.Combine(CreateTempDir(), "nagi.db");
+        using (var database = OpenTestDatabase(path, "Backup"))
+        using (var command = database.CreateCommand())
+        {
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+        var zipPath = CreateTempZip(("settings.json", SnapshotWithVolume(0.5)));
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+            archive.CreateEntryFromFile(path, "Nagi3/nagi.db");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+
+        var result = await _service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        _settings.Get(PlaybackSettings.Volume).Should().Be(PlaybackSettings.Volume.Default);
+        await _playback.DidNotReceive().ClearQueueAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_WhenSettingsWriteFails_RollsBackFilesAndSettings(bool failRollback)
+    {
+        var root = CreateTempDir();
+        _pathConfig.AppDataRoot.Returns(Directory.CreateDirectory(Path.Combine(root, "profile")).FullName);
+        using (OpenTestDatabase(_pathConfig.DatabasePath, "Live")) { }
+        var incoming = TestSettings.Create();
+        incoming.Set(PlaybackSettings.Volume, 0.5);
+        incoming.Set(PlaybackSettings.IsMuted, true);
+        var zipPath = CreateDatabaseBackup("Backup", ("settings.json", incoming.Export()), ("AlbumArt/new.jpg", "new"));
+        var values = new FailingSettings(failRollback) { ["PlaybackVolume"] = 0.8, ["Unknown"] = 12 };
+        var service = new BackupRestoreService(_pathConfig, TestSettings.Create(values), _playback, _libraryReset,
+            _dispatcher, Substitute.For<ILogger<BackupRestoreService>>());
+
+        var result = await service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        ReadTitle(_pathConfig.DatabasePath).Should().Be("Live");
+        Directory.Exists(_pathConfig.AlbumArtCachePath).Should().BeFalse();
+        if (failRollback)
+        {
+            var recovery = Directory.GetDirectories(root, ".profile.restore-*").Single();
+            result.ErrorMessage.Should().Contain(recovery);
+            File.ReadAllText(Path.Combine(recovery, "rollback", "settings.json")).Should().Be(SnapshotWithVolume(0.8));
+        }
+        else
+        {
+            values.Should().Equal(new Dictionary<string, object> { ["PlaybackVolume"] = 0.8, ["Unknown"] = 12 });
+            Directory.GetDirectories(root, ".profile.restore-*").Should().BeEmpty();
+        }
+    }
+
+    private sealed class FailingSettings(bool failRollback) : Dictionary<string, object>, IDictionary<string, object>
+    {
+        private int _writes;
+
+        object IDictionary<string, object>.this[string key]
+        {
+            get => this[key];
+            set
+            {
+                if (++_writes == 2 || (failRollback && _writes > 2)) throw new IOException();
+                this[key] = value;
+            }
+        }
     }
 
     private static string SnapshotWithVolume(double volume)
@@ -511,12 +800,42 @@ public class BackupRestoreServiceTests : IDisposable
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach (var (name, content) in entries)
         {
-            var entry = zip.CreateEntry(name);
+            var entry = zip.CreateEntry("Nagi3/" + name);
             using var writer = new StreamWriter(entry.Open());
             writer.Write(content);
         }
 
         return path;
+    }
+
+    [Fact]
+    public async Task Restore_UpgradesAnEarlierNagi3LibraryWithoutLosingSongs()
+    {
+        var source = Path.Combine(CreateTempDir(), "nagi.db");
+        using (var database = OpenTestDatabase(source, "Original"))
+        using (var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options))
+        {
+            var song = await context.Songs.SingleAsync();
+            context.ListenHistory.Add(new ListenHistory { Song = song, ListenDurationTicks = 123 });
+            context.PlaylistSongs.Add(new PlaylistSong { Playlist = new Playlist { Name = "Mix" }, Song = song });
+            await context.SaveChangesAsync();
+            await context.GetService<IMigrator>().MigrateAsync("20261219181136_Nagi3");
+        }
+
+        var zipPath = CreateTempZip();
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+            archive.CreateEntryFromFile(source, "Nagi3/nagi.db");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+
+        var result = await _service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeTrue();
+        await using var restored = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>()
+            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath, Pooling = false }.ToString()).Options);
+        var original = await restored.Songs.SingleAsync();
+        original.Title.Should().Be("Original");
+        (await restored.ListenHistory.SingleAsync()).SongId.Should().Be(original.Id);
+        (await restored.PlaylistSongs.SingleAsync()).SongId.Should().Be(original.Id);
     }
 
     private string CreateDatabaseBackup(string title, params (string name, string content)[] files)
@@ -525,7 +844,7 @@ public class BackupRestoreServiceTests : IDisposable
         using (OpenTestDatabase(databasePath, title)) { }
         var archivePath = CreateTempZip(files);
         using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Update);
-        archive.CreateEntryFromFile(databasePath, "nagi.db");
+        archive.CreateEntryFromFile(databasePath, "Nagi3/nagi.db");
         return archivePath;
     }
 
@@ -547,10 +866,12 @@ public class BackupRestoreServiceTests : IDisposable
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE Songs (Title TEXT); INSERT INTO Songs VALUES ($title);";
-        command.Parameters.AddWithValue("$title", title);
-        command.ExecuteNonQuery();
+        SqliteConnectionInterceptor.RegisterPathKey(connection);
+        using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(connection).Options);
+        context.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+        context.Database.Migrate();
+        context.Songs.Add(new Song { Title = title, FilePath = "Song.mp3", Folder = new Folder { Name = "Music", Path = "Music" } });
+        context.SaveChanges();
         return connection;
     }
 }

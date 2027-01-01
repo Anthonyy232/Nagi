@@ -37,13 +37,10 @@ public partial class GenreViewModel : ClientFilteredListViewModelBase<GenreSumma
 
     public SortOrderSelection<GenreSortOrder> Sort { get; }
 
-    protected override bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsSongs;
-
     protected override async Task<IEnumerable<GenreSummary>> LoadItemsAsync(CancellationToken token) =>
         await _libraryReader.GetGenreSummariesAsync(token);
 
-    protected override bool MatchesSearch(GenreSummary genre, string searchTerm) =>
-        genre.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
+    protected override string SearchName(GenreSummary item) => item.Name;
 
     protected override IEnumerable<GenreSummary> Arrange(IEnumerable<GenreSummary> items) => Sort.Current switch
     {

@@ -246,8 +246,6 @@ public class InsightsSeeAllViewModelTests
             Service.GetTopGenresAsync(Arg.Any<TimeRange>(), Arg.Any<SortMetric>(), Arg.Any<int>(), Arg.Any<int>(),
                     Arg.Any<string?>(), Arg.Any<CancellationToken>())
                 .Returns(new StatisticsPage<GenreStats>([], 0));
-            Service.GetListeningPatternsAsync(Arg.Any<TimeRange>(), Arg.Any<CancellationToken>())
-                .Returns(new ListeningPatternStats(DayOfWeek.Monday, 12));
         }
 
         public IStatisticsService Service { get; } = Substitute.For<IStatisticsService>();

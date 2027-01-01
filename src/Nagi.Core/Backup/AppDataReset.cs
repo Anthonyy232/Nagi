@@ -15,13 +15,14 @@ public sealed class AppDataReset : IAppDataReset
     private readonly IAutoLaunchService _autoLaunch;
     private readonly ILibraryReset _libraryReset;
     private readonly ISettingsStore _settingsStore;
+    private readonly ICredentialLockerService _credentials;
     private readonly IPathConfiguration _paths;
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<AppDataReset> _logger;
 
     public AppDataReset(IMusicPlaybackService playback, SettingsService settings, IListenBrainzAccount listenBrainzAccount,
         IAutoLaunchService autoLaunch, ILibraryReset libraryReset, ISettingsStore settingsStore, IPathConfiguration paths,
-        IFileSystemService fileSystem, ILogger<AppDataReset> logger)
+        IFileSystemService fileSystem, ICredentialLockerService credentials, ILogger<AppDataReset> logger)
     {
         _playback = playback;
         _settings = settings;
@@ -29,6 +30,7 @@ public sealed class AppDataReset : IAppDataReset
         _autoLaunch = autoLaunch;
         _libraryReset = libraryReset;
         _settingsStore = settingsStore;
+        _credentials = credentials;
         _paths = paths;
         _fileSystem = fileSystem;
         _logger = logger;
@@ -43,7 +45,6 @@ public sealed class AppDataReset : IAppDataReset
             _listenBrainzAccount.Disconnect();
             _settings.ResetToDefaults();
             await _libraryReset.ClearAllLibraryDataAsync();
-            await _autoLaunch.SetEnabledAsync(false);
         }
         catch (Exception ex)
         {
@@ -51,8 +52,18 @@ public sealed class AppDataReset : IAppDataReset
             DeleteFilesDirectly();
         }
 
-        TryDelete(_paths.PlaybackStateFilePath);
-        TryDelete(_paths.RomanizationPacksPath);
+        _credentials.ClearProfile();
+        try
+        {
+            await _autoLaunch.SetEnabledAsync(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not disable launch at sign-in.");
+        }
+
+        foreach (var file in _paths.PlaybackFiles()) TryDeleteFile(file);
+        TryDeleteDirectory(_paths.RomanizationPacksPath);
     }
 
     private void DeleteFilesDirectly()
@@ -67,25 +78,36 @@ public sealed class AppDataReset : IAppDataReset
         }
 
         SqliteConnection.ClearAllPools();
-        if (TryDelete(_paths.DatabasePath))
-            foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
-                TryDelete(_paths.DatabasePath + suffix);
+        if (TryDeleteFile(_paths.DatabasePath))
+            foreach (var file in ProfilePaths.DatabaseSidecars(_paths.DatabasePath))
+                TryDeleteFile(file);
 
-        foreach (var folder in _paths.LibraryCacheFolders) TryDelete(folder);
+        foreach (var folder in _paths.LibraryDirectories()) TryDeleteDirectory(folder);
     }
 
-    private bool TryDelete(string path)
+    private bool TryDeleteFile(string path)
+    {
+        try
+        {
+            _fileSystem.DeleteFile(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not delete {Path} during the reset.", path);
+            return false;
+        }
+    }
+
+    private void TryDeleteDirectory(string path)
     {
         try
         {
             if (_fileSystem.DirectoryExists(path)) _fileSystem.DeleteDirectory(path, true);
-            else _fileSystem.DeleteFile(path);
-            return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not delete {Path} during the reset.", path);
-            return false;
         }
     }
 }

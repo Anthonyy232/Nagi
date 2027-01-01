@@ -230,7 +230,7 @@
     <value>The restore failed, and your previous data could not be fully restored. Recovery files were saved at &apos;{0}&apos;.</value>
   </data>
   <data name="Backup_InvalidFile" xml:space="preserve">
-    <value>The selected file is not a valid Nagi backup.</value>
+    <value>Choose a backup created by Nagi 3. Earlier backups cannot be restored here.</value>
   </data>
   <data name="Presence_BrowsingLibrary" xml:space="preserve">
     <value>Browsing Music Library</value>
@@ -274,6 +274,18 @@
   <data name="Status_DownloadingServerCovers" xml:space="preserve">
     <value>Downloading album covers…</value>
     <comment>Shown while album covers are downloaded from a music server.</comment>
+  </data>
+  <data name="Status_FetchingPlaylists" xml:space="preserve">
+    <value>Getting playlists from the server…</value>
+  </data>
+  <data name="Format_SyncingPlaylist" xml:space="preserve">
+    <value>Syncing playlist {0} of {1}…</value>
+  </data>
+  <data name="Status_PlaylistSyncIncomplete" xml:space="preserve">
+    <value>Songs are ready. Playlists couldn't be updated. Nagi will try again on the next sync.</value>
+  </data>
+  <data name="Status_ServerSyncIncomplete" xml:space="preserve">
+    <value>Nagi couldn't sync all server songs and playlists. Some items may be out of date.</value>
   </data>
   <data name="Status_SyncComplete" xml:space="preserve">
     <value>Sync complete.</value>

@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using System.Collections.ObjectModel;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
@@ -44,6 +45,9 @@ public class PlaylistSongListViewModelTests
     {
         using var viewModel = CreateViewModel();
         await viewModel.OpenAsync(new PlaylistSongViewNavigationParameter { Title = "Playlist", PlaylistId = _playlistId });
+        var before = await viewModel.GetPlaybackIdsAsync();
+        (await viewModel.GetPlaybackIdsAsync()).Should().BeSameAs(before);
+        await _library.Reader.DidNotReceiveWithAnyArgs().GetSongIdsAsync(default!, null, default, default);
         var moved = viewModel.Songs[0];
         viewModel.Songs.RemoveAt(0);
         viewModel.Songs.Insert(3, moved);
@@ -51,6 +55,7 @@ public class PlaylistSongListViewModelTests
         await viewModel.OnSongsReorderedAsync([moved]);
 
         (await viewModel.GetPlaybackIdsAsync()).Should().Equal(viewModel.Songs.Select(song => song.Id));
+        before.Should().Equal(_songs.Select(song => song.Id));
         await _playlists.Received(1).MoveSongAsync(_playlistId, moved.Id, _songs[3].Id, _songs[4].Id);
     }
 
@@ -228,7 +233,7 @@ public class PlaylistSongListViewModelTests
     {
         public Task<List<Guid>>? PendingSelection { get; set; }
         protected override Task<List<Guid>> GetCurrentSelectionIdsAsync() => PendingSelection ?? base.GetCurrentSelectionIdsAsync();
-        public Task<List<Guid>> GetPlaybackIdsAsync() => GetFullSongIdsAsync();
+        public Task<ReadOnlyCollection<Guid>> GetPlaybackIdsAsync() => GetFullSongIdsAsync();
     }
 
     [Fact]

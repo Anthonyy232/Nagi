@@ -18,8 +18,6 @@ namespace Nagi.Presentation.Lists;
 
 public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<PlaylistSongViewNavigationParameter>
 {
-    protected override bool PrefetchSongIds => true;
-
     private Guid? _currentPlaylistId;
     private bool _isSavingOrder;
 
@@ -120,8 +118,10 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
     {
         if (!IsReorderingEnabled || !_currentPlaylistId.HasValue || movedSongs.Count == 0) return;
         var orderedIds = Songs.Select(song => song.Id).ToList();
-        var visibleIds = orderedIds.ToHashSet();
-        if (movedSongs.Any(song => !visibleIds.Contains(song.Id)) || !ReplaceCachedSongIds(orderedIds)) return;
+        var index = movedSongs.Count == 1 ? orderedIds.IndexOf(movedSongs.First().Id) : -1;
+        if (movedSongs.Count == 1 && index < 0) return;
+        if (movedSongs.Count > 1 && !movedSongs.Select(song => song.Id).ToHashSet().IsSubsetOf(orderedIds)) return;
+        if (!ReplaceCachedSongIds(orderedIds)) return;
         var playlistId = _currentPlaylistId.Value;
         var token = OpenToken;
 
@@ -137,7 +137,6 @@ public partial class PlaylistSongListViewModel : DetailSongListViewModelBase<Pla
             }
             else
             {
-                var index = orderedIds.IndexOf(movedSongs.First().Id);
                 saved = await _playlistService.MoveSongAsync(playlistId, orderedIds[index],
                     index > 0 ? orderedIds[index - 1] : null, index < orderedIds.Count - 1 ? orderedIds[index + 1] : null);
             }

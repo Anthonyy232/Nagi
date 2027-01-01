@@ -15,6 +15,21 @@ namespace Nagi.Presentation.Tests.Lists;
 public class GenreViewModelTests
 {
     [Fact]
+    public async Task Search_IgnoresAccentsButPreservesDistinctKana()
+    {
+        var library = new LibraryFakes();
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new GenreSummary(Guid.NewGuid(), "ガラージ Café", 1), new GenreSummary(Guid.NewGuid(), "カラージ Cafe", 1) });
+        using var viewModel = CreateViewModel(library);
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        viewModel.SearchTerm = "ガラージ CAFE";
+        await viewModel.SearchAsync();
+
+        viewModel.Items.Should().ContainSingle().Which.Name.Should().Be("ガラージ Café");
+    }
+
+    [Fact]
     public async Task ChangeSortOrder_ReordersGenres()
     {
         var library = new LibraryFakes();
@@ -120,6 +135,33 @@ public class GenreViewModelTests
         await viewModel.PlayGenreCommand.ExecuteAsync(Guid.NewGuid());
 
         await ui.Received(1).ShowMessageDialogAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task ResetState_IgnoresLateFailureAndKeepsDisplayedGenres()
+    {
+        var library = new LibraryFakes();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<IEnumerable<GenreSummary>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new GenreSummary(Guid.NewGuid(), "Jazz", 1) });
+        using var viewModel = CreateViewModel(library);
+        await viewModel.LoadAsync(CancellationToken.None);
+        library.Reader.GetGenreSummariesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+
+        var reload = viewModel.LoadAsync(CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.ResetState();
+        pending.SetException(new IOException());
+        await reload;
+
+        viewModel.Items.Should().ContainSingle().Which.Name.Should().Be("Jazz");
+        viewModel.HasLoadError.Should().BeFalse();
+        viewModel.IsLoading.Should().BeFalse();
     }
 
     [Fact]

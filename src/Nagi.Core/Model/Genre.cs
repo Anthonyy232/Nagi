@@ -13,7 +13,7 @@ public class Genre
     [StringLength(100)]
     public string Name { get; set; } = UnknownName;
 
-    public virtual ICollection<Song> Songs { get; set; } = new List<Song>();
+    public virtual ICollection<Song> Songs { get => field ??= []; set; }
 
     public override string ToString()
     {

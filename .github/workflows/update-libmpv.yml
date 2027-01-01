@@ -1,0 +1,48 @@
+name: Update libmpv
+
+on:
+  schedule:
+    - cron: '32 20 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-libmpv
+
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify the latest Nagi.Native release
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --base main --limit 100 --json headRefName,isCrossRepository)
+          if jq -e 'any(.[]; .isCrossRepository == false and (.headRefName | startswith("automation/libmpv-")))' <<<"$open"; then
+            echo "A libmpv update is already open." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 .github/update-libmpv.py
+      - name: Open a pull request and run the required checks
+        if: steps.update.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.update.outputs.tag }}
+        run: |
+          title="chore(deps): update libmpv to $TAG"
+          branch="automation/libmpv-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "$title" -- src/Nagi.Audio.Mpv/LibMpv.Windows.targets
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body "Update both Windows architectures to [Nagi.Native $TAG](https://github.com/Anthonyy232/Nagi.Native/releases/tag/$TAG)."
+          gh workflow run checks.yml --ref "$branch" -f libmpv_commit="$(git rev-parse HEAD)"

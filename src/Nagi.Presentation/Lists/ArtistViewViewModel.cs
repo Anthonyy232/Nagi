@@ -38,6 +38,7 @@ public sealed class ArtistAlbumViewModelItem
 public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistViewNavigationParameter>
 {
     private readonly IArtworkService _artwork;
+    private readonly IFilePicker _filePicker;
     private Guid _artistId;
 
     public ArtistViewViewModel(
@@ -51,11 +52,13 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
         SettingsService settingsService,
         IDispatcherService dispatcherService,
         IUIService uiService,
+        IFilePicker filePicker,
         ILogger<ArtistViewViewModel> logger,
         TimeProvider? timeProvider = null)
         : base(libraryReader, listening, libraryNotifier, playlistService, playbackService, musicNavigationService, dispatcherService, settingsService, uiService, logger, SortOrders, ListSettings.ArtistViewSortOrder, timeProvider)
     {
         _artwork = artwork;
+        _filePicker = filePicker;
         PageTitle = Strings.Generic_DefaultArtistName;
         ArtistBio = Strings.Status_Loading;
         Albums.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasAlbums));
@@ -155,7 +158,7 @@ public partial class ArtistViewViewModel : DetailSongListViewModelBase<ArtistVie
 
     [RelayCommand]
     private Task ChangeArtistImageAsync() =>
-        ArtistImageActions.ChangeAsync(_artistId, _uiService, _artwork, _logger, () => _isDisposed);
+        ArtistImageActions.ChangeAsync(_artistId, _uiService, _filePicker, _artwork, _logger, () => _isDisposed);
 
     [RelayCommand]
     private Task RemoveArtistImageAsync() =>

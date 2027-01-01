@@ -15,7 +15,7 @@ public class DispatcherService : IDispatcherService
 
     public bool HasThreadAccess => _dispatcherQueue.HasThreadAccess;
 
-    public bool TryEnqueue(Action action) => _dispatcherQueue.TryEnqueue(() => action());
+    public bool TryEnqueue(Action action) => _dispatcherQueue.TryEnqueue(action.Invoke);
 
     public Task EnqueueAsync(Func<Task> function) => _dispatcherQueue.EnqueueAsync(function);
 

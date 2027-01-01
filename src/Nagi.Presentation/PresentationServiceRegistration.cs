@@ -40,6 +40,7 @@ public static class PresentationServiceRegistration
         services.AddSingleton<GlobalOperationViewModel>();
         services.AddSingleton<TrayIconViewModel>();
         services.AddSingleton<SupportPromptViewModel>();
+        services.AddSingleton<WhatsNewViewModel>();
 
         services.AddSingleton<LibraryViewModel>();
         services.AddSingleton<PlaylistViewModel>();

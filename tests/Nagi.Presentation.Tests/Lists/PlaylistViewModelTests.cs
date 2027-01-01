@@ -20,6 +20,7 @@ public class PlaylistViewModelTests
     private readonly LibraryFakes _library = new LibraryFakes();
     private readonly ISmartPlaylistService _smart = Substitute.For<ISmartPlaylistService>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
 
     public PlaylistViewModelTests()
@@ -28,6 +29,26 @@ public class PlaylistViewModelTests
         _library.Playlists.GetAllSongCountsAsync(Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
         _smart.GetAllSmartPlaylistsAsync().Returns(Array.Empty<SmartPlaylist>());
         _smart.GetAllMatchingSongCountsAsync().Returns(new Dictionary<Guid, int>());
+    }
+
+    [Fact]
+    public async Task Search_MatchesRegularAndSmartPlaylistNamesWithoutChangingSpelling()
+    {
+        _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>())
+            .Returns(new[]
+            {
+                new Playlist { Name = "Björk 100% hits" },
+                new Playlist { Name = "Bjork 1000" },
+                new Playlist { Name = "Bjork 100%Mix" }
+            });
+        _smart.GetAllSmartPlaylistsAsync().Returns(new[] { new SmartPlaylist { Name = "Bjork 100% live" } });
+        using var viewModel = CreateViewModel();
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        viewModel.SearchTerm = "JØRK 100% ";
+        await viewModel.SearchAsync();
+
+        viewModel.Items.Select(item => item.Name).Should().BeEquivalentTo("Björk 100% hits", "Bjork 100% live");
     }
 
     [Fact]
@@ -142,7 +163,7 @@ public class PlaylistViewModelTests
         _library.Playlists.GetAllPlaylistsAsync(Arg.Any<CancellationToken>()).Returns(new[] { new Playlist { Name = "Artwork" } });
         using var viewModel = CreateViewModel();
         await viewModel.LoadAsync(CancellationToken.None);
-        _ui.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns((string?)null);
+        _filePicker.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns((string?)null);
 
         await viewModel.ChangePlaylistCoverCommand.ExecuteAsync(viewModel.Items.Single());
 
@@ -150,7 +171,7 @@ public class PlaylistViewModelTests
     }
 
     private PlaylistViewModel CreateViewModel() => new(_library.Notifier, _library.Playlists, _smart, _playback,
-        Substitute.For<IMusicNavigationService>(), _ui, TestSettings.Create(), new ImmediateDispatcher(),
+        Substitute.For<IMusicNavigationService>(), _ui, _filePicker, TestSettings.Create(), new ImmediateDispatcher(),
         NullLogger<PlaylistViewModel>.Instance);
 
     [Theory]
@@ -295,7 +316,7 @@ public class PlaylistViewModelTests
         using var viewModel = CreateViewModel();
         await viewModel.LoadAsync(CancellationToken.None);
 
-        _ui.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns(selectedImage);
+        _filePicker.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns(selectedImage);
 
         await viewModel.ChangePlaylistCoverCommand.ExecuteAsync(viewModel.Items.Single());
 

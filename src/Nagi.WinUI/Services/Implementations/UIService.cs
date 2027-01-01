@@ -1,20 +1,19 @@
 using Nagi.Core.Model;
 using Nagi.Core.Threading;
 using Nagi.Presentation.Common;
-using Windows.Storage;
-using Windows.System;
 using Microsoft.Extensions.Logging;
-using Microsoft.Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Nagi.Presentation.Lists;
 using Nagi.Presentation.Playlists;
 using Nagi.Presentation.Resources;
-using Nagi.Presentation.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Nagi.WinUI.Controls;
 using Nagi.WinUI.Dialogs;
 using Nagi.WinUI.Helpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace Nagi.WinUI.Services.Implementations;
@@ -24,12 +23,14 @@ public partial class UIService : IUIService, IDisposable
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<UIService> _logger;
     private readonly MainWindow _window;
+    private readonly IFilePicker _filePicker;
     private readonly SemaphoreSlim _dialogTurn = new(1, 1);
 
-    public UIService(MainWindow window, IServiceScopeFactory scopeFactory,
+    public UIService(MainWindow window, IFilePicker filePicker, IServiceScopeFactory scopeFactory,
         ILogger<UIService> logger)
     {
         _window = window;
+        _filePicker = filePicker;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -53,51 +54,6 @@ public partial class UIService : IUIService, IDisposable
         return result == ContentDialogResult.Primary;
     }
 
-    public async Task<string?> PickSingleFolderAsync()
-    {
-        try
-        {
-            var selectedFolder = await new FolderPicker(_window.AppWindow.Id).PickSingleFolderAsync();
-            return selectedFolder?.Path;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to show the folder picker");
-            return null;
-        }
-    }
-
-    public async Task ShowInFolderAsync(string filePath)
-    {
-        if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return;
-
-        var folderPath = Path.GetDirectoryName(filePath);
-        if (folderPath is null) return;
-
-        try
-        {
-            var folder = await StorageFolder.GetFolderFromPathAsync(folderPath);
-            await Launcher.LaunchFolderAsync(folder);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to open folder {FolderPath}", folderPath);
-        }
-    }
-
-    public async Task<bool> OpenUriAsync(Uri uri)
-    {
-        try
-        {
-            return await Launcher.LaunchUriAsync(uri);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to open {Uri}", uri);
-            return false;
-        }
-    }
-
     public async Task ShowMessageDialogAsync(string title, string message)
     {
         if (!TryGetXamlRoot(out var xamlRoot)) return;
@@ -111,6 +67,17 @@ public partial class UIService : IUIService, IDisposable
         };
 
         await ShowDialogAsync(dialog);
+    }
+
+    public async Task<bool> ShowWhatsNewAsync(string version)
+    {
+        if (!TryGetXamlRoot(out var xamlRoot)) return false;
+
+        var dialog = new WhatsNewDialog(version) { XamlRoot = xamlRoot };
+        var shown = false;
+        dialog.Opened += (_, _) => shown = true;
+        await ShowDialogAsync(dialog);
+        return shown;
     }
 
     public async Task<bool> ShowCrashReportDialogAsync(string report)
@@ -149,44 +116,9 @@ public partial class UIService : IUIService, IDisposable
             _logger.LogWarning(ex, "Could not show the crash report dialog");
             var hwnd = WindowNative.GetWindowHandle(_window);
             var message = $"{Strings.CrashReport_Message}\n\n{report}";
-            _ = NativeMethods.MessageBox(hwnd, message, Strings.CrashReport_Title, NativeMethods.MB_ICONERROR | NativeMethods.MB_OK);
+            _ = PInvoke.MessageBox((HWND)hwnd, message, Strings.CrashReport_Title, MESSAGEBOX_STYLE.MB_ICONERROR);
             return false;
         }
-    }
-
-    public async Task<string?> PickSingleFileAsync(IEnumerable<string> fileTypes)
-    {
-        try
-        {
-            var file = await CreateFilePicker(fileTypes).PickSingleFileAsync();
-            return file?.Path;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to show the file picker");
-            return null;
-        }
-    }
-
-    public async Task<IReadOnlyList<string>> PickMultipleFilesAsync(IEnumerable<string> fileTypes)
-    {
-        try
-        {
-            var files = await CreateFilePicker(fileTypes).PickMultipleFilesAsync();
-            return files.Select(f => f.Path).ToList();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to show the file picker");
-            return [];
-        }
-    }
-
-    private FileOpenPicker CreateFilePicker(IEnumerable<string> fileTypes)
-    {
-        var filePicker = new FileOpenPicker(_window.AppWindow.Id);
-        foreach (var ext in fileTypes) filePicker.FileTypeFilter.Add(ext);
-        return filePicker;
     }
 
     public async Task ShowSongInfoAsync(Song song)
@@ -209,14 +141,6 @@ public partial class UIService : IUIService, IDisposable
         var dialog = new SmartPlaylistEditorDialog(viewModel) { XamlRoot = xamlRoot };
         var result = await ShowDialogAsync(dialog);
         return result == ContentDialogResult.Primary ? viewModel.ResultPlaylist : null;
-    }
-
-    public async Task<bool> ShowFFmpegSetupDialogAsync(Func<Task<bool>> checkAction)
-    {
-        if (!TryGetXamlRoot(out var xamlRoot)) return false;
-
-        var dialog = new FFmpegSetupDialog(new FFmpegSetupViewModel(checkAction, _logger)) { XamlRoot = xamlRoot };
-        return await ShowDialogAsync(dialog) == ContentDialogResult.Primary;
     }
 
     private bool TryGetXamlRoot(out XamlRoot? xamlRoot)

@@ -2,8 +2,6 @@ namespace Nagi.Core.Playback;
 
 public interface IEqualizerService
 {
-    IReadOnlyList<(uint Index, float Frequency)> Bands { get; }
-
     EqualizerSettings? CurrentSettings { get; }
 
     IReadOnlyList<EqualizerPreset> Presets { get; }

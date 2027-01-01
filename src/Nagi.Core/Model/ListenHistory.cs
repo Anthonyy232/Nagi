@@ -26,6 +26,8 @@ public class ListenHistory
 
     public Guid? ContextId { get; set; }
 
+    public bool IsSubmittedToLastFm { get; set; }
+
     public bool IsSubmittedToListenBrainz { get; set; }
 
     public bool IsSubmittedToServer { get; set; }

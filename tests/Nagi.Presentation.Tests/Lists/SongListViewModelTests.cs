@@ -67,7 +67,22 @@ public class SongListViewModelTests
             PageNumber = page,
             PageSize = size,
             TotalCount = size + 1,
-            Items = [new Song { Album = new Album { Id = albumId } }]
+            Items =
+            [
+                new Song
+                {
+                    Album = new Album { Id = albumId },
+                    Title = $"Song {page}",
+                    SortTitle = $"Song {page}",
+                    DirectoryPath = new string('x', 50),
+                    ArtistName = page == 1 ? "One" : "ONE",
+                    PrimaryArtistName = page == 1 ? "One" : "ONE",
+                    PrimaryArtistSortName = page == 1 ? "One" : "Different",
+                    RemoteCoverArtId = $"cover-{page}",
+                    AlbumArtUriFromTrack = $"art-{page}",
+                    MusicBrainzReleaseId = new string('y', 30)
+                }
+            ]
         }), settings);
         var bothPagesLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         viewModel.Songs.CollectionChanged += (_, _) =>
@@ -78,7 +93,17 @@ public class SongListViewModelTests
         await viewModel.LoadPageAsync(1);
         await bothPagesLoaded.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        viewModel.Songs[1].Album.Should().BeSameAs(viewModel.Songs[0].Album);
+        var first = viewModel.Songs[0];
+        var second = viewModel.Songs[1];
+        second.Album.Should().BeSameAs(first.Album);
+        second.SortTitle.Should().BeSameAs(second.Title);
+        second.DirectoryPath.Should().BeSameAs(first.DirectoryPath);
+        second.MusicBrainzReleaseId.Should().BeSameAs(first.MusicBrainzReleaseId);
+        second.ArtistName.Should().Be("ONE");
+        second.PrimaryArtistName.Should().Be("ONE");
+        second.PrimaryArtistSortName.Should().Be("Different");
+        second.RemoteCoverArtId.Should().Be("cover-2");
+        second.AlbumArtUriFromTrack.Should().Be("art-2");
     }
 
     private sealed class TestSongList(Func<int, int, CancellationToken, Task<PagedResult<Song>>> load, SettingsService? settings = null)

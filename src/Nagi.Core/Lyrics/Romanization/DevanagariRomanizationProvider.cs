@@ -13,7 +13,7 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
 
     public override bool Supports(string text)
     {
-        return text.Any(c => c is >= '\u0900' and <= '\u097F');
+        return text.AsSpan().ContainsAnyInRange('\u0900', '\u097F');
     }
 
     protected override string Romanize(string text, DevanagariRuleSet rules)
@@ -25,7 +25,7 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
 
         while (index < text.Length)
         {
-            if (TryMatchLongest(text, index, rules.Phrases, out var phraseLength, out var phraseReplacement))
+            if (rules.Phrases.TryMatchLongest(text.AsSpan(index), out var phraseLength, out var phraseReplacement))
             {
                 builder.Append(phraseReplacement);
                 index += phraseLength;
@@ -37,13 +37,13 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
                 var nextIndex = index + consonantLength;
                 builder.Append(consonant);
 
-                if (nextIndex < text.Length && text[nextIndex].ToString() == rules.Virama)
+                if (nextIndex < text.Length && text.AsSpan(nextIndex, 1).SequenceEqual(rules.Virama))
                 {
                     index = nextIndex + 1;
                     continue;
                 }
 
-                if (nextIndex < text.Length && rules.Matras.TryGetValue(text[nextIndex].ToString(), out var matra))
+                if (nextIndex < text.Length && rules.Matras.TryGetValue(text[nextIndex], out var matra))
                 {
                     builder.Append(matra);
                     index = AppendMarks(text, nextIndex + 1, rules, builder);
@@ -57,7 +57,7 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
                 continue;
             }
 
-            var current = text[index].ToString();
+            var current = text[index];
             if (rules.IndependentVowels.TryGetValue(current, out var vowel))
             {
                 builder.Append(vowel);
@@ -79,7 +79,10 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
                 continue;
             }
 
-            builder.Append(rules.Punctuation.TryGetValue(current, out var punctuation) ? punctuation : current);
+            if (rules.Punctuation.TryGetValue(current, out var punctuation))
+                builder.Append(punctuation);
+            else
+                builder.Append(current);
             index++;
         }
 
@@ -98,8 +101,8 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
 
         if (index + 1 < text.Length)
         {
-            var nuktaCandidate = text.Substring(index, 2);
-            if (rules.NuktaConsonants.TryGetValue(nuktaCandidate, out var nuktaConsonant))
+            var consonants = rules.NuktaConsonants.GetAlternateLookup<ReadOnlySpan<char>>();
+            if (consonants.TryGetValue(text.AsSpan(index, 2), out var nuktaConsonant))
             {
                 consonant = nuktaConsonant;
                 length = 2;
@@ -107,8 +110,7 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
             }
         }
 
-        var current = text[index].ToString();
-        if (!rules.Consonants.TryGetValue(current, out var baseConsonant)) return false;
+        if (!rules.Consonants.TryGetValue(text[index], out var baseConsonant)) return false;
 
         consonant = baseConsonant;
         length = 1;
@@ -117,7 +119,7 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
 
     private static int AppendMarks(string text, int index, DevanagariRuleSet rules, StringBuilder builder)
     {
-        while (index < text.Length && rules.Marks.TryGetValue(text[index].ToString(), out var mark))
+        while (index < text.Length && rules.Marks.TryGetValue(text[index], out var mark))
         {
             builder.Append(mark);
             index++;
@@ -133,13 +135,13 @@ internal sealed class DevanagariRomanizationProvider : RomanizationProvider<Deva
 
     internal sealed class DevanagariRuleSet
     {
-        public Dictionary<string, string> Phrases { get; set; } = new();
-        public Dictionary<string, string> IndependentVowels { get; set; } = new();
-        public Dictionary<string, string> Matras { get; set; } = new();
-        public Dictionary<string, string> Consonants { get; set; } = new();
+        public RomanizationPatterns Phrases { get; set; } = new();
+        public Dictionary<char, string> IndependentVowels { get; set; } = new();
+        public Dictionary<char, string> Matras { get; set; } = new();
+        public Dictionary<char, string> Consonants { get; set; } = new();
         public Dictionary<string, string> NuktaConsonants { get; set; } = new();
-        public Dictionary<string, string> Marks { get; set; } = new();
-        public Dictionary<string, string> Punctuation { get; set; } = new();
+        public Dictionary<char, string> Marks { get; set; } = new();
+        public Dictionary<char, string> Punctuation { get; set; } = new();
         public string Virama { get; set; } = "\u094D";
         public string InherentVowel { get; set; } = "a";
         public bool DropFinalInherentA { get; set; } = true;

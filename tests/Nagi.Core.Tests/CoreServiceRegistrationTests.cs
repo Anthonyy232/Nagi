@@ -23,12 +23,12 @@ public class CoreServiceRegistrationTests
         services.AddSingleton(Substitute.For<IPathConfiguration>());
         services.AddSingleton(Substitute.For<ISettingsStore>());
         services.AddSingleton(Substitute.For<IAutoLaunchService>());
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppVersion().Returns("2.7.0");
+        var appInfo = new AppIdentity("Nagi", "2.7.0");
         services.AddSingleton(appInfo);
         services.AddSingleton(Substitute.For<ICredentialLockerService>());
         services.AddSingleton(Substitute.For<IDispatcherService>());
         services.AddSingleton(Substitute.For<IAudioPlayer>());
+        services.AddSingleton(Substitute.For<ILoudnessAnalyzer>());
         services.AddSingleton(Substitute.For<ISystemMediaControls>());
         services.AddNagiCore();
 
@@ -50,13 +50,15 @@ public class CoreServiceRegistrationTests
         await using var provider = BuildProvider();
 
         var submitters = provider.GetServices<IListenSubmitter>().ToList();
-        submitters.Should().HaveCount(2);
+        submitters.Should().HaveCount(3);
+        submitters.Should().ContainSingle(s => s is LastFmScrobbler);
         submitters.Should().Contain(provider.GetRequiredService<ListenBrainzScrobblerService>());
         submitters.Should().Contain(provider.GetRequiredService<MusicServerService>());
     }
 
     [Theory]
     [InlineData("")]
+    [InlineData(LastFmClient.HttpClientName)]
     [InlineData(ArtworkService.ImageHttpClientName)]
     [InlineData(MusicServerService.HttpClientName)]
     public async Task AddNagiCore_IdentifiesNagiOnceOnEveryHttpClient(string clientName)

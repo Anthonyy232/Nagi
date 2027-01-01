@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Artwork;
@@ -13,6 +16,7 @@ namespace Nagi.Core.MusicServers;
 
 public sealed class ServerLibrarySync : IServerLibrarySync
 {
+    private const int MaxSharedNameLists = 4096;
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly IFileSystemService _fileSystem;
     private readonly IImageProcessor _imageProcessor;
@@ -54,7 +58,7 @@ public sealed class ServerLibrarySync : IServerLibrarySync
     public async Task<Folder> AddAsync(MusicServer server, string name)
     {
         await using var context = await _contextFactory.CreateDbContextAsync().ConfigureAwait(false);
-        server.Folder = new Folder { Id = server.FolderId, Name = name, Path = $"nagi-server:{server.FolderId:N}" };
+        server.Folder = new Folder { Id = server.FolderId, Name = name, Path = $"{PathCanonicalizer.ServerPrefix}{server.FolderId:N}" };
         context.MusicServers.Add(server);
         await context.SaveChangesAsync().ConfigureAwait(false);
         _notifier.Raise(LibraryChangeKind.RootAdded, server.FolderId);
@@ -84,41 +88,32 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         var operationToken = operationCts.Token;
         try
         {
-            var songs = new List<ServerSongMetadata>();
             progress?.Report(FetchingProgress(0));
-            await foreach (var page in client.GetSongsAsync(operationToken).ConfigureAwait(false))
-            {
-                songs.AddRange(page);
-                progress?.Report(FetchingProgress(songs.Count));
-            }
-
-            var playlists = await client.GetPlaylistsAsync(operationToken).ConfigureAwait(false);
-
-            ServerImport import;
-            await _writeLock.WaitAsync(operationToken).ConfigureAwait(false);
-            try
-            {
-                import = await ImportSongsAsync(folderId, songs, progress, operationToken).ConfigureAwait(false);
-                await _playlists.SyncServerPlaylistsAsync(folderId, playlists, operationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _writeLock.Release();
-            }
-
+            var import = await ImportSongsAsync(folderId, client, progress, operationToken).ConfigureAwait(false);
             var importChanged = import.Added + import.Updated + import.Removed > 0;
-            if (importChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
 
-            var covers = await DownloadCoversAsync(folderId, client, import.SongsNeedingCovers, progress, operationToken)
+            progress?.Report(new ScanProgress
+            {
+                LibraryReady = true,
+                StatusText = import.SyncPlaylists ? Resources.Strings.Status_FetchingPlaylists : Resources.Strings.Status_DownloadingServerCovers,
+                IsIndeterminate = true
+            });
+            var playlistCount = import.SyncPlaylists
+                ? await SyncPlaylistsAsync(folderId, client, progress, operationToken).ConfigureAwait(false)
+                : null;
+            if (import.SyncPlaylists && import.CoverPaths.Count > 0)
+                progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_DownloadingServerCovers, IsIndeterminate = true });
+            var covers = await DownloadCoversAsync(folderId, client, import.CoverPaths, progress, operationToken)
                 .ConfigureAwait(false);
             var coverUpdates = covers;
-            if (importChanged || covers > 0)
+            if (importChanged || covers > 0 ||
+                await _libraryArtwork.NeedsServerCoverSyncAsync(folderId, operationToken).ConfigureAwait(false))
             {
                 await _writeLock.WaitAsync(operationToken).ConfigureAwait(false);
                 try
                 {
-                    var albumCovers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, false, operationToken)
-                        .ConfigureAwait(false);
+                    var albumCovers = await _libraryArtwork.UpdateAlbumCoversAsync(folderId, import.ReplacedCovers, false,
+                        operationToken, server: true).ConfigureAwait(false);
                     coverUpdates += albumCovers.Albums + albumCovers.Tracks;
                 }
                 finally
@@ -131,13 +126,55 @@ public sealed class ServerLibrarySync : IServerLibrarySync
             if (importChanged) _ = _artwork.StartMetadataBackgroundFetchAsync();
 
             _logger.LogInformation("Synced server folder {FolderId}: +{Added} ~{Updated} -{Removed}, {Covers} songs got covers, {Playlists} playlists.",
-                folderId, import.Added, import.Updated, import.Removed, covers, playlists.Count);
-            progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_SyncComplete, Percentage = 100 });
+                folderId, import.Added, import.Updated, import.Removed, covers, playlistCount);
+            progress?.Report(new ScanProgress
+            {
+                StatusText = import.SyncPlaylists switch
+                {
+                    false => Resources.Strings.Status_ServerSyncIncomplete,
+                    true when playlistCount is null => Resources.Strings.Status_PlaylistSyncIncomplete,
+                    _ => Resources.Strings.Status_SyncComplete
+                },
+                IsWarning = playlistCount is null,
+                Percentage = 100
+            });
         }
         catch (OperationCanceledException)
         {
             progress?.Report(new ScanProgress { StatusText = Resources.Strings.Status_ScanCancelled, Percentage = 100 });
             throw;
+        }
+    }
+
+    private async Task<int?> SyncPlaylistsAsync(Guid folderId, IMusicServerClient client, IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ServerPlaylist> playlists;
+        try
+        {
+            playlists = await client.GetPlaylistsAsync(cancellationToken, (index, total) => progress?.Report(new ScanProgress
+            {
+                StatusText = string.Format(Resources.Strings.Format_SyncingPlaylist, index, total),
+                Percentage = (index - 1) * 100.0 / total
+            })).ConfigureAwait(false);
+        }
+        catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable or MusicServerError.ServerError)
+        {
+            _logger.LogWarning(ex, "Keeping existing playlists for server folder {FolderId}.", folderId);
+            return null;
+        }
+
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await IsMusicServerFolderAsync(folderId, cancellationToken).ConfigureAwait(false))
+                throw new OperationCanceledException($"Server folder {folderId} was removed.");
+            await _playlists.SyncServerPlaylistsAsync(folderId, playlists, cancellationToken).ConfigureAwait(false);
+            return playlists.Count;
+        }
+        finally
+        {
+            _writeLock.Release();
         }
     }
 
@@ -147,117 +184,257 @@ public sealed class ServerLibrarySync : IServerLibrarySync
         IsIndeterminate = true
     };
 
-    private sealed record ServerImport(int Added, int Updated, int Removed, List<ServerSongMetadata> SongsNeedingCovers,
-        List<string> ReplacedCovers);
+    private sealed record ServerImport(int Added, int Updated, int Removed, bool SyncPlaylists,
+        Dictionary<(string Id, string CacheKey), List<string>> CoverPaths, List<string> ReplacedCovers);
 
-    private async Task<ServerImport> ImportSongsAsync(Guid folderId, List<ServerSongMetadata> songs,
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private async Task<ServerImport> ImportSongsAsync(Guid folderId, IMusicServerClient client,
         IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
-        string rootPath;
-        Dictionary<string, StoredSong> existing;
-        await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
-        {
-            rootPath = await context.Folders.Where(f => f.Id == folderId).Select(f => f.Path)
-                           .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-                       ?? throw new OperationCanceledException($"Server folder {folderId} was removed.");
-            existing = await context.Songs.Where(s => s.FolderId == folderId)
-                .Select(s => new StoredSong(s.FilePath, s.RemoteHash, s.AlbumArtUriFromTrack, s.RemoteCoverArtId))
-                .ToDictionaryAsync(s => s.FilePath, StringComparer.OrdinalIgnoreCase, cancellationToken)
-                .ConfigureAwait(false);
-        }
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var folder = await context.Folders.Where(f => f.Id == folderId)
+            .Select(f => new { f.Path, Count = f.Songs.Count })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new OperationCanceledException($"Server folder {folderId} was removed.");
 
+        var listed = new HashSet<Guid>(folder.Count);
+        var updatePaths = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, CachedCover>? cachedCovers = null;
+        var buffer = new char[512];
         var artistSplitCharacters = _settingsService.Get(LibrarySettings.ArtistSplitCharacters);
         var genreSplitCharacters = _settingsService.Get(LibrarySettings.GenreSplitCharacters);
-        foreach (var song in songs)
+        var addedPaths = new HashSet<string>(StringComparer.Ordinal);
+        var toImport = new Queue<ServerSongMetadata>();
+        Dictionary<string, IReadOnlyList<string>>? sharedNames = null;
+        var coverPaths = new Dictionary<(string Id, string CacheKey), List<string>>();
+        var replacedCovers = new List<string>();
+        using var hasher = new ServerSongMetadata.Hasher();
+        var received = 0;
+        await foreach (var page in client.GetSongsAsync(cancellationToken).ConfigureAwait(false))
         {
-            var extension = song.FileExtension is { } suffix ? "." + Uri.EscapeDataString(suffix.ToLowerInvariant()) : string.Empty;
-            song.FilePath = $"{rootPath}{Path.DirectorySeparatorChar}{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
-            song.FileCreatedDate = song.AddedUtc;
-            song.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
+            if (cachedCovers is null && page.Any(song => song.CoverArtId is not null))
+                cachedCovers = await GetCachedCoversAsync(context, folderId, cancellationToken).ConfigureAwait(false);
+            await ComparePageAsync(page).ConfigureAwait(false);
+            received += page.Count;
+            progress?.Report(FetchingProgress(received));
         }
-        var listed = songs.DistinctBy(song => song.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
-
-        var toImport = listed.Where(song => !existing.TryGetValue(song.FilePath, out var stored) || stored.RemoteHash != song.ComputeHash())
-            .ToList();
-        var added = toImport.Count(song => !existing.ContainsKey(song.FilePath));
-        if (toImport.Count > 0)
+        var added = addedPaths.Count;
+        var missing = folder.Count - listed.Count;
+        if (received == 0 && folder.Count > 0)
         {
-            await using var import = await _importer.BeginAsync(folderId, existing.ContainsKey, _ => true, cancellationToken)
-                .ConfigureAwait(false);
-            var saved = 0;
-            foreach (var batch in toImport.Chunk(SongImport.BatchSize))
+            _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
+                folderId, folder.Count);
+            return new ServerImport(0, 0, 0, false, coverPaths, replacedCovers);
+        }
+        var canRemoveMissing = !_importer.IsSuspiciousDrop(folderId, folder.Count, missing, added);
+
+        var songsChanged = false;
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await IsMusicServerFolderAsync(folderId, cancellationToken).ConfigureAwait(false))
+                throw new OperationCanceledException($"Server folder {folderId} was removed.");
+
+            List<string> gone = canRemoveMissing && missing > 0
+                ? await GetMissingPathsAsync(folderId, listed, cancellationToken).ConfigureAwait(false)
+                : [];
+
+            var total = toImport.Count;
+            if (total > 0)
             {
-                await import.WriteBatchAsync(batch, cancellationToken, ApplyServerDetails).ConfigureAwait(false);
-                saved += batch.Length;
-                progress?.Report(new ScanProgress
-                { StatusText = Resources.Strings.Status_AddingServerSongs, Percentage = saved * 100.0 / toImport.Count });
+                await using var import = await _importer.BeginAsync(folderId, path => updatePaths.GetValueOrDefault(path),
+                        _ => true, cancellationToken)
+                    .ConfigureAwait(false);
+                addedPaths.Clear();
+                sharedNames = null;
+                var batchSize = updatePaths.Count == 0 ? SongImport.InsertBatchSize : SongImport.BatchSize;
+                var batch = new List<ServerSongMetadata>(Math.Min(batchSize, total));
+                while (toImport.TryDequeue(out var song))
+                {
+                    batch.Add(song);
+                    if (batch.Count < batchSize && toImport.Count != 0) continue;
+                    await import.WriteBatchAsync(batch, cancellationToken, ApplyServerDetails).ConfigureAwait(false);
+                    songsChanged = true;
+                    batch.Clear();
+                    progress?.Report(new ScanProgress
+                    {
+                        StatusText = Resources.Strings.Status_AddingServerSongs,
+                        Percentage = (total - toImport.Count) * 100.0 / total
+                    });
+                }
+                replacedCovers.AddRange(import.ReplacedCovers);
+            }
+
+            var removed = await _importer.DeleteSongsAsync(folderId, gone, cancellationToken)
+                .ConfigureAwait(false);
+            songsChanged |= removed > 0;
+            if (updatePaths.Count > 0 || removed > 0)
+                await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
+
+            return new ServerImport(added, updatePaths.Count, removed, canRemoveMissing, coverPaths, replacedCovers);
+        }
+        finally
+        {
+            _writeLock.Release();
+            if (songsChanged) _notifier.Raise(LibraryChangeKind.FolderRescanned, folderId);
+        }
+
+        async Task ComparePageAsync(IReadOnlyList<ServerSongMetadata> page)
+        {
+            var paths = new string[page.Count];
+            for (var i = 0; i < page.Count; i++)
+            {
+                var song = page[i];
+                var extension = song.FileExtension is { } suffix ? "." + Uri.EscapeDataString(suffix.ToLowerInvariant()) : string.Empty;
+                paths[i] = song.FilePath = $"{folder.Path}/{Uri.EscapeDataString(song.RemoteId).Replace(".", "%2E")}{extension}";
+            }
+
+            await using var lookup = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            await lookup.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await using var command = ((SqliteConnection)lookup.Database.GetDbConnection()).CreateCommand();
+            command.CommandText = """
+                SELECT item.key, s.Id, s.RemoteHash, s.RemoteCoverArtId, s.AlbumArtUriFromTrack, s.FilePath
+                FROM json_each(CAST($paths AS TEXT)) item
+                LEFT JOIN Songs s ON s.FilePathKey = item.value AND s.FolderId = $folder
+                """;
+            command.Parameters.AddWithValue("$paths", JsonSerializer.SerializeToUtf8Bytes(paths, CoreJsonContext.Default.IReadOnlyListString));
+            command.Parameters.AddWithValue("$folder", folderId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var song = page[reader.GetInt32(0)];
+                var isNew = reader.IsDBNull(1);
+                if (isNew ? !addedPaths.Add(song.FilePath) : !listed.Add(reader.ReadGuid(1))) continue;
+                song.FileCreatedDate = song.AddedUtc;
+                song.NormalizeTags(artistSplitCharacters, genreSplitCharacters);
+                var changed = isNew || !hasher.Matches(song, reader.ReadText(2, buffer)) ||
+                              song.CoverArtId is null && !reader.IsDBNull(3);
+                if (song.CoverArt is { } art && cachedCovers is not null)
+                {
+                    if (!cachedCovers.TryGetValue(art.CacheKey, out var cover))
+                    {
+                        if (!coverPaths.TryGetValue(art, out var files)) coverPaths.Add(art, files = []);
+                        files.Add(song.FilePath);
+                        if (!reader.IsDBNull(4)) replacedCovers.Add(reader.GetString(4));
+                    }
+                    else if (!reader.ReadText(3, buffer).SequenceEqual(art.CacheKey) || reader.IsDBNull(4) ||
+                             (!reader.ReadText(4, buffer).Equals(cover.Path, StringComparison.OrdinalIgnoreCase) &&
+                              !_fileSystem.FileExists(reader.GetString(4))))
+                        changed = true;
+                }
+
+                if (!changed) continue;
+                if (!isNew) updatePaths.Add(song.FilePath, reader.GetString(5));
+                song.Artists = ShareNames(song.Artists);
+                song.AlbumArtists = ShareNames(song.AlbumArtists);
+                song.Genres = ShareNames(song.Genres);
+                toImport.Enqueue(song);
             }
         }
 
-        var listedPaths = listed.Select(song => song.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var gone = existing.Keys.Where(path => !listedPaths.Contains(path)).ToList();
-        var removed = 0;
-        if (listed.Count == 0 && gone.Count > 0)
-            _logger.LogError("Server folder {FolderId} listed no songs. Keeping its {ExistingCount} songs; the server likely has a library offline.",
-                folderId, existing.Count);
-        else
-            removed = await _importer.DeleteSongsAsync(folderId, gone, existing.Count, added, cancellationToken).ConfigureAwait(false);
-        if (toImport.Count > added || removed > 0)
-            await _importer.CleanUpOrphansAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> ShareNames(IReadOnlyList<string> values)
+        {
+            if (values.Count == 0) return values;
+            sharedNames ??= [];
+            if (sharedNames.TryGetValue(values[0], out var existing))
+                return existing.SequenceEqual(values) ? existing : values;
+            if (sharedNames.Count < MaxSharedNameLists) sharedNames.Add(values[0], values);
+            return values;
+        }
 
-        var coversOnDisk = existing.Values.Select(song => song.AlbumArtUriFromTrack).OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        coversOnDisk.RemoveWhere(uri => !_fileSystem.FileExists(uri));
-        var songsNeedingCovers = listed.Where(song => song.CoverArtId is not null &&
-                !(existing.TryGetValue(song.FilePath, out var stored) && stored.RemoteCoverArtId == song.CoverArtId &&
-                  stored.AlbumArtUriFromTrack is { } uri && coversOnDisk.Contains(uri)))
-            .ToList();
-        var replacedCovers = songsNeedingCovers.Select(song => existing.GetValueOrDefault(song.FilePath)?.AlbumArtUriFromTrack)
-            .OfType<string>().ToList();
-        return new ServerImport(added, toImport.Count - added, removed, songsNeedingCovers, replacedCovers);
+        void ApplyServerDetails(Song song, ServerSongMetadata remote, bool isNew)
+        {
+            song.RemoteId = remote.RemoteId;
+            song.RemoteHash = hasher.Compute(remote);
+            song.PlayCount = remote.PlayCount;
+            song.LastPlayedDate = remote.LastPlayedUtc;
+            if (!song.IsLovedSyncPending) song.IsLoved = remote.IsFavorite;
+            if (isNew && remote.AddedUtc is { } addedUtc) song.DateAddedToLibrary = addedUtc;
+            if (remote.CoverArt is not { } art)
+            {
+                song.RemoteCoverArtId = null;
+                return;
+            }
+
+            if (cachedCovers is null || !cachedCovers.TryGetValue(art.CacheKey, out var cover)) return;
+            song.RemoteCoverArtId = art.CacheKey;
+            song.AlbumArtUriFromTrack = cover.Path;
+            song.LightSwatchId = cover.LightSwatchId;
+            song.DarkSwatchId = cover.DarkSwatchId;
+        }
     }
 
-    private sealed record StoredSong(string FilePath, string? RemoteHash, string? AlbumArtUriFromTrack, string? RemoteCoverArtId);
+    private sealed record CachedCover(string Id, string Path, string? LightSwatchId, string? DarkSwatchId);
 
-    private static void ApplyServerDetails(Song song, ServerSongMetadata remote, bool isNew)
+    private async Task<Dictionary<string, CachedCover>> GetCachedCoversAsync(MusicDbContext context, Guid folderId,
+        CancellationToken cancellationToken)
     {
-        song.RemoteId = remote.RemoteId;
-        song.RemoteHash = remote.ComputeHash();
-        song.PlayCount = remote.PlayCount;
-        song.LastPlayedDate = remote.LastPlayedUtc;
-        if (!song.IsLovedSyncPending) song.IsLoved = remote.IsFavorite;
-        if (isNew && remote.AddedUtc is { } addedUtc) song.DateAddedToLibrary = addedUtc;
+        var cached = new Dictionary<string, CachedCover>();
+        var covers = context.Songs.Where(s => s.FolderId == folderId &&
+                s.RemoteCoverArtId != null && s.AlbumArtUriFromTrack != null)
+            .Select(s => new CachedCover(s.RemoteCoverArtId!, s.AlbumArtUriFromTrack!, s.LightSwatchId, s.DarkSwatchId))
+            .Distinct();
+        await foreach (var cover in covers.AsAsyncEnumerable().WithCancellation(cancellationToken).ConfigureAwait(false))
+            if (!cached.ContainsKey(cover.Id) && _fileSystem.FileExists(cover.Path))
+                cached.Add(cover.Id, cover);
+        return cached;
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
+    private async Task<List<string>> GetMissingPathsAsync(Guid folderId, HashSet<Guid> listed,
+        CancellationToken cancellationToken)
+    {
+        var gone = new List<string>();
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var rows = context.Songs.Where(s => s.FolderId == folderId).Select(s => new { s.Id, s.FilePath });
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = rows.CreateDbCommand();
+        await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            if (!listed.Contains(reader.ReadGuid(0))) gone.Add(reader.GetString(1));
+        return gone;
     }
 
     private async Task<int> DownloadCoversAsync(Guid folderId, IMusicServerClient client,
-        List<ServerSongMetadata> songsNeedingCovers, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        Dictionary<(string Id, string CacheKey), List<string>> covers, IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
     {
+        if (covers.Count == 0) return 0;
         const int maxConcurrentDownloads = 4;
-        var covers = songsNeedingCovers.GroupBy(song => song.CoverArtId!).ToList();
         var done = 0;
         var updated = 0;
-        using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var update = ((SqliteConnection)context.Database.GetDbConnection()).CreateCommand();
+        update.CommandText = """
+            UPDATE Songs INDEXED BY IX_Songs_FilePathKey
+            SET AlbumArtUriFromTrack = $uri, LightSwatchId = $light, DarkSwatchId = $dark, RemoteCoverArtId = $coverId
+            WHERE FilePathKey IN (SELECT value FROM json_each(CAST($paths AS TEXT))) AND FolderId = $folder
+            """;
+        update.Parameters.AddWithValue("$folder", folderId);
+        update.Parameters.Add("$uri", SqliteType.Text);
+        update.Parameters.Add("$light", SqliteType.Text);
+        update.Parameters.Add("$dark", SqliteType.Text);
+        update.Parameters.Add("$coverId", SqliteType.Text);
+        update.Parameters.Add("$paths", SqliteType.Blob);
+        update.Prepare();
         try
         {
             await Parallel.ForEachAsync(covers,
-                new ParallelOptions { MaxDegreeOfParallelism = maxConcurrentDownloads, CancellationToken = downloadCts.Token },
+                new ParallelOptions { MaxDegreeOfParallelism = maxConcurrentDownloads, CancellationToken = cancellationToken },
                 async (cover, token) =>
                 {
                     try
                     {
-                        Interlocked.Add(ref updated, await ApplyCoverAsync(folderId, client, cover.Key,
-                            cover.Select(song => song.FilePath).ToList(), token).ConfigureAwait(false));
+                        var image = await client.GetCoverArtAsync(cover.Key.Id, token).ConfigureAwait(false);
+                        if (image is not null)
+                            Interlocked.Add(ref updated, await ApplyCoverAsync(update, image, cover.Key.CacheKey, cover.Value, token)
+                                .ConfigureAwait(false));
                     }
-                    catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable
-                                                              or MusicServerError.SecureConnectionFailed
-                                                              or MusicServerError.SignInFailed)
+                    catch (MusicServerException ex) when (ex.Error is not (MusicServerError.Unreachable
+                        or MusicServerError.SecureConnectionFailed or MusicServerError.SignInFailed))
                     {
-                        _logger.LogWarning(ex, "Stopped downloading covers for server folder {FolderId}.", folderId);
-                        await downloadCts.CancelAsync().ConfigureAwait(false);
-                    }
-                    catch (MusicServerException ex)
-                    {
-                        _logger.LogDebug(ex, "Couldn't download cover {CoverArtId} for server folder {FolderId}.", cover.Key, folderId);
+                        _logger.LogDebug(ex, "Couldn't download cover {CoverArtId} for server folder {FolderId}.", cover.Key.Id, folderId);
                     }
 
                     progress?.Report(new ScanProgress
@@ -267,32 +444,29 @@ public sealed class ServerLibrarySync : IServerLibrarySync
                     });
                 }).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (MusicServerException ex) when (ex.Error is MusicServerError.Unreachable or MusicServerError.SecureConnectionFailed)
         {
+            _logger.LogWarning(ex, "Stopped downloading covers for server folder {FolderId}.", folderId);
         }
 
         return updated;
     }
 
-    private async Task<int> ApplyCoverAsync(Guid folderId, IMusicServerClient client, string coverArtId,
+    private async Task<int> ApplyCoverAsync(SqliteCommand update, byte[] image, string coverArtId,
         List<string> filePaths, CancellationToken cancellationToken)
     {
-        var image = await client.GetCoverArtAsync(coverArtId, cancellationToken).ConfigureAwait(false);
-        if (image is null) return 0;
-
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var (uri, lightSwatchId, darkSwatchId) = await _imageProcessor.SaveCoverArtAndExtractColorsAsync(image).ConfigureAwait(false);
             if (uri is null) return 0;
 
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            return await context.Songs.Where(s => s.FolderId == folderId && filePaths.Contains(s.FilePath))
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(s => s.AlbumArtUriFromTrack, uri)
-                    .SetProperty(s => s.LightSwatchId, lightSwatchId)
-                    .SetProperty(s => s.DarkSwatchId, darkSwatchId)
-                    .SetProperty(s => s.RemoteCoverArtId, coverArtId), cancellationToken).ConfigureAwait(false);
+            update.Parameters["$uri"].Value = uri;
+            update.Parameters["$light"].Value = (object?)lightSwatchId ?? DBNull.Value;
+            update.Parameters["$dark"].Value = (object?)darkSwatchId ?? DBNull.Value;
+            update.Parameters["$coverId"].Value = coverArtId;
+            update.Parameters["$paths"].Value = JsonSerializer.SerializeToUtf8Bytes(filePaths, CoreJsonContext.Default.IReadOnlyListString);
+            return await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

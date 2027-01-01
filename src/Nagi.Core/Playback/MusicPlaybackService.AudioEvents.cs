@@ -6,23 +6,27 @@ namespace Nagi.Core.Playback;
 
 public partial class MusicPlaybackService
 {
-    private void OnAudioPlayerPlaybackEnded()
+    private void OnAudioPlayerPlaybackEnded() => FinishTrack(Duration);
+
+    private void FinishTrack(TimeSpan duration)
     {
-        var ended = CurrentTrack;
-        var request = _requestCts.Token;
-        var finishing = IsRequestPending ? Task.CompletedTask : EndListenSession(PlaybackEndReason.Finished, Duration);
+        if (_loadingRequest != null || CurrentTrack == null) return;
+        _successor = null;
+        _ = EndListenSession(PlaybackEndReason.Finished, duration);
         RunInBackground(async () =>
         {
-            await finishing;
-            if (IsRequestPending || request.IsCancellationRequested)
-            {
-                while (IsRequestPending) await Task.WhenAny(_request);
-                if (ended is null || !ReferenceEquals(CurrentTrack, ended) || IsPlaying || IsOpening) return;
-                await EndListenSession(PlaybackEndReason.Finished, Duration);
-            }
-
+            if (!await CanHandleTrackEndAsync()) return;
             await RunPlaybackRequest(AdvanceAfterTrackEndAsync);
         }, "Moving on after the track ended");
+    }
+
+    private async Task<bool> CanHandleTrackEndAsync()
+    {
+        if (!IsRequestPending) return true;
+        var track = _trackVersion;
+        var listen = _listen;
+        while (IsRequestPending) await Task.WhenAny(_request);
+        return !_isDisposed && track == _trackVersion && listen == _listen;
     }
 
     private void OnAudioPlayerStateChanged()
@@ -42,7 +46,10 @@ public partial class MusicPlaybackService
     private void OnAudioPlayerPositionChanged()
     {
         PositionChanged?.Invoke();
+        PrepareSuccessor();
         MaybeMarkEligibleForScrobbling();
+        if (!_sessionCleared && _pendingSave is null && _timeProvider.GetElapsedTime(_lastSave) >= TimeSpan.FromSeconds(15) && IsPlaying)
+            _ = SaveInBackground();
     }
 
     private void OnAudioPlayerDurationChanged()
@@ -53,10 +60,15 @@ public partial class MusicPlaybackService
 
     private void OnAudioPlayerErrorOccurred()
     {
-        _logger.LogWarning("Audio playback failed. Stopping playback.");
-        var song = CurrentTrack;
-        RunInBackground(StopAsync, "Error recovery");
-        if (song is { IsFromServer: true }) ServerSongFailed?.Invoke(song);
+        if (_loadingRequest != null || CurrentTrack is not { } song) return;
+        RunInBackground(async () =>
+        {
+            if (!await CanHandleTrackEndAsync()) return;
+            _logger.LogWarning("Audio playback failed. Stopping playback.");
+            var stopping = StopAsync();
+            if (song.IsFromServer) ServerSongFailed?.Invoke(song);
+            await stopping;
+        }, "Error recovery");
     }
 
     private void OnAudioPlayerMediaOpened()
@@ -69,12 +81,12 @@ public partial class MusicPlaybackService
 
     private void OnMediaControlsPlayPressed()
     {
-        if (!IsPlaying) RunInBackground(PlayPauseAsync, "Media controls Play");
+        if (!PlayRequested) RunInBackground(PlayPauseAsync, "Media controls Play");
     }
 
     private void OnMediaControlsPausePressed()
     {
-        if (IsPlaying) RunInBackground(PlayPauseAsync, "Media controls Pause");
+        if (PlayRequested) RunInBackground(PlayPauseAsync, "Media controls Pause");
     }
 
     private void OnMediaControlsNextPressed()
@@ -98,40 +110,42 @@ public partial class MusicPlaybackService
         RunInBackground(() => SeekAsync(position), "Media controls Seek");
     }
 
-    private async Task ApplyReplayGainIfEnabledAsync()
+    private static double TrackGain(Song song) =>
+        song.ReplayGainTrackGain is { } gain && song.ReplayGainTrackPeak is > 0 and { } peak
+            ? Math.Min(gain, -20 * Math.Log10(peak))
+            : song.ReplayGainTrackGain.GetValueOrDefault();
+
+    private async Task ApplyReplayGainIfEnabledAsync(bool refresh)
     {
-        _replayGainCts.Cancel();
-        _replayGainCts = new CancellationTokenSource();
-        var superseded = _replayGainCts.Token;
-        var request = _requestCts.Token;
+        if (refresh) ++_replayGainVersion;
         var song = CurrentTrack;
         if (song == null) return;
         var isEnabled = _settingsService.Get(PlaybackSettings.VolumeNormalization);
 
-        if (isEnabled && !ReferenceEquals(_trackGain?.Song, song))
+        if (isEnabled && refresh && !_transientTracks.ContainsKey(song.Id))
         {
-            var trackGain = new TrackGain(song, song.ReplayGainTrackGain, song.ReplayGainTrackPeak);
-            if (!trackGain.GainDb.HasValue && !_transientTracks.ContainsKey(song.Id))
+            var track = _trackVersion;
+            var version = _replayGainVersion;
+            var updated = await _libraryReader.GetSongByIdAsync(song.Id);
+            if (_isDisposed || version != _replayGainVersion || track != _trackVersion) return;
+            if (updated != null)
             {
-                var refreshed = await _libraryReader.GetSongByIdAsync(song.Id);
-                if (request.IsCancellationRequested || superseded.IsCancellationRequested) return;
-                if (refreshed != null)
-                    trackGain = trackGain with { GainDb = refreshed.ReplayGainTrackGain, Peak = refreshed.ReplayGainTrackPeak };
+                song.ReplayGainTrackGain = updated.ReplayGainTrackGain;
+                song.ReplayGainTrackPeak = updated.ReplayGainTrackPeak;
             }
-            _trackGain = trackGain;
         }
 
-        var gain = isEnabled ? _trackGain!.GainDb.GetValueOrDefault() : 0;
-        if (isEnabled && _trackGain!.GainDb.HasValue && _trackGain.Peak is > 0)
-            gain = Math.Min(gain, -20 * Math.Log10(_trackGain.Peak.Value));
-        await _audioPlayer.SetReplayGainAsync(gain);
+        await _audioPlayer.SetReplayGainAsync(isEnabled ? TrackGain(song) : 0);
     }
-
-    private sealed record TrackGain(Song Song, double? GainDb, double? Peak);
 
     private void OnSettingChanged(Setting setting)
     {
         if (setting == PlaybackSettings.VolumeNormalization)
-            RunInBackground(ApplyReplayGainIfEnabledAsync, "ReplayGain settings change");
+        {
+            InvalidateSuccessor();
+            RunInBackground(() => ApplyReplayGainIfEnabledAsync(refresh: true), "ReplayGain settings change");
+        }
+        else if (setting == PlaybackSettings.RestorePlaybackState)
+            _ = SaveInBackground();
     }
 }

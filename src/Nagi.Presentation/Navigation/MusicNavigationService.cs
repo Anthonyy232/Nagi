@@ -7,6 +7,7 @@ namespace Nagi.Presentation.Navigation;
 public class MusicNavigationService(
     ILibraryReader libraryReader,
     INavigationService navigationService,
+    IExternalLauncher launcher,
     ILogger<MusicNavigationService> logger) : IMusicNavigationService
 {
     public void OpenAlbum(Guid albumId) => navigationService.NavigateTo(new AlbumViewNavigationParameter(albumId));
@@ -28,6 +29,9 @@ public class MusicNavigationService(
 
     public void OpenFolder(Guid folderId, string name) =>
         navigationService.NavigateTo(new FolderSongViewNavigationParameter { FolderId = folderId, Title = name });
+
+    public Task ShowInFolderAsync(Song song) =>
+        song.IsFromServer ? Task.CompletedTask : launcher.ShowInFolderAsync(song.FilePath);
 
     public void OpenPlaylist(Guid playlistId, string name, string? coverImageUri) =>
         navigationService.NavigateTo(new PlaylistSongViewNavigationParameter
@@ -61,6 +65,7 @@ public class MusicNavigationService(
 
     private async Task<Guid?> ResolveArtistIdAsync(ArtistNavigationRequest request)
     {
+        if (request.ArtistId is { } artistId) return artistId;
         if (request.Song is { } song)
         {
             var artists = song.GetCreditedArtists();

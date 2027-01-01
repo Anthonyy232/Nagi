@@ -32,13 +32,19 @@ public static class CoreServiceRegistration
         .. Setting.DeclaredIn(typeof(PresenceSettings)), .. Setting.DeclaredIn(typeof(ScrobblingSettings))
     ];
 
+    internal static IServiceCollection AddMusicDatabase(this IServiceCollection services, Func<IServiceProvider, string> connectionString) =>
+        services.AddPooledDbContextFactory<MusicDbContext>((provider, options) =>
+        {
+            options.UseSqlite(connectionString(provider));
+            MusicDbContext.Configure(options);
+        }, poolSize: 8);
+
     public static IServiceCollection AddNagiCore(this IServiceCollection services)
     {
-        services.AddDbContextFactory<MusicDbContext>((serviceProvider, options) =>
+        services.AddMusicDatabase(provider => new SqliteConnectionStringBuilder
         {
-            var pathConfig = serviceProvider.GetRequiredService<IPathConfiguration>();
-            options.UseSqlite(new SqliteConnectionStringBuilder { DataSource = pathConfig.DatabasePath }.ToString());
-        });
+            DataSource = provider.GetRequiredService<IPathConfiguration>().DatabasePath
+        }.ToString());
 
         services.AddSingleton<SettingsService>();
         services.AddSettings(Settings);
@@ -80,6 +86,10 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppleMusicService, AppleMusicService>();
         services.AddSingleton<IArtistMetadataService, ArtistMetadataService>();
         services.AddSingleton<IAlbumCoverService, AlbumCoverService>();
+        services.AddSingleton<LastFmClient>();
+        services.AddSingleton<LastFmAccount>();
+        services.AddSingleton<ILastFmAccount>(sp => sp.GetRequiredService<LastFmAccount>());
+        services.AddSingleton<IListenSubmitter, LastFmScrobbler>();
         services.AddSingleton<ListenBrainzScrobblerService>();
         services.AddSingleton<IListenBrainzScrobblerService>(sp => sp.GetRequiredService<ListenBrainzScrobblerService>());
         services.AddSingleton<IListenBrainzAccount, ListenBrainzAccount>();
@@ -102,7 +112,6 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppDataReset, AppDataReset>();
         services.AddSingleton<IStatisticsService, StatisticsService>();
 
-        services.AddSingleton<ILoudnessAnalyzer, FFmpegLoudnessAnalyzer>();
         services.AddSingleton<IReplayGainService, ReplayGainService>();
 
         AddHttpClients(services);
@@ -119,7 +128,7 @@ public static class CoreServiceRegistration
     {
         services.ConfigureHttpClientDefaults(builder =>
             builder.ConfigureHttpClient((provider, client) => client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                ProviderUserAgent.For(provider.GetRequiredService<IAppInfoService>().GetAppVersion()))));
+                ProviderUserAgent.For(provider.GetRequiredService<AppIdentity>().Version))));
         services.AddHttpClient("")
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
             .ConfigurePrimaryHttpMessageHandler(() =>
@@ -131,6 +140,15 @@ public static class CoreServiceRegistration
                 return handler;
             });
 
+        services.AddHttpClient(LastFmClient.HttpClientName)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(CreateScrobblingHandler)
+            .RemoveAllLoggers();
+
+        services.AddHttpClient(ListenBrainzScrobblerService.HttpClientName)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(CreateScrobblingHandler);
+
         services.AddHttpClient(MusicServerService.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(CreateHandler)
@@ -141,9 +159,17 @@ public static class CoreServiceRegistration
             .ConfigurePrimaryHttpMessageHandler(CreateHandler);
     }
 
+    private static SocketsHttpHandler CreateScrobblingHandler()
+    {
+        var handler = CreateHandler();
+        handler.AllowAutoRedirect = false;
+        return handler;
+    }
+
     // Clients live as long as the app, so pooled connections are recycled to pick up DNS changes.
     private static SocketsHttpHandler CreateHandler() => new()
     {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Brotli,
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         ConnectTimeout = TimeSpan.FromSeconds(10)
     };

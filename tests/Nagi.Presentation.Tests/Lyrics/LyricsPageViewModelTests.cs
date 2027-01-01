@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Library;
 using Nagi.Core.Lyrics;
 using Nagi.Core.Lyrics.Romanization;
@@ -9,6 +10,7 @@ using Nagi.Core.Playback;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lyrics;
 using Nagi.Presentation.Resources;
+using Nagi.Presentation.Shell;
 using Nagi.Presentation.Tests.Utils;
 using NSubstitute;
 using Xunit;
@@ -22,9 +24,12 @@ public class LyricsPageViewModelTests
     private readonly ILrcService _lyrics = Substitute.For<ILrcService>();
     private readonly ILyricRomanizationService _romanization = Substitute.For<ILyricRomanizationService>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IWindowService _window = Substitute.For<IWindowService>();
 
     public LyricsPageViewModelTests()
     {
+        _window.IsVisible.Returns(true);
+        _playback.PlaybackRate.Returns(1);
         _romanization.ApplyRomanizationAsync(Arg.Any<IEnumerable<LyricLine>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<IReadOnlyList<LyricLine>>(call.Arg<IEnumerable<LyricLine>>().ToList()));
     }
@@ -50,6 +55,77 @@ public class LyricsPageViewModelTests
         viewModel.CanEditLyrics.Should().BeTrue();
         viewModel.IsLoading.Should().BeFalse();
         (timed ? viewModel.LyricLines : viewModel.UnsyncedLyricLines).Should().Equal(lines);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Plain lyrics")]
+    public async Task WithoutTimedLines_DoesNotReadPlaybackPosition(string? raw)
+    {
+        if (raw is not null) PlayingSongWithLyrics(raw, cached: false);
+        using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
+
+        _playback.PositionChanged += Raise.Event<Action>();
+        _window.UIStateChanged += Raise.Event<Action>();
+
+        viewModel.IsFollowingPosition.Should().BeFalse();
+        _ = _playback.DidNotReceive().CurrentPosition;
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task HiddenLyrics_SkipQueuedAndNewTicksAndCatchUpOnceOnRestore(bool visible, bool minimized)
+    {
+        PlayingSongWithLyrics("[00:00.00]First\n[00:03.00]Second", cached: false);
+        var dispatcher = new QueuedDispatcher();
+        using var viewModel = CreateViewModel(dispatcher);
+        await viewModel.PendingLoad;
+        await dispatcher.DrainAsync();
+        var scrolls = new List<(int Index, bool Immediate)>();
+        viewModel.LyricsScrollRequested += immediate => scrolls.Add((viewModel.CurrentLineIndex, immediate));
+
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(4));
+        _playback.ClearReceivedCalls();
+        _playback.PositionChanged += Raise.Event<Action>();
+        _window.IsVisible.Returns(visible);
+        _window.IsMinimized.Returns(minimized);
+        _window.IsMiniPlayerActive.Returns(true);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _playback.PositionChanged += Raise.Event<Action>();
+        await dispatcher.DrainAsync();
+
+        viewModel.IsFollowingPosition.Should().BeFalse();
+        scrolls.Should().BeEmpty();
+        _ = _playback.DidNotReceive().CurrentPosition;
+
+        _window.IsVisible.Returns(true);
+        _window.IsMinimized.Returns(false);
+        _window.UIStateChanged += Raise.Event<Action>();
+        _window.UIStateChanged += Raise.Event<Action>();
+        await dispatcher.DrainAsync();
+
+        _ = _playback.Received(1).CurrentPosition;
+        scrolls.Should().Equal((1, true));
+        viewModel.CurrentPosition.Should().Be(TimeSpan.FromSeconds(4));
+    }
+
+    [Fact]
+    public async Task ReplacingTimedLyricsWithPlainText_StopsFollowingTheClock()
+    {
+        PlayingSongWithLyrics("[00:00.00]First", cached: false);
+        using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
+
+        ChangeTrack(PlayingSongWithLyrics("Plain lyrics", cached: false));
+        await viewModel.PendingLoad;
+        _playback.ClearReceivedCalls();
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        viewModel.HasUnsyncedLyrics.Should().BeTrue();
+        viewModel.IsFollowingPosition.Should().BeFalse();
+        _ = _playback.DidNotReceive().CurrentPosition;
     }
 
     [Fact]
@@ -124,6 +200,47 @@ public class LyricsPageViewModelTests
 
         scrolls.Should().Equal((-1, true));
         viewModel.CurrentLine.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PausingAfterTappingALine_KeepsItHighlightedThroughItsLeadIn()
+    {
+        var time = new FakeTimeProvider();
+        PlayingSongWithLyrics("[00:10.00]First\n[00:20.00]Second", cached: false);
+        using var viewModel = CreateViewModel(time: time);
+        await viewModel.PendingLoad;
+        await viewModel.SeekToLineAsync(viewModel.LyricLines[1]);
+        var scrolls = 0;
+        viewModel.LyricsScrollRequested += _ => scrolls++;
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        foreach (var milliseconds in new[] { 19800, 19757, 19999, 20000 })
+        {
+            _playback.CurrentPosition.Returns(TimeSpan.FromMilliseconds(milliseconds));
+            _playback.PositionChanged += Raise.Event<Action>();
+            viewModel.CurrentLineIndex.Should().Be(1);
+        }
+
+        scrolls.Should().Be(0);
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(15));
+        _playback.PositionChanged += Raise.Event<Action>();
+        viewModel.CurrentLineIndex.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AnUnrelatedSeekAfterTheGracePeriod_ClearsThePendingLine()
+    {
+        var time = new FakeTimeProvider();
+        PlayingSongWithLyrics("[00:10.00]First\n[00:20.00]Second", cached: false);
+        using var viewModel = CreateViewModel(time: time);
+        await viewModel.PendingLoad;
+        await viewModel.SeekToLineAsync(viewModel.LyricLines[1]);
+
+        time.Advance(TimeSpan.FromSeconds(3));
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(18));
+        _playback.PositionChanged += Raise.Event<Action>();
+
+        viewModel.CurrentLineIndex.Should().Be(0);
     }
 
     [Fact]
@@ -387,6 +504,20 @@ public class LyricsPageViewModelTests
         viewModel.GetCurrentLineProgress().Should().Be((fraction, TimeSpan.FromSeconds(remainingSeconds)));
     }
 
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(0.5, 12)]
+    public async Task CurrentLineProgress_ScalesTheRemainingTimeAtThePlaybackRate(double rate, int seconds)
+    {
+        PlayingSongWithLyrics("[00:10.00]First\n[00:20.00]Next", cached: false);
+        _playback.CurrentPosition.Returns(TimeSpan.FromSeconds(14));
+        _playback.PlaybackRate.Returns(rate);
+        using var viewModel = CreateViewModel();
+        await viewModel.PendingLoad;
+
+        viewModel.GetCurrentLineProgress().Should().Be((0.4, TimeSpan.FromSeconds(seconds)));
+    }
+
     [Fact]
     public void CurrentLineSungText_GivesTheWaitForTheNextWordAtThePlaybackRate()
     {
@@ -398,8 +529,8 @@ public class LyricsPageViewModelTests
         viewModel.GetCurrentLineSungText().Should().Be((6, TimeSpan.FromSeconds(1)));
     }
 
-    private LyricsPageViewModel CreateViewModel(IDispatcherService? dispatcher = null) => new(
+    private LyricsPageViewModel CreateViewModel(IDispatcherService? dispatcher = null, TimeProvider? time = null) => new(
         _playback, dispatcher ?? new ImmediateDispatcher(), _lyrics, _library, _romanization,
-        TestSettings.Create(), Substitute.For<IRomanizationPackManager>(), _ui,
-        NullLogger<LyricsPageViewModel>.Instance);
+        TestSettings.Create(), Substitute.For<IRomanizationPackManager>(), _ui, _window,
+        NullLogger<LyricsPageViewModel>.Instance, time);
 }

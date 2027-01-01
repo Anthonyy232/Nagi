@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net$(NetVersion)-windows$(WindowsSdkVersion)</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Platform Condition="'$(Platform)' == 'AnyCPU' or '$(Platform)' == ''">x64</Platform>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Nagi.Audio.Mpv\Nagi.Audio.Mpv.csproj" />
+        <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+        <PackageReference Include="NSubstitute" />
+    </ItemGroup>
+
+    <Import Project="..\..\src\Nagi.Audio.Mpv\LibMpv.Windows.targets" />
+</Project>

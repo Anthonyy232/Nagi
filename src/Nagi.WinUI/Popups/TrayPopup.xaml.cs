@@ -1,9 +1,13 @@
-﻿using Windows.Foundation;
+using Windows.Foundation;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Theme;
 using Nagi.WinUI.Helpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Dwm;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace Nagi.WinUI.Popups;
@@ -42,13 +46,13 @@ public sealed partial class TrayPopup : Window
     public void SetWindowOpacity(byte alpha)
     {
         var hwnd = WindowNative.GetWindowHandle(this);
-        NativeMethods.SetLayeredWindowAttributes(hwnd, 0, alpha, NativeMethods.LWA_ALPHA);
+        PInvoke.SetLayeredWindowAttributes((HWND)hwnd, default, alpha, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
     }
 
     public void ShowInForeground()
     {
         AppWindow.Show();
-        NativeMethods.SetForegroundWindow(WindowNative.GetWindowHandle(this));
+        PInvoke.SetForegroundWindow((HWND)WindowNative.GetWindowHandle(this));
     }
 
     public async Task<double> ShowAndMeasureAsync(double targetWidthDips, CancellationToken token)
@@ -76,7 +80,7 @@ public sealed partial class TrayPopup : Window
         return OuterBorder.DesiredSize.Height;
     }
 
-    private void ConfigureWindowAppearance()
+    private unsafe void ConfigureWindowAppearance()
     {
         var presenter = OverlappedPresenter.CreateForDialog();
         presenter.IsMaximizable = false;
@@ -88,16 +92,16 @@ public sealed partial class TrayPopup : Window
 
         AppWindow.IsShownInSwitchers = false;
 
-        var windowHandle = WindowNative.GetWindowHandle(this);
+        var windowHandle = (HWND)WindowNative.GetWindowHandle(this);
 
-        var exStyle = NativeMethods.GetWindowLongPtr(windowHandle, NativeMethods.GWL_EXSTYLE);
-        NativeMethods.SetWindowLongPtr(windowHandle, NativeMethods.GWL_EXSTYLE, exStyle | NativeMethods.WS_EX_LAYERED);
+        var exStyle = PInvoke.GetWindowLongPtr(windowHandle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        PInvoke.SetWindowLongPtr(windowHandle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, exStyle | (nint)WINDOW_EX_STYLE.WS_EX_LAYERED);
 
         if (NativeMethods.IsWindows11OrNewer)
         {
-            var preference = NativeMethods.DWMWCP_ROUND;
-            NativeMethods.DwmSetWindowAttribute(windowHandle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
-                ref preference, sizeof(uint));
+            var preference = DWM_WINDOW_CORNER_PREFERENCE.DWMWCP_ROUND;
+            PInvoke.DwmSetWindowAttribute(windowHandle, DWMWINDOWATTRIBUTE.DWMWA_WINDOW_CORNER_PREFERENCE,
+                &preference, sizeof(DWM_WINDOW_CORNER_PREFERENCE)).ThrowOnFailure();
         }
     }
 
@@ -111,12 +115,15 @@ public sealed partial class TrayPopup : Window
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidVisibilityChange && !sender.IsVisible) Player.ShowPlayer();
+        if (!args.DidVisibilityChange) return;
+        ViewModel.SetTrayPopupVisible(sender.IsVisible);
+        if (!sender.IsVisible) Player.ShowPlayer();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
         AppWindow.Changed -= OnAppWindowChanged;
+        ViewModel.SetTrayPopupVisible(false);
         _themeService.ActualThemeChanged -= ApplyTheme;
     }
 }

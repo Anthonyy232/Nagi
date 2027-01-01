@@ -7,6 +7,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
@@ -25,6 +26,7 @@ public class MusicServerServiceTests : IDisposable
     private readonly DbContextFactoryTestHelper _dbHelper = new(useFileDatabase: true);
     private readonly TestHttpMessageHandler _handler = new();
     private readonly IServerLibrarySync _serverLibrary = Substitute.For<IServerLibrarySync>();
+    private readonly LibraryWriteLock _writeLock = new(Substitute.For<ILogger<LibraryWriteLock>>());
     private readonly LibraryNotifier _notifier = new();
     private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
     private readonly FakeTimeProvider _time = new();
@@ -32,21 +34,20 @@ public class MusicServerServiceTests : IDisposable
 
     public MusicServerServiceTests()
     {
-        var appInfo = Substitute.For<IAppInfoService>();
-        appInfo.GetAppName().Returns("Nagi");
-        appInfo.GetAppVersion().Returns("2.6.0");
+        var appInfo = new AppIdentity("Nagi", "2.6.0");
         _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(true);
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "secret"));
         _serverLibrary.AddAsync(Arg.Any<MusicServer>(), Arg.Any<string>())
             .Returns(call => new Folder { Id = call.Arg<MusicServer>().FolderId, Name = call.Arg<string>() });
 
-        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _credentials, _handler.CreateFactory(),
-            appInfo, Substitute.For<ILogger<MusicServerService>>(), _time);
+        _service = new MusicServerService(_dbHelper.ContextFactory, _serverLibrary, _notifier, _writeLock,
+            _credentials, _handler.CreateFactory(), appInfo, Substitute.For<ILogger<MusicServerService>>(), _time);
     }
 
     public void Dispose()
     {
         _service.Dispose();
+        _writeLock.Dispose();
         _handler.Dispose();
         _dbHelper.Dispose();
     }
@@ -58,7 +59,7 @@ public class MusicServerServiceTests : IDisposable
 
         var folder = await _service.AddAsync(MusicServerKind.Jellyfin, "https://jellyfin.example.com", "alex", "secret");
 
-        _credentials.Received(1).SaveCredential($"Nagi/MusicServer/{folder.Id:N}", "alex", "token-1");
+        _credentials.Received(1).SaveCredential($"MusicServer/{folder.Id:N}", "alex", "token-1");
         await _serverLibrary.Received(1).AddAsync(Arg.Is<MusicServer>(s => s.UserId == "user-1"), "Living Room");
     }
 
@@ -124,7 +125,7 @@ public class MusicServerServiceTests : IDisposable
 
         await _service.SignInAsync(server.FolderId, "new-password");
 
-        _credentials.Received(1).SaveCredential($"Nagi/MusicServer/{server.FolderId:N}", "alex", "token-2");
+        _credentials.Received(1).SaveCredential($"MusicServer/{server.FolderId:N}", "alex", "token-2");
         _credentials.RetrieveCredential(Arg.Any<string>()).Returns(("alex", "token-2"));
         (await _service.GetStreamUriAsync(song))!.Query.Should().Contain("ApiKey=token-2");
     }
@@ -153,7 +154,7 @@ public class MusicServerServiceTests : IDisposable
 
         await _service.RemoveAsync(server.FolderId);
 
-        _credentials.Received(1).RemoveCredential($"Nagi/MusicServer/{server.FolderId:N}");
+        _credentials.Received(1).RemoveCredential($"MusicServer/{server.FolderId:N}");
     }
 
     [Fact]
@@ -271,8 +272,10 @@ public class MusicServerServiceTests : IDisposable
         var rejected = new List<Guid>();
         _service.SignInRejected += rejected.Add;
 
-        await _service.SyncAllAsync();
+        var progress = Substitute.For<IProgress<ScanProgress>>();
+        await _service.SyncAllAsync(progress);
 
+        progress.Received().Report(Arg.Is<ScanProgress>(report => report.IsWarning));
         Guid[] expected = reported ? [server.FolderId] : [];
         rejected.Should().Equal(expected);
     }

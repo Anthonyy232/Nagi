@@ -16,13 +16,13 @@ namespace Nagi.Presentation.Tests.Playlists;
 public class SmartPlaylistEditorViewModelTests : IDisposable
 {
     private readonly ISmartPlaylistService _service = Substitute.For<ISmartPlaylistService>();
-    private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly FakeTimeProvider _time = new();
     private readonly SmartPlaylistEditorViewModel _viewModel;
 
     public SmartPlaylistEditorViewModelTests()
     {
-        _viewModel = new SmartPlaylistEditorViewModel(_service, _ui, new ImmediateDispatcher(),
+        _viewModel = new SmartPlaylistEditorViewModel(_service, _filePicker, new ImmediateDispatcher(),
             NullLogger<SmartPlaylistEditorViewModel>.Instance, _time);
     }
 
@@ -93,7 +93,7 @@ public class SmartPlaylistEditorViewModelTests : IDisposable
         _viewModel.Name = "Favourites";
         _viewModel.AddRuleCommand.Execute(null);
         _viewModel.AddRuleCommand.Execute(null);
-        _viewModel.Rules[1].SelectedField = RuleViewModel.AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
+        _viewModel.Rules[1].SelectedField = _viewModel.Rules[1].AvailableFields.Single(f => f.Field == SmartPlaylistField.Album);
 
         var result = await _viewModel.SaveAsync();
 

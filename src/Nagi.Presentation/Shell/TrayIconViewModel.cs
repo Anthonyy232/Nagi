@@ -8,7 +8,7 @@ namespace Nagi.Presentation.Shell;
 
 public partial class TrayIconViewModel : ObservableObject
 {
-    private readonly IAppInfoService _appInfoService;
+    private readonly AppIdentity _appInfo;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<TrayIconViewModel> _logger;
     private readonly SettingsService _settingsService;
@@ -19,14 +19,14 @@ public partial class TrayIconViewModel : ObservableObject
         SettingsService settingsService,
         ITrayPopupService trayPopupService,
         IWindowService windowService,
-        IAppInfoService appInfoService,
+        AppIdentity appInfo,
         IDispatcherService dispatcherService,
         ILogger<TrayIconViewModel> logger)
     {
         _settingsService = settingsService;
         _trayPopupService = trayPopupService;
         _windowService = windowService;
-        _appInfoService = appInfoService;
+        _appInfo = appInfo;
         _dispatcherService = dispatcherService;
         _logger = logger;
 
@@ -36,7 +36,7 @@ public partial class TrayIconViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsTrayIconVisible { get; set; }
 
-    public string ToolTipText => _appInfoService.GetAppName();
+    public string ToolTipText => _appInfo.Name;
 
     public void Cleanup()
     {

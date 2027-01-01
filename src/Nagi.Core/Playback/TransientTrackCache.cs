@@ -1,4 +1,5 @@
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Nagi.Core.Playback;
@@ -6,9 +7,11 @@ namespace Nagi.Core.Playback;
 internal sealed class TransientTrackCache
 {
     private readonly Dictionary<Guid, Song> _tracks = new();
-    private readonly Dictionary<string, Guid> _idsByPath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _idsByPath = new(PathCanonicalizer.Comparer);
 
     public Song this[Guid songId] => _tracks[songId];
+
+    public bool IsEmpty => _tracks.Count == 0;
 
     public bool ContainsKey(Guid songId) => _tracks.ContainsKey(songId);
 
@@ -31,11 +34,12 @@ internal sealed class TransientTrackCache
         return song;
     }
 
-    public void RetainOnly(IReadOnlySet<Guid> retainedIds)
+    public void RetainOnly(PlaybackQueue queue)
     {
-        foreach (var id in _tracks.Keys.Where(id => !retainedIds.Contains(id)).ToList())
+        foreach (var (id, song) in _tracks)
         {
-            _idsByPath.Remove(_tracks[id].FilePath);
+            if (queue.Contains(id)) continue;
+            _idsByPath.Remove(song.FilePath);
             _tracks.Remove(id);
         }
     }
@@ -43,6 +47,8 @@ internal sealed class TransientTrackCache
     public void Clear()
     {
         _tracks.Clear();
+        _tracks.TrimExcess();
         _idsByPath.Clear();
+        _idsByPath.TrimExcess();
     }
 }

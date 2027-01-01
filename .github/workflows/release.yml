@@ -55,7 +55,7 @@ jobs:
           path: Nagi.msixbundle
           if-no-files-found: error
 
-      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
@@ -91,35 +91,42 @@ jobs:
           name: Signed-MSIX
           path: ./signed
 
-      - name: Get version
-        id: version
-        shell: pwsh
-        run: |
-          $v = ([xml](Get-Content src/Nagi.WinUI/Package.appxmanifest -Raw)).Package.Identity.Version
-          echo "value=$v" >> $env:GITHUB_OUTPUT
-
       - name: Generate .appinstaller
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.value }}
           REPO: ${{ github.repository }}
           CERT_SUBJECT: ${{ vars.SIGNPATH_CERT_SUBJECT }}
         run: |
+          $bundle = [IO.Compression.ZipFile]::OpenRead("$PWD/signed/Nagi.msixbundle")
+          try {
+            if (!$bundle.GetEntry('AppxSignature.p7x')) { throw "Missing MSIX bundle signature" }
+            $manifest = [xml]::new()
+            $manifest.Load($bundle.GetEntry('AppxMetadata/AppxBundleManifest.xml').Open())
+          } finally {
+            $bundle.Dispose()
+          }
+          $identity = $manifest.Bundle.Identity
+          $expected = ([xml](Get-Content src/Nagi.WinUI/Package.appxmanifest -Raw)).Package.Identity
+          if ($identity.Name -cne $expected.Name -or $identity.Version -ne $expected.Version -or $identity.Publisher -cne $env:CERT_SUBJECT) {
+            throw "Signed bundle does not match the release manifest and SignPath publisher"
+          }
           $baseUrl = "https://github.com/$env:REPO/releases/latest/download"
           $xml = [xml]@'
           <?xml version="1.0" encoding="utf-8"?>
           <AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018">
-            <MainBundle Name="48743Nagi.Nagi"/>
+            <MainBundle/>
             <UpdateSettings>
               <OnLaunch HoursBetweenUpdateChecks="0"/>
             </UpdateSettings>
           </AppInstaller>
           '@
           $xml.AppInstaller.SetAttribute('Uri', "$baseUrl/Nagi.appinstaller")
-          $xml.AppInstaller.SetAttribute('Version', $env:VERSION)
-          $xml.AppInstaller.MainBundle.SetAttribute('Version', $env:VERSION)
-          $xml.AppInstaller.MainBundle.SetAttribute('Publisher', $env:CERT_SUBJECT)
-          $xml.AppInstaller.MainBundle.SetAttribute('Uri', "$baseUrl/Nagi.msixbundle")
+          $xml.AppInstaller.SetAttribute('Version', $identity.Version)
+          $main = $xml.AppInstaller['MainBundle']
+          $main.SetAttribute('Name', $identity.Name)
+          $main.SetAttribute('Version', $identity.Version)
+          $main.SetAttribute('Publisher', $identity.Publisher)
+          $main.SetAttribute('Uri', "$baseUrl/Nagi.msixbundle")
           $xml.Save((Join-Path $PWD 'signed/Nagi.appinstaller'))
 
       - name: Publish GitHub Release
@@ -132,28 +139,32 @@ jobs:
           name="Nagi ${RELEASE_TAG#v}"
           banner="https://raw.githubusercontent.com/$RELEASE_REPO/media/releases/$RELEASE_TAG.png"
           store="https://apps.microsoft.com/detail/9P1V1PPML3QT?referrer=appbadge&launch=true&mode=full"
+          previous=$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)
+          notice=""
+          if [[ "$previous" == v2.* && "$RELEASE_TAG" == v3.* ]]; then
+            notice="**Before updating from Nagi 2** — Save a backup outside the app and export your playlists as M3U files. Nagi 3 starts with an empty library and cannot restore a 2.x backup. Your music files stay in place. [Migration guide](https://github.com/$RELEASE_REPO/blob/$RELEASE_TAG/README.md#moving-to-nagi-3)"
+          fi
           if draft=$(gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>&1); then
             [ "$draft" = "true" ] || fail "Release $RELEASE_TAG is already published"
             gh release view "$RELEASE_TAG" --repo "$RELEASE_REPO" --json name,body --jq '.name, .body' | tr -d '\r' > release.md
             sed -n 1p release.md | grep -qxF "$name" || fail "the title is '$name'"
             sed -n 2p release.md | grep -qF "]($banner)" || fail "the notes open with the banner, $banner"
+            if [[ -n "$notice" ]]; then
+              awk 'NR > 2 && NF { print; exit }' release.md | grep -qxF "$notice" || fail "Put this notice immediately below the banner: $notice"
+            fi
             grep -qxE '### (New|Improved|Fixed)' release.md || fail "the changes go under ### New, ### Improved or ### Fixed, one line each, written for users"
             if grep -E '^#{1,6} ' release.md | grep -qvxE '### (New|Improved|Fixed)'; then fail "the only headings are ### New, ### Improved and ### Fixed"; fi
             grep -qF "$store" release.md || fail "the Store and GitHub badges follow the changes"
             grep -q '^\*\*Full changelog:\*\* ' release.md || fail "the notes end with a **Full changelog:** line"
             gh release upload "$RELEASE_TAG" --repo "$RELEASE_REPO" --clobber signed/Nagi.msixbundle signed/Nagi.appinstaller
           elif echo "$draft" | grep -q "release not found"; then
-            previous=$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)
+            changes=$(python3 .github/release-notes.py)
             cat > notes.md <<EOF
           ![$name]($banner)
 
-          <!-- One line per change, written for users: no internals, dependency lists or test counts. Delete empty sections. -->
+          $notice
 
-          ### New
-
-          ### Improved
-
-          ### Fixed
+          $changes
 
           <a href="$store"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from Microsoft Store" width="205"></a>&nbsp;<a href="https://github.com/$RELEASE_REPO/releases/download/$RELEASE_TAG/Nagi.msixbundle"><img src="https://raw.githubusercontent.com/$RELEASE_REPO/media/releases/GetItOnGitHub.png" alt="Download $name from GitHub" width="188"></a>
 

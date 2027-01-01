@@ -47,12 +47,13 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
     private readonly IMusicPlaybackService _musicPlaybackService;
     private readonly IMusicNavigationService _navigationService;
     private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
     private readonly GlobalOperationViewModel _globalOperation;
 
     public FolderViewModel(ILibraryReader libraryReader, ILibraryFolderService libraryFolders, ILibraryNotifier libraryNotifier,
         IMusicServerService musicServers, GlobalOperationViewModel globalOperation,
         IMusicPlaybackService musicPlaybackService, IMusicNavigationService navigationService, IUIService uiService,
-        IDispatcherService dispatcherService, ILogger<FolderViewModel> logger)
+        IFilePicker filePicker, IDispatcherService dispatcherService, ILogger<FolderViewModel> logger)
         : base(libraryNotifier, dispatcherService, logger)
     {
         _libraryReader = libraryReader;
@@ -62,9 +63,12 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         _musicPlaybackService = musicPlaybackService;
         _navigationService = navigationService;
         _uiService = uiService;
+        _filePicker = filePicker;
 
         _globalOperation.PropertyChanged += OnGlobalOperationPropertyChanged;
     }
+
+    protected override string SearchName(FolderViewModelItem item) => item.Name;
 
     protected override bool ShouldReloadOnLibraryChange(LibraryChange change) => change.AffectsFolders;
 
@@ -126,7 +130,7 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
     [RelayCommand(CanExecute = nameof(CanStartAction))]
     private async Task AddFolderAsync()
     {
-        var folderPath = await _uiService.PickSingleFolderAsync();
+        var folderPath = await _filePicker.PickSingleFolderAsync();
         if (folderPath is not null) await AddFolderAndScanAsync(folderPath);
     }
 
@@ -135,7 +139,7 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         if (string.IsNullOrWhiteSpace(folderPath)) return;
 
         var canonicalNew = PathCanonicalizer.Normalize(folderPath);
-        if (AllItems.Any(f => PathCanonicalizer.Normalize(f.Path).Equals(canonicalNew, StringComparison.OrdinalIgnoreCase)))
+        if (AllItems.Any(f => PathCanonicalizer.Normalize(f.Path).Equals(canonicalNew, PathCanonicalizer.Comparison)))
         {
             await _uiService.ShowMessageDialogAsync(Strings.FolderPage_AddFolder_Label, Strings.Folders_AddFolder_Exists);
             return;
@@ -179,7 +183,8 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
             folderToDelete.IsServer ? Strings.FolderPage_RemoveServerDialog_Title : Strings.FolderPage_DeleteDialog_Title,
             ResourceFormatter.Format(folderToDelete.IsServer ? Strings.FolderPage_RemoveServerDialog_Format : Strings.FolderPage_DeleteDialog_Format,
                 folderToDelete.Name),
-            Strings.FolderPage_DeleteDialog_PrimaryButton);
+            Strings.FolderPage_DeleteDialog_PrimaryButton,
+            defaultToCancel: true);
         if (!confirmed) return;
 
         string? error = null;
@@ -262,6 +267,8 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         using var syncCts = new CancellationTokenSource();
         using var operation = _globalOperation.TryBegin(ResourceFormatter.Format(Strings.Folders_Sync_InProgress, name), syncCts.Cancel);
         if (operation is null) return;
-        await _musicServers.SyncAsync(folderId, _globalOperation.CreateProgress(syncCts.Token), syncCts.Token);
+        var progress = new ServerImportProgress(_globalOperation.CreateProgress(syncCts.Token));
+        await _musicServers.SyncAsync(folderId, progress, syncCts.Token);
+        if (progress.Warning is { } warning) await _uiService.ShowMessageDialogAsync(name, warning);
     }
 }

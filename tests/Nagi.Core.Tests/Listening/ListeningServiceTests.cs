@@ -11,6 +11,41 @@ namespace Nagi.Core.Tests.Listening;
 
 public class ListeningServiceTests : LibraryTestBase
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5_000)]
+    public async Task GetMixCandidatesAsync_FiltersRequestedSongsAtTheHistoryBoundary(int missing)
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1, 2, 3, 4, 5, 6, 7);
+        var now = _time.GetUtcNow().UtcDateTime;
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            var tracks = await context.Songs.OrderBy(song => song.Title).ToListAsync();
+            foreach (var song in tracks.Skip(1)) song.PlayCount = 5;
+            tracks[0].Duration = TimeSpan.FromMinutes(3);
+            tracks[1].LastPlayedDate = now.AddDays(-30).AddTicks(-1);
+            tracks[2].LastPlayedDate = now.AddDays(-30);
+            tracks[3].LastPlayedDate = now.AddDays(-1);
+            tracks[4].LastPlayedDate = now.AddDays(-1).AddTicks(-1);
+            tracks[6].LastPlayedDate = now.AddDays(-90);
+            await context.SaveChangesAsync();
+        }
+
+        Guid[] ids = [.. songs.Take(6).Select(s => s.Id), .. Enumerable.Range(0, missing).Select(_ => Guid.NewGuid()), songs[0].Id];
+        var listening = _library.Listening;
+        var candidates = await listening.GetMixCandidatesAsync(ids);
+        candidates.Select(s => s.Id).Should().BeEquivalentTo(songs.Take(6).Select(s => s.Id));
+        (await listening.GetMixCandidatesAsync(ids, ShuffleMode.Unheard)).Should().Equal(
+            new MixCandidate(songs[0].Id, songs[0].PrimaryArtistName, TimeSpan.FromMinutes(3).Ticks));
+        (await listening.GetMixCandidatesAsync(ids, ShuffleMode.Rediscover)).Should().Equal(
+            new MixCandidate(songs[1].Id, songs[1].PrimaryArtistName, 0));
+        (await listening.GetMixCandidatesAsync(ids, ShuffleMode.Rediscover, 60)).Should().BeEmpty();
+        (await listening.GetMixCandidatesAsync(ids, ShuffleMode.MoreVariety)).Select(s => s.Id)
+            .Should().BeEquivalentTo(new[] { songs[0].Id, songs[1].Id, songs[2].Id, songs[4].Id, songs[5].Id });
+        (await listening.GetMixCandidatesAsync(ids, ShuffleMode.MoreVariety, 30)).Select(s => s.Id)
+            .Should().BeEquivalentTo(new[] { songs[0].Id, songs[1].Id, songs[5].Id });
+    }
+
     [Fact]
     public async Task StartListenSessionAsync_CreatesHistoryEntry_WithCorrectContext()
     {
@@ -169,6 +204,41 @@ public class ListeningServiceTests : LibraryTestBase
         updatedSong.SkipCount.Should().Be(2);
         updatedSong.LastPlayedDate.Should().Be(_time.GetUtcNow().UtcDateTime);
         updatedSong.TotalListenTimeTicks.Should().Be(TimeSpan.FromMinutes(3).Ticks);
+    }
+
+    [Fact]
+    public async Task FinalizeListenSessionAsync_CorrectedListenAppliesOnlyTheDeltaAndKeepsSubmissionState()
+    {
+        var song = new Song
+        {
+            Folder = new Folder { Path = @"C:\Music", Name = "Music" },
+            FilePath = @"C:\Music\song.mp3",
+            TotalListenTimeTicks = 100,
+            SkipCount = 3
+        };
+        var entry = new ListenHistory
+        {
+            Song = song,
+            ListenDurationTicks = 30,
+            EndReason = PlaybackEndReason.Skipped,
+            IsSubmittedToListenBrainz = true,
+            IsSubmittedToServer = true
+        };
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.ListenHistory.Add(entry);
+            await context.SaveChangesAsync();
+        }
+
+        await _library.Listening.FinalizeListenSessionAsync(entry.Id, TimeSpan.FromTicks(20), PlaybackEndReason.Finished);
+
+        await using var verify = _dbHelper.ContextFactory.CreateDbContext();
+        var corrected = await verify.ListenHistory.Include(lh => lh.Song).SingleAsync();
+        corrected.ListenDurationTicks.Should().Be(20);
+        corrected.Song.TotalListenTimeTicks.Should().Be(90);
+        corrected.Song.SkipCount.Should().Be(2);
+        corrected.IsSubmittedToListenBrainz.Should().BeTrue();
+        corrected.IsSubmittedToServer.Should().BeTrue();
     }
 
     [Fact]

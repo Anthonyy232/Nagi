@@ -11,14 +11,13 @@ namespace Nagi.Core.Tests.Scrobbling;
 
 public class ListenBrainzAccountTests
 {
-    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
+    private readonly ICredentialLockerService _credentials = TestSettings.CredentialLocker("ListenBrainz");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _account;
 
     public ListenBrainzAccountTests()
     {
-        _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(true);
         _settings = TestSettings.Create();
         _account = TestSettings.ListenBrainzAccount(_settings, _credentials, _time);
     }
@@ -36,7 +35,7 @@ public class ListenBrainzAccountTests
 
         _account.Disconnect();
 
-        _credentials.Received(1).RemoveCredential("Nagi/ListenBrainz");
+        _credentials.Received(1).RemoveCredential("ListenBrainz");
         _settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeFalse();
         _settings.Get(ScrobblingSettings.ListenBrainzNowPlaying).Should().BeFalse();
         _settings.Get(ScrobblingSettings.ListenBrainzEnabledSinceUtc).Should().BeNull();
@@ -45,7 +44,7 @@ public class ListenBrainzAccountTests
     [Fact]
     public void Connect_TokenTheCredentialStoreRefuses_ChangesNoSettings()
     {
-        _credentials.SaveCredential(default!, default!, default!).ReturnsForAnyArgs(false);
+        _credentials.SaveCredential("ListenBrainz", Arg.Any<string>(), Arg.Any<string>()).Returns(false);
         var changes = 0;
         _account.Changed += () => changes++;
 

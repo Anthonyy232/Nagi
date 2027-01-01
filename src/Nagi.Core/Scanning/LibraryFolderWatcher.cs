@@ -141,7 +141,6 @@ public sealed class LibraryFolderWatcher : IDisposable
         public void Start(ErrorEventHandler logError)
         {
             _files.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
-            foreach (var extension in FileExtensions.MusicFileExtensions) _files.Filters.Add("*" + extension);
             _files.Changed += OnChange;
             _directories.NotifyFilter = NotifyFilters.DirectoryName;
 
@@ -159,7 +158,12 @@ public sealed class LibraryFolderWatcher : IDisposable
             }
         }
 
-        private void OnChange(object sender, FileSystemEventArgs args) => ScheduleRefresh();
+        private void OnChange(object sender, FileSystemEventArgs args)
+        {
+            if (sender == _directories || FileExtensions.IsMusicFile(args.FullPath) ||
+                args is RenamedEventArgs renamed && FileExtensions.IsMusicFile(renamed.OldFullPath))
+                ScheduleRefresh();
+        }
 
         private void ScheduleRefresh()
         {

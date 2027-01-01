@@ -22,7 +22,7 @@ public class FolderSongListViewModelTests
     public async Task Open_ObsoleteFolderLookupCannotUpdateThePage(bool dispose, bool fails)
     {
         var library = new LibraryFakes();
-        var oldFolder = new Folder { Name = "Old", Path = @"C:\Old" };
+        var oldFolder = new Folder { Name = "Old", Path = Local("Old") };
         var pending = new TaskCompletionSource<Folder?>(TaskCreationOptions.RunContinuationsAsynchronously);
         library.Reader.GetFolderByIdAsync(oldFolder.Id).Returns(pending.Task);
         using var viewModel = CreateViewModel(library);
@@ -52,7 +52,7 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var folder = new Folder { Name = "Album", Path = @"C:\Music\Album" };
+        var folder = new Folder { Name = "Album", Path = Local("Music/Album") };
         var playback = Substitute.For<IMusicPlaybackService>();
         using var viewModel = CreateViewModel(library, playback);
         await viewModel.OpenAsync(new FolderSongViewNavigationParameter { Title = root.Name, FolderId = root.Id });
@@ -67,7 +67,7 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var child = new Folder { Name = "Album", Path = @"C:\Music\Album" };
+        var child = new Folder { Name = "Album", Path = Local("Music/Album") };
         var song = new Song { Title = "Match" };
         library.Reader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, child.Path), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -93,13 +93,32 @@ public class FolderSongListViewModelTests
         viewModel.Breadcrumbs.Should().ContainSingle().Which.Path.Should().Be(root.Path);
     }
 
-    [Theory]
-    [InlineData(@"C:\", "C:\\", @"C:\Album")]
-    [InlineData(@"C:\Music\", "Music", @"C:\Music\Album")]
-    [InlineData(@"C:\Music", "Music", @"C:\Music\")]
-    public async Task Breadcrumbs_HandleRootAndTrailingSeparators(
-        string rootPath, string rootName, string directoryPath)
+    private static string Local(string path) =>
+        Path.Join(Path.GetPathRoot(Path.GetTempPath()), path.Replace('/', Path.DirectorySeparatorChar));
+
+    [Fact]
+    public async Task Breadcrumbs_OnlySplitOnDirectorySeparators()
     {
+        var library = new LibraryFakes();
+        var root = ConfigureRoot(library);
+        using var viewModel = CreateViewModel(library);
+        await viewModel.OpenAsync(new FolderSongViewNavigationParameter { Title = root.Name, FolderId = root.Id });
+        var path = Path.Combine(root.Path, @"AC\DC");
+
+        await viewModel.NavigateToSubfolderCommand.ExecuteAsync(new Folder { Path = path });
+
+        viewModel.Breadcrumbs[^1].Name.Should().Be(Path.GetFileName(path));
+    }
+
+    [Theory]
+    [InlineData("", "Album")]
+    [InlineData("Music/", "Music/Album")]
+    [InlineData("Music", "Music/")]
+    public async Task Breadcrumbs_HandleRootAndTrailingSeparators(string folder, string directory)
+    {
+        var rootPath = Local(folder);
+        var rootName = folder.Length == 0 ? rootPath : "Music";
+        var directoryPath = Local(directory);
         var library = new LibraryFakes();
         var root = new Folder { Name = "Library", Path = rootPath };
         library.Reader.GetFolderByIdAsync(root.Id).Returns(root);
@@ -114,7 +133,7 @@ public class FolderSongListViewModelTests
         viewModel.Breadcrumbs[^1].IsLast.Should().BeTrue();
         viewModel.Breadcrumbs.Select(item => item.Name).Should().Equal(
             directoryPath.EndsWith("Album", StringComparison.Ordinal) ? new[] { rootName, "Album" } : new[] { rootName });
-        viewModel.Breadcrumbs[^1].Path.TrimEnd('\\').Should().Be(directoryPath.TrimEnd('\\'));
+        viewModel.Breadcrumbs[^1].Path.TrimEnd(Path.DirectorySeparatorChar).Should().Be(directoryPath.TrimEnd(Path.DirectorySeparatorChar));
         viewModel.IsAtRootLevel.Should().Be(!directoryPath.EndsWith("Album", StringComparison.Ordinal));
     }
 
@@ -124,7 +143,7 @@ public class FolderSongListViewModelTests
     public async Task Load_WhenSongsWereRemoved_UpdatesPageAndContents(int remainingSongs)
     {
         var library = new LibraryFakes();
-        var folder = new Folder { Id = Guid.NewGuid(), Path = @"C:\Music", Name = "Music" };
+        var folder = new Folder { Id = Guid.NewGuid(), Path = Local("Music"), Name = "Music" };
         library.Reader.GetFolderByIdAsync(folder.Id).Returns(folder);
         var count = 151;
         var song = new Song { Title = "Last song" };
@@ -163,8 +182,8 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var first = new Folder { Name = "First", Path = @"C:\Music\First" };
-        var second = new Folder { Name = "Second", Path = @"C:\Music\Second" };
+        var first = new Folder { Name = "First", Path = Local("Music/First") };
+        var second = new Folder { Name = "Second", Path = Local("Music/Second") };
         var direct = new Song { Title = "Direct" };
         library.Reader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, root.Path), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new DirectoryPage { Items = [direct], TotalCount = 1 });
@@ -186,8 +205,8 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var selectedFolder = new Folder { Name = "First", Path = @"C:\Music\First" };
-        var nextFolder = new Folder { Name = "Second", Path = @"C:\Music\Second" };
+        var selectedFolder = new Folder { Name = "First", Path = Local("Music/First") };
+        var nextFolder = new Folder { Name = "Second", Path = Local("Music/Second") };
         var songId = Guid.NewGuid();
         var pending = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
         library.Reader.GetSongIdsAsync(new SongScope.DirectoryTree(root.Id, selectedFolder.Path), null, Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
@@ -210,7 +229,7 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var selectedFolder = new Folder { Name = "First", Path = @"C:\Music\First" };
+        var selectedFolder = new Folder { Name = "First", Path = Local("Music/First") };
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
         library.Reader.GetSongIdsAsync(new SongScope.DirectoryTree(root.Id, root.Path), null, Arg.Any<SongSortOrder>(), Arg.Any<CancellationToken>())
@@ -236,7 +255,7 @@ public class FolderSongListViewModelTests
         var root = ConfigureRoot(library);
         library.Reader.GetDirectoryPageAsync(Arg.Any<SongScope.Directory>(), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
                 Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new DirectoryPage { Folders = [new Folder { Name = "Album", Path = @"C:\Music\Album" }], FolderCount = 1, TotalCount = 1 });
+            .Returns(new DirectoryPage { Folders = [new Folder { Name = "Album", Path = Local("Music/Album") }], FolderCount = 1, TotalCount = 1 });
         using var viewModel = CreateViewModel(library);
 
         await viewModel.OpenAsync(new FolderSongViewNavigationParameter { Title = root.Name, FolderId = root.Id });
@@ -250,7 +269,7 @@ public class FolderSongListViewModelTests
     {
         var library = new LibraryFakes();
         var root = ConfigureRoot(library);
-        var child = new Folder { Name = "Album", Path = @"C:\Music\Album" };
+        var child = new Folder { Name = "Album", Path = Local("Music/Album") };
         var song = new Song { Title = "Track" };
         library.Reader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, child.Path), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new DirectoryPage { Items = [song], TotalCount = 1 });
@@ -276,7 +295,7 @@ public class FolderSongListViewModelTests
 
     private static Folder ConfigureRoot(LibraryFakes library)
     {
-        var root = new Folder { Name = "Music", Path = @"C:\Music" };
+        var root = new Folder { Name = "Music", Path = Local("Music") };
         library.Reader.GetFolderByIdAsync(root.Id).Returns(root);
         library.Reader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, root.Path), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new DirectoryPage());

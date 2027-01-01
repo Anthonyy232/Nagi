@@ -18,6 +18,8 @@ namespace Nagi.Presentation.Tests.Lists;
 
 public class FolderViewModelTests
 {
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
+
     [Fact]
     public async Task CancelledFolderLoad_DoesNotApplyLateResults()
     {
@@ -54,7 +56,7 @@ public class FolderViewModelTests
     {
         var library = new LibraryFakes();
         var ui = Substitute.For<IUIService>();
-        ui.PickSingleFolderAsync().Returns((string?)null);
+        _filePicker.PickSingleFolderAsync().Returns((string?)null);
         using var viewModel = CreateViewModel(library, ui);
 
         await viewModel.AddFolderCommand.ExecuteAsync(null);
@@ -66,10 +68,10 @@ public class FolderViewModelTests
     public async Task AddFolder_FolderAlreadyInLibrary_TellsTheUserAndAddsNothing()
     {
         var library = new LibraryFakes();
-        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var folder = new Folder { Name = "Music", Path = OperatingSystem.IsWindows() ? @"C:\Music" : "/Music" };
         library.Reader.GetRootFoldersWithCountsAsync(Arg.Any<CancellationToken>()).Returns(new[] { new FolderSummary(folder, 1, IsFromServer: false) });
         var ui = Substitute.For<IUIService>();
-        ui.PickSingleFolderAsync().Returns(@"c:\music\");
+        _filePicker.PickSingleFolderAsync().Returns(OperatingSystem.IsWindows() ? @"c:\music\" : "/Music/");
         using var viewModel = CreateViewModel(library, ui);
         await viewModel.LoadAsync(CancellationToken.None);
 
@@ -85,7 +87,7 @@ public class FolderViewModelTests
         var library = new LibraryFakes();
         library.Folders.AddFolderAsync(@"C:\Music\Rock").Returns<Folder?>(_ => throw new FolderOverlapsException(@"C:\Music\Rock"));
         var ui = Substitute.For<IUIService>();
-        ui.PickSingleFolderAsync().Returns(@"C:\Music\Rock");
+        _filePicker.PickSingleFolderAsync().Returns(@"C:\Music\Rock");
         using var viewModel = CreateViewModel(library, ui);
 
         await viewModel.AddFolderCommand.ExecuteAsync(null);
@@ -198,9 +200,9 @@ public class FolderViewModelTests
         await musicServers.DidNotReceiveWithAnyArgs().SyncAsync(default, default, default);
     }
 
-    private static FolderViewModel CreateViewModel(LibraryFakes library, IUIService ui, IMusicServerService? musicServers = null,
+    private FolderViewModel CreateViewModel(LibraryFakes library, IUIService ui, IMusicServerService? musicServers = null,
         GlobalOperationViewModel? operation = null) =>
         new(library.Reader, library.Folders, library.Notifier, musicServers ?? Substitute.For<IMusicServerService>(),
             operation ?? new GlobalOperationViewModel(), Substitute.For<IMusicPlaybackService>(), Substitute.For<IMusicNavigationService>(), ui,
-            new ImmediateDispatcher(), NullLogger<FolderViewModel>.Instance);
+            _filePicker, new ImmediateDispatcher(), NullLogger<FolderViewModel>.Instance);
 }

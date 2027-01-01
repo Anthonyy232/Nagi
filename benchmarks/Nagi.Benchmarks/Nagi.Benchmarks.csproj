@@ -15,6 +15,13 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Nagi.Core\Nagi.Core.csproj" />
+        <ProjectReference Include="..\..\src\Nagi.Presentation\Nagi.Presentation.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\tools\romanization-packs\src\**\*.json"
+              Link="Romanization\%(RecursiveDir)%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

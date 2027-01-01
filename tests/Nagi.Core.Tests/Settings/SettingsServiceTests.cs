@@ -6,6 +6,7 @@ using Nagi.Core.OnlineProviders;
 using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Core.Tests.Utils;
+using NSubstitute;
 using Xunit;
 
 namespace Nagi.Core.Tests.Settings;
@@ -27,6 +28,25 @@ public class SettingsServiceTests
 
         changes.Should().Equal(PlaybackSettings.Volume, PlaybackSettings.RepeatMode);
         settings.Get(PlaybackSettings.Volume).Should().Be(0.0);
+    }
+
+    [Fact]
+    public void Set_SkipsIdenticalWritesButStoresAnExplicitDefault()
+    {
+        var values = Substitute.For<IDictionary<string, object>>();
+        var volume = PlaybackSettings.Volume;
+        values.TryGetValue(volume.Key, out Arg.Any<object?>()).Returns(call =>
+        {
+            call[1] = 0.5;
+            return true;
+        });
+        var settings = TestSettings.Create(values);
+
+        settings.Set(volume, 0.5);
+        settings.Set(PlaybackSettings.IsMuted, PlaybackSettings.IsMuted.Default);
+
+        values.DidNotReceive()[volume.Key] = Arg.Any<object>();
+        values.Received(1)[PlaybackSettings.IsMuted.Key] = PlaybackSettings.IsMuted.Default;
     }
 
     [Fact]
@@ -173,7 +193,7 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void ExportThenImport_RestoresEveryDeclaredValueWithItsType_AndForgetsRetiredLastFmKeys()
+    public void ExportThenImport_RestoresOnlyDeclaredValuesWithTheirTypes()
     {
         var exported = new Dictionary<string, object>
         {
@@ -181,44 +201,43 @@ public class SettingsServiceTests
             ["FadeInDurationMs"] = 3,
             ["ListenBrainzEnabledSinceUtcTicks"] = 638_000_000_000_000_000L,
             ["PlaybackVolume"] = 1.0,
-            ["MusicRepeatMode"] = "RepeatAll",
-            ["LastFmScrobblingEnabled"] = true,
-            ["LastFmNowPlayingEnabled"] = true,
-            ["LastFmAuthToken"] = "temporary"
+            ["MusicRepeatMode"] = "RepeatAll"
         };
-        var snapshot = TestSettings.Create(exported).Export();
+        var snapshot = TestSettings.Create(new Dictionary<string, object>(exported) { ["Unknown"] = 10 }).Export();
         var restored = new Dictionary<string, object> { ["Stale"] = "removed" };
 
-        TestSettings.Create(restored).Import(snapshot);
+        TestSettings.Create(restored).PrepareImport(snapshot).Invoke();
 
-        exported.Keys.Should().NotContain(key => key.StartsWith("LastFm"));
+        snapshot.Should().NotContain("Unknown");
         restored.Should().Equal(exported);
     }
 
     [Fact]
-    public void Import_ABackupWithRetiredLastFmKeys_StillRestoresTheSettingsNagiKnows()
+    public void Import_IgnoresUndeclaredKeysEvenWhenTheirTypeIsUnknown()
     {
         const string snapshot = """
             {
-              "LastFmScrobblingEnabled": { "Type": "Boolean", "Value": true },
-              "LastFmNowPlayingEnabled": { "Type": "Boolean", "Value": true },
-              "LastFmAuthToken": { "Type": "String", "Value": "temporary" },
+              "UnknownFlag": { "Type": "Boolean", "Value": true },
+              "UnknownDate": { "Type": "DateTimeOffset", "Value": "2026-01-01" },
+              "UnknownNumber": 42,
               "ListenBrainzScrobblingEnabled": { "Type": "Boolean", "Value": true }
             }
             """;
         var restored = new Dictionary<string, object>();
         var settings = TestSettings.Create(restored);
 
-        settings.Import(snapshot);
+        settings.PrepareImport(snapshot).Invoke();
 
         settings.Get(ScrobblingSettings.ListenBrainzScrobbling).Should().BeTrue();
         restored.Keys.Should().Equal("ListenBrainzScrobblingEnabled");
     }
 
     [Theory]
+    [InlineData("{\"Unknown\":{\"Type\":\"Boolean\",\"Value\":true}}")]
     [InlineData("{\"PlaybackVolume\":0.5}")]
     [InlineData("{\"PlaybackVolume\":{\"Type\":\"Double\",\"Value\":\"loud\"}}")]
     [InlineData("{\"When\":{\"Type\":\"DateTimeOffset\",\"Value\":\"2026-01-01\"}}")]
+    [InlineData("{\"PlaybackVolume\":{\"Type\":\"DateTimeOffset\",\"Value\":\"2026-01-01\"}}")]
     [InlineData("{\"PlaybackVolume\":null}")]
     [InlineData("{\"PlaybackVolume\":{\"Type\":\"Double\",\"Value\":1e400}}")]
     [InlineData("{\"AudioOutputDeviceId\":{\"Type\":\"String\",\"Value\":null}}")]
@@ -226,7 +245,7 @@ public class SettingsServiceTests
     {
         var values = new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 };
 
-        TestSettings.Create(values).Invoking(settings => settings.Import(snapshot)).Should().Throw<JsonException>();
+        TestSettings.Create(values).Invoking(settings => settings.PrepareImport(snapshot).Invoke()).Should().Throw<JsonException>();
 
         values.Should().Equal(new Dictionary<string, object> { ["PlaybackVolume"] = 0.8 });
     }

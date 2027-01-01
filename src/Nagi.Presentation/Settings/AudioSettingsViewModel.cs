@@ -18,7 +18,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
     private readonly IEqualizerService _equalizer;
     private readonly IAudioPlayer _audioPlayer;
     private readonly IUIService _uiService;
-    private readonly ILoudnessAnalyzer _loudnessAnalyzer;
     private readonly IReplayGainService _replayGainService;
     private readonly GlobalOperationViewModel _globalOperation;
     private readonly TimeProvider _timeProvider;
@@ -34,7 +33,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         IAudioPlayer audioPlayer,
         SettingsService settingsService,
         IUIService uiService,
-        ILoudnessAnalyzer loudnessAnalyzer,
         IReplayGainService replayGainService,
         GlobalOperationViewModel globalOperation,
         IDispatcherService dispatcherService,
@@ -45,7 +43,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         _equalizer = equalizer;
         _audioPlayer = audioPlayer;
         _uiService = uiService;
-        _loudnessAnalyzer = loudnessAnalyzer;
         _replayGainService = replayGainService;
         _globalOperation = globalOperation;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -65,10 +62,15 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
         }
     }
 
-    public bool IsWasapiExclusiveModeEnabled
+    public bool SupportsExclusiveMode => _audioPlayer.SupportsExclusiveMode;
+
+    public bool IsExclusiveModeEnabled
     {
-        get => Get(PlaybackSettings.WasapiExclusiveMode);
-        set => Set(PlaybackSettings.WasapiExclusiveMode, value);
+        get => SupportsExclusiveMode && Get(PlaybackSettings.ExclusiveMode);
+        set
+        {
+            if (SupportsExclusiveMode) Set(PlaybackSettings.ExclusiveMode, value);
+        }
     }
 
     public bool IsFadeOnPlayPauseEnabled
@@ -145,8 +147,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
                 SelectedAudioOutputDevice = null;
                 AudioOutputDevices = refreshedDevices;
             }
-            // VLC can fall back after a disconnect. Display the live route, keeping
-            // the saved preference for the next launch until the user changes it.
+            // Keep an unavailable device saved for the next launch.
             var currentId = _audioPlayer.AudioOutputDeviceId;
             SelectedAudioOutputDevice = AudioOutputDevices.FirstOrDefault(d => d.Id == currentId) ?? AudioOutputDevices[0];
             AudioOutputDeviceMessage = !string.IsNullOrEmpty(savedId) && !devices.Any(d => d.Id == savedId)
@@ -220,17 +221,17 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
             return;
         }
 
-        _logger.LogDebug("Loaded Settings - Preamp: {Preamp}, Bands: {Bands}", eqSettings.Preamp, string.Join(", ", eqSettings.BandGains));
+        _logger.LogDebug("Loaded Settings - Preamp: {Preamp}, Bands: {Bands}", eqSettings.PreampDb, string.Join(", ", eqSettings.BandGains));
 
-        EqualizerPreamp = eqSettings.Preamp;
+        EqualizerPreamp = eqSettings.PreampDb;
 
         DisposeBands();
         EqualizerBands.Clear();
 
-        foreach (var bandInfo in _equalizer.Bands)
+        for (var index = 0; index < EqualizerSettings.Frequencies.Count; index++)
         {
-            var gain = eqSettings.BandGains.ElementAtOrDefault((int)bandInfo.Index);
-            var bandVm = new EqualizerBandViewModel(bandInfo.Index, bandInfo.Frequency, gain, _dispatcherService, _timeProvider);
+            var bandVm = new EqualizerBandViewModel((uint)index, EqualizerSettings.Frequencies[index],
+                eqSettings.BandGains[index], _dispatcherService, _timeProvider);
             bandVm.GainChanged += OnBandGainChanged;
             bandVm.GainCommitted += OnBandGainCommitted;
             EqualizerBands.Add(bandVm);
@@ -296,7 +297,7 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
                 var eqSettings = _equalizer.CurrentSettings;
                 if (eqSettings != null)
                 {
-                    EqualizerPreamp = eqSettings.Preamp;
+                    EqualizerPreamp = eqSettings.PreampDb;
                     foreach (var band in EqualizerBands)
                         band.SetGainFromService(eqSettings.BandGains.ElementAtOrDefault((int)band.Index));
                 }
@@ -326,19 +327,6 @@ public partial class AudioSettingsViewModel : SettingsSectionViewModel
 
         try
         {
-            var ffmpegInstalled = await _loudnessAnalyzer.IsAvailableAsync();
-            if (!IsCurrent()) return;
-            if (!ffmpegInstalled)
-            {
-                ffmpegInstalled = await _uiService.ShowFFmpegSetupDialogAsync(_loudnessAnalyzer.IsAvailableAsync);
-                if (!IsCurrent()) return;
-                if (!ffmpegInstalled)
-                {
-                    OnPropertyChanged(nameof(IsVolumeNormalizationEnabled));
-                    return;
-                }
-            }
-
             var confirmed = await _uiService.ShowConfirmationDialogAsync(
                 Strings.Settings_Dialog_VolumeNorm_Title,
                 Strings.Settings_Dialog_VolumeNorm_Content,

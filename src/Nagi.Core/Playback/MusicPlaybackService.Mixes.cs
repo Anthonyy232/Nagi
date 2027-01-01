@@ -23,16 +23,15 @@ public partial class MusicPlaybackService
         var isEmpty = false;
         await RunPlaybackRequest(async request =>
         {
-            var ids = songIds.Distinct().ToArray();
-            var transient = ids.Where(_transientTracks.ContainsKey).Select(id => _transientTracks[id])
-                .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks, s.PlayCount, s.LastPlayedDate)).ToList();
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var ids = songIds.ToHashSet();
+            var transient = mode == ShuffleMode.Rediscover || _transientTracks.IsEmpty ? [] :
+                ids.Select(_transientTracks.GetValueOrDefault).OfType<Model.Song>()
+                    .Select(s => new MixCandidate(s.Id, s.PrimaryArtistName, s.DurationTicks)).ToList();
             var order = await Task.Run(async () =>
             {
-                var candidates = (await _listening.GetMixCandidatesAsync(ids, request)).ToList();
+                var candidates = await _listening.GetMixCandidatesAsync(ids, mode, avoidRecentDays, request);
                 request.ThrowIfCancellationRequested();
-                candidates.AddRange(transient);
-                return PlaybackMixBuilder.Build(candidates, mode, now, duration, avoidRecentDays);
+                return PlaybackMixBuilder.Build(transient.Count == 0 ? candidates : candidates.Concat(transient), mode, duration);
             }, request);
             if (request.IsCancellationRequested) return;
             isEmpty = order.Count == 0;

@@ -1,8 +1,9 @@
-﻿using Microsoft.Data.Sqlite;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Nagi.Core.Model;
+using Nagi.Core.Platform;
+using Nagi.Core.Library;
 using System.Data.Common;
-using System.Globalization;
 
 namespace Nagi.Core.Data.Interceptors;
 
@@ -23,18 +24,18 @@ public sealed class SqliteConnectionInterceptor : DbConnectionInterceptor
         return Task.CompletedTask;
     }
 
+    internal static void RegisterPathKey(SqliteConnection connection) =>
+        connection.CreateFunction("nagi_path_key", (string? path) => path is null ? null : PathCanonicalizer.LibraryKey(path),
+            isDeterministic: true);
+
     private static void ConfigureConnection(DbConnection connection)
     {
         if (connection is not SqliteConnection sqlite) return;
-        sqlite.CreateFunction("nagi_duration_ticks", (string value) => TimeSpan.Parse(value, CultureInfo.InvariantCulture).Ticks,
-            isDeterministic: true);
-        sqlite.CreateFunction("nagi_duration_text", (long ticks) => TimeSpan.FromTicks(ticks).ToString("c", CultureInfo.InvariantCulture),
-            isDeterministic: true);
+        RegisterPathKey(sqlite);
         sqlite.CreateFunction<string, string>("nagi_sort_key", SortKeyHelper.Normalize, isDeterministic: true);
-        sqlite.CreateFunction("nagi_directory_path", (string path) => Path.GetDirectoryName(path) ?? string.Empty,
-            isDeterministic: true);
-        // SQLite's built-in lower() folds only ASCII, so searches and smart playlist rules would miss accented capitals.
         sqlite.CreateFunction("lower", (string? value) => value?.ToLowerInvariant(), isDeterministic: true);
+        sqlite.CreateFunction("nagi_search_key", (string? value) => value is null ? null : LibrarySearch.Fold(value),
+            isDeterministic: true);
         using var cmd = connection.CreateCommand();
         cmd.CommandText =
             "PRAGMA journal_mode=WAL; " +

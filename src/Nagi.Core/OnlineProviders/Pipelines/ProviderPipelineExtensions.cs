@@ -3,6 +3,8 @@ using Polly.CircuitBreaker;
 
 namespace Nagi.Core.OnlineProviders.Pipelines;
 
+internal sealed class ProviderRequestSkippedException : OperationCanceledException;
+
 internal static class ProviderPipelineExtensions
 {
     public static async ValueTask<T> ExecuteWithFallbackAsync<T>(
@@ -20,6 +22,10 @@ internal static class ProviderPipelineExtensions
             using var response = await pipelines
                 .ExecuteAsync(providerId, httpCall, cancellationToken).ConfigureAwait(false);
             return await processResponse(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ProviderRequestSkippedException)
+        {
+            return fallback;
         }
         catch (BrokenCircuitException)
         {

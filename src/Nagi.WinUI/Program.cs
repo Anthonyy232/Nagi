@@ -46,8 +46,7 @@ public static class Program
         return Environment.ExitCode;
     }
 
-    // Drops what is posted once XAML has shut down its queue, such as an await that completes while the process ends;
-    // the base class throws then, on a pool thread, which terminates the process with an unhandled exception.
+    // After XAML shuts down, the base Post throws on the calling thread and can crash the process.
     private sealed class ExitingSynchronizationContext : DispatcherQueueSynchronizationContext
     {
         private readonly DispatcherQueue _queue;

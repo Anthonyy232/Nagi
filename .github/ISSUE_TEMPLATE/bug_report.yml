@@ -14,7 +14,7 @@ body:
     attributes:
       label: Nagi version
       description: Settings > About, and whether it came from the Microsoft Store or GitHub.
-      placeholder: 2.7.0, Microsoft Store
+      placeholder: x.y.z, Microsoft Store
     validations:
       required: true
   - type: input
@@ -26,5 +26,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: The log Nagi offers to copy after a crash, if there was one.
+      description: If Nagi offered to copy a crash report, review it for private details before posting. Leave out local log files.
       render: text

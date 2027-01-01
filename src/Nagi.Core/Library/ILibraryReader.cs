@@ -10,7 +10,7 @@ public interface ILibraryReader
     Task<IReadOnlyList<Folder>> GetRootFoldersOnDiskAsync(CancellationToken token = default);
 
     Task<Song?> GetSongByIdAsync(Guid songId);
-    Task<Song?> GetSongByFilePathAsync(string filePath);
+    Task<IReadOnlyList<Guid?>> GetSongIdsByFilePathsAsync(IReadOnlyList<string> paths, CancellationToken token = default);
     Task<IReadOnlySet<Guid>> GetExistingSongIdsAsync(IEnumerable<Guid> songIds);
 
     Task<IReadOnlyDictionary<Guid, Song>> GetQueueSongsAsync(IEnumerable<Guid> songIds, CancellationToken cancellationToken = default);
@@ -29,6 +29,9 @@ public interface ILibraryReader
 
     Task<PagedResult<Song>> GetSongsAsync(SongScope scope, string? searchTerm, SongSortOrder sortOrder, int pageNumber,
         int pageSize, CancellationToken token = default);
+
+    Task<PagedResult<Song>?> TryGetSongPageByIdsAsync(IReadOnlyList<Guid> orderedIds, int pageNumber, int pageSize,
+        CancellationToken token = default);
 
     Task<DirectoryPage> GetDirectoryPageAsync(SongScope.Directory directory, string? searchTerm, SongSortOrder sortOrder,
         int pageNumber, int pageSize, CancellationToken token = default);

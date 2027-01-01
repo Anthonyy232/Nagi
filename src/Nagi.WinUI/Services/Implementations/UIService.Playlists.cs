@@ -9,7 +9,7 @@ public partial class UIService
 {
     public async Task<NewPlaylistRequest?> ShowCreatePlaylistDialogAsync()
     {
-        var viewModel = new PlaylistNameDialogViewModel(this);
+        var viewModel = new PlaylistNameDialogViewModel(_filePicker);
         return await ShowPlaylistNameDialogAsync(viewModel)
             ? new NewPlaylistRequest(viewModel.Name, viewModel.CoverImagePath)
             : null;
@@ -17,7 +17,7 @@ public partial class UIService
 
     public async Task<string?> ShowRenamePlaylistDialogAsync(string currentName)
     {
-        var viewModel = new PlaylistNameDialogViewModel(this, currentName);
+        var viewModel = new PlaylistNameDialogViewModel(_filePicker, currentName);
         return await ShowPlaylistNameDialogAsync(viewModel) ? viewModel.Name : null;
     }
 

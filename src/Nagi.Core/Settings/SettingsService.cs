@@ -7,8 +7,6 @@ namespace Nagi.Core.Settings;
 
 public sealed partial class SettingsService
 {
-    private static readonly string[] RetiredKeys = ["LastFmScrobblingEnabled", "LastFmNowPlayingEnabled", "LastFmAuthToken"];
-
     private readonly ILogger<SettingsService> _logger;
     private readonly IReadOnlyList<Setting> _settings;
     private readonly ISettingsStore _store;
@@ -18,7 +16,6 @@ public sealed partial class SettingsService
         _store = store;
         _settings = settings.ToList();
         _logger = logger;
-        foreach (var key in RetiredKeys) _store.Values.Remove(key);
     }
 
     public event Action<Setting>? SettingChanged;
@@ -38,8 +35,11 @@ public sealed partial class SettingsService
 
     public void Set<T>(Setting<T> setting, T value)
     {
-        var previous = StoredFormOf(setting);
+        var current = ReadStoredValue(setting);
         var stored = setting.Write(value);
+        if (Equals(current, stored)) return;
+
+        var previous = StoredFormOf(setting, current);
         if (stored is null) _store.Values.Remove(setting.Key);
         else _store.Values[setting.Key] = stored;
         if (!Equals(previous, stored)) SettingChanged?.Invoke(setting);
@@ -47,7 +47,8 @@ public sealed partial class SettingsService
 
     public void ResetToDefaults()
     {
-        var previous = _settings.Select(setting => (Setting: setting, Value: StoredFormOf(setting))).ToList();
+        var previous = _settings.Select(setting =>
+            (Setting: setting, Value: StoredFormOf(setting, ReadStoredValue(setting)))).ToList();
         _store.Values.Clear();
         foreach (var (setting, value) in previous)
             if (!Equals(value, setting.StoredFormOf(null))) SettingChanged?.Invoke(setting);
@@ -55,11 +56,13 @@ public sealed partial class SettingsService
         _logger.LogInformation("All application settings have been reset to their default values.");
     }
 
-    public string Export()
+    public string Export() => Export(_store.Values);
+
+    private string Export(IDictionary<string, object> values)
     {
         var snapshot = new Dictionary<string, StoredSetting>();
         foreach (var setting in _settings)
-            if (_store.Values.TryGetValue(setting.Key, out var value))
+            if (values.TryGetValue(setting.Key, out var value))
             {
                 if (ToJsonElement(value) is { } element)
                     snapshot[setting.Key] = new StoredSetting(value.GetType().Name, element);
@@ -71,29 +74,47 @@ public sealed partial class SettingsService
         return JsonSerializer.Serialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting);
     }
 
-    public void Import(string snapshot)
+    internal Action PrepareImport(string snapshot)
     {
-        Dictionary<string, object> values;
+        var values = new Dictionary<string, object>();
         try
         {
-            var entries = JsonSerializer.Deserialize(snapshot, SettingsJson.Default.DictionaryStringStoredSetting)
-                          ?? throw new JsonException("The settings snapshot is empty.");
-            values = entries.Where(entry => !RetiredKeys.Contains(entry.Key))
-                .ToDictionary(entry => entry.Key, entry => ToStoredValue(entry.Value));
+            var entries = JsonElement.Parse(snapshot);
+            foreach (var key in _settings.Select(setting => setting.Key))
+                if (entries.TryGetProperty(key, out var entry))
+                    values.Add(key, ToStoredValue(entry.Deserialize(SettingsJson.Default.StoredSetting)));
+            if (values.Count == 0 && entries.GetPropertyCount() > 0)
+                throw new JsonException("The settings snapshot has no recognized settings.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException)
         {
             throw new JsonException("The settings snapshot has a value of the wrong type.", ex);
         }
 
-        _store.Values.Clear();
-        foreach (var (key, value) in values) _store.Values[key] = value;
-        _logger.LogInformation("Imported {Count} settings.", values.Count);
+        return () =>
+        {
+            ReplaceValues(values);
+            _logger.LogInformation("Imported {Count} settings.", values.Count);
+        };
     }
 
-    private object? StoredFormOf(Setting setting)
+    internal (string Snapshot, Action Restore) PrepareRollback()
     {
-        _store.Values.TryGetValue(setting.Key, out var stored);
+        var previous = new Dictionary<string, object>(_store.Values);
+        return (Export(previous), () => ReplaceValues(previous));
+    }
+
+    private void ReplaceValues(Dictionary<string, object> values)
+    {
+        _store.Values.Clear();
+        foreach (var (key, value) in values) _store.Values[key] = value;
+    }
+
+    private object? ReadStoredValue(Setting setting) =>
+        _store.Values.TryGetValue(setting.Key, out var value) ? value : null;
+
+    private static object? StoredFormOf(Setting setting, object? stored)
+    {
         try
         {
             return setting.StoredFormOf(stored);

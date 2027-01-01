@@ -15,6 +15,38 @@ public class InterceptorTests : IDisposable
         _dbHelper.Dispose();
     }
 
+    [Fact]
+    public async Task ReusedContext_ReleasesTheOpenConnectionAndRestoresTrackingAndSqlFunctions()
+    {
+        using var database = new DbContextFactoryTestHelper(useFileDatabase: true);
+        Guid contextId;
+        await using (var writer = database.ContextFactory.CreateDbContext())
+        {
+            contextId = writer.ContextId.InstanceId;
+            writer.ChangeTracker.AutoDetectChangesEnabled = false;
+            writer.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+            await writer.Database.OpenConnectionAsync();
+            await using var transaction = await writer.Database.BeginTransactionAsync();
+            writer.Artists.Add(new Artist { Name = "An Artist" });
+            await writer.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        await using var reader = await database.ContextFactory.CreateDbContextAsync();
+        reader.ContextId.InstanceId.Should().Be(contextId);
+        reader.Database.GetDbConnection().State.Should().Be(System.Data.ConnectionState.Closed);
+        reader.Database.CurrentTransaction.Should().BeNull();
+        reader.ChangeTracker.AutoDetectChangesEnabled.Should().BeTrue();
+        reader.ChangeTracker.QueryTrackingBehavior.Should().Be(QueryTrackingBehavior.TrackAll);
+        reader.ChangeTracker.Entries().Should().BeEmpty();
+        var artist = await reader.Artists.SingleAsync();
+        artist.SortName.Should().Be("artist");
+        artist.Name = "The Second Artist";
+        await reader.SaveChangesAsync();
+        (await reader.Artists.Select(a => a.SortName).SingleAsync()).Should().Be("second artist");
+        (await reader.Database.SqlQueryRaw<string>("SELECT lower('ÉTÉ') AS Value").SingleAsync()).Should().Be("été");
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]

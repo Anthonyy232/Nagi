@@ -3,18 +3,17 @@ using Microsoft.Extensions.Logging;
 using Nagi.Core.Data;
 using Nagi.Core.Library;
 using Nagi.Core.Metadata;
-using Nagi.Core.Threading;
 
 namespace Nagi.Core.Playback;
 
-public class ReplayGainService : IReplayGainService, IDisposable
+public class ReplayGainService : IReplayGainService
 {
     private const double ReplayGainReference = -18.0;
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
     private readonly ILogger<ReplayGainService> _logger;
     private readonly ILoudnessAnalyzer _loudnessAnalyzer;
     private readonly IMetadataService _metadataService;
-    private readonly SemaphoreSlim _dbLock = new(1, 1);
+    private readonly LibraryNotifier _notifier;
     private readonly Lock _passLock = new();
     private bool _isPassRunning;
     private bool _isAnotherRoundRequested;
@@ -23,11 +22,13 @@ public class ReplayGainService : IReplayGainService, IDisposable
         IDbContextFactory<MusicDbContext> contextFactory,
         ILoudnessAnalyzer loudnessAnalyzer,
         IMetadataService metadataService,
+        LibraryNotifier notifier,
         ILogger<ReplayGainService> logger)
     {
         _contextFactory = contextFactory;
         _loudnessAnalyzer = loudnessAnalyzer;
         _metadataService = metadataService;
+        _notifier = notifier;
         _logger = logger;
     }
 
@@ -115,53 +116,89 @@ public class ReplayGainService : IReplayGainService, IDisposable
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingCount, totalCount), IsIndeterminate = true });
 
         const int BatchSize = 50;
-        var parallelOptions = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2),
-            CancellationToken = cancellationToken
-        };
-
+        using var slots = new SemaphoreSlim(Math.Clamp(Environment.ProcessorCount / 2, 1, 8));
         var processed = 0;
-
-        var songGroups = songsWithoutReplayGain.Chunk(BatchSize);
-
-        await Parallel.ForEachAsync(songGroups, parallelOptions, async (batch, ct) =>
+        var changed = false;
+        try
         {
-            await using var workerContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            var songs = await workerContext.Songs.Where(song => batch.Contains(song.Id)).ToListAsync(ct).ConfigureAwait(false);
-            foreach (var song in songs)
+            foreach (var batch in songsWithoutReplayGain.Chunk(BatchSize))
             {
-                var result = await CalculateAsync(song.FilePath, ct).ConfigureAwait(false);
-                ct.ThrowIfCancellationRequested();
-                if (result is { } values)
+                var songs = await context.Songs.OnDisk()
+                    .Where(song => batch.Contains(song.Id) && song.ReplayGainTrackGain == null)
+                    .Select(song => new ScanTarget(song.Id, song.FilePath, song.FileModifiedDate))
+                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    _metadataService.WriteReplayGain(song.FilePath, values.GainDb, values.Peak);
-                    song.ReplayGainTrackGain = values.GainDb;
-                    song.ReplayGainTrackPeak = values.Peak;
+                    await Task.WhenAll(songs.Select(ScanSongAsync)).ConfigureAwait(false);
                 }
-
-                var currentProcessed = Interlocked.Increment(ref processed);
-                progress?.Report(new ScanProgress
+                finally
                 {
-                    StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingProgress, currentProcessed, totalCount),
-                    Percentage = (double)currentProcessed / totalCount * 100
-                });
+                    // Completed tag writes survive cancellation, so commit their matching database updates.
+                    changed |= await SaveCompletedAsync(context, songs).ConfigureAwait(false);
+                }
+                cancellationToken.ThrowIfCancellationRequested();
             }
-
-            await _dbLock.WaitAsync(ct).ConfigureAwait(false);
-            try
-            {
-                await workerContext.SaveChangesAsync(ct).ConfigureAwait(false);
-            }
-            finally
-            {
-                _dbLock.Release();
-            }
-        }).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (changed) _notifier.Raise(LibraryChangeKind.SongsChanged);
+        }
 
         progress?.Report(new ScanProgress { StatusText = string.Format(Resources.Strings.ReplayGain_Complete, processed), Percentage = 100 });
         _logger.LogInformation("ReplayGain scan complete. Processed {Count} songs.", processed);
+
+        async Task ScanSongAsync(ScanTarget song)
+        {
+            await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var result = await CalculateAsync(song.FilePath, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (result is { } values)
+                    song.Result = _metadataService.WriteReplayGain(song.FilePath, song.ModifiedUtc, values.GainDb, values.Peak);
+
+                var current = Interlocked.Increment(ref processed);
+                progress?.Report(new ScanProgress
+                {
+                    StatusText = string.Format(Resources.Strings.ReplayGain_CalculatingProgress, current, totalCount),
+                    Percentage = (double)current / totalCount * 100
+                });
+            }
+            finally
+            {
+                slots.Release();
+            }
+        }
     }
 
-    public void Dispose() => _dbLock.DisposeWhenIdle();
+    private sealed record ScanTarget(Guid Id, string FilePath, DateTime? ModifiedUtc)
+    {
+        public ReplayGainWrite? Result { get; set; }
+    }
+
+    private static async Task<bool> SaveCompletedAsync(MusicDbContext context, List<ScanTarget> songs)
+    {
+        if (songs.All(song => song.Result is null)) return false;
+
+        await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
+        var changed = 0;
+        foreach (var song in songs)
+        {
+            if (song.Result is not { } result) continue;
+            var tags = result.Tags is null ? null : SongTags.Serialize(result.Tags);
+            changed += await context.Songs
+                .Where(s => s.Id == song.Id && s.FilePath == song.FilePath && s.FileModifiedDate == song.ModifiedUtc &&
+                            s.ReplayGainTrackGain == null)
+                .ExecuteUpdateAsync(setters =>
+                {
+                    setters.SetProperty(s => s.ReplayGainTrackGain, result.GainDb)
+                        .SetProperty(s => s.ReplayGainTrackPeak, result.Peak);
+                    if (result.ModifiedUtc.HasValue)
+                        setters.SetProperty(s => s.FileModifiedDate, result.ModifiedUtc)
+                            .SetProperty(s => s.Tags, tags);
+                }).ConfigureAwait(false);
+        }
+        await transaction.CommitAsync().ConfigureAwait(false);
+        return changed > 0;
+    }
 }

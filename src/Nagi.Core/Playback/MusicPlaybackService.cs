@@ -28,9 +28,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private CancellationTokenSource _requestCts = new();
     private Task _request = Task.CompletedTask;
+    private CancellationToken? _loadingRequest;
     private CancellationTokenSource _queueCts = new();
-    private CancellationTokenSource _replayGainCts = new();
-    private TrackGain? _trackGain;
+    private int _trackVersion;
+    private int _replayGainVersion;
     private bool _isDisposed;
     private bool _isInitialized;
     private Task? _initializationTask;
@@ -68,6 +69,8 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _timeProvider = timeProvider ?? TimeProvider.System;
 
         _audioPlayer.PlaybackEnded += OnAudioPlayerPlaybackEnded;
+        _audioPlayer.NextTrackStarted += OnNextTrackStarted;
+        _audioPlayer.NextTrackFailed += OnNextTrackFailed;
         _audioPlayer.StateChanged += OnAudioPlayerStateChanged;
         _audioPlayer.VolumeChanged += OnAudioPlayerVolumeChanged;
         _audioPlayer.PositionChanged += OnAudioPlayerPositionChanged;
@@ -83,13 +86,32 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         _settingsService.SettingChanged += OnSettingChanged;
     }
 
-    public Song? CurrentTrack { get; private set; }
-    public long? CurrentListenHistoryId { get; private set; }
+    public Song? CurrentTrack
+    {
+        get;
+        private set
+        {
+            field = value;
+            ++_trackVersion;
+        }
+    }
+
     public bool IsPlaying => _audioPlayer.IsPlaying;
     public bool IsOpening => _audioPlayer.IsOpening;
-    public TimeSpan CurrentPosition => CurrentTrack is null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
-    public TimeSpan Duration => CurrentTrack is null ? TimeSpan.Zero
-        : _audioPlayer.Duration > TimeSpan.Zero ? _audioPlayer.Duration : CurrentTrack.Duration;
+    private bool PlayRequested => IsPlaying || IsOpening;
+    public TimeSpan CurrentPosition =>
+        CurrentTrack is null || _loadingRequest != null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
+    public TimeSpan Duration
+    {
+        get
+        {
+            if (CurrentTrack is not { } track) return TimeSpan.Zero;
+            if (_loadingRequest != null) return track.Duration;
+            var duration = _audioPlayer.Duration;
+            return duration > TimeSpan.Zero ? duration : track.Duration;
+        }
+    }
+
     public double Volume => _audioPlayer.Volume;
     public bool IsMuted => _audioPlayer.IsMuted;
     public IReadOnlyList<Guid> PlayOrder => _queue.PlayOrder;
@@ -122,14 +144,10 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         _logger.LogDebug("Initializing MusicPlaybackService...");
 
-        var savedState = await _playbackStateStore.LoadAsync();
+        var savedState = restoreLastSession && _settingsService.Get(PlaybackSettings.RestorePlaybackState)
+            ? await _playbackStateStore.LoadAsync()
+            : null;
         if (_isDisposed) return;
-
-        if (_settingsService.Get(PlaybackSettings.VolumeOnLibVlcScale) is { } libVlcVolume)
-        {
-            _settingsService.Set(PlaybackSettings.Volume, PlaybackSettings.MixerVolumeFromLibVlcScale(libVlcVolume));
-            _settingsService.Set(PlaybackSettings.VolumeOnLibVlcScale, null);
-        }
 
         try
         {
@@ -148,7 +166,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         CurrentRepeatMode = _settingsService.Get(PlaybackSettings.RepeatMode);
 
         var restoredSuccessfully = false;
-        if (restoreLastSession && _settingsService.Get(PlaybackSettings.RestorePlaybackState) && savedState != null)
+        if (savedState != null && _settingsService.Get(PlaybackSettings.RestorePlaybackState))
         {
             try
             {
@@ -187,21 +205,19 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayInternalAsync(IEnumerable<Guid> songIds, int startIndex, bool? startShuffled, PlaybackContext? context, CancellationToken request, IReadOnlyList<Guid>? shuffleOrder = null, ShuffleMode mode = ShuffleMode.Random)
     {
-        var requestedIds = songIds.ToList();
+        var requestedIds = songIds as IReadOnlyList<Guid> ?? songIds.ToList();
         var requestedStartId = startIndex >= 0 && startIndex < requestedIds.Count ? requestedIds[startIndex] : Guid.Empty;
-        var idList = requestedIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        if (idList.Count == 0) return;
-        startIndex = requestedStartId == Guid.Empty ? 0 : idList.IndexOf(requestedStartId);
+        var queue = new PlaybackQueue();
+        queue.Replace(requestedIds, startShuffled ?? IsShuffleEnabled, startShuffled == true ? null : requestedStartId, shuffleOrder);
+        if (queue.CurrentId is not { } currentId) return;
         CancelQueueEdits();
 
         _logger.LogDebug(
             "Playing a new queue of {SongCount} songs. Start index: {StartIndex}, Shuffled: {IsShuffled}",
-            idList.Count, startIndex, startShuffled);
+            queue.Count, queue.CurrentPosition, startShuffled);
 
-        var queue = new PlaybackQueue();
-        queue.Replace(idList, startShuffled ?? IsShuffleEnabled, startShuffled == true ? null : idList[startIndex], shuffleOrder);
         var replacement = new QueueReplacement(queue, context ?? new PlaybackContext(PlaybackContextType.Library, null), mode);
-        await PlayQueueItemInternalAsync(queue.CurrentId!.Value, request, replacement);
+        await PlayQueueItemInternalAsync(currentId, request, replacement);
     }
 
     private sealed record QueueReplacement(PlaybackQueue Queue, PlaybackContext Context, ShuffleMode Mode);
@@ -221,23 +237,16 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayPauseInternalAsync(CancellationToken request)
     {
-        if (_audioPlayer.IsPlaying)
+        if (PlayRequested)
         {
             await _audioPlayer.PauseAsync();
+            if (!request.IsCancellationRequested) _ = SaveInBackground();
             return;
         }
 
-        if (CurrentTrack != null)
+        if (CurrentTrack is { } song)
         {
-            if (!CurrentListenHistoryId.HasValue)
-            {
-                var listenId = await StartListenAsync(CurrentTrack, _currentContext, request);
-                if (request.IsCancellationRequested) return;
-                BeginListen(listenId);
-            }
-            await ApplyReplayGainIfEnabledAsync();
-            if (request.IsCancellationRequested) return;
-            await _audioPlayer.PlayAsync();
+            await ResumeLoadedTrackAsync(song, request);
             return;
         }
 
@@ -245,15 +254,43 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (resumeId != Guid.Empty) await PlayQueueItemInternalAsync(resumeId, request);
     }
 
+    private async Task ResumeLoadedTrackAsync(Song song, CancellationToken request)
+    {
+        var restored = _listen == null;
+        if (restored)
+        {
+            var listenId = await StartListenAsync(song, _currentContext);
+            if (request.IsCancellationRequested)
+            {
+                await AbandonListenAsync(listenId);
+                return;
+            }
+            BeginListen(listenId);
+        }
+        await StartAudioAsync(request, refreshGain: restored);
+    }
+
+    private async Task StartAudioAsync(CancellationToken request, bool refreshGain = false)
+    {
+        await ApplyReplayGainIfEnabledAsync(refreshGain);
+        if (request.IsCancellationRequested) return;
+
+        var listenId = CurrentListenHistoryId;
+        var start = await _audioPlayer.PlayAsync();
+        if (CurrentListenHistoryId == listenId) _listenStartPosition ??= start;
+    }
+
     internal Task StopAsync() =>
         RunPlaybackRequest(StopInternalAsync);
 
     private async Task StopInternalAsync(CancellationToken request)
     {
+        _successor = null;
         ScheduleStop(PlaybackStopMode.Off);
         _ = EndListenSession(PlaybackEndReason.PausedAndAbandoned);
 
         CurrentTrack = null;
+        ScheduleSave();
         TrackChanged?.Invoke();
         PositionChanged?.Invoke();
         _mediaControls.Clear();
@@ -263,56 +300,66 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     }
 
     public Task NextAsync() =>
-        RunPlaybackRequest(request => PlayAdjacentAsync(forward: true, request));
+        RunPlaybackRequest(request => PlayAdjacentAsync(Navigation.Forward, request));
 
     public Task PreviousAsync() =>
         RunPlaybackRequest(PreviousInternalAsync);
 
     private async Task PreviousInternalAsync(CancellationToken request)
     {
-        if (CurrentTrack != null && _audioPlayer.CurrentPosition.TotalSeconds > 3)
+        if (CurrentTrack is { } song && CurrentPosition.TotalSeconds > 3)
         {
+            var track = _trackVersion;
             await SeekAsync(TimeSpan.Zero);
-            if (request.IsCancellationRequested) return;
-            if (!_audioPlayer.IsPlaying) await _audioPlayer.PlayAsync();
+            if (request.IsCancellationRequested || track != _trackVersion) return;
+            if (_listenStartPosition.HasValue) _listenStartPosition = TimeSpan.Zero;
+            if (!PlayRequested) await ResumeLoadedTrackAsync(song, request);
             return;
         }
 
-        await PlayAdjacentAsync(forward: false, request);
+        await PlayAdjacentAsync(Navigation.Backward, request);
     }
 
     private bool IsOffQueuePosition => CurrentTrack?.Id != _queue.CurrentId;
 
     private Guid? AdjacentId(bool forward) => IsOffQueuePosition ? _queue.CurrentId : _queue.GetAdjacent(forward, Wraps);
 
-    private async Task PlayAdjacentAsync(bool forward, CancellationToken request)
+    private enum Navigation { Forward, Backward, Automatic }
+
+    private async Task PlayAdjacentAsync(Navigation navigation, CancellationToken request)
     {
-        if (AdjacentId(forward) is { } id) await PlayQueueItemInternalAsync(id, request);
+        if (AdjacentId(navigation == Navigation.Forward) is { } id)
+            await PlayQueueItemInternalAsync(id, request, navigation: navigation);
         else if (CurrentTrack != null) await StopInternalAsync(request);
     }
 
     private async Task AdvanceAfterTrackEndAsync(CancellationToken request)
     {
-        if (StopMode == PlaybackStopMode.AfterTrack)
+        var endedTrack = _trackVersion;
+        while (!request.IsCancellationRequested && endedTrack == _trackVersion)
         {
-            await StopInternalAsync(request);
-            return;
+            if (NaturalSuccessor() is not { } id)
+            {
+                await StopInternalAsync(request);
+                return;
+            }
+            await PlayQueueItemInternalAsync(id, request, navigation: Navigation.Automatic);
         }
-
-        var repeat = StopMode == PlaybackStopMode.EndOfQueue ? RepeatMode.Off : CurrentRepeatMode;
-        var nextId = IsOffQueuePosition || repeat == RepeatMode.RepeatOne
-            ? _queue.CurrentId
-            : _queue.GetAdjacent(forward: true, wrap: repeat == RepeatMode.RepeatAll);
-        if (nextId is { } id) await PlayQueueItemInternalAsync(id, request);
-        else await StopInternalAsync(request);
     }
 
     public async Task SeekAsync(TimeSpan position)
     {
         if (CurrentTrack == null) return;
+        var track = _trackVersion;
         var request = _requestCts.Token;
         await _audioPlayer.SeekAsync(position);
-        if (!request.IsCancellationRequested) UpdateMediaControlsTimeline(position);
+        if (request.IsCancellationRequested || track != _trackVersion) return;
+        UpdateMediaControlsTimeline(position);
+        if (!IsPlaying)
+        {
+            PositionChanged?.Invoke();
+            ScheduleSave();
+        }
     }
 
     public async Task<bool> PlayScopeAsync(SongScope scope, bool? startShuffled = null)
@@ -375,6 +422,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (CurrentRepeatMode == mode) return Task.CompletedTask;
 
         CurrentRepeatMode = mode;
+        ReconcileSuccessor();
         _logger.LogDebug("Repeat mode set to {RepeatMode}", CurrentRepeatMode);
         _settingsService.Set(PlaybackSettings.RepeatMode, CurrentRepeatMode);
         RepeatModeChanged?.Invoke();
@@ -386,7 +434,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         RunPlaybackRequest(request => PlayQueueItemInternalAsync(songId, request));
 
     private async Task PlayQueueItemInternalAsync(Guid songId, CancellationToken request,
-        QueueReplacement? replacement = null, PlaybackContext? context = null)
+        QueueReplacement? replacement = null, PlaybackContext? context = null, Navigation navigation = Navigation.Forward)
     {
         var queue = replacement?.Queue ?? _queue;
         const int maxSkipAttempts = 20;
@@ -394,18 +442,34 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         var tried = songId;
         var skipCount = 0;
         Song? song = null;
+        QueueSelection? selection = null;
+        var automatic = navigation == Navigation.Automatic;
+        var originalOrder = (_queueId, AutomaticRepeatMode);
+
+        bool Superseded()
+        {
+            if (request.IsCancellationRequested) return true;
+            if (!automatic) return false;
+            if (NaturalSuccessor() != songId) return true;
+            return skipCount > 0 && originalOrder != (_queueId, AutomaticRepeatMode);
+        }
 
         while (skipCount < maxSkipAttempts && candidate is { } id)
         {
             tried = id;
-            song = _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
-            if (request.IsCancellationRequested) return;
+            selection = null;
+            var prepared = replacement == null && _successor?.Id == id ? _successor : null;
+            if (prepared != null) selection = prepared.Selection = new QueueSelection(request);
+            song = prepared?.Song ?? _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
+            if (Superseded() || selection?.Started == true) return;
             if (song != null) break;
+            if (selection != null) InvalidateSuccessor();
 
-            _logger.LogWarning("Song metadata not found for ID {SongId}. Skipping to next track. (Skip {SkipCount}/{MaxSkip})",
+            _logger.LogWarning("Skipping song {SongId} with missing metadata. (Skip {SkipCount}/{MaxSkip})",
                 id, skipCount + 1, maxSkipAttempts);
             skipCount++;
-            candidate = queue.GetAdjacent(forward: true, Wraps, from: id);
+            candidate = automatic ? NaturalSuccessor(afterMissing: id)
+                : queue.GetAdjacent(navigation == Navigation.Forward, Wraps, from: id);
         }
 
         if (song == null)
@@ -416,7 +480,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         }
 
         var streamUri = await _musicServers.GetStreamUriAsync(song);
-        if (request.IsCancellationRequested) return;
+        if (Superseded() || selection?.Started == true) return;
         if (song.IsFromServer && streamUri is null)
         {
             await StopAtAsync(song.Id, replacement, request);
@@ -424,9 +488,11 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             return;
         }
 
-        var listenId = await StartListenAsync(song, replacement?.Context ?? context ?? _currentContext, request);
-        if (request.IsCancellationRequested) return;
-        if (!queue.Contains(song.Id))
+        var listen = StartListenAsync(song, replacement?.Context ?? context ?? _currentContext);
+        if (selection != null) selection.Listen = listen;
+        var listenId = await listen;
+        if (selection?.Started == true) return;
+        if (Superseded() || !queue.Contains(song.Id))
         {
             await AbandonListenAsync(listenId);
             return;
@@ -437,15 +503,18 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         else if (context is not null) _currentContext = context;
         _ = EndListenSession(PlaybackEndReason.Skipped);
         BeginListen(listenId);
+        _loadingRequest = request;
+        _successor = null;
         CurrentTrack = song;
         TrackChanged?.Invoke();
         _logger.LogDebug("Now playing '{SongTitle}' (position {Position} of {Count})",
             song.Title, _queue.CurrentPosition, _queue.Count);
 
         await _audioPlayer.LoadAsync(song, streamUri);
-        if (request.IsCancellationRequested) return;
-        await ApplyReplayGainIfEnabledAsync();
-        if (!request.IsCancellationRequested) await _audioPlayer.PlayAsync();
+        if (_loadingRequest != request) return;
+        _loadingRequest = null;
+        ScheduleSave();
+        if (!request.IsCancellationRequested) await StartAudioAsync(request);
     }
 
     private async Task StopAtAsync(Guid songId, QueueReplacement? replacement, CancellationToken request)
@@ -476,12 +545,14 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     {
         if (_isDisposed) return;
         _isDisposed = true;
+        _pendingSave?.Cancel();
         _stopTimerCts?.Cancel();
         _requestCts.Cancel();
         _queueCts.Cancel();
-        _replayGainCts.Cancel();
 
         _audioPlayer.PlaybackEnded -= OnAudioPlayerPlaybackEnded;
+        _audioPlayer.NextTrackStarted -= OnNextTrackStarted;
+        _audioPlayer.NextTrackFailed -= OnNextTrackFailed;
         _audioPlayer.StateChanged -= OnAudioPlayerStateChanged;
         _audioPlayer.VolumeChanged -= OnAudioPlayerVolumeChanged;
         _audioPlayer.PositionChanged -= OnAudioPlayerPositionChanged;

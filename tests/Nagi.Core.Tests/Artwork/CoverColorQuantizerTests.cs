@@ -49,6 +49,19 @@ public class CoverColorQuantizerTests
         CoverColorQuantizer.SeedColor(new uint[PixelCount]).Should().Be(0xFF4285F4);
     }
 
+    [Fact]
+    public void SeedColor_ResetsTheHistogramBetweenCovers()
+    {
+        var pixels = new uint[PixelCount];
+        foreach (var color in new[] { 0xFFFF0000u, 0xFF0000FFu, 0xFF00FF00u })
+        {
+            Array.Fill(pixels, color);
+            CoverColorQuantizer.SeedColor(pixels).Should().Be(color);
+            Array.Clear(pixels);
+            CoverColorQuantizer.SeedColor(pixels).Should().Be(0xFF4285F4);
+        }
+    }
+
     private static uint Jitter(uint color, Random random)
     {
         int Channel(int shift) => Math.Clamp((int)(color >> shift & 0xFF) + random.Next(-12, 13), 0, 255);

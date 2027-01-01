@@ -15,7 +15,7 @@ namespace Nagi.Presentation.Settings;
 
 public partial class SettingsViewModel : SettingsSectionViewModel
 {
-    private readonly IAppInfoService _appInfoService;
+    private readonly AppIdentity _appInfo;
     private readonly IAutoLaunchService _autoLaunchService;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
 
@@ -23,7 +23,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
 
     public SettingsViewModel(
         SettingsService settingsService,
-        IAppInfoService appInfoService,
+        AppIdentity appInfo,
         IAutoLaunchService autoLaunchService,
         IDispatcherService dispatcherService,
         AppearanceSettingsViewModel appearance,
@@ -36,7 +36,7 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         TimeProvider? timeProvider = null)
         : base(settingsService, dispatcherService, logger)
     {
-        _appInfoService = appInfoService;
+        _appInfo = appInfo;
         _autoLaunchService = autoLaunchService;
         Appearance = appearance;
         Audio = audio;
@@ -121,14 +121,14 @@ public partial class SettingsViewModel : SettingsSectionViewModel
         ResourceFormatter.Format(CoreStrings.Presence_ByArtist, PresenceSettings.ArtistField);
 
     public static string DiscordStatusTextDescription => ResourceFormatter.Format(Strings.SettingsPage_DiscordStatusText_Description,
-        PresenceSettings.TitleField, PresenceSettings.ArtistField, PresenceSettings.AlbumField);
+        string.Join(", ", PresenceSettings.FormatFields));
 
     [ObservableProperty] public partial bool IsAutoLaunchEnabled { get; set; }
     [ObservableProperty] public partial bool IsUpdatingAutoLaunch { get; set; }
 
     public ReorderableToggleList<PlayerButtonSetting> PlayerButtons { get; }
 
-    public string ApplicationVersion => _appInfoService.GetAppVersion();
+    public string ApplicationVersion => _appInfo.Version;
 
     protected override void OnDisposing()
     {
@@ -144,7 +144,6 @@ public partial class SettingsViewModel : SettingsSectionViewModel
     {
         await LoadSettingsAsync();
         await Audio.RefreshAudioOutputDevicesCommand.ExecuteAsync(null);
-        _ = Romanization.LoadRomanizationPacksAsync();
     }
 
     public async Task LoadSettingsAsync()

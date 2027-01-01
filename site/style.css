@@ -1,12 +1,7 @@
 @font-face {
-  font-family: 'Instrument Serif';
-  src: url(fonts/InstrumentSerif-Regular.woff2) format('woff2');
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Instrument Serif';
-  font-style: italic;
-  src: url(fonts/InstrumentSerif-Italic.woff2) format('woff2');
+  font-family: Figtree;
+  font-weight: 300 900;
+  src: url(fonts/figtree-latin.woff2) format('woff2');
   font-display: swap;
 }
 
@@ -39,7 +34,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 18px/1.55 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font: 18px/1.55 Figtree, system-ui, sans-serif;
 }
 main, .top, footer { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
 
@@ -51,10 +46,10 @@ img { display: block; max-width: 100%; height: auto; }
 .skip { position: absolute; left: -999px; top: 8px; padding: 8px 14px; background: var(--ink); color: var(--on-ink); border-radius: 8px; }
 .skip:focus { left: 8px; }
 
-h1, h2 { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; text-wrap: balance; }
-h1 em, h2 em { color: var(--accent); }
-h1 { font-size: clamp(3.5rem, 11vw, 8.75rem); line-height: 0.95; }
-h2 { font-size: clamp(2.5rem, 5.4vw, 4.25rem); line-height: 1; }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
+h1 em, h2 em { font-style: normal; color: var(--accent); }
+h1 { font-size: clamp(2.125rem, 9.25vw, 6.25rem); line-height: 1.06; }
+h2 { font-size: clamp(2rem, 4.5vw, 3.375rem); line-height: 1.06; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; padding-bottom: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 600; text-decoration: none; }
@@ -78,7 +73,7 @@ nav a:hover { color: var(--ink); }
 code { font: 0.92em ui-monospace, 'Cascadia Code', Consolas, monospace; }
 
 .stage { width: 100%; border-radius: 3.27% / 3.97%; }
-.stage.wide { margin-top: clamp(2.5rem, 6vw, 4rem); border-radius: 1.63% / 2.54%; }
+.stage.wide { margin-top: clamp(2rem, 4.5vw, 3.375rem); border-radius: 1.63% / 2.54%; }
 
 .feature { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: clamp(1.75rem, 6vw, 4.5rem); margin-top: clamp(3rem, 8vw, 6rem); }
 .feature p { margin: 20px 0 0; max-width: 30em; color: var(--muted); }

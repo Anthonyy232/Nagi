@@ -1,4 +1,4 @@
-﻿using Nagi.Core.Model;
+using Nagi.Core.Model;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Library;
@@ -35,38 +35,39 @@ public class M3uPlaylistExportService : IPlaylistExportService
             var m3uDirectory = Path.GetDirectoryName(Path.GetFullPath(filePath))!;
 
             var matchedSongIds = new List<Guid>();
+            var seen = new HashSet<Guid>();
             var unmatchedCount = 0;
 
-            await foreach (var line in File.ReadLinesAsync(filePath, Encoding.UTF8).ConfigureAwait(false))
+            var entries = File.ReadLinesAsync(filePath, Encoding.UTF8)
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0 && !line.StartsWith('#'));
+            await foreach (var batch in entries.Chunk(512).ConfigureAwait(false))
             {
-                var trimmedLine = line.Trim();
-
-                if (string.IsNullOrEmpty(trimmedLine) ||
-                    trimmedLine.StartsWith('#'))
+                var paths = new List<string>(batch.Length);
+                foreach (var entry in batch)
                 {
-                    continue;
+                    if (ResolveSongPath(entry, m3uDirectory) is { } path)
+                        paths.Add(path);
+                    else
+                        unmatchedCount++;
                 }
 
-                var songPath = ResolveSongPath(trimmedLine, m3uDirectory);
-                if (songPath is null)
+                if (paths.Count == 0) continue;
+                var ids = await _libraryReader.GetSongIdsByFilePathsAsync(paths).ConfigureAwait(false);
+                for (var i = 0; i < ids.Count; i++)
                 {
-                    unmatchedCount++;
-                    continue;
-                }
-
-                var song = await _libraryReader.GetSongByFilePathAsync(songPath).ConfigureAwait(false);
-                if (song is not null)
-                {
-                    matchedSongIds.Add(song.Id);
-                }
-                else
-                {
-                    unmatchedCount++;
-                    _logger.LogDebug("Could not match path to library: {Path}", songPath);
+                    if (ids[i] is { } id)
+                    {
+                        if (seen.Add(id)) matchedSongIds.Add(id);
+                    }
+                    else
+                    {
+                        unmatchedCount++;
+                        _logger.LogDebug("Could not match path to library: {Path}", paths[i]);
+                    }
                 }
             }
 
-            matchedSongIds = matchedSongIds.Distinct().ToList();
             if (matchedSongIds.Count == 0)
             {
                 _logger.LogWarning("No songs matched during import of {FilePath}", filePath);
@@ -109,7 +110,8 @@ public class M3uPlaylistExportService : IPlaylistExportService
         try
         {
             // Decode only explicit URIs. Literal file paths may contain '%' or '#'.
-            if (!Path.IsPathRooted(entry) && entry.Contains(':'))
+            if (!Path.IsPathRooted(entry) && (entry.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ||
+                entry.Contains("://", StringComparison.Ordinal)))
             {
                 if (!Uri.TryCreate(entry, UriKind.Absolute, out var uri) || !uri.IsFile)
                     return null;
@@ -144,13 +146,11 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
             var exportedCount = 0;
             var totalSongs = 0;
-            var reservedFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var portableFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var playlist in playlistList)
             {
-                var songs = (await _playlistService.GetSongsInPlaylistOrderedAsync(playlist.Id).ConfigureAwait(false))
-                    .Where(song => !song.IsFromServer)
-                    .ToList();
+                var songs = await _playlistService.GetSongsForExportAsync(playlist.Id).ConfigureAwait(false);
 
                 if (songs.Count == 0)
                 {
@@ -158,7 +158,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
                     continue;
                 }
 
-                var filePath = GetUniqueBatchExportPath(directoryPath, playlist.Name, reservedFileNames);
+                var filePath = GetUniqueBatchExportPath(directoryPath, playlist.Name, portableFileNames);
 
                 if (await ExportLoadedPlaylistAsync(playlist, songs, filePath).ConfigureAwait(false))
                 {
@@ -181,7 +181,7 @@ public class M3uPlaylistExportService : IPlaylistExportService
 
     private async Task<bool> ExportLoadedPlaylistAsync(
         Playlist playlist,
-        IReadOnlyList<Song> songs,
+        IReadOnlyList<PlaylistExportSong> songs,
         string filePath)
     {
         try
@@ -199,23 +199,28 @@ public class M3uPlaylistExportService : IPlaylistExportService
         }
     }
 
-    private static IEnumerable<string> GetPlaylistLines(Playlist playlist, IEnumerable<Song> songs)
+    private static IEnumerable<string> GetPlaylistLines(Playlist playlist, IEnumerable<PlaylistExportSong> songs)
     {
         yield return "#EXTM3U";
         yield return $"#PLAYLIST:{playlist.Name.ReplaceLineEndings(" ")}";
         foreach (var song in songs)
         {
-            yield return $"#EXTINF:{(int)song.Duration.TotalSeconds},{song.ArtistName.ReplaceLineEndings(" ")} - {song.Title.ReplaceLineEndings(" ")}";
+            yield return $"#EXTINF:{song.DurationTicks / TimeSpan.TicksPerSecond},{song.ArtistName.ReplaceLineEndings(" ")} - {song.Title.ReplaceLineEndings(" ")}";
             yield return song.FilePath;
         }
     }
 
-    private static string GetUniqueBatchExportPath(
+    internal static string GetUniqueBatchExportPath(
         string directoryPath,
         string playlistName,
         HashSet<string> reservedFileNames)
     {
         var safeName = FileNameHelper.SanitizeFileName(playlistName, "playlist");
+        var stem = safeName.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+            stem.Length == 4 && stem[..3] is "COM" or "LPT" && "0123456789¹²³".Contains(stem[3]))
+            safeName = "_" + safeName;
+
         const int maxBaseNameLength = 200;
         if (safeName.Length > maxBaseNameLength)
         {
@@ -241,12 +246,12 @@ public class M3uPlaylistExportService : IPlaylistExportService
         foreach (var filePath in filePaths)
         {
             var result = await ImportPlaylistAsync(filePath).ConfigureAwait(false);
+            totalUnmatched += result.UnmatchedSongs;
 
             if (result.Success)
             {
                 importedCount++;
                 totalMatched += result.MatchedSongs;
-                totalUnmatched += result.UnmatchedSongs;
             }
             else
             {

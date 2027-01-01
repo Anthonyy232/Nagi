@@ -35,9 +35,18 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
             return snapshot;
 
         var installedPacks = await _packManager.GetInstalledPacksAsync(cancellationToken).ConfigureAwait(false);
-        var packsByEngine = installedPacks
-            .DistinctBy(pack => pack.Manifest.EngineId, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(pack => pack.Manifest.EngineId, StringComparer.OrdinalIgnoreCase);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (installedPacks.Count == 0) return snapshot;
+
+        var active = new List<(IRomanizationProvider Provider, InstalledRomanizationPack Pack)>();
+        foreach (var provider in _providers)
+        {
+            var pack = installedPacks.FirstOrDefault(p =>
+                string.Equals(p.Manifest.EngineId, provider.EngineId, StringComparison.OrdinalIgnoreCase));
+            if (pack is not null) active.Add((provider, pack));
+        }
+
+        if (active.Count == 0) return snapshot;
 
         var romanizedByText = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var line in snapshot)
@@ -47,7 +56,7 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
 
             if (!romanizedByText.TryGetValue(line.Text, out var romanized))
             {
-                romanized = await RomanizeLineAsync(line.Text, packsByEngine).ConfigureAwait(false);
+                romanized = await RomanizeLineAsync(line.Text, active).ConfigureAwait(false);
                 romanizedByText[line.Text] = romanized;
             }
 
@@ -57,14 +66,14 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
         return snapshot;
     }
 
-    private async Task<string?> RomanizeLineAsync(string text, Dictionary<string, InstalledRomanizationPack> packsByEngine)
+    private async ValueTask<string?> RomanizeLineAsync(string text,
+        List<(IRomanizationProvider Provider, InstalledRomanizationPack Pack)> active)
     {
         var romanized = text;
 
-        foreach (var provider in _providers)
+        foreach (var (provider, pack) in active)
         {
             if (!provider.Supports(romanized)) continue;
-            if (!packsByEngine.TryGetValue(provider.EngineId, out var pack)) continue;
 
             var result = provider.Romanize(romanized, await GetRulesAsync(provider, pack).ConfigureAwait(false));
             if (!string.IsNullOrWhiteSpace(result)) romanized = result;
@@ -73,7 +82,7 @@ public sealed class LyricRomanizationService : ILyricRomanizationService
         return string.Equals(romanized, text, StringComparison.Ordinal) ? null : romanized;
     }
 
-    private async Task<object> GetRulesAsync(IRomanizationProvider provider, InstalledRomanizationPack pack)
+    private async ValueTask<object> GetRulesAsync(IRomanizationProvider provider, InstalledRomanizationPack pack)
     {
         var key = (pack.Manifest.Id, pack.Manifest.Version);
         if (_rules.TryGetValue(key, out var rules)) return rules;

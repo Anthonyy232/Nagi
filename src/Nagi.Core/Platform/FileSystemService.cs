@@ -1,6 +1,3 @@
-﻿using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
-
 namespace Nagi.Core.Platform;
 
 public class FileSystemService : IFileSystemService
@@ -34,6 +31,12 @@ public class FileSystemService : IFileSystemService
     {
         return SafeFileEnumerator.ListFolder(path);
     }
+
+    public string? GetLocalFileId(string path) =>
+        OperatingSystem.IsWindows() ? WindowsFileSystem.GetLocalFileId(path) : null;
+
+    public IEnumerable<string> EnumerateFiles(string path, string searchPattern) =>
+        Directory.EnumerateFiles(path, searchPattern);
 
     public string[] GetFiles(string path, string searchPattern)
     {
@@ -118,7 +121,7 @@ public class FileSystemService : IFileSystemService
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         { }
 
-        if (OperatingSystem.IsWindows()) working = ResolveMappedDriveToUnc(working);
+        if (OperatingSystem.IsWindows()) working = WindowsFileSystem.ResolveMappedDriveToUnc(working);
 
         return PathCanonicalizer.Normalize(working);
     }
@@ -126,7 +129,7 @@ public class FileSystemService : IFileSystemService
     public bool IsNetworkPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
-        if (PathCanonicalizer.IsUncPath(path)) return true;
+        if (OperatingSystem.IsWindows() && PathCanonicalizer.IsUncPath(path)) return true;
 
         try
         {
@@ -138,58 +141,6 @@ public class FileSystemService : IFileSystemService
         catch (ArgumentException)
         {
             return false;
-        }
-    }
-
-    private const int UNIVERSAL_NAME_INFO_LEVEL = 1;
-    private const int ERROR_SUCCESS = 0;
-    private const int ERROR_MORE_DATA = 234;
-
-    [DllImport("mpr.dll", CharSet = CharSet.Unicode, SetLastError = false)]
-    private static extern int WNetGetUniversalNameW(
-        [MarshalAs(UnmanagedType.LPWStr)] string lpLocalPath,
-        int dwInfoLevel,
-        IntPtr lpBuffer,
-        ref int lpBufferSize);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct UNIVERSAL_NAME_INFO
-    {
-        [MarshalAs(UnmanagedType.LPWStr)] public string lpUniversalName;
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static string ResolveMappedDriveToUnc(string path)
-    {
-        if (path.Length < 2 || path[1] != ':') return path;
-
-        try
-        {
-            var driveInfo = new DriveInfo(path.Substring(0, 2));
-            if (driveInfo.DriveType != DriveType.Network) return path;
-        }
-        catch (ArgumentException) { return path; }
-
-        int bufferSize = 0;
-        int result = WNetGetUniversalNameW(path, UNIVERSAL_NAME_INFO_LEVEL, IntPtr.Zero, ref bufferSize);
-        if (result != ERROR_MORE_DATA || bufferSize <= 0) return path;
-
-        IntPtr buffer = Marshal.AllocHGlobal(bufferSize);
-        try
-        {
-            result = WNetGetUniversalNameW(path, UNIVERSAL_NAME_INFO_LEVEL, buffer, ref bufferSize);
-            if (result != ERROR_SUCCESS) return path;
-
-            var info = Marshal.PtrToStructure<UNIVERSAL_NAME_INFO>(buffer);
-            return string.IsNullOrEmpty(info.lpUniversalName) ? path : info.lpUniversalName;
-        }
-        catch
-        {
-            return path;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buffer);
         }
     }
 }

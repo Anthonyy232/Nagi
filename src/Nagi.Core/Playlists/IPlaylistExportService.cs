@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Playlists;
+namespace Nagi.Core.Playlists;
 
 public interface IPlaylistExportService
 {

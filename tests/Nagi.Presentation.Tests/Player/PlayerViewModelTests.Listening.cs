@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Nagi.Core.Library;
 using Nagi.Core.Listening;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -41,6 +42,32 @@ public partial class PlayerViewModelTests
     }
 
     [Fact]
+    public async Task TrackChanged_PrependsTheLatestListenWhileHistoryIsVisible()
+    {
+        var original = new RecentListen(1, Guid.NewGuid(), "Original", "Artist", _time.GetUtcNow().UtcDateTime);
+        var latest = new RecentListen(2, Guid.NewGuid(), "Latest", "Artist", original.TimestampUtc.AddMinutes(1));
+        _library.Listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([original]);
+        _viewModel.IsQueuePanelOpen = true;
+        _viewModel.IsHistoryVisible = true;
+        var history = _viewModel.History;
+        await history.SearchAsync();
+        var retained = history.Entries.OfType<RecentListenEntry>().Single();
+        _library.Listening.GetRecentListensAsync("", 0, 100, Arg.Any<CancellationToken>()).Returns([latest, original]);
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        history.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(history.IsLoading) && !history.IsLoading) refreshed.TrySetResult();
+        };
+
+        _playback.TrackChanged += Raise.Event<Action>();
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var tracks = history.Entries.OfType<RecentListenEntry>().ToArray();
+        tracks[0].Listen.Should().Be(latest);
+        tracks[1].Should().BeSameAs(retained);
+    }
+
+    [Fact]
     public async Task HistoryPlayback_PreservesTheQueueAndSelectsTheRequestedTrackEvenWithRepeatOne()
     {
         var historical = Guid.NewGuid();
@@ -53,6 +80,42 @@ public partial class PlayerViewModelTests
         await _playback.Received(1).PlayQueueItemAsync(historical);
         await _playback.DidNotReceive().PlayAsync(Arg.Any<Guid>());
         await _playback.DidNotReceive().NextAsync();
+    }
+
+    [Fact]
+    public async Task FavoriteWriteFinishingAfterDisposal_LeavesThePlayerAndTrackUntouched()
+    {
+        var song = new Song { FolderId = Guid.NewGuid() };
+        _playback.CurrentTrack.Returns(song);
+        _playback.TrackChanged += Raise.Event<Action>();
+        var write = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.SetSongsLovedAsync(Arg.Any<IEnumerable<Guid>>(), true).Returns(write.Task);
+
+        var favoriting = _viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
+        _viewModel.Dispose();
+        write.SetResult(true);
+        await favoriting;
+
+        song.IsLoved.Should().BeFalse();
+        _viewModel.IsCurrentTrackFavorite.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FavoriteWriteFinishingAfterANewerLibraryChange_PreservesTheLatestFavorite()
+    {
+        var song = new Song { FolderId = Guid.NewGuid() };
+        _playback.CurrentTrack.Returns(song);
+        _playback.TrackChanged += Raise.Event<Action>();
+        var write = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.SetSongsLovedAsync(Arg.Any<IEnumerable<Guid>>(), true).Returns(write.Task);
+        _library.Reader.GetSongByIdAsync(song.Id).Returns(new Song { Id = song.Id, IsLoved = false });
+
+        var favoriting = _viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
+        _library.Notifier.Changed += Raise.Event<EventHandler<LibraryChange>>(_library.Notifier, new LibraryChange(LibraryChangeKind.FavoritesChanged));
+        write.SetResult(true);
+        await favoriting;
+
+        _viewModel.IsCurrentTrackFavorite.Should().BeFalse();
     }
 
     [Fact]

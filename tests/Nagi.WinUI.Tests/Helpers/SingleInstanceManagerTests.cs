@@ -49,6 +49,6 @@ public class SingleInstanceManagerTests
         previousOwner.Join(TimeSpan.FromSeconds(5)).Should().BeTrue();
 
         using var manager = new SingleInstanceManager(instanceId: instanceId);
-        manager.TryAcquire().Should().BeTrue();
+        manager.TryAcquire(TimeSpan.FromSeconds(5)).Should().BeTrue();
     }
 }

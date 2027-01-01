@@ -8,7 +8,6 @@ public sealed class LibraryWriteLock : IDisposable
     private readonly CancellationTokenSource _shutdownCts = new();
     private readonly ILogger<LibraryWriteLock> _logger;
     private CancellationTokenSource? _activeScanCts;
-    private int _disposeState;
 
     public LibraryWriteLock(ILogger<LibraryWriteLock> logger)
     {
@@ -42,10 +41,5 @@ public sealed class LibraryWriteLock : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref _disposeState, 1) != 0) return;
-        // The semaphore has no wait handle, so it stays usable while cancelled operations unwind.
-        _shutdownCts.Cancel();
-    }
+    public void Dispose() => _shutdownCts.Cancel();
 }

@@ -74,6 +74,31 @@ public class LyricsParserTests
     }
 
     [Fact]
+    public void ParseLyrics_OutOfOrderWithBlankAndTranslatedLines_GroupsEqualTimesAfterOffset()
+    {
+        const string content = """
+            [offset:250]
+            [00:04.00]Last
+            [00:02.50]
+            [00:02.500]<00:02.500>First <00:03.00>line
+            [00:02.50]Translation
+            [00:02.500]
+            [00:02.50]Another
+            [00:03.50]
+            """;
+
+        var result = LyricsParser.Parse(content)!;
+
+        result.Lines.Select(line => line.Text).Should().Equal("First line", "", "Last");
+        result.Lines.Select(line => line.StartTime.TotalMilliseconds).Should().Equal(2250, 3250, 3750);
+        result.Lines[0].TranslatedText.Should().Be("Translation\nAnother");
+        result.Lines[0].Words.Should().Equal(
+            new LyricWord(TimeSpan.FromMilliseconds(2250), "First "),
+            new LyricWord(TimeSpan.FromMilliseconds(2750), "line"));
+        result.Lines[1].TranslatedText.Should().BeNull();
+    }
+
+    [Fact]
     public void ParseLyrics_WithWordTimestamps_KeepsWordsOfTheOriginalLineWithOffsetApplied()
     {
         var content = string.Join('\n',
@@ -105,6 +130,17 @@ public class LyricsParserTests
 
         sungLength.Should().Be(expectedLength);
         nextWordStart.Should().Be(expectedNextSec is { } seconds ? TimeSpan.FromSeconds(seconds) : null);
+    }
+
+    [Fact]
+    public void ParseTtml_WithLeadingWhitespaceAndAnHourTimestamp_PreservesFractionalSeconds()
+    {
+        const string content = " \r\n<tt><body><p begin=\"1:02:03.450\">Line</p></body></tt>";
+
+        var result = LyricsParser.Parse(content)!;
+
+        result.IsSynced.Should().BeTrue();
+        result.Lines.Should().ContainSingle().Which.StartTime.Should().Be(TimeSpan.FromMilliseconds(3723450));
     }
 
     [Fact]

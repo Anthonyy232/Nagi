@@ -9,7 +9,8 @@ internal static class ProviderPriority
         var allAnswered = true;
         foreach (var answer in answers)
         {
-            var result = await answer.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var result = await answer.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             allAnswered &= result.IsConclusive;
             if (result.Data is not null && take(result.Data)) return true;
         }

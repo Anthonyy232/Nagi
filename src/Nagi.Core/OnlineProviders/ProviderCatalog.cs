@@ -24,17 +24,14 @@ public static class ProviderCatalog
         ProviderCapabilities.IdResolver,
         new ChannelPolicy { PermitsPerWindow = 1, MaxConcurrent = 1, BaseRetryDelay = TimeSpan.FromSeconds(1) });
 
-    // Wikimedia has no fixed limit for reads but asks clients to keep requests serial and modest.
     public static readonly OnlineProvider Wikipedia = Provider(ServiceProviderIds.Wikipedia, "Wikipedia",
         ProviderCapabilities.None,
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 2 });
 
-    // The Cover Art Archive is served from the Internet Archive with no published limit.
     public static readonly OnlineProvider CoverArtArchive = Provider(ServiceProviderIds.CoverArtArchive, "Cover Art Archive",
         ProviderCapabilities.AlbumCover,
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
 
-    // Fanart.tv is effectively unlimited for normal use; 429s are rare and their Retry-After is honored.
     public static readonly OnlineProvider FanartTv = Provider(ServiceProviderIds.FanartTv, "Fanart.tv",
         ProviderCapabilities.None,
         new ChannelPolicy { PermitsPerWindow = 10, MaxConcurrent = 8 });
@@ -64,12 +61,10 @@ public static class ProviderCatalog
         ProviderCapabilities.AlbumCover,
         new ChannelPolicy { PermitsPerWindow = 1, Window = TimeSpan.FromSeconds(3), MaxConcurrent = 1 });
 
-    // LRCLIB documents no rate limit.
     public static readonly OnlineProvider LrcLib = Provider(ServiceProviderIds.LrcLib, "LRCLIB",
         ProviderCapabilities.Lyrics,
         new ChannelPolicy { PermitsPerWindow = 20, MaxConcurrent = 8 });
 
-    // NetEase's API is unofficial and rate-limits aggressively, so back off quickly.
     public static readonly OnlineProvider NetEase = Provider(ServiceProviderIds.NetEase, "NetEase",
         ProviderCapabilities.Lyrics,
         new ChannelPolicy { PermitsPerWindow = 2, MaxConcurrent = 2, BaseRetryDelay = TimeSpan.FromSeconds(3) });
@@ -77,6 +72,9 @@ public static class ProviderCatalog
     // ListenBrainz advertises a dynamic limit in X-RateLimit-* headers, and the pipeline honors its reset delay.
     public static readonly ProviderPolicy ListenBrainz = Policy(ServiceProviderIds.ListenBrainz,
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
+
+    public static readonly ProviderPolicy LastFm = Policy("lastfm",
+        new ChannelPolicy { PermitsPerWindow = 4, MaxConcurrent = 2, MaxRetries = 0 });
 
     public static readonly ProviderPolicy NagiApi = Policy("nagi-api",
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
@@ -90,7 +88,7 @@ public static class ProviderCatalog
     ];
 
     internal static IEnumerable<ProviderPolicy> Policies =>
-        All.Select(provider => provider.Policy).Append(ListenBrainz).Append(NagiApi).Append(ImageDownload);
+        All.Select(provider => provider.Policy).Append(LastFm).Append(ListenBrainz).Append(NagiApi).Append(ImageDownload);
 
     public static bool Can(string providerId, ProviderCapabilities capabilities) =>
         All.Any(provider => provider.Id == providerId && provider.Can(capabilities));

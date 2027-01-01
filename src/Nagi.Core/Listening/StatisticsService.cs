@@ -1,5 +1,6 @@
 using Nagi.Core.Model;
 using System.Linq.Expressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Nagi.Core.Data;
@@ -25,36 +26,46 @@ public class StatisticsService : IStatisticsService
             ReplacingExpressionVisitor.Replace(score.Parameters[1], countsAsPlay, score.Body), listen);
     }
 
-    private static readonly EntityKind<Song> Songs = new(
-        (_, listens) => listens.Select(listen => new Credit { EntityId = listen.SongId, Listen = listen }),
+    private static readonly EntityKind<Song, SongStats> Songs = new(
+        (_, listens) => listens.Select(listen => new RankedRow
+        {
+            Id = listen.SongId,
+            Plays = listen.Plays,
+            DurationTicks = listen.DurationTicks
+        }),
         (context, pattern) => context.Songs
             .Where(song => LikePatternHelper.Matches(song.Title, pattern))
             .Select(song => song.Id),
-        (context, ids, ct) => context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct));
+        (context, ids, ct) => context.Songs.AsNoTracking().Where(song => ids.Contains(song.Id)).ToDictionaryAsync(song => song.Id, ct),
+        (song, row) => new SongStats(song, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank));
 
-    private static readonly EntityKind<Artist> Artists = new(
-        (context, listens) => BySong(listens).Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
-            (listen, songArtist) => new Credit { EntityId = songArtist.ArtistId, Listen = listen }),
+    private static readonly EntityKind<Artist, ArtistStats> Artists = new(
+        (context, listens) => ByEntity(listens.Join(context.SongArtists, listen => listen.SongId, songArtist => songArtist.SongId,
+            (listen, songArtist) => new Credit { EntityId = songArtist.ArtistId, Listen = listen })),
         (context, pattern) => context.Artists
             .Where(artist => LikePatternHelper.Matches(artist.Name, pattern))
             .Select(artist => artist.Id),
-        (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => ids.Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct));
+        (context, ids, ct) => context.Artists.AsNoTracking().Where(artist => ids.Contains(artist.Id)).ToDictionaryAsync(artist => artist.Id, ct),
+        (artist, row) => new ArtistStats(artist, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank));
 
-    private static readonly EntityKind<Album> Albums = new(
-        (context, listens) => BySong(listens).Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
-            (listen, song) => new Credit { EntityId = song.AlbumId!.Value, Listen = listen }),
+    private static readonly EntityKind<Album, AlbumStats> Albums = new(
+        (context, listens) => ByEntity(listens.Join(context.Songs.Where(song => song.AlbumId != null), listen => listen.SongId, song => song.Id,
+            (listen, song) => new Credit { EntityId = song.AlbumId!.Value, Listen = listen })),
         (context, pattern) => context.Albums
             .Where(album => LikePatternHelper.Matches(album.Title, pattern))
             .Select(album => album.Id),
-        (context, ids, ct) => context.Albums.AsNoTracking().Where(album => ids.Contains(album.Id)).ToDictionaryAsync(album => album.Id, ct));
+        (context, ids, ct) => context.Albums.AsNoTracking().Where(album => ids.Contains(album.Id)).ToDictionaryAsync(album => album.Id, ct),
+        (album, row) => new AlbumStats(album, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank));
 
-    private static readonly EntityKind<Genre> Genres = new(
-        (context, listens) => listens.Join(context.Songs, listen => listen.SongId, song => song.Id, (listen, song) => new { listen, song })
-            .SelectMany(row => row.song.Genres, (row, genre) => new Credit { EntityId = genre.Id, Listen = row.listen }),
+    private static readonly EntityKind<Genre, GenreStats> Genres = new(
+        (context, listens) => ByEntity(listens.Join(SongQuery.GenreLinks(context),
+            listen => listen.SongId, link => EF.Property<Guid>(link, "SongsId"),
+            (listen, link) => new Credit { EntityId = EF.Property<Guid>(link, "GenresId"), Listen = listen })),
         (context, pattern) => context.Genres
             .Where(genre => LikePatternHelper.Matches(genre.Name, pattern))
             .Select(genre => genre.Id),
-        (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct));
+        (context, ids, ct) => context.Genres.AsNoTracking().Where(genre => ids.Contains(genre.Id)).ToDictionaryAsync(genre => genre.Id, ct),
+        (genre, row) => new GenreStats(genre, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank));
 
     private static IQueryable<ScoredListen> BySong(IQueryable<ScoredListen> listens) => listens.GroupBy(listen => listen.SongId)
         .Select(group => new ScoredListen
@@ -64,6 +75,15 @@ public class StatisticsService : IStatisticsService
             DurationTicks = group.Sum(listen => listen.DurationTicks)
         });
 
+    private static IQueryable<RankedRow> ByEntity(IQueryable<Credit> credits) => credits
+        .GroupBy(credit => credit.EntityId)
+        .Select(group => new RankedRow
+        {
+            Id = group.Key,
+            Plays = group.Sum(credit => credit.Listen.Plays),
+            DurationTicks = group.Sum(credit => credit.Listen.DurationTicks)
+        });
+
     private readonly IDbContextFactory<MusicDbContext> _contextFactory;
 
     public StatisticsService(IDbContextFactory<MusicDbContext> contextFactory)
@@ -71,45 +91,68 @@ public class StatisticsService : IStatisticsService
         _contextFactory = contextFactory;
     }
 
+    public async Task<StatisticsOverview> GetOverviewAsync(
+        TimeRange range, RankingMetrics metrics, int limit, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await context.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        await using var snapshot = connection.BeginTransaction(deferred: true);
+        await using var transaction = await context.Database.UseTransactionAsync(snapshot, ct).ConfigureAwait(false);
+        if (range is { StartUtc: null, EndUtc: { } until } &&
+            !await context.ListenHistory.AnyAsync(listen => listen.ListenTimestampUtc > until, ct).ConfigureAwait(false))
+            range = new TimeRange(null, null);
+
+        var history = ApplyTimeRange(context.ListenHistory.AsNoTracking(), range);
+        await using var command = BySong(history.Select(Score)).CreateDbCommand();
+        command.CommandText = "CREATE TEMP TABLE SongTotals AS " + command.CommandText;
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        var totals = context.Database.SqlQuery<ScoredListen>($"SELECT * FROM temp.SongTotals NOT INDEXED");
+        var ticks = await totals.SumAsync(song => song.DurationTicks, ct).ConfigureAwait(false);
+        return new StatisticsOverview(
+            TimeSpan.FromTicks(ticks),
+            await ReadPatternsAsync(history, ct).ConfigureAwait(false),
+            await ReadSourcesAsync(history, ct).ConfigureAwait(false),
+            await ReadTopAsync(context, totals, Songs, metrics.Songs, 0, limit, null, ct).ConfigureAwait(false),
+            await ReadTopAsync(context, totals, Artists, metrics.Artists, 0, limit, null, ct).ConfigureAwait(false),
+            await ReadTopAsync(context, totals, Albums, metrics.Albums, 0, limit, null, ct).ConfigureAwait(false),
+            await ReadTopAsync(context, totals, Genres, metrics.Genres, 0, limit, null, ct).ConfigureAwait(false));
+    }
+
     public Task<StatisticsPage<SongStats>> GetTopSongsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default) =>
-        GetTopAsync(Songs, range, metric, offset, limit, searchTerm,
-            (song, row) => new SongStats(song, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank), ct);
+        GetTopAsync(Songs, range, metric, offset, limit, searchTerm, ct);
 
     public Task<StatisticsPage<ArtistStats>> GetTopArtistsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default) =>
-        GetTopAsync(Artists, range, metric, offset, limit, searchTerm,
-            (artist, row) => new ArtistStats(artist, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank), ct);
+        GetTopAsync(Artists, range, metric, offset, limit, searchTerm, ct);
 
     public Task<StatisticsPage<AlbumStats>> GetTopAlbumsAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default) =>
-        GetTopAsync(Albums, range, metric, offset, limit, searchTerm,
-            (album, row) => new AlbumStats(album, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank), ct);
+        GetTopAsync(Albums, range, metric, offset, limit, searchTerm, ct);
 
     public Task<StatisticsPage<GenreStats>> GetTopGenresAsync(TimeRange range, SortMetric metric, int offset, int limit, string? searchTerm = null, CancellationToken ct = default) =>
-        GetTopAsync(Genres, range, metric, offset, limit, searchTerm,
-            (genre, row) => new GenreStats(genre, row.Plays, TimeSpan.FromTicks(row.DurationTicks), row.Rank), ct);
+        GetTopAsync(Genres, range, metric, offset, limit, searchTerm, ct);
 
     private async Task<StatisticsPage<TStats>> GetTopAsync<TEntity, TStats>(
-        EntityKind<TEntity> kind,
+        EntityKind<TEntity, TStats> kind,
         TimeRange range,
         SortMetric metric,
         int offset,
         int limit,
         string? searchTerm,
-        Func<TEntity, RankedRow, TStats> create,
         CancellationToken ct)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await context.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+        var totals = BySong(ApplyTimeRange(context.ListenHistory, range).Select(Score));
+        return await ReadTopAsync(context, totals, kind, metric, offset, limit, searchTerm, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<StatisticsPage<TStats>> ReadTopAsync<TEntity, TStats>(
+        MusicDbContext dbContext, IQueryable<ScoredListen> perSong, EntityKind<TEntity, TStats> kind,
+        SortMetric metric, int offset, int limit, string? searchTerm, CancellationToken ct)
     {
         offset = Math.Max(0, offset);
         limit = Math.Max(0, limit);
-
-        await using var dbContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var totals = kind.Credit(dbContext, ApplyTimeRange(dbContext.ListenHistory.AsNoTracking(), range).Select(Score))
-            .GroupBy(credit => credit.EntityId)
-            .Select(group => new RankedRow
-            {
-                Id = group.Key,
-                Plays = group.Sum(credit => credit.Listen.Plays),
-                DurationTicks = group.Sum(credit => credit.Listen.DurationTicks)
-            })
-            .Where(row => row.Plays > 0);
+        var totals = kind.Totals(dbContext, perSong).Where(row => row.Plays > 0);
         var ranked = metric == SortMetric.PlayCount
             ? totals.OrderByDescending(row => row.Plays).ThenBy(row => row.Id)
             : totals.OrderByDescending(row => row.DurationTicks).ThenBy(row => row.Id);
@@ -117,23 +160,28 @@ public class StatisticsService : IStatisticsService
         var pattern = LikePatternHelper.SearchPattern(searchTerm);
         var matching = pattern is null ? null : kind.Matching(dbContext, pattern);
         var rows = matching is null
-            ? ranked.Select(row => new { Row = row, Matches = true })
-            : ranked.Select(row => new { Row = row, Matches = matching.Contains(row.Id) });
+            ? ranked.Select(row => new { row.Id, row.Plays, row.DurationTicks, Matches = true })
+            : ranked.Select(row => new { row.Id, row.Plays, row.DurationTicks, Matches = matching.Contains(row.Id) });
 
         var pageRows = new List<RankedRow>();
         var rank = 0;
         var totalCount = 0;
-        await foreach (var candidate in rows.AsAsyncEnumerable().WithCancellation(ct).ConfigureAwait(false))
+        await using (var command = rows.CreateDbCommand())
+        await using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
-            rank++;
-            if (!candidate.Matches) continue;
-
-            if (totalCount >= offset && pageRows.Count < limit)
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                candidate.Row.Rank = rank;
-                pageRows.Add(candidate.Row);
+                rank++;
+                if (matching is not null && !reader.GetBoolean(3)) continue;
+                if (totalCount++ < offset || pageRows.Count >= limit) continue;
+                pageRows.Add(new RankedRow
+                {
+                    Id = reader.GetGuid(0),
+                    Plays = reader.GetInt32(1),
+                    DurationTicks = reader.GetInt64(2),
+                    Rank = rank
+                });
             }
-            totalCount++;
         }
 
         if (pageRows.Count == 0) return new StatisticsPage<TStats>([], totalCount);
@@ -141,62 +189,44 @@ public class StatisticsService : IStatisticsService
         var entities = await kind.Load(dbContext, pageRows.Select(row => row.Id).ToArray(), ct).ConfigureAwait(false);
         var items = pageRows
             .Where(row => entities.ContainsKey(row.Id))
-            .Select(row => create(entities[row.Id], row))
+            .Select(row => kind.Create(entities[row.Id], row))
             .ToList();
         return new StatisticsPage<TStats>(items, totalCount);
     }
 
     private static IQueryable<ListenHistory> ApplyTimeRange(IQueryable<ListenHistory> query, TimeRange range)
     {
-        if (range.StartUtc.HasValue)
-            query = query.Where(history => history.ListenTimestampUtc >= range.StartUtc.Value);
-        if (range.EndUtc.HasValue)
-            query = query.Where(history => history.ListenTimestampUtc <= range.EndUtc.Value);
-        return query;
+        if (range.StartUtc is { } start)
+        {
+            var end = range.EndUtc ?? DateTime.MaxValue;
+            return query.Where(history => history.ListenTimestampUtc >= start && history.ListenTimestampUtc <= end);
+        }
+
+        return range.EndUtc is { } until ? query.Where(history => history.ListenTimestampUtc <= until) : query;
     }
 
-    public async Task<TimeSpan> GetTotalListenTimeAsync(TimeRange range, CancellationToken ct = default)
+    private static async Task<ListeningPatternStats> ReadPatternsAsync(IQueryable<ListenHistory> query, CancellationToken ct)
     {
-        await using var dbContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var query = ApplyTimeRange(dbContext.ListenHistory.AsNoTracking(), range);
+        await using var command = query.Select(lh => lh.ListenTimestampUtc).CreateDbCommand();
+        await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var days = new Dictionary<DayOfWeek, int>();
+        var hours = new Dictionary<int, int>();
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var local = reader.ReadTimestamp(0).ToLocalTime();
+            days[local.DayOfWeek] = days.GetValueOrDefault(local.DayOfWeek) + 1;
+            hours[local.Hour] = hours.GetValueOrDefault(local.Hour) + 1;
+        }
 
-        var totalTicks = await query.SumAsync(lh => lh.ListenDurationTicks, ct).ConfigureAwait(false);
-        return TimeSpan.FromTicks(totalTicks);
+        return days.Count == 0
+            ? new ListeningPatternStats(DayOfWeek.Monday, 12)
+            : new ListeningPatternStats(days.MaxBy(day => day.Value).Key, hours.MaxBy(hour => hour.Value).Key);
     }
 
-    public async Task<ListeningPatternStats> GetListeningPatternsAsync(TimeRange range, CancellationToken ct = default)
-    {
-        await using var dbContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var query = ApplyTimeRange(dbContext.ListenHistory.AsNoTracking(), range);
-
-        var counts = await query
-            .Select(lh => lh.ListenTimestampUtc)
-            .AsAsyncEnumerable()
-            .Select(timestamp => timestamp.ToLocalTime())
-            .CountBy(timestamp => (timestamp.DayOfWeek, timestamp.Hour))
-            .ToListAsync(ct).ConfigureAwait(false);
-
-        if (counts.Count == 0) return new ListeningPatternStats(DayOfWeek.Monday, 12);
-
-        var mostActiveDay = counts
-            .AggregateBy(entry => entry.Key.DayOfWeek, 0, (total, entry) => total + entry.Value)
-            .MaxBy(entry => entry.Value).Key;
-        var peakHour = counts
-            .AggregateBy(entry => entry.Key.Hour, 0, (total, entry) => total + entry.Value)
-            .MaxBy(entry => entry.Value).Key;
-
-        return new ListeningPatternStats(mostActiveDay, peakHour);
-    }
-
-    public async Task<IEnumerable<ContextStats>> GetPlaybackSourceDistributionAsync(TimeRange range, CancellationToken ct = default)
-    {
-        await using var dbContext = await _contextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var plays = ApplyTimeRange(dbContext.ListenHistory.AsNoTracking(), range).Where(ListenRules.CountsAsPlay);
-
-        return await plays.GroupBy(listen => listen.ContextType)
+    private static Task<List<ContextStats>> ReadSourcesAsync(IQueryable<ListenHistory> query, CancellationToken ct) =>
+        query.Where(ListenRules.CountsAsPlay).GroupBy(listen => listen.ContextType)
             .Select(group => new ContextStats(group.Key, group.Count()))
-            .ToListAsync(ct).ConfigureAwait(false);
-    }
+            .ToListAsync(ct);
 
     private sealed class ScoredListen
     {
@@ -219,8 +249,9 @@ public class StatisticsService : IStatisticsService
         public int Rank { get; set; }
     }
 
-    private sealed record EntityKind<TEntity>(
-        Func<MusicDbContext, IQueryable<ScoredListen>, IQueryable<Credit>> Credit,
+    private sealed record EntityKind<TEntity, TStats>(
+        Func<MusicDbContext, IQueryable<ScoredListen>, IQueryable<RankedRow>> Totals,
         Func<MusicDbContext, string, IQueryable<Guid>> Matching,
-        Func<MusicDbContext, Guid[], CancellationToken, Task<Dictionary<Guid, TEntity>>> Load);
+        Func<MusicDbContext, Guid[], CancellationToken, Task<Dictionary<Guid, TEntity>>> Load,
+        Func<TEntity, RankedRow, TStats> Create);
 }

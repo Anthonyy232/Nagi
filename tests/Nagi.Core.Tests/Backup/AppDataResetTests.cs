@@ -14,8 +14,10 @@ namespace Nagi.Core.Tests.Backup;
 
 public class AppDataResetTests : IDisposable
 {
-    private readonly PathConfiguration _paths = new(Directory.CreateTempSubdirectory("Nagi-reset-").FullName);
-    private readonly Dictionary<string, object> _storedSettings = new() { ["AppVolume"] = 0.5 };
+    private readonly DirectoryInfo _localFolder = Directory.CreateTempSubdirectory("Nagi-reset-");
+    private readonly PathConfiguration _paths;
+    private readonly ICredentialLockerService _credentials = Substitute.For<ICredentialLockerService>();
+    private readonly Dictionary<string, object> _storedSettings = new() { ["PlaybackVolume"] = 0.5 };
     private readonly IMusicPlaybackService _playback = Substitute.For<IMusicPlaybackService>();
     private readonly IListenBrainzAccount _listenBrainzAccount = Substitute.For<IListenBrainzAccount>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
@@ -24,20 +26,23 @@ public class AppDataResetTests : IDisposable
 
     public AppDataResetTests()
     {
+        _paths = PathConfiguration.ForLocalFolder(_localFolder.FullName);
         var store = Substitute.For<ISettingsStore>();
         store.Values.Returns(_storedSettings);
         _reset = new AppDataReset(_playback, TestSettings.Create(_storedSettings), _listenBrainzAccount, _autoLaunch, _libraryReset,
-            store, _paths, new FileSystemService(), NullLogger<AppDataReset>.Instance);
+            store, _paths, new FileSystemService(), _credentials, NullLogger<AppDataReset>.Instance);
 
         File.WriteAllText(_paths.PlaybackStateFilePath, "{}");
-        foreach (var folder in _paths.LibraryCacheFolders.Append(_paths.RomanizationPacksPath))
+        File.WriteAllText(_paths.PlaybackPositionFilePath, "{}");
+        foreach (var folder in new[] { _paths.AlbumArtCachePath, _paths.ArtistImageCachePath, _paths.PlaylistImageCachePath,
+                     _paths.LrcCachePath, _paths.RomanizationPacksPath })
             File.WriteAllText(Path.Combine(folder, "cached"), "data");
     }
 
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
-        Directory.Delete(_paths.AppDataRoot, true);
+        _localFolder.Delete(true);
     }
 
     [Fact]
@@ -58,6 +63,7 @@ public class AppDataResetTests : IDisposable
         });
         storedSettingCounts.Should().Equal(1, 0);
         File.Exists(_paths.PlaybackStateFilePath).Should().BeFalse();
+        File.Exists(_paths.PlaybackPositionFilePath).Should().BeFalse();
         Directory.Exists(_paths.RomanizationPacksPath).Should().BeFalse();
     }
 
@@ -74,6 +80,8 @@ public class AppDataResetTests : IDisposable
     [Fact]
     public async Task Reset_WhenTheServicesFail_DeletesEveryDataFileButTheLogs()
     {
+        var original = new[] { "nagi.db", "playback_state.json", "album.mp3" };
+        foreach (var name in original) File.WriteAllText(Path.Combine(_localFolder.FullName, name), name);
         _playback.ClearQueueAsync().ThrowsAsync(new IOException("locked"));
         using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         { DataSource = _paths.DatabasePath, Pooling = true }.ToString()))
@@ -87,8 +95,24 @@ public class AppDataResetTests : IDisposable
 
         await _reset.ResetAsync();
 
+        _credentials.Received(1).ClearProfile();
+        foreach (var name in original) File.ReadAllText(Path.Combine(_localFolder.FullName, name)).Should().Be(name);
         _storedSettings.Should().BeEmpty();
         Directory.GetFileSystemEntries(_paths.AppDataRoot).Should().Equal(_paths.LogsDirectory);
+    }
+
+    [Fact]
+    public async Task Reset_DoesNotRecursivelyDeleteADirectoryAtAPlaybackFilePath()
+    {
+        File.Delete(_paths.PlaybackStateFilePath);
+        Directory.CreateDirectory(_paths.PlaybackStateFilePath);
+        var unrelated = Path.Combine(_paths.PlaybackStateFilePath, "unrelated.txt");
+        File.WriteAllText(unrelated, "preserve");
+
+        await _reset.ResetAsync();
+
+        File.ReadAllText(unrelated).Should().Be("preserve");
+        File.Exists(_paths.PlaybackPositionFilePath).Should().BeFalse();
     }
 
     [Fact]

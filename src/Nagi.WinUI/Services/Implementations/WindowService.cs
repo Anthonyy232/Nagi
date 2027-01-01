@@ -4,9 +4,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Nagi.Core.Platform;
+using Nagi.Core.Playback;
 using Nagi.Presentation.Shell;
 using Nagi.WinUI.Controls;
-using Nagi.WinUI.Helpers;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace Nagi.WinUI.Services.Implementations;
@@ -18,18 +21,25 @@ public sealed class WindowService : IWindowService, IDisposable
     private readonly Func<MiniPlayerWindow> _createMiniPlayerWindow;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<WindowService> _logger;
+    private readonly WindowEfficiencyMode _efficiencyMode;
     private MiniPlayerWindow? _miniPlayerWindow;
     private bool _isDisposed;
-    private bool? _lastEfficiencyMode;
+    private OverlappedPresenterState? _lastPresenterState;
 
     public WindowService(MainWindow mainWindow, Func<MiniPlayerWindow> createMiniPlayerWindow,
-        IDispatcherService dispatcherService, ILogger<WindowService> logger)
+        IMusicPlaybackService playbackService, IDispatcherService dispatcherService, ILogger<WindowService> logger)
     {
         _mainWindow = mainWindow;
         _appWindow = mainWindow.AppWindow;
+        _lastPresenterState = PresenterState;
         _createMiniPlayerWindow = createMiniPlayerWindow;
         _dispatcherService = dispatcherService;
         _logger = logger;
+        _efficiencyMode = new WindowEfficiencyMode(this, playbackService, dispatcherService, enabled =>
+        {
+            _logger.LogDebug("Setting efficiency mode to: {IsEnabled}", enabled);
+            EfficiencyModeUtilities.SetEfficiencyMode(enabled);
+        });
 
         _appWindow.Closing += OnAppWindowClosing;
         _mainWindow.Closed += OnWindowClosed;
@@ -46,10 +56,9 @@ public sealed class WindowService : IWindowService, IDisposable
 
     public bool IsMiniPlayerActive => _miniPlayerWindow is not null;
 
-    public bool IsMinimized => _appWindow.Presenter is OverlappedPresenter
-    {
-        State: OverlappedPresenterState.Minimized
-    };
+    private OverlappedPresenterState? PresenterState => (_appWindow.Presenter as OverlappedPresenter)?.State;
+
+    public bool IsMinimized => PresenterState == OverlappedPresenterState.Minimized;
 
     public bool IsFullScreen => _mainWindow.IsFullScreen;
 
@@ -68,7 +77,7 @@ public sealed class WindowService : IWindowService, IDisposable
 
         _logger.LogDebug("Disposing and cleaning up resources.");
 
-        SetEfficiencyMode(false);
+        _efficiencyMode.Dispose();
 
         _appWindow.Closing -= OnAppWindowClosing;
         _mainWindow.Closed -= OnWindowClosed;
@@ -95,14 +104,18 @@ public sealed class WindowService : IWindowService, IDisposable
         }
     }
 
-    public void Hide() => _mainWindow.Hide(false);
+    public void Hide()
+    {
+        if (IsVisible) _mainWindow.Hide(false);
+        _efficiencyMode.Update();
+    }
 
     public void ShowAndActivate()
     {
-        SetEfficiencyMode(false);
+        _efficiencyMode.SetEnabled(false);
 
-        var windowHandle = WindowNative.GetWindowHandle(_mainWindow);
-        if (windowHandle == NativeMethods.GetForegroundWindow() && IsVisible && !IsMinimized && !IsMiniPlayerActive)
+        var windowHandle = (HWND)WindowNative.GetWindowHandle(_mainWindow);
+        if (windowHandle == PInvoke.GetForegroundWindow() && IsVisible && !IsMinimized && !IsMiniPlayerActive)
         {
             _logger.LogDebug("Window is already foreground and active, skipping redundant activation.");
             return;
@@ -152,33 +165,24 @@ public sealed class WindowService : IWindowService, IDisposable
         _dispatcherService.TryEnqueue(_mainWindow.Close);
     }
 
-    public void SetEfficiencyMode(bool isEnabled)
-    {
-        if (_lastEfficiencyMode == isEnabled) return;
-
-        _logger.LogDebug("Setting efficiency mode to: {IsEnabled}", isEnabled);
-        EfficiencyModeUtilities.SetEfficiencyMode(isEnabled);
-        _lastEfficiencyMode = isEnabled;
-    }
-
     // Windows only lets the foreground process take the foreground, so borrow its input thread while activating.
-    private void BringToForeground(nint windowHandle)
+    private void BringToForeground(HWND windowHandle)
     {
-        var foregroundThreadId = NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), 0);
-        var currentThreadId = NativeMethods.GetCurrentThreadId();
+        var foregroundThreadId = PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow());
+        var currentThreadId = PInvoke.GetCurrentThreadId();
         var attached = foregroundThreadId != 0 && foregroundThreadId != currentThreadId &&
-                       NativeMethods.AttachThreadInput(foregroundThreadId, currentThreadId, true);
+                       PInvoke.AttachThreadInput(foregroundThreadId, currentThreadId, true);
         try
         {
-            NativeMethods.BringWindowToTop(windowHandle);
+            PInvoke.BringWindowToTop(windowHandle);
             // SW_RESTORE also un-maximizes, so only use it to bring the window back from minimized.
-            if (IsMinimized) NativeMethods.ShowWindow(windowHandle, NativeMethods.SW_RESTORE);
+            if (IsMinimized) PInvoke.ShowWindow(windowHandle, SHOW_WINDOW_CMD.SW_RESTORE);
             _appWindow.Show();
-            NativeMethods.SetForegroundWindow(windowHandle);
+            PInvoke.SetForegroundWindow(windowHandle);
         }
         finally
         {
-            if (attached) NativeMethods.AttachThreadInput(foregroundThreadId, currentThreadId, false);
+            if (attached) PInvoke.AttachThreadInput(foregroundThreadId, currentThreadId, false);
         }
     }
 
@@ -194,8 +198,13 @@ public sealed class WindowService : IWindowService, IDisposable
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (args.DidPresenterChange && _appWindow.Presenter is OverlappedPresenter presenter)
-            switch (presenter.State)
+        if (!args.DidVisibilityChange && !args.DidPresenterChange && !args.DidSizeChange) return;
+
+        var state = PresenterState;
+        if (_lastPresenterState != state)
+        {
+            _lastPresenterState = state;
+            switch (state)
             {
                 case OverlappedPresenterState.Minimized:
                     Minimized?.Invoke();
@@ -206,8 +215,10 @@ public sealed class WindowService : IWindowService, IDisposable
                     HideMiniPlayer();
                     break;
             }
+        }
+        else if (!args.DidVisibilityChange && !args.DidPresenterChange) return;
 
-        if (args.DidVisibilityChange || args.DidPresenterChange) UIStateChanged?.Invoke();
+        UIStateChanged?.Invoke();
     }
 
     private void HideMiniPlayer()

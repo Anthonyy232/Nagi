@@ -21,7 +21,8 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
 
     public override bool Supports(string text)
     {
-        return text.Any(c => IsHangulSyllable(c) || c is >= '\u3130' and <= '\u318F');
+        return text.AsSpan().ContainsAnyInRange((char)HangulBase, (char)HangulEnd)
+               || text.AsSpan().ContainsAnyInRange('\u3130', '\u318F');
     }
 
     protected override string Romanize(string text, HangulRuleSet rules)
@@ -34,7 +35,7 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
 
         while (index < text.Length)
         {
-            if (TryMatchLongest(text, index, rules.Phrases, out var phraseLength, out var phraseReplacement))
+            if (rules.Phrases.TryMatchLongest(text.AsSpan(index), out var phraseLength, out var phraseReplacement))
             {
                 builder.Append(phraseReplacement);
                 index += phraseLength;
@@ -47,7 +48,7 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
                 continue;
             }
 
-            var current = text[index].ToString();
+            var current = text[index];
             if (rules.Characters.TryGetValue(current, out var character)
                 || rules.Punctuation.TryGetValue(current, out character))
             {
@@ -55,7 +56,7 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
             }
             else
             {
-                builder.Append(text[index]);
+                builder.Append(current);
             }
 
             index++;
@@ -119,12 +120,12 @@ internal sealed class KoreanRomanizationProvider : RomanizationProvider<KoreanRo
 
     internal sealed class HangulRuleSet
     {
-        public Dictionary<string, string> Phrases { get; set; } = new();
+        public RomanizationPatterns Phrases { get; set; } = new();
         public List<string> InitialConsonants { get; set; } = new();
         public List<string> Vowels { get; set; } = new();
         public List<string> FinalConsonants { get; set; } = new();
         public List<string> FinalConsonantsBeforeVowel { get; set; } = new();
-        public Dictionary<string, string> Characters { get; set; } = new();
-        public Dictionary<string, string> Punctuation { get; set; } = new();
+        public Dictionary<char, string> Characters { get; set; } = new();
+        public Dictionary<char, string> Punctuation { get; set; } = new();
     }
 }

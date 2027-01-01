@@ -393,7 +393,7 @@
     <value>Confirm Reset</value>
   </data>
   <data name="Settings_Reset_Message" xml:space="preserve">
-    <value>Are you sure you want to reset all application data and settings? This action cannot be undone. The application will return to the initial setup.</value>
+    <value>Reset your Nagi 3 data and settings? This cannot be undone. Nagi will return to setup.</value>
   </data>
   <data name="Settings_Reset_Button" xml:space="preserve">
     <value>Reset</value>
@@ -410,7 +410,7 @@ Saved to: {2}</value>
     <value>Export Failed</value>
   </data>
   <data name="Settings_Import_Success_Title" xml:space="preserve">
-    <value>Import Successful</value>
+    <value>Playlist Import Results</value>
   </data>
   <data name="Settings_Import_Success_Message" xml:space="preserve">
     <value>Playlists imported: {0}
@@ -419,7 +419,7 @@ Songs: {1}</value>
   <data name="Settings_Import_Unmatched_Message" xml:space="preserve">
     <value>
 
-Songs not found in your library: {0}.</value>
+Songs not found in your library: {0}. Check the file paths in your playlists and add any missing music folders.</value>
   </data>
   <data name="Settings_Import_FailedFiles_Message" xml:space="preserve">
     <value>
@@ -1013,7 +1013,7 @@ Do you want to continue?</value>
     <value>Add Music Folder</value>
   </data>
   <data name="OnboardingPage_Welcome_Description" xml:space="preserve">
-    <value>A calm, local-first home for your music. Setting up takes about a minute.</value>
+    <value>Start a new library or restore a backup. Only Nagi 3 backups are supported.</value>
   </data>
   <data name="OnboardingPage_GetStarted" xml:space="preserve">
     <value>Get Started</value>
@@ -1055,7 +1055,7 @@ Do you want to continue?</value>
     <value>Share what you're playing</value>
   </data>
   <data name="OnboardingPage_Sharing_Description" xml:space="preserve">
-    <value>Show friends what you're listening to on Discord, and scrobble your plays to ListenBrainz from Settings.</value>
+    <value>In Settings, share what you're playing on Discord or scrobble your plays to Last.fm and ListenBrainz.</value>
   </data>
   <data name="OnboardingPage_Finish_Title" xml:space="preserve">
     <value>You're all set</value>
@@ -1382,7 +1382,7 @@ Do you want to continue?</value>
     <value>Import &amp; Export Playlists</value>
   </data>
   <data name="SettingsPage_PlaylistsIO_Description" xml:space="preserve">
-    <value>Export playlists to M3U files for use in other players, or import M3U playlists into Nagi.</value>
+    <value>Export playlists as M3U files. Before importing, add your music folders so Nagi can match songs by file path.</value>
   </data>
   <data name="SettingsPage_ExportPlaylists_Content" xml:space="preserve">
     <value>Export All…</value>
@@ -1400,7 +1400,7 @@ Do you want to continue?</value>
     <value>Reset Application</value>
   </data>
   <data name="SettingsPage_ResetApp_Description" xml:space="preserve">
-    <value>This will delete all library data, playlists, and reset all settings to their defaults. The application will restart.</value>
+    <value>Delete your Nagi 3 library, playlists, history and settings. Your music files and earlier profiles are unaffected. Nagi will restart.</value>
   </data>
   <data name="SettingsPage_ResetButton_Content" xml:space="preserve">
     <value>Reset All Data</value>
@@ -1410,6 +1410,30 @@ Do you want to continue?</value>
   </data>
   <data name="Generic_Disconnect" xml:space="preserve">
     <value>Disconnect</value>
+  </data>
+  <data name="LastFm_Header" xml:space="preserve">
+    <value>Last.fm</value>
+  </data>
+  <data name="LastFm_Description" xml:space="preserve">
+    <value>Choose whether to share listens and Now Playing updates with Last.fm.</value>
+  </data>
+  <data name="LastFm_SignIn" xml:space="preserve">
+    <value>Sign in to Last.fm</value>
+  </data>
+  <data name="LastFm_Approve" xml:space="preserve">
+    <value>Allow Nagi to access your Last.fm account in your browser, then return here to finish signing in.</value>
+  </data>
+  <data name="LastFm_Continue" xml:space="preserve">
+    <value>Finish sign-in</value>
+  </data>
+  <data name="LastFm_Failed" xml:space="preserve">
+    <value>Couldn't sign in to Last.fm. Check your connection and approve access in your browser before finishing sign-in.</value>
+  </data>
+  <data name="LastFm_Disconnect" xml:space="preserve">
+    <value>Disconnect Last.fm?</value>
+  </data>
+  <data name="LastFm_DisconnectDetails" xml:space="preserve">
+    <value>Nagi will stop sharing your listening activity with Last.fm. Pending listens won't be sent if you reconnect.</value>
   </data>
   <data name="SettingsPage_ListenBrainz_Header" xml:space="preserve">
     <value>ListenBrainz</value>
@@ -1469,8 +1493,8 @@ Do you want to continue?</value>
     <value>Discord Status Text</value>
   </data>
   <data name="SettingsPage_DiscordStatusText_Description" xml:space="preserve">
-    <value>Write your own status with {0}, {1} and {2}. Leave a line blank to use the default. While paused, the second line shows your progress.</value>
-    <comment>{0}, {1} and {2} are the fields {title}, {artist} and {album}, which users type as is.</comment>
+    <value>Both lines support {0}. Leave a line blank to use the default. While paused, the second line shows your progress.</value>
+    <comment>{0} lists the fields users can type, such as {title} and {albumArtist}.</comment>
   </data>
   <data name="SettingsPage_DiscordDetailsFormat_Header" xml:space="preserve">
     <value>Top Line</value>
@@ -1536,7 +1560,7 @@ Do you want to continue?</value>
     <value>Backup &amp; Restore</value>
   </data>
   <data name="SettingsPage_BackupRestore_Description" xml:space="preserve">
-    <value>Create a backup of your library data and settings, or restore a previous backup.</value>
+    <value>Back up or restore your Nagi 3 library and settings. Music files and sign-ins are excluded.</value>
   </data>
   <data name="SettingsPage_CreateBackup_Content" xml:space="preserve">
     <value>Create Backup</value>
@@ -1560,13 +1584,13 @@ Do you want to continue?</value>
     <value>Invalid Backup File</value>
   </data>
   <data name="Settings_Restore_Invalid_Message" xml:space="preserve">
-    <value>The selected file is not a valid Nagi backup.</value>
+    <value>Choose a backup created by Nagi 3. Earlier backups cannot be restored here.</value>
   </data>
   <data name="Settings_Restore_Confirm_Title" xml:space="preserve">
     <value>Restore Backup?</value>
   </data>
   <data name="Settings_Restore_Confirm_Message" xml:space="preserve">
-    <value>Restoring from backup will replace all current app data. This action cannot be undone. The app will restart after restore. Continue?</value>
+    <value>Restoring this backup replaces your current Nagi 3 library and settings. This cannot be undone. Nagi will restart. Continue?</value>
   </data>
   <data name="Settings_Restore_Confirm_Button" xml:space="preserve">
     <value>Restore</value>
@@ -2315,5 +2339,75 @@ Do you want to continue?</value>
   </data>
   <data name="SupportPrompt_Action_Store" xml:space="preserve">
     <value>Rate on the Store</value>
+  </data>
+  <data name="WhatsNew_Label" xml:space="preserve">
+    <value>What’s new</value>
+  </data>
+  <data name="WhatsNew_Title" xml:space="preserve">
+    <value>What’s new in Nagi {0}</value>
+  </data>
+  <data name="WhatsNew_New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="WhatsNew_Improved" xml:space="preserve">
+    <value>Improved</value>
+  </data>
+  <data name="WhatsNew_Fixed" xml:space="preserve">
+    <value>Fixed</value>
+  </data>
+  <data name="WhatsNew_History" xml:space="preserve">
+    <value>View release history</value>
+  </data>
+  <data name="WhatsNew_Dismiss" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Release_3_0_0_New" xml:space="preserve">
+    <value>Open the full-screen player from the album cover to see artwork and lyrics.
+Search without accents. Type “Bjork” to find Björk.
+Filter and sort smart playlists by custom tags.
+Pin smart playlists to the navigation menu.
+Sort songs by Date Modified to find recent edits.
+Customize your Discord status and hide it when you pause.
+Restore a Nagi 3 backup from the welcome screen.
+Export playlists and favorites from Nagi 2.9 as M3U8 files.
+Save a copy of your Nagi 2.9 play counts and listening history for your records.</value>
+  </data>
+  <data name="Release_3_0_0_Improved" xml:space="preserve">
+    <value>Search results load faster in large libraries, especially when many songs match.
+When your music hasn’t changed, Nagi checks your library faster and uses less memory.
+Rescans finish sooner when you edit just a few songs.
+The Settings page opens faster and uses less memory.
+Local tracks with matching audio formats play back to back without a gap.
+Start listening to server tracks while playlists and album covers sync.
+Volume normalization is built in. Scans run faster and use less CPU.
+If you stop a normalization scan, Nagi saves your progress.
+Choose whether to share scrobbles, Now Playing, or both with Last.fm. Earlier plays stay private.
+Player controls stay visible while you navigate them with the keyboard.</value>
+  </data>
+  <data name="Release_3_0_0_Fixed" xml:space="preserve">
+    <value>Reopening Nagi restores your place in a paused track.
+The Previous button skips deleted tracks without jumping forward.
+Turning on shuffle no longer skips part of the queue.
+Server sync no longer undoes changes you make to favorites.
+Nagi keeps your favorites, playlists and listening history when it recognizes a moved or renamed song.
+If a scan can’t save new songs, your existing tracks and listening history stay intact.
+Turning off sharing stops queued updates from going to Last.fm or ListenBrainz.</value>
+  </data>
+  <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
+    <value>Nagi 3 starts with an empty library and keeps your earlier profile separate. You can export regular playlists and favorites as M3U8 files, plus a record of folders, play counts and listening history. Only paths with a drive letter are included.</value>
+  </data>
+  <data name="Onboarding_RecoveryTitle" xml:space="preserve">
+    <value>Nagi 2.9 library</value>
+  </data>
+  <data name="Onboarding_RecoveryExport" xml:space="preserve">
+    <value>Export Nagi 2.9 data…</value>
+  </data>
+  <data name="Onboarding_RecoverySaved" xml:space="preserve">
+    <value>Saved to {0}
+
+Add your music folders, then import the M3U8 files in Settings under Import &amp; Export Playlists. Favorites will be a playlist. Play counts and listening history are for your records only.</value>
+  </data>
+  <data name="Onboarding_RecoveryFailed" xml:space="preserve">
+    <value>Couldn’t export the Nagi 2.9 library. Close any earlier copy of Nagi and choose a writable folder outside the app with enough free space. Keep your previous profile and backups. You can try again in Settings.</value>
   </data>
 </root>

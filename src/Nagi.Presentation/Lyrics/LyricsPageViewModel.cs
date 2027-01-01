@@ -1,5 +1,4 @@
 using Nagi.Core.Model;
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -11,12 +10,15 @@ using Nagi.Core.Playback;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Resources;
+using Nagi.Presentation.Shell;
 
 namespace Nagi.Presentation.Lyrics;
 
 public partial class LyricsPageViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan OptimisticUpdateGracePeriod = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan SeekLeadIn = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan SeekTolerance = TimeSpan.FromMilliseconds(100);
     private readonly IDispatcherService _dispatcherService;
     private readonly ILibraryReader _libraryReader;
     private readonly ILyricRomanizationService _lyricRomanizationService;
@@ -25,8 +27,9 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private readonly IMusicPlaybackService _playbackService;
     private readonly IRomanizationPackManager _romanizationPackManager;
     private readonly SettingsService _settingsService;
+    private readonly TimeProvider _timeProvider;
     private readonly IUIService _uiService;
-    private static readonly TimeSpan _seekTimeOffset = TimeSpan.FromSeconds(0.2);
+    private readonly IWindowService _windowService;
     private readonly Lock _lyricsFetchLock = new();
 
     private CancellationTokenSource? _lyricsFetchCts;
@@ -36,7 +39,6 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     private LyricLine? _optimisticallySetLine;
     private long _optimisticSetTimestamp;
     private long _positionTimestamp;
-    private IReadOnlyList<LyricLine>? _syncedLines;
 
     internal Task PendingLoad { get; private set; } = Task.CompletedTask;
     internal Task PendingPrefetch { get; private set; } = Task.CompletedTask;
@@ -50,7 +52,9 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         SettingsService settingsService,
         IRomanizationPackManager romanizationPackManager,
         IUIService uiService,
-        ILogger<LyricsPageViewModel> logger)
+        IWindowService windowService,
+        ILogger<LyricsPageViewModel> logger,
+        TimeProvider? timeProvider = null)
     {
         _playbackService = playbackService;
         _dispatcherService = dispatcherService;
@@ -60,10 +64,12 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         _settingsService = settingsService;
         _romanizationPackManager = romanizationPackManager;
         _uiService = uiService;
+        _windowService = windowService;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         _playbackService.TrackChanged += OnPlaybackServiceTrackChanged;
-        _playbackService.PositionChanged += OnPlaybackServicePositionChanged;
+        _windowService.UIStateChanged += UpdatePositionSubscription;
         _playbackService.DurationChanged += OnPlaybackServiceDurationChanged;
         _playbackService.PlaybackStateChanged += OnPlaybackServicePlaybackStateChanged;
         _settingsService.SettingChanged += OnSettingChanged;
@@ -82,6 +88,8 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNoLyricsMessage))]
     public partial bool HasUnsyncedLyrics { get; set; }
+
+    [ObservableProperty] public partial bool IsFollowingPosition { get; private set; }
 
     [ObservableProperty] public partial LyricLine? CurrentLine { get; set; }
 
@@ -123,7 +131,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         if (lineDuration <= TimeSpan.Zero) return (1, TimeSpan.Zero);
 
         var positionInLine = CurrentPosition < line.StartTime ? TimeSpan.Zero : CurrentPosition - line.StartTime;
-        return (Math.Clamp(positionInLine / lineDuration, 0, 1), lineDuration - positionInLine);
+        return (Math.Clamp(positionInLine / lineDuration, 0, 1), (lineDuration - positionInLine) / _playbackService.PlaybackRate);
     }
 
     public (int SungLength, TimeSpan? NextWordIn) GetCurrentLineSungText()
@@ -132,7 +140,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
 
         var rate = _playbackService.PlaybackRate;
         var position = CurrentPosition;
-        if (IsPlaying) position += Stopwatch.GetElapsedTime(_positionTimestamp) * rate;
+        if (IsPlaying) position += _timeProvider.GetElapsedTime(_positionTimestamp) * rate;
 
         var (sungLength, nextWordStart) = line.GetSungText(position);
         return (sungLength, nextWordStart is { } start ? (start - position) / rate : null);
@@ -150,6 +158,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         }
 
         _playbackService.TrackChanged -= OnPlaybackServiceTrackChanged;
+        _windowService.UIStateChanged -= UpdatePositionSubscription;
         _playbackService.PositionChanged -= OnPlaybackServicePositionChanged;
         _playbackService.DurationChanged -= OnPlaybackServiceDurationChanged;
         _playbackService.PlaybackStateChanged -= OnPlaybackServicePlaybackStateChanged;
@@ -161,7 +170,7 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
     {
         if (_isDisposed || line is null || !LyricLines.Contains(line)) return;
 
-        var targetTime = line.StartTime - _seekTimeOffset;
+        var targetTime = line.StartTime - SeekLeadIn;
         if (targetTime < TimeSpan.Zero) targetTime = TimeSpan.Zero;
 
         _logger.LogDebug("Seeking lyrics to line with start time {StartTime}", line.StartTime);
@@ -203,46 +212,71 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnCurrentLineChanged(LyricLine? value) =>
-        CurrentLineIndex = value is null ? -1 : LyricLines.IndexOf(value);
+    partial void OnCurrentLineChanged(LyricLine? value)
+    {
+        if (value is null) CurrentLineIndex = -1;
+        else if (_lrcSearchHint < LyricLines.Count && ReferenceEquals(LyricLines[_lrcSearchHint], value))
+            CurrentLineIndex = _lrcSearchHint;
+        else CurrentLineIndex = LyricLines.IndexOf(value);
+    }
+
+    private void UpdatePositionSubscription()
+    {
+        if (_isDisposed) return;
+        var follow = HasLyrics && LyricLines.Count > 0 && _windowService.IsVisible && !_windowService.IsMinimized;
+        if (follow == IsFollowingPosition) return;
+        IsFollowingPosition = follow;
+        if (follow)
+        {
+            _playbackService.PositionChanged += OnPlaybackServicePositionChanged;
+            UpdateCurrentLineFromPosition(_playbackService.CurrentPosition, resetScroll: true);
+        }
+        else
+        {
+            _playbackService.PositionChanged -= OnPlaybackServicePositionChanged;
+        }
+    }
 
     private void OnPlaybackServicePositionChanged()
     {
-        UpdateCurrentLineFromPosition(_playbackService.CurrentPosition);
+        if (_dispatcherService.HasThreadAccess) RefreshPosition();
+        else _dispatcherService.TryEnqueue(RefreshPosition);
     }
 
-    private void UpdateCurrentLineFromPosition(TimeSpan position, bool lyricsReplaced = false, LyricLine? seekTarget = null)
+    private void RefreshPosition()
     {
-        var syncedLines = _syncedLines;
-        if (syncedLines is null || !HasLyrics) return;
+        if (!_isDisposed && IsFollowingPosition)
+            UpdateCurrentLineFromPosition(_playbackService.CurrentPosition);
+    }
 
-        _dispatcherService.TryEnqueue(() =>
+    private void UpdateCurrentLineFromPosition(TimeSpan position, bool resetScroll = false, LyricLine? seekTarget = null)
+    {
+        _positionTimestamp = _timeProvider.GetTimestamp();
+        var newCurrentLine = LyricsParser.GetCurrentLine(LyricLines, position, ref _lrcSearchHint);
+        var returnedToIntro = newCurrentLine is null && CurrentPosition >= LyricLines[0].StartTime;
+        var restarted = position < CurrentPosition && (position == TimeSpan.Zero || returnedToIntro);
+        CurrentPosition = position;
+
+        if (seekTarget is not null)
         {
-            if (_isDisposed || !ReferenceEquals(syncedLines, _syncedLines)) return;
-            _positionTimestamp = Stopwatch.GetTimestamp();
-            var newCurrentLine = LyricsParser.GetCurrentLine(syncedLines, position, ref _lrcSearchHint);
-            var returnedToIntro = newCurrentLine is null && syncedLines.Count > 0 && CurrentPosition >= syncedLines[0].StartTime;
-            var restarted = position < CurrentPosition && (position == TimeSpan.Zero || returnedToIntro);
-            CurrentPosition = position;
-
-            if (seekTarget is not null)
-            {
-                _optimisticallySetLine = ReferenceEquals(seekTarget, newCurrentLine) ? null : seekTarget;
-                _optimisticSetTimestamp = _positionTimestamp;
-            }
-            else if (_optimisticallySetLine is not null &&
-                     (restarted || ReferenceEquals(newCurrentLine, _optimisticallySetLine) ||
-                      Stopwatch.GetElapsedTime(_optimisticSetTimestamp) >= OptimisticUpdateGracePeriod))
-            {
+            _optimisticallySetLine = ReferenceEquals(seekTarget, newCurrentLine) ? null : seekTarget;
+            _optimisticSetTimestamp = _positionTimestamp;
+        }
+        else if (_optimisticallySetLine is { } pending)
+        {
+            var remaining = pending.StartTime - position;
+            var inLeadIn = remaining > TimeSpan.Zero && remaining <= SeekLeadIn + SeekTolerance;
+            var expired = _timeProvider.GetElapsedTime(_optimisticSetTimestamp, _positionTimestamp)
+                          >= OptimisticUpdateGracePeriod;
+            if (restarted || ReferenceEquals(newCurrentLine, pending) || (expired && !inLeadIn))
                 _optimisticallySetLine = null;
-            }
+        }
 
-            var previousIndex = CurrentLineIndex;
-            CurrentLine = _optimisticallySetLine ?? newCurrentLine;
-            var reset = lyricsReplaced || restarted;
-            if (reset || previousIndex != CurrentLineIndex)
-                LyricsScrollRequested?.Invoke(reset || previousIndex < 0 || CurrentLineIndex < 0);
-        });
+        var previousIndex = CurrentLineIndex;
+        CurrentLine = _optimisticallySetLine ?? newCurrentLine;
+        var reset = resetScroll || restarted;
+        if (reset || previousIndex != CurrentLineIndex)
+            LyricsScrollRequested?.Invoke(reset || previousIndex < 0 || CurrentLineIndex < 0);
     }
 
     private async Task UpdateForTrack(Song? song)
@@ -263,12 +297,12 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
             LyricLines.Clear();
             UnsyncedLyricLines.Clear();
             CurrentLine = null;
-            _syncedLines = null;
             _lrcSearchHint = 0;
             _optimisticallySetLine = null;
             SongDuration = TimeSpan.Zero;
             CurrentPosition = TimeSpan.Zero;
             HasLyrics = false;
+            UpdatePositionSubscription();
             HasUnsyncedLyrics = false;
             EditableSong = null;
             EditableLyrics = string.Empty;
@@ -314,10 +348,9 @@ public partial class LyricsPageViewModel : ObservableObject, IDisposable
                 IsLoading = false;
                 if (lyrics is { IsSynced: true })
                 {
-                    _syncedLines = displayLines;
                     LyricLines.ReplaceRange(displayLines);
                     HasLyrics = true;
-                    UpdateCurrentLineFromPosition(_playbackService.CurrentPosition, lyricsReplaced: true);
+                    UpdatePositionSubscription();
                 }
                 else
                 {

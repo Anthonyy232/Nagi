@@ -121,8 +121,8 @@ public class SmartPlaylistServiceTests : IDisposable
             ]
         });
 
-        var cover = $"C:\\cache\\playlists\\{playlist.Id}.custom.jpg";
-        _fileSystem.DirectoryExists("C:\\cache\\playlists").Returns(true);
+        var cover = Path.Combine(_pathConfig.PlaylistImageCachePath, $"{playlist.Id}.custom.jpg");
+        _fileSystem.DirectoryExists(_pathConfig.PlaylistImageCachePath).Returns(true);
         _fileSystem.FileExists(cover).Returns(true);
 
         (await _service.DeleteSmartPlaylistAsync(playlist.Id)).Should().BeTrue();
@@ -307,6 +307,74 @@ public class SmartPlaylistServiceTests : IDisposable
         result.PageNumber.Should().Be(page);
         result.PageSize.Should().Be(2);
         result.TotalPages.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FilteredPages_KeepTheSavedTagOrderAndRespectOverridesAcrossTies()
+    {
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var folder = await context.Folders.SingleAsync();
+        context.Songs.AddRange(Enumerable.Range(1, 18).Select(i => new Song
+        {
+            Title = $"Live {i}",
+            Folder = folder,
+            FilePath = Path.Combine(folder.Path, $"Live {i}.mp3"),
+            PlayCount = i % 3,
+            Tags = SongTags.Serialize(new Dictionary<string, string> { ["ENERGY"] = (i % 5).ToString(CultureInfo.InvariantCulture) })
+        }));
+        await context.SaveChangesAsync();
+        var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
+        {
+            Name = "Live",
+            SortOrder = SongSortOrder.TagAsc,
+            SortTag = "ENERGY",
+            Rules = [new() { Field = SmartPlaylistField.PlayCount, Operator = SmartPlaylistOperator.GreaterThan, Value = "0" }]
+        });
+
+        foreach (var order in new SongSortOrder?[] { null, SongSortOrder.TagDesc, SongSortOrder.PlayCountDesc })
+        {
+            var ids = await _service.GetMatchingSongIdsAsync(playlist.Id, "Live", order);
+            ids.Should().HaveCount(12);
+            var page = 1;
+            foreach (var expected in ids.Chunk(2))
+            {
+                var result = await _service.GetMatchingSongsPagedAsync(playlist.Id, page++, 2, "Live", order);
+                result.TotalCount.Should().Be(ids.Count);
+                result.Items.Select(s => s.Id).Should().Equal(expected);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LargePages_ApplyTheRulesBeforeFindingTheFirstTieInEitherDirection()
+    {
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var folderId = await context.Folders.Select(f => f.Id).SingleAsync();
+        await context.Database.ExecuteSqlAsync($"""
+            WITH RECURSIVE tracks(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM tracks WHERE i < 6000)
+            INSERT INTO Songs (Id, Title, SortTitle, ArtistName, PrimaryArtistName, PrimaryArtistSortName, FolderId,
+                FilePath, DirectoryPath, DurationTicks, IsLoved, IsLovedSyncPending, PlayCount, SkipCount, TotalListenTimeTicks)
+            SELECT printf('00000000-0000-0000-0000-%012d', i), 'Song ' || i, 'Song ' || i, '',
+                'Artist ' || (i % 7), 'Artist ' || (i % 7), {folderId}, i || '.mp3', '', i % 11, 0, 0, i % 10, 0, 0
+            FROM tracks
+            """);
+        var playlist = await _service.CreateSmartPlaylistAsync(new SmartPlaylist
+        {
+            Name = "Frequent",
+            Rules = [new() { Field = SmartPlaylistField.PlayCount, Operator = SmartPlaylistOperator.GreaterThan, Value = "0" }]
+        });
+
+        foreach (var order in new[] { SongSortOrder.DurationAsc, SongSortOrder.PlayCountDesc })
+        {
+            var ids = await _service.GetMatchingSongIdsAsync(playlist.Id, sortOrder: order);
+            ids.Should().HaveCount(5403);
+            foreach (var page in new[] { 8, 49 })
+            {
+                var result = await _service.GetMatchingSongsPagedAsync(playlist.Id, page, 97, sortOrder: order);
+                result.TotalCount.Should().Be(ids.Count);
+                result.Items.Select(s => s.Id).Should().Equal(ids.Skip((page - 1) * 97).Take(97));
+            }
+        }
     }
 
     [Fact]

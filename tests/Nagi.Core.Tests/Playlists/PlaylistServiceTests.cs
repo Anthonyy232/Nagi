@@ -1,10 +1,12 @@
 using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.Artwork;
 using Nagi.Core.Library;
 using Nagi.Core.Model;
+using Nagi.Core.MusicServers;
 using Nagi.Core.Platform;
 using Nagi.Core.Playlists;
 using Nagi.Core.Tests.Utils;
@@ -29,6 +31,33 @@ public class PlaylistServiceTests : IDisposable
     }
 
     public void Dispose() => _dbHelper.Dispose();
+
+    [Fact]
+    public async Task ExportAllPlaylistsAsync_LeavesOutSongsThatStreamFromAServer()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1, 2);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        await context.Songs.Where(s => s.Id == songs[1].Id).ExecuteUpdateAsync(setters =>
+            setters.SetProperty(s => s.RemoteId, "s1").SetProperty(s => s.FilePath, @"nagi-server:0123\s1"));
+        var streamedOnly = await _playlistService.CreatePlaylistAsync("Streamed only");
+        await _playlistService.AddSongsToPlaylistAsync(streamedOnly.Id, [songs[1].Id]);
+        var exporter = new M3uPlaylistExportService(Substitute.For<ILibraryReader>(), _playlistService,
+            Substitute.For<ILogger<M3uPlaylistExportService>>());
+        var destination = Directory.CreateTempSubdirectory("Nagi-Export-");
+        try
+        {
+            var result = await exporter.ExportAllPlaylistsAsync(destination.FullName);
+
+            result.PlaylistsExported.Should().Be(1);
+            result.TotalSongs.Should().Be(1);
+            var content = await File.ReadAllTextAsync(destination.GetFiles("*.m3u8").Single().FullName);
+            content.Should().Contain(songs[0].FilePath).And.NotContain("nagi-server").And.NotContain(songs[1].Title);
+        }
+        finally
+        {
+            destination.Delete(true);
+        }
+    }
 
     [Fact]
     public async Task RenamePlaylistAsync_EmitsPersistedModificationDate()
@@ -135,6 +164,7 @@ public class PlaylistServiceTests : IDisposable
         (await _playlistService.AddSongsToPlaylistAsync(playlist.Id, [Guid.NewGuid()])).Should().BeFalse();
         (await _playlistService.RemoveSongsFromPlaylistAsync(playlist.Id, [songs[0].Id])).Should().BeFalse();
         (await _playlistService.MoveSongAsync(playlist.Id, songs[0].Id, songs[1].Id, null)).Should().BeFalse();
+        (await _playlistService.UpdatePlaylistOrderAsync(playlist.Id, [songs[1].Id, songs[0].Id])).Should().BeFalse();
         (await _playlistService.DeletePlaylistAsync(playlist.Id)).Should().BeFalse();
         await _playlistService.CreatePlaylistAsync(playlist.Name);
 
@@ -156,6 +186,99 @@ public class PlaylistServiceTests : IDisposable
         var entries = await context.PlaylistSongs.OrderBy(x => x.Order).ToListAsync();
         entries.Select(x => x.SongId).Should().Equal(songs[0].Id, songs[2].Id, songs[1].Id);
         entries.Select(x => x.Order).Should().Equal(0.5, 1, 2);
+    }
+
+    [Fact]
+    public async Task AddSongsToPlaylistAsync_NotifiesOnceAfterCommitAndSkipsExistingSongs()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1, 2);
+        var playlist = await _playlistService.CreatePlaylistAsync("New");
+        var counts = new List<int>();
+        _playlistService.PlaylistUpdated += (_, args) =>
+        {
+            using var context = _dbHelper.ContextFactory.CreateDbContext();
+            counts.Add(context.PlaylistSongs.Count(ps => ps.PlaylistId == args.PlaylistId));
+        };
+
+        await _playlistService.AddSongsToPlaylistAsync(playlist.Id, songs.Select(song => song.Id));
+        await _playlistService.AddSongsToPlaylistAsync(playlist.Id, [songs[1].Id]);
+
+        counts.Should().Equal(2);
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("remove")]
+    [InlineData("order")]
+    public async Task ChangingEntries_WhenUpdatingPlaylistFails_RollsBackAllChanges(string action)
+    {
+        var (playlist, songs) = await _dbHelper.SeedPlaylistAsync(1, 2, 3);
+        await _playlistService.RemoveSongsFromPlaylistAsync(playlist.Id, [songs[2].Id]);
+        var notifications = 0;
+        _playlistService.PlaylistsChanged += (_, _) => notifications++;
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        await context.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_update BEFORE UPDATE ON Playlists
+            BEGIN SELECT RAISE(ABORT, 'Failed to update playlist'); END
+            """);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => action switch
+        {
+            "add" => _playlistService.AddSongsToPlaylistAsync(playlist.Id, [songs[2].Id]),
+            "remove" => _playlistService.RemoveSongsFromPlaylistAsync(playlist.Id, [songs[1].Id]),
+            "order" => _playlistService.UpdatePlaylistOrderAsync(playlist.Id, [songs[1].Id, songs[0].Id]),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        });
+
+        notifications.Should().Be(0);
+        (await context.PlaylistSongs.OrderBy(ps => ps.Order).Select(ps => ps.SongId).ToListAsync())
+            .Should().Equal(songs[0].Id, songs[1].Id);
+    }
+
+    [Fact]
+    public async Task SyncServerPlaylistsAsync_FailedReplacementPreservesTheNameAndOriginalEntries()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1, 2);
+        var folderId = songs[0].FolderId;
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        await context.Songs.Where(s => s.Id == songs[0].Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.RemoteId, "one"));
+        await context.Songs.Where(s => s.Id == songs[1].Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.RemoteId, "two"));
+        ServerPlaylist original = new("p", "Original", null, ["one"]);
+        var notifications = 0;
+        _playlistService.PlaylistsChanged += (_, _) => notifications++;
+        (await _playlistService.SyncServerPlaylistsAsync(folderId, [original], default)).Should().BeTrue();
+        (await _playlistService.SyncServerPlaylistsAsync(folderId, [original], default)).Should().BeFalse();
+        await context.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_insert BEFORE INSERT ON PlaylistSongs
+            BEGIN SELECT RAISE(ABORT, 'Failed to add entry'); END
+            """);
+
+        await Assert.ThrowsAsync<SqliteException>(() => _playlistService.SyncServerPlaylistsAsync(folderId,
+            [original with { Name = "Changed", SongIds = ["two"] }], default));
+
+        notifications.Should().Be(1);
+        var playlist = await context.Playlists.SingleAsync(p => p.ServerFolderId == folderId);
+        playlist.Name.Should().Be("Original");
+        (await context.PlaylistSongs.SingleAsync(ps => ps.PlaylistId == playlist.Id)).SongId.Should().Be(songs[0].Id);
+    }
+
+    [Fact]
+    public async Task UpdatePlaylistOrderAsync_UsesLastPositionWithoutAddingUnknownOrRemovingOmittedSongs()
+    {
+        var (playlist, songs) = await _dbHelper.SeedPlaylistAsync(1, 2, 6);
+        Guid[] order = [songs[0].Id, Guid.NewGuid(), songs[1].Id, songs[0].Id];
+        var notifications = 0;
+        _playlistService.PlaylistsChanged += (_, _) => notifications++;
+
+        (await _playlistService.UpdatePlaylistOrderAsync(playlist.Id, order)).Should().BeTrue();
+        (await _playlistService.UpdatePlaylistOrderAsync(playlist.Id, order)).Should().BeFalse();
+
+        notifications.Should().Be(1);
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        var entries = await context.PlaylistSongs.OrderBy(x => x.Order).ToListAsync();
+        entries.Select(x => x.SongId).Should().Equal(songs[1].Id, songs[0].Id, songs[2].Id);
+        entries.Select(x => x.Order).Should().Equal(3, 4, 6);
     }
 
     [Fact]

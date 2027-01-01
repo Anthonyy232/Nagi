@@ -3,6 +3,7 @@ using System.Net;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Nagi.Core.OnlineProviders;
 using Nagi.Core.Platform;
 using Nagi.Core.Scrobbling;
@@ -21,10 +22,9 @@ public class ScrobbleQueueCancellationTests
         using var handler = new TestHttpMessageHandler();
         await using var pipeline = TestProviderPipeline.Build(ServiceProviderIds.ListenBrainz);
         using var cancellation = new CancellationTokenSource();
-        var credentials = Substitute.For<ICredentialLockerService>();
-        credentials.RetrieveCredential("Nagi/ListenBrainz").Returns(("token", "token"));
         var settings = TestSettings.Create();
-        var account = TestSettings.ListenBrainzAccount(settings, credentials);
+        var account = TestSettings.ListenBrainzAccount(settings, time: new FakeTimeProvider());
+        account.Connect("token");
         settings.Set(ScrobblingSettings.ListenBrainzScrobbling, true);
         settings.Set(ScrobblingSettings.ListenBrainzEnabledSinceUtc, DateTime.UtcNow.AddDays(-1));
         var httpFactory = handler.CreateFactory();
@@ -51,7 +51,7 @@ public class ScrobbleQueueCancellationTests
         }
 
         var submitter = new ListenBrainzScrobblerService(httpFactory, pipeline, db.ContextFactory, settings, account,
-            Substitute.For<IAppInfoService>(), NullLogger<ListenBrainzScrobblerService>.Instance);
+            new AppIdentity("Nagi", "3.0.0"), NullLogger<ListenBrainzScrobblerService>.Instance);
         const string successBody = "{}";
         handler.RespondSequence((HttpStatusCode.OK, successBody));
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -37,13 +37,28 @@
   <img src=".github/readme/feature-insights-light.png" alt="04. Every play, remembered. The Insights page with listening time, top songs and top artists.">
 </picture>
 
+## Moving to Nagi 3
+
+**Nagi 3 starts with an empty library.** Before updating, save a 2.x backup outside the app and export any playlists you want to keep as M3U files. A 2.x backup requires a compatible 2.x installation. Windows can remove both profiles when you uninstall or reset the package.
+
+**Already updated from 2.9?** If your previous database is still on this PC, choose **Export Nagi 2.9 data…** on the welcome screen or in Settings. Pick a private folder outside the app. Nagi reads a copy of the old database and saves a new folder containing your file paths and listening activity. It leaves the original database and your music files in place.
+
+1. Open `Folders.txt` and add those music folders to Nagi 3. Wait for the scan to finish.
+2. In Settings, find **Import & Export Playlists** and import the exported M3U8 files. Songs match by file path. Favorites become a regular playlist. Play counts and listening history are saved as JSON Lines for your records and cannot be imported into Nagi 3.
+
+The export includes only paths with a drive letter. It skips UNC paths, server tracks and smart playlists. Reconnect your servers to sync their playlists, sign in to Last.fm or ListenBrainz again and choose your settings. Your queue, preferences and downloaded packs stay in the previous profile.
+
+Use a Nagi 3 backup to restore your new library and settings. Back up your music separately. Nagi backups exclude audio files and sign-in credentials.
+
 ## Adding your music
 
 On first launch Nagi asks where your music is: add one or more folders and it scans them into the library, then keeps it up to date as files change. It plays MP3, FLAC, AAC, OGG, WAV, AIFF, APE, DSD, M4A, WMA, WavPack and more. Add or remove folders later, or connect your own Navidrome, OpenSubsonic or Jellyfin (10.11 or later) server, on the Folders page.
 
+You can search without accents. For example, typing `Bjork` finds Björk. Your tags and saved smart playlist rules stay the same.
+
 ## Online services
 
-Nagi stays offline unless you add a server or turn on an online service in Settings: ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
+Nagi stays offline unless you add a server or turn on an online service in Settings: Last.fm and ListenBrainz scrobbling, Discord Rich Presence, artist images and album covers, and online lyrics. All are off by default, and the [privacy policy](PRIVACY.md) lists what each one sends.
 
 ## Install
 

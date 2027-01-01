@@ -1,4 +1,4 @@
-﻿namespace Nagi.Core.Platform;
+namespace Nagi.Core.Platform;
 
 public interface ICredentialLockerService
 {
@@ -7,4 +7,6 @@ public interface ICredentialLockerService
     (string? UserName, string? Password)? RetrieveCredential(string resource);
 
     void RemoveCredential(string resource);
+
+    void ClearProfile();
 }

@@ -35,6 +35,30 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
     private NowPlayingIndicatorBinder? _queuePlayingBinder;
     private NowPlayingIndicatorBinder? _historyPlayingBinder;
 
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (e.OriginalSource is not SelectorItem { ContentTemplateRoot: FrameworkElement row } ||
+            row.ContextFlyout is not { } menu || e.TryGetPosition(null, out _)) return;
+
+        e.Handled = true;
+        menu.ShowAt(row);
+    }
+
+    private void ListeningList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || e.OriginalSource is not ListViewItem { Content: var entry }) return;
+        ICommand? play = entry switch
+        {
+            QueueEntry => ViewModel.PlayQueueEntryCommand,
+            RecentListenEntry => ViewModel.PlayHistoryNowCommand,
+            _ => null
+        };
+        if (play is null) return;
+
+        e.Handled = true;
+        if (!e.KeyStatus.WasKeyDown && play.CanExecute(entry)) play.Execute(entry);
+    }
+
     private void QueueListView_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
         if (!e.Items.OfType<QueueEntry>().All(ViewModel.Queue.CanMove))
@@ -73,6 +97,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
     private readonly NavigationService _navigationService;
     private readonly ILogger<MainPage> _logger;
     private readonly SettingsService _settingsService;
+    private readonly WhatsNewViewModel _whatsNew;
     private readonly ISmartPlaylistService _smartPlaylistService;
     private readonly IMusicNavigationService _musicNavigationService;
     private IReadOnlyList<SmartPlaylist> _pinnedPlaylists = [];
@@ -80,6 +105,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
 
 
     private bool _isPointerOverPlayer;
+    private bool _isPointerOverArtwork;
     private readonly DispatcherTimer _hoverTimer = new();
     private bool _pendingPointerOverPlayer;
 
@@ -92,12 +118,13 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
         ISmartPlaylistService smartPlaylistService, IMusicNavigationService musicNavigationService,
         IDispatcherService dispatcherService,
         NavigationService navigationService, InsightsViewModel insights, TrayIconViewModel trayIcon,
-        SupportPromptViewModel supportPrompt,
+        SupportPromptViewModel supportPrompt, WhatsNewViewModel whatsNew,
         ILogger<MainPage> logger)
     {
         ViewModel = viewModel;
         GlobalOperation = globalOperation;
         SupportPrompt = supportPrompt;
+        _whatsNew = whatsNew;
         _settingsService = settingsService;
         _smartPlaylistService = smartPlaylistService;
         _musicNavigationService = musicNavigationService;
@@ -226,12 +253,16 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
 
     private bool ShouldExpandPlayer =>
         !_settingsService.Get(PlayerSettings.PlayerAnimation) || _isPointerOverPlayer || ViewModel.IsQueuePanelOpen ||
-        ViewModel.CurrentPlayingTrack != null && ViewModel.IsPlaying;
+        (ViewModel.CurrentPlayingTrack != null && ViewModel.IsPlaying) || PlayerInputHelper.HasKeyboardFocus(PlayerHitBox);
+
+    private void PlayerHitBox_FocusChanged(object sender, RoutedEventArgs e) =>
+        UpdatePlayerVisualState(useTransitions: e.OriginalSource is not UIElement { FocusState: FocusState.Keyboard });
 
     private void UpdatePlayerVisualState(bool useTransitions = true)
     {
         var shouldBeExpanded = ShouldExpandPlayer;
         var stateName = shouldBeExpanded ? "PlayerExpanded" : "PlayerCollapsed";
+        if (useTransitions && PlayerStateGroup.CurrentState?.Name == stateName) return;
 
         useTransitions &= SystemVisualSettings.AnimationsEnabled;
         VisualStateManager.GoToState(this, stateName, useTransitions);
@@ -290,6 +321,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
             // SQLite executes queries synchronously, so keep this one off the UI thread.
             var playlists = await Task.Run(_smartPlaylistService.GetPinnedSmartPlaylistsAsync);
             if (_isUnloaded || version != _pinnedPlaylistsLoadVersion) return;
+            if (playlists.Count == 0 && _pinnedPlaylists.Count == 0) return;
             _pinnedPlaylists = playlists;
             PopulateNavigation();
         }
@@ -335,6 +367,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
             HandleNavigation(NavView.MenuItems.Count == 0, NavView.MenuItems.FirstOrDefault(), new EntranceNavigationTransitionInfo());
 
         UpdatePlayerVisualState(false);
+        _whatsNew.OnShellLoaded();
     }
 
     private void OnTrayIconPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -438,6 +471,28 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
         var stateName = isSettingsPage ? "PlayerHidden" : "PlayerVisible";
         VisualStateManager.GoToState(this, stateName, SystemVisualSettings.AnimationsEnabled);
         if (!SystemVisualSettings.AnimationsEnabled) PlayerVisibilityStates.CurrentState?.Storyboard?.SkipToFill();
+    }
+
+    private void PlayerArtwork_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerOverArtwork = !e.Pointer.IsInContact;
+        UpdateArtworkButton();
+    }
+
+    private void PlayerArtwork_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _isPointerOverArtwork = false;
+        UpdateArtworkButton();
+    }
+
+    private void PlayerArtwork_FocusChanged(object sender, RoutedEventArgs e) => UpdateArtworkButton();
+
+    private void UpdateArtworkButton()
+    {
+        var show = _isPointerOverArtwork || GoToAlbumButton.FocusState == FocusState.Keyboard ||
+                   ArtworkFullScreenButton.FocusState == FocusState.Keyboard;
+        ArtworkFullScreenButton.Opacity = show ? 1 : 0;
+        ArtworkFullScreenButton.IsHitTestVisible = show;
     }
 
     private void FloatingPlayerContainer_PointerEntered(object sender, PointerRoutedEventArgs e) =>
