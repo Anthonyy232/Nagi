@@ -824,13 +824,12 @@ public sealed class LibraryFolderService : ILibraryFolderService
         HashSet<string> discoveredDirectories, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var missing = context.Songs.Where(s => s.FolderId == rootFolderId).Select(s => s.DirectoryPath)
-            .Except(context.Folders.Select(f => f.Path));
-        discoveredDirectories.UnionWith(await missing.ToListAsync(cancellationToken).ConfigureAwait(false));
+        var missing = await context.Songs.Where(s => s.FolderId == rootFolderId).Select(s => s.DirectoryPath)
+            .Except(context.Folders.Select(f => f.Path))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        discoveredDirectories.UnionWith(missing);
         if (discoveredDirectories.Count == 0) return false;
 
-        var folders = await context.Folders.ToListAsync(cancellationToken).ConfigureAwait(false);
-        var foldersByPath = folders.ToDictionary(f => PathCanonicalizer.NormalizeDirectoryPath(f.Path), StringComparer.OrdinalIgnoreCase);
         var normalizedRootPath = PathCanonicalizer.NormalizeDirectoryPath(rootFolderPath);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -846,6 +845,17 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 currentPath = PathCanonicalizer.NormalizeDirectoryPath(parent);
             }
         }
+
+        if (paths.Count == 0) return false;
+        var foldersByPath = missing.Count == 0
+            ? await context.Folders.Where(f => paths.Contains(f.Path))
+                .ToDictionaryAsync(f => f.Path, StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        // SQLite NOCASE misses Unicode case variants and paths with alternate separators.
+        if (foldersByPath is null || foldersByPath.Count != paths.Count)
+            foldersByPath = await context.Folders.ToDictionaryAsync(
+                f => PathCanonicalizer.NormalizeDirectoryPath(f.Path), StringComparer.OrdinalIgnoreCase, cancellationToken).ConfigureAwait(false);
 
         foreach (var path in paths.OrderBy(p => p.Length))
         {

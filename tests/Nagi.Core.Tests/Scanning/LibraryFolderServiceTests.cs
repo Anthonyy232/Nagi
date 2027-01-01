@@ -215,15 +215,20 @@ public class LibraryFolderServiceTests : LibraryTestBase
             _libraryReader.GetDirectoryPageAsync(new SongScope.Directory(root.Id, path), null, SongSortOrder.TitleAsc, 1, 10);
     }
 
-    [Fact]
-    public async Task RescanFolderForMusicAsync_CreatesIntermediateFoldersAndRepairsExistingParent()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("École")]
+    [InlineData("école")]
+    public async Task RescanFolderForMusicAsync_RepairsAlbumParentWithoutDuplicatingArtistFolder(string? storedArtist)
     {
         var root = new Folder { Name = "Music", Path = @"C:\Music" };
-        var album = new Folder { Name = "Album", Path = @"C:\Music\Artist\Album", ParentFolder = root };
-        var filePath = @"C:\Music\Artist\Album\song.mp3";
+        var album = new Folder { Name = "Album", Path = @"C:\Music\École\Album", ParentFolder = root };
+        var filePath = @"C:\Music\École\Album\song.mp3";
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
             context.Folders.Add(album);
+            if (storedArtist != null)
+                context.Folders.Add(new Folder { Name = storedArtist, Path = Path.Combine(root.Path, storedArtist), ParentFolder = root });
             await context.SaveChangesAsync();
         }
         _fileSystem.DirectoryExists(root.Path).Returns(true);
@@ -240,7 +245,8 @@ public class LibraryFolderServiceTests : LibraryTestBase
         await _library.Folders.RescanFolderForMusicAsync(root.Id);
 
         await using var assertContext = _dbHelper.ContextFactory.CreateDbContext();
-        var artistFolder = await assertContext.Folders.SingleAsync(f => f.Path == @"C:\Music\Artist");
+        var artistPath = Path.Combine(root.Path, storedArtist ?? "École");
+        var artistFolder = await assertContext.Folders.SingleAsync(f => f.Path == artistPath);
         artistFolder.ParentFolderId.Should().Be(root.Id);
         (await assertContext.Folders.FindAsync(album.Id))!.ParentFolderId.Should().Be(artistFolder.Id);
         (await assertContext.Folders.CountAsync()).Should().Be(3);
