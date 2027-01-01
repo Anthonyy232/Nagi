@@ -482,6 +482,8 @@
                           Height="{x:Bind ExpandedPlayerHeight}"
                           Margin="12,0,12,12"
                           VerticalAlignment="Bottom"
+                          GotFocus="PlayerHitBox_FocusChanged"
+                          LostFocus="PlayerHitBox_FocusChanged"
                           PointerEntered="FloatingPlayerContainer_PointerEntered"
                           PointerExited="FloatingPlayerContainer_PointerExited">
                         <Grid.Resources>
@@ -780,6 +782,9 @@
                 </VisualState>
                 <VisualState x:Name="PlayerHidden">
                     <Storyboard>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlayerHitBox" Storyboard.TargetProperty="Visibility">
+                            <DiscreteObjectKeyFrame KeyTime="0:0:0.3" Value="Collapsed" />
+                        </ObjectAnimationUsingKeyFrames>
                         <DoubleAnimation x:Name="HiddenPageHeightAnimation"
                                          EnableDependentAnimation="True"
                                          FillBehavior="Stop"

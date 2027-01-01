@@ -229,12 +229,16 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
 
     private bool ShouldExpandPlayer =>
         !_settingsService.Get(PlayerSettings.PlayerAnimation) || _isPointerOverPlayer || ViewModel.IsQueuePanelOpen ||
-        ViewModel.CurrentPlayingTrack != null && ViewModel.IsPlaying;
+        (ViewModel.CurrentPlayingTrack != null && ViewModel.IsPlaying) || PlayerInputHelper.HasKeyboardFocus(PlayerHitBox);
+
+    private void PlayerHitBox_FocusChanged(object sender, RoutedEventArgs e) =>
+        UpdatePlayerVisualState(useTransitions: e.OriginalSource is not UIElement { FocusState: FocusState.Keyboard });
 
     private void UpdatePlayerVisualState(bool useTransitions = true)
     {
         var shouldBeExpanded = ShouldExpandPlayer;
         var stateName = shouldBeExpanded ? "PlayerExpanded" : "PlayerCollapsed";
+        if (useTransitions && PlayerStateGroup.CurrentState?.Name == stateName) return;
 
         useTransitions &= SystemVisualSettings.AnimationsEnabled;
         VisualStateManager.GoToState(this, stateName, useTransitions);

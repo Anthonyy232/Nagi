@@ -14,6 +14,8 @@ public sealed partial class MiniPlayerView : UserControl
     private readonly Window _parentWindow;
     private readonly FrameworkElement[] _interactiveElements;
     private bool _isUnloaded;
+    private bool _isDeactivated;
+    private bool _isPointerOverPlayer;
 
     public MiniPlayerView(Window parentWindow, PlayerViewModel viewModel)
     {
@@ -25,6 +27,8 @@ public sealed partial class MiniPlayerView : UserControl
         HoverDetector.PointerEntered += OnPointerEntered;
         HoverDetector.PointerExited += OnPointerExited;
         HoverDetector.PointerCanceled += OnPointerExited;
+        HoverControlsContainer.GotFocus += OnPlayerFocusChanged;
+        HoverControlsContainer.LostFocus += OnPlayerFocusChanged;
 
         foreach (var element in _interactiveElements) element.SizeChanged += OnInteractiveRegionChanged;
         SizeChanged += OnInteractiveRegionChanged;
@@ -45,7 +49,7 @@ public sealed partial class MiniPlayerView : UserControl
         _isUnloaded = false;
         _parentWindow.Activated += OnWindowActivated;
 
-        CompositionAnimationHelper.SetOpacityImmediate(HoverControlsContainer, 0f);
+        UpdateHoverControls(useTransitions: false);
 
         UpdateInteractiveRegions();
     }
@@ -100,8 +104,9 @@ public sealed partial class MiniPlayerView : UserControl
     {
         if (_isUnloaded) return;
 
-        if (args.WindowActivationState == WindowActivationState.Deactivated)
-            AnimateHoverControls(visible: false, useTransitions: false);
+        _isDeactivated = args.WindowActivationState == WindowActivationState.Deactivated;
+        if (_isDeactivated) _isPointerOverPlayer = false;
+        UpdateHoverControls(useTransitions: false);
     }
 
     private void RestoreButton_Click(object sender, RoutedEventArgs e)
@@ -111,18 +116,22 @@ public sealed partial class MiniPlayerView : UserControl
 
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e)
     {
-        if (_isUnloaded) return;
-        AnimateHoverControls(visible: true);
+        _isPointerOverPlayer = true;
+        UpdateHoverControls();
     }
 
     private void OnPointerExited(object sender, PointerRoutedEventArgs e)
     {
-        if (_isUnloaded) return;
-        AnimateHoverControls(visible: false);
+        _isPointerOverPlayer = false;
+        UpdateHoverControls();
     }
 
-    private void AnimateHoverControls(bool visible, bool useTransitions = true)
+    private void OnPlayerFocusChanged(object sender, RoutedEventArgs e) => UpdateHoverControls(useTransitions: false);
+
+    private void UpdateHoverControls(bool useTransitions = true)
     {
+        if (_isUnloaded) return;
+        var visible = _isPointerOverPlayer || (!_isDeactivated && PlayerInputHelper.HasKeyboardFocus(HoverControlsContainer));
         var targetOpacity = visible ? 1f : 0f;
 
         if (useTransitions)
