@@ -25,9 +25,10 @@ public partial class App : Application
     private readonly SingleInstanceManager _singleInstanceManager;
     private readonly string? _launchFilePath;
     private readonly LaunchCommand _launchCommand;
-    private readonly Task<IServiceProvider> _serviceProvider;
+    private readonly Task<ServiceProvider> _serviceProvider;
     private string? _logsDirectory;
     private MainWindow? _window;
+    private LaunchCoordinator? _launch;
 
     internal App(SingleInstanceManager singleInstanceManager, string? launchFilePath, LaunchCommand launchCommand)
     {
@@ -40,11 +41,7 @@ public partial class App : Application
         UnhandledException += OnAppUnhandledException;
     }
 
-    private IServiceProvider? ActiveServices => _serviceProvider.IsCompletedSuccessfully ? _serviceProvider.Result : null;
-
-    private bool IsExiting => ActiveServices?.GetService<IWindowService>()?.IsExiting == true;
-
-    private IServiceProvider BuildServices()
+    private ServiceProvider BuildServices()
     {
         var paths = PathConfiguration.ForLocalFolder(Windows.Storage.ApplicationData.Current.LocalFolder.Path);
         _logsDirectory = paths.LogsDirectory;
@@ -72,15 +69,17 @@ public partial class App : Application
             _window.SetContent(new SplashPage());
             services.GetRequiredService<TaskbarService>().Start();
 
-            var launch = services.GetRequiredService<LaunchCoordinator>();
+            _launch = services.GetRequiredService<LaunchCoordinator>();
             var (filePath, command) = ReadActivation(args.UWPLaunchActivatedEventArgs);
-            if (filePath is not null || command != LaunchCommand.None) launch.Activate(filePath, command);
-            _singleInstanceManager.StartListening(launch.Activate);
+            if (filePath is not null || command != LaunchCommand.None) _launch.Activate(filePath, command);
+            var dispatcher = _window.DispatcherQueue;
+            _singleInstanceManager.StartListening((path, action) =>
+                dispatcher.TryEnqueue(() => _launch.Activate(path, action)));
 
-            await launch.StartAsync(databaseReady);
-            services.GetRequiredService<JumpListService>().Start();
+            await _launch.StartAsync(databaseReady);
+            if (!_launch.IsStopping) services.GetRequiredService<JumpListService>().Start();
         }
-        catch (Exception ex) when (IsExiting)
+        catch (Exception ex) when (_launch?.IsStopping == true)
         {
             Log.Debug(ex, "Startup interrupted by application shutdown.");
         }
@@ -107,27 +106,32 @@ public partial class App : Application
         try
         {
             _window.SaveWindowState();
-            await services.GetRequiredService<LaunchCoordinator>().StopAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to save window state.");
+        }
+
+        try
+        {
+            if (_launch is not null) await _launch.StopAsync();
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Error during application shutdown.");
         }
+
+        try
+        {
+            await services.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to dispose application services.");
+        }
         finally
         {
-            try
-            {
-                if (services is IAsyncDisposable asyncDisposableServices)
-                    await asyncDisposableServices.DisposeAsync();
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to dispose application services.");
-            }
-            finally
-            {
-                await ExitAsync(0, lifecycle.IsRestarting);
-            }
+            await ExitAsync(0, lifecycle.IsRestarting);
         }
     }
 
@@ -162,7 +166,8 @@ public partial class App : Application
         Log.Fatal(ex, "A critical error occurred. Logs are in {LogsDirectory}", _logsDirectory);
         try
         {
-            if (ActiveServices is { } services && !await services.GetRequiredService<CrashReporter>().ReportAsync(ex)) return;
+            if (_serviceProvider.IsCompletedSuccessfully &&
+                !await _serviceProvider.Result.GetRequiredService<CrashReporter>().ReportAsync(ex)) return;
         }
         catch (Exception reportEx)
         {
