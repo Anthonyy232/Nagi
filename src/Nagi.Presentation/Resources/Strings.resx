@@ -2341,17 +2341,22 @@ Do you want to continue?</value>
     <value>Use the full-screen button on the album cover to see artwork and lyrics.
 Search without accents. Typing “Bjork” finds Björk.
 Pin smart playlists to the navigation menu.
-Customize your Discord status and hide it when you pause.</value>
+Customize your Discord status and hide it when you pause.
+Restore a Nagi 3 backup from the welcome screen.</value>
   </data>
   <data name="Release_3_0_0_Improved" xml:space="preserve">
     <value>Local tracks with matching audio formats play back to back without a pause.
 Use volume normalization without installing extra software.
 Large libraries open faster when your music hasn’t changed.
-Start listening while Nagi downloads album covers from your server.</value>
+Start listening while Nagi downloads album covers from your server.
+Player controls stay visible while you navigate them with the keyboard.</value>
   </data>
   <data name="Release_3_0_0_Fixed" xml:space="preserve">
     <value>Reopening Nagi restores your place in a paused track.
-Previous now skips deleted tracks without jumping forward.</value>
+Previous now skips deleted tracks without jumping forward.
+Turning on shuffle no longer skips part of the queue.
+Server sync preserves changes you make to favorites while it runs.
+If a scan can’t save new songs, Nagi keeps your existing tracks and listening history.</value>
   </data>
   <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
     <value>Moving from Nagi 2? Your music files are safe. Playlists and history stay in your old profile. Add your folders again and reconnect your servers, then import your M3U playlists in Settings.</value>
