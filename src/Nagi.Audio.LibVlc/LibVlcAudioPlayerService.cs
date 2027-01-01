@@ -385,6 +385,7 @@ public sealed partial class LibVlcAudioPlayerService : IAudioPlayer, IDisposable
         if (_isDisposed || !_isInitialized || _mediaPlayer is null) return;
 
         var fadeOnPause = _settingsService.Get(PlaybackSettings.FadeOnPlayPause);
+        if (fadeOnPause && !ReadNative(static player => player.CanPause, false)) return;
         var fadeCt = ReplaceFade(fadeOnPause);
         if (fadeOnPause)
         {

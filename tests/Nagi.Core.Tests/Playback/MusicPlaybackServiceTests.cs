@@ -1652,6 +1652,25 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task MediaControls_WhileOpening_IgnoreDuplicatePlayAndHonorPause()
+    {
+        await _service.InitializeAsync();
+        await _service.PlayAsync(_testSongs[0].Id);
+        _audioPlayer.IsOpening.Returns(true);
+        _audioPlayer.IsPlaying.Returns(false);
+        _audioPlayer.ClearReceivedCalls();
+
+        _mediaControls.PlayPressed += Raise.Event<Action>();
+        await _service.AwaitPendingOperationsAsync();
+        await _audioPlayer.DidNotReceive().PauseAsync();
+        _mediaControls.PausePressed += Raise.Event<Action>();
+        await _service.AwaitPendingOperationsAsync();
+
+        await _audioPlayer.DidNotReceive().PlayAsync();
+        await _audioPlayer.Received(1).PauseAsync();
+    }
+
+    [Fact]
     public async Task MediaControlsPlayPressed_AfterStop_PlaysTheQueue()
     {
         await _service.InitializeAsync();

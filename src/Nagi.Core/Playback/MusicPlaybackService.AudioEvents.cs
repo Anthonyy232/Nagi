@@ -17,7 +17,7 @@ public partial class MusicPlaybackService
             if (IsRequestPending || request.IsCancellationRequested)
             {
                 while (IsRequestPending) await Task.WhenAny(_request);
-                if (ended is null || !ReferenceEquals(CurrentTrack, ended) || IsPlaying || IsOpening) return;
+                if (ended is null || !ReferenceEquals(CurrentTrack, ended) || PlayRequested) return;
                 await EndListenSession(PlaybackEndReason.Finished, Duration);
             }
 
@@ -71,12 +71,12 @@ public partial class MusicPlaybackService
 
     private void OnMediaControlsPlayPressed()
     {
-        if (!IsPlaying) RunInBackground(PlayPauseAsync, "Media controls Play");
+        if (!PlayRequested) RunInBackground(PlayPauseAsync, "Media controls Play");
     }
 
     private void OnMediaControlsPausePressed()
     {
-        if (IsPlaying) RunInBackground(PlayPauseAsync, "Media controls Pause");
+        if (PlayRequested) RunInBackground(PlayPauseAsync, "Media controls Pause");
     }
 
     private void OnMediaControlsNextPressed()

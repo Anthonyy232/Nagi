@@ -87,6 +87,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     public long? CurrentListenHistoryId { get; private set; }
     public bool IsPlaying => _audioPlayer.IsPlaying;
     public bool IsOpening => _audioPlayer.IsOpening;
+    private bool PlayRequested => IsPlaying || IsOpening;
     public TimeSpan CurrentPosition => CurrentTrack is null ? TimeSpan.Zero : _audioPlayer.CurrentPosition;
     public TimeSpan Duration
     {
@@ -223,7 +224,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
 
     private async Task PlayPauseInternalAsync(CancellationToken request)
     {
-        if (_audioPlayer.IsPlaying)
+        if (PlayRequested)
         {
             await _audioPlayer.PauseAsync();
             if (!request.IsCancellationRequested) _ = SaveInBackground();
@@ -292,7 +293,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             await SeekAsync(TimeSpan.Zero);
             if (request.IsCancellationRequested) return;
             if (_listenStartPosition.HasValue) _listenStartPosition = TimeSpan.Zero;
-            if (!_audioPlayer.IsPlaying) await ResumeLoadedTrackAsync(song, request);
+            if (!PlayRequested) await ResumeLoadedTrackAsync(song, request);
             return;
         }
 
