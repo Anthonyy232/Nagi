@@ -640,6 +640,7 @@
                                                                     HorizontalAlignment="Center"
                                                                     AutomationProperties.AccessibilityView="Raw"
                                                                     IsHitTestVisible="False"
+                                                                    IsTabStop="False"
                                                                     Opacity="{x:Bind IsEnabled, Converter={StaticResource BooleanToOpacityConverter}, Mode=OneWay}"
                                                                     Style="{StaticResource MediaControlButtonStyle}">
                                                                 <FontIcon FontSize="14" Glyph="{x:Bind uihelpers:AppIconGlyphs.ToGlyph(Icon)}" />

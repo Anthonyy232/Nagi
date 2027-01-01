@@ -289,7 +289,8 @@ public partial class InsightsViewModel : ObservableObject, IDisposable
         var confirmed = await _uiService.ShowConfirmationDialogAsync(
             Strings.InsightsPage_Reset_Confirm_Title,
             Strings.InsightsPage_Reset_Confirm_Message,
-            Strings.InsightsPage_Reset_Confirm_Button);
+            Strings.InsightsPage_Reset_Confirm_Button,
+            defaultToCancel: true);
 
         if (!confirmed) return;
 

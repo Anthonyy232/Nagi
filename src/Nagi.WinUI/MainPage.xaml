@@ -9,6 +9,7 @@
              xmlns:resources="using:Nagi.Presentation.Resources"
              xmlns:uihelpers="using:Nagi.WinUI.Helpers"
              x:Name="Root"
+             ContextRequested="OnContextRequested"
              KeyboardAcceleratorPlacementMode="Hidden"
              mc:Ignorable="d">
 
@@ -167,7 +168,9 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center" Spacing="4">
-                                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.ListeningPaneTitle, Mode=OneWay}" />
+                                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
+                                                           Text="{x:Bind ViewModel.ListeningPaneTitle, Mode=OneWay}"
+                                                           TextWrapping="Wrap" />
                                                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
                                                            Text="{x:Bind ViewModel.Queue.TrackCountText, Mode=OneWay}"
@@ -239,6 +242,7 @@
                                             <ListView x:Name="QueueListView"
                                                       uihelpers:ScrollEdgeFade.IsEnabled="True"
                                                       AllowDrop="True"
+                                                      AutomationProperties.Name="{x:Bind resources:Strings.Player_UpNextHeader}"
                                                       CanDragItems="True"
                                                       CanReorderItems="True"
                                                       DataContext="{x:Bind ViewModel}"
@@ -246,6 +250,7 @@
                                                       DragItemsStarting="QueueListView_DragItemsStarting"
                                                       ItemContainerStyle="{StaticResource PaddedListViewItemStyle}"
                                                       ItemsSource="{x:Bind ViewModel.Queue, Converter={StaticResource IncrementalLoadingConverter}}"
+                                                      PreviewKeyDown="ListeningList_PreviewKeyDown"
                                                       SelectionMode="Single"
                                                       VirtualizingStackPanel.VirtualizationMode="Recycling">
                                                 <ListView.Footer>
@@ -347,7 +352,8 @@
                                               RowDefinitions="Auto,Auto,*"
                                               RowSpacing="12"
                                               Visibility="{x:Bind ViewModel.IsHistoryVisible, Mode=OneWay}">
-                                            <TextBox PlaceholderText="{x:Bind resources:Strings.Listening_HistorySearch}"
+                                            <TextBox AutomationProperties.Name="{x:Bind resources:Strings.Listening_HistorySearch}"
+                                                     PlaceholderText="{x:Bind resources:Strings.Listening_HistorySearch}"
                                                      Style="{StaticResource SearchTextBoxStyle}"
                                                      Text="{x:Bind ViewModel.History.SearchTerm, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                             <InfoBar Grid.Row="1"
@@ -362,8 +368,10 @@
                                             <ListView x:Name="HistoryListView"
                                                       Grid.Row="2"
                                                       uihelpers:ScrollEdgeFade.IsEnabled="True"
+                                                      AutomationProperties.Name="{x:Bind resources:Strings.Listening_RecentlyPlayed}"
                                                       DataContext="{x:Bind ViewModel}"
                                                       ItemsSource="{x:Bind ViewModel.History.Entries, Converter={StaticResource IncrementalLoadingConverter}}"
+                                                      PreviewKeyDown="ListeningList_PreviewKeyDown"
                                                       SelectionMode="Single">
                                                 <ListView.ItemContainerStyleSelector>
                                                     <uihelpers:HeaderedListStyleSelector SongStyle="{StaticResource PaddedListViewItemStyle}">

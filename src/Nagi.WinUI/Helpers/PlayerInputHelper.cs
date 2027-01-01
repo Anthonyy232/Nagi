@@ -20,14 +20,25 @@ internal static class PlayerInputHelper
         slider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => viewModel.IsUserDraggingSlider = true), true);
         slider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => viewModel.IsUserDraggingSlider = false), true);
         slider.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => viewModel.IsUserDraggingSlider = false), true);
-        slider.KeyDown += (_, e) =>
+        var seekingWithKeyboard = false;
+        slider.PreviewKeyDown += (_, e) =>
         {
-            if (IsSeekKey(e.Key)) viewModel.IsUserDraggingSlider = true;
+            if (!IsSeekKey(e.Key)) return;
+            seekingWithKeyboard = true;
+            viewModel.IsUserDraggingSlider = true;
         };
-        slider.KeyUp += (_, e) =>
+        slider.PreviewKeyUp += (_, e) =>
         {
-            if (IsSeekKey(e.Key)) viewModel.IsUserDraggingSlider = false;
+            if (IsSeekKey(e.Key)) FinishKeyboardSeek();
         };
+        slider.LostFocus += (_, _) => FinishKeyboardSeek();
+
+        void FinishKeyboardSeek()
+        {
+            if (!seekingWithKeyboard) return;
+            seekingWithKeyboard = false;
+            viewModel.IsUserDraggingSlider = false;
+        }
     }
 
     public static void StepVolumeWithWheel(object sender, PointerRoutedEventArgs e, PlayerViewModel viewModel)
@@ -38,6 +49,6 @@ internal static class PlayerInputHelper
     }
 
     private static bool IsSeekKey(VirtualKey key) =>
-        key is VirtualKey.Left or VirtualKey.Right or VirtualKey.PageUp or VirtualKey.PageDown or VirtualKey.Home
-            or VirtualKey.End;
+        key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down
+            or VirtualKey.PageUp or VirtualKey.PageDown or VirtualKey.Home or VirtualKey.End;
 }

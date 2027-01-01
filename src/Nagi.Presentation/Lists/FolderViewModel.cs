@@ -183,7 +183,8 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
             folderToDelete.IsServer ? Strings.FolderPage_RemoveServerDialog_Title : Strings.FolderPage_DeleteDialog_Title,
             ResourceFormatter.Format(folderToDelete.IsServer ? Strings.FolderPage_RemoveServerDialog_Format : Strings.FolderPage_DeleteDialog_Format,
                 folderToDelete.Name),
-            Strings.FolderPage_DeleteDialog_PrimaryButton);
+            Strings.FolderPage_DeleteDialog_PrimaryButton,
+            defaultToCancel: true);
         if (!confirmed) return;
 
         string? error = null;

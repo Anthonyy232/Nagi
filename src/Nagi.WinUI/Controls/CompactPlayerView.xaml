@@ -39,7 +39,6 @@
                BasedOn="{StaticResource BodyLargeStrongTextBlockStyle}"
                TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MediaOnImageTextPrimaryBrush}" />
-            <Setter Property="Margin" Value="44,0" />
         </Style>
     </UserControl.Resources>
 
@@ -62,7 +61,7 @@
             <Button x:Name="BackButton"
                     Grid.Column="0"
                     AutomationProperties.Name="{x:Bind resources:Strings.Player_BackButton_ToolTip}"
-                    Click="BackButton_Click"
+                    Click="ToggleQueue_Click"
                     ToolTipService.ToolTip="{x:Bind resources:Strings.Player_BackButton_ToolTip}"
                     Visibility="Collapsed">
                 <FontIcon Glyph="&#xE72B;" />
@@ -91,13 +90,17 @@
             </StackPanel>
 
             <TextBlock x:Name="UpNextHeader"
-                       Grid.Column="0"
-                       Grid.ColumnSpan="3"
-                       Margin="12,0,12,4"
+                       Grid.Column="1"
+                       Margin="4,0,4,4"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
+                       MaxLines="2"
                        Style="{StaticResource SubtitleTextBlockStyle}"
                        Text="{x:Bind resources:Strings.Player_UpNextHeader}"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="Wrap"
+                       ToolTipService.ToolTip="{x:Bind resources:Strings.Player_UpNextHeader}"
                        Visibility="Collapsed" />
 
             <ContentPresenter Grid.Column="2" Content="{x:Bind HeaderTrailingContent, Mode=OneWay}" />
@@ -163,7 +166,7 @@
                         </Button>
                         <Button x:Name="QueueButton"
                                 AutomationProperties.Name="{x:Bind resources:Strings.Player_QueueButton_ToolTip}"
-                                Click="QueueButton_Click"
+                                Click="ToggleQueue_Click"
                                 ToolTipService.ToolTip="{x:Bind resources:Strings.Player_QueueButton_ToolTip}">
                             <FontIcon Glyph="&#xE90B;" />
                         </Button>
@@ -196,12 +199,37 @@
                   Grid.Row="1"
                   Margin="16,0,16,16"
                   uihelpers:ScrollEdgeFade.IsEnabled="True"
+                  AutomationProperties.Name="{x:Bind resources:Strings.Player_UpNextHeader}"
                   DataContext="{x:Bind ViewModel, Mode=OneWay}"
                   ItemContainerStyle="{StaticResource PaddedListViewItemStyle}"
                   ItemTemplate="{StaticResource QueueItemTemplate}"
                   ItemsSource="{x:Bind ViewModel.Queue, Mode=OneWay, Converter={StaticResource IncrementalLoadingConverter}}"
                   SelectionMode="None"
                   Visibility="Collapsed">
+            <ListView.Footer>
+                <StackPanel Spacing="8">
+                    <ProgressRing Width="24"
+                                  Height="24"
+                                  IsActive="{x:Bind ViewModel.Queue.IsLoading, Mode=OneWay}"
+                                  Visibility="{x:Bind ViewModel.Queue.IsLoading, Mode=OneWay}" />
+                    <TextBlock x:Name="EmptyQueueText"
+                               Text="{x:Bind resources:Strings.QueuePanel_EmptyTitle}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.Queue.ShowEmptyState, Mode=OneWay}" />
+                    <TextBlock x:Name="QueueErrorText"
+                               Text="{x:Bind resources:Strings.QueuePanel_LoadError}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.Queue.HasLoadError, Mode=OneWay}" />
+                    <Button HorizontalAlignment="Center"
+                            AutomationProperties.HelpText="{x:Bind resources:Strings.QueuePanel_LoadError}"
+                            Command="{x:Bind ViewModel.ReloadQueueCommand, Mode=OneWay}"
+                            Content="{x:Bind resources:Strings.QueuePanel_Retry}"
+                            Style="{StaticResource DefaultButtonStyle}"
+                            Visibility="{x:Bind ViewModel.Queue.HasLoadError, Mode=OneWay}" />
+                </StackPanel>
+            </ListView.Footer>
             <ListView.ItemsPanel>
                 <ItemsPanelTemplate>
                     <ItemsStackPanel ItemsUpdatingScrollMode="KeepItemsInView" />
@@ -250,6 +278,8 @@
                         <Setter Target="QueueListView.Margin" Value="0" />
                         <Setter Target="QueueListView.Padding" Value="16,12,16,16" />
                         <Setter Target="QueueListView.ItemTemplate" Value="{StaticResource OnImageQueueItemTemplate}" />
+                        <Setter Target="EmptyQueueText.Foreground" Value="{StaticResource MediaOnImageTextPrimaryBrush}" />
+                        <Setter Target="QueueErrorText.Foreground" Value="{StaticResource MediaOnImageTextPrimaryBrush}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
