@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using ATL;
@@ -177,13 +178,18 @@ public partial class AtlMetadataService : IMetadataService
         metadata.ReplayGainTrackGain = ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackGainKey));
         metadata.ReplayGainTrackPeak = ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackPeakKey));
 
+        metadata.Tags = ReadTags(track);
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadTags(Track track)
+    {
         Dictionary<string, string>? tags = null;
         foreach (var (key, value) in track.AdditionalFields)
         {
             if (SongTags.NormalizeName(key) is { } name && Text(value) is { } text)
                 (tags ??= []).TryAdd(name, text.Length > SongTags.MaxValueLength ? text[..SongTags.MaxValueLength] : text);
         }
-        if (tags is not null) metadata.Tags = tags;
+        return tags is null ? ReadOnlyDictionary<string, string>.Empty : tags;
     }
 
     private static void PopulateMusicBrainzIds(SongFileMetadata metadata, Track track)
@@ -308,19 +314,33 @@ public partial class AtlMetadataService : IMetadataService
         return cachedLrcPath;
     }
 
-    public void WriteReplayGain(string filePath, double gainDb, double peak)
+    public ReplayGainWrite? WriteReplayGain(string filePath, DateTime? expectedModifiedUtc, double gainDb, double peak)
     {
         try
         {
-            var track = new Track(filePath, TagOptions());
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+            if (expectedModifiedUtc.HasValue && File.GetLastWriteTimeUtc(stream.SafeFileHandle) != expectedModifiedUtc)
+                return null;
+
+            var track = new Track(stream, Path.GetExtension(filePath), TagOptions());
             track.AdditionalFields[ReplayGainTrackGainKey] = FormattableString.Invariant($"{gainDb:F2} dB");
             track.AdditionalFields[ReplayGainTrackPeakKey] = FormattableString.Invariant($"{peak:F6}");
-            if (!track.Save()) _logger.LogError("Failed to save ReplayGain tags to file: {FilePath}", filePath);
+            if (track.Save())
+            {
+                stream.Flush();
+                return new ReplayGainWrite(
+                    ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackGainKey)) ?? gainDb,
+                    ParseReplayGainValue(GetAdditionalField(track, ReplayGainTrackPeakKey)) ?? peak,
+                    expectedModifiedUtc.HasValue ? File.GetLastWriteTimeUtc(stream.SafeFileHandle) : null,
+                    ReadTags(track));
+            }
+            _logger.LogError("Failed to save ReplayGain tags to file: {FilePath}", filePath);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error writing ReplayGain tags to file: {FilePath}", filePath);
         }
+        return new ReplayGainWrite(gainDb, peak);
     }
 
     private static string? GetAdditionalField(Track track, string key)

@@ -632,11 +632,17 @@ public class AtlMetadataServiceTests : IDisposable
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
-            var filePath = CreateTestAudioFile("replaygain-culture.mp3", track => track.Title = "ReplayGain");
+            var filePath = CreateTestAudioFile("replaygain-culture.mp3", track =>
+            {
+                track.Title = "ReplayGain";
+                track.AdditionalFields["CUSTOM"] = "Retained";
+            });
+            File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow.AddDays(-1));
             using var database = new DbContextFactoryTestHelper();
             var song = new Song
             {
                 FilePath = filePath,
+                FileModifiedDate = File.GetLastWriteTimeUtc(filePath),
                 Folder = new Folder { Path = _tempDirectory }
             };
             await using (var context = database.ContextFactory.CreateDbContext())
@@ -646,15 +652,26 @@ public class AtlMetadataServiceTests : IDisposable
             }
 
             var analyzer = Substitute.For<ILoudnessAnalyzer>();
-            analyzer.AnalyzeAsync(filePath, Arg.Any<CancellationToken>()).Returns((-9.03, 0.5));
-            var service = new ReplayGainService(database.ContextFactory, analyzer, _metadataService,
+            analyzer.AnalyzeAsync(filePath, Arg.Any<CancellationToken>()).Returns((-9.031, 0.5));
+            var notifier = new LibraryNotifier();
+            var changes = new List<LibraryChangeKind>();
+            notifier.Changed += (_, change) => changes.Add(change.Kind);
+            var service = new ReplayGainService(database.ContextFactory, analyzer, _metadataService, notifier,
                 Substitute.For<ILogger<ReplayGainService>>());
 
             await service.ScanLibraryAsync();
+            await service.ScanLibraryAsync();
 
+            changes.Should().Equal(LibraryChangeKind.SongsChanged);
             await using var savedContext = database.ContextFactory.CreateDbContext();
             var savedSong = await savedContext.Songs.FindAsync(song.Id);
-            savedSong!.ReplayGainTrackGain.Should().NotBeNull();
+            savedSong!.FileModifiedDate.Should().Be(File.GetLastWriteTimeUtc(filePath));
+            savedSong.ReplayGainTrackGain.Should().Be(-8.97);
+            savedSong.ReplayGainTrackPeak.Should().Be(0.5);
+            var tags = SongTags.Parse(savedSong.Tags);
+            tags["REPLAYGAIN_TRACK_GAIN"].Should().Be("-8.97 dB");
+            tags["REPLAYGAIN_TRACK_PEAK"].Should().Be("0.500000");
+            tags["CUSTOM"].Should().Be("Retained");
             var metadata = await _metadataService.ExtractMetadataAsync(filePath);
             metadata.ReplayGainTrackGain.Should().BeApproximately(savedSong.ReplayGainTrackGain!.Value, 0.005);
             metadata.ReplayGainTrackPeak.Should().BeApproximately(0.5, 0.000001);
@@ -666,13 +683,25 @@ public class AtlMetadataServiceTests : IDisposable
     }
 
     [Fact]
-    public void WriteReplayGain_WhenTheFileCantBeWritten_DoesNotThrow()
+    public void WriteReplayGain_SkipsFilesChangedSinceImport()
+    {
+        var file = CreateTestAudioFile("edited.mp3", track => track.AdditionalFields["REPLAYGAIN_TRACK_GAIN"] = "-7.20 dB");
+        var modified = File.GetLastWriteTimeUtc(file);
+
+        var result = _metadataService.WriteReplayGain(file, modified.AddSeconds(-1), -4, 0.5);
+
+        result.Should().BeNull();
+        new Track(file).AdditionalFields["REPLAYGAIN_TRACK_GAIN"].Should().Be("-7.20 dB");
+    }
+
+    [Fact]
+    public void WriteReplayGain_WhenTheFileCantBeWritten_ReturnsOnlyTheCalculatedGain()
     {
         var missingFile = Path.Combine(_tempDirectory, "missing.mp3");
 
-        var write = () => _metadataService.WriteReplayGain(missingFile, -4, 0.5);
+        var result = _metadataService.WriteReplayGain(missingFile, DateTime.UtcNow, -4, 0.5);
 
-        write.Should().NotThrow();
+        result.Should().Be(new ReplayGainWrite(-4, 0.5));
     }
 
     [Theory]

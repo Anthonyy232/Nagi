@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nagi.Core.Library;
 using Nagi.Core.Metadata;
 using Nagi.Core.Model;
 using Nagi.Core.Playback;
@@ -32,7 +33,9 @@ public class ReplayGainServiceTests
             cancellation.Cancel();
             return Task.FromCanceled<(double LoudnessLufs, double Peak)?>(cancellation.Token);
         });
-        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var metadata = Substitute.For<IMetadataService>();
+        metadata.WriteReplayGain(Arg.Any<string>(), null, 0, 0.5).Returns(new ReplayGainWrite(0, 0.5));
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata, new LibraryNotifier(),
             NullLogger<ReplayGainService>.Instance);
 
         Func<Task> analyze = () => service.ScanLibraryAsync(cancellationToken: cancellation.Token);
@@ -64,8 +67,12 @@ public class ReplayGainServiceTests
         var analyzer = Substitute.For<ILoudnessAnalyzer>();
         analyzer.AnalyzeAsync(filePath, Arg.Any<CancellationToken>()).Returns((-15, 0.75));
         var metadata = Substitute.For<IMetadataService>();
-        metadata.When(m => m.WriteReplayGain(filePath, -3, 0.75)).Do(_ => cancellation.Cancel());
-        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata,
+        metadata.WriteReplayGain(filePath, null, -3, 0.75).Returns(_ =>
+        {
+            cancellation.Cancel();
+            return new ReplayGainWrite(-3, 0.75);
+        });
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata, new LibraryNotifier(),
             NullLogger<ReplayGainService>.Instance);
 
         Func<Task> scan = () => service.ScanLibraryAsync(cancellationToken: cancellation.Token);
@@ -100,7 +107,7 @@ public class ReplayGainServiceTests
             firstAnalysisStarted.SetResult();
             return releaseFirstAnalysis.Task;
         });
-        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(), new LibraryNotifier(),
             NullLogger<ReplayGainService>.Instance);
 
         var firstPass = service.ScanLibraryAsync();
@@ -127,7 +134,7 @@ public class ReplayGainServiceTests
         var analyzer = Substitute.For<ILoudnessAnalyzer>();
         analyzer.AnalyzeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(double LoudnessLufs, double Peak)?>(null));
-        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(),
+        var service = new ReplayGainService(database.ContextFactory, analyzer, Substitute.For<IMetadataService>(), new LibraryNotifier(),
             NullLogger<ReplayGainService>.Instance);
 
         await service.ScanLibraryAsync();
@@ -137,25 +144,78 @@ public class ReplayGainServiceTests
     }
 
     [Fact]
-    public async Task ScanLibraryAsync_StoresTheGainAndTagsTheFile()
+    public async Task ScanLibraryAsync_DoesNotOverwriteANewerImportWhileSavingTheBatch()
     {
+        const string path = @"C:\Music\one.mp3";
+        var original = DateTime.UtcNow.AddDays(-1);
+        var edited = original.AddMinutes(2);
         using var database = new DbContextFactoryTestHelper();
         await using (var context = database.ContextFactory.CreateDbContext())
         {
-            context.Songs.Add(new Song { FilePath = "C:\\Music\\one.mp3", Folder = new Folder { Path = "C:\\Music" } });
+            context.Songs.Add(new Song
+            {
+                FilePath = path,
+                Folder = new Folder { Path = @"C:\Music" },
+                FileModifiedDate = original
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var analyzer = Substitute.For<ILoudnessAnalyzer>();
+        analyzer.AnalyzeAsync(path, Arg.Any<CancellationToken>()).Returns((-14, 0.5));
+        var metadata = Substitute.For<IMetadataService>();
+        metadata.WriteReplayGain(path, original, -4, 0.5).Returns(_ =>
+        {
+            using var editor = database.ContextFactory.CreateDbContext();
+            var song = editor.Songs.Single();
+            song.FileModifiedDate = edited;
+            song.Tags = """{"MOOD":"Live"}""";
+            editor.SaveChanges();
+            return new ReplayGainWrite(-4, 0.5, original.AddMinutes(1));
+        });
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata, new LibraryNotifier(),
+            NullLogger<ReplayGainService>.Instance);
+
+        await service.ScanLibraryAsync();
+
+        await using var saved = database.ContextFactory.CreateDbContext();
+        var current = await saved.Songs.SingleAsync();
+        current.FileModifiedDate.Should().Be(edited);
+        current.Tags.Should().Be("""{"MOOD":"Live"}""");
+        current.ReplayGainTrackGain.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ScanLibraryAsync_WhenTagWriteFails_KeepsCalculatedGainAndOriginalFileMetadata()
+    {
+        var original = DateTime.UtcNow.AddDays(-1);
+        using var database = new DbContextFactoryTestHelper();
+        await using (var context = database.ContextFactory.CreateDbContext())
+        {
+            context.Songs.Add(new Song
+            {
+                FilePath = @"C:\Music\one.mp3",
+                Folder = new Folder { Path = @"C:\Music" },
+                FileModifiedDate = original,
+                Tags = """{"MOOD":"Calm"}"""
+            });
             await context.SaveChangesAsync();
         }
         var analyzer = Substitute.For<ILoudnessAnalyzer>();
         analyzer.AnalyzeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(double LoudnessLufs, double Peak)?>((-14, 0.5)));
         var metadata = Substitute.For<IMetadataService>();
-        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata,
+        metadata.WriteReplayGain(@"C:\Music\one.mp3", original, -4, 0.5).Returns(new ReplayGainWrite(-4, 0.5));
+        var service = new ReplayGainService(database.ContextFactory, analyzer, metadata, new LibraryNotifier(),
             NullLogger<ReplayGainService>.Instance);
 
         await service.ScanLibraryAsync();
 
         await using var saved = database.ContextFactory.CreateDbContext();
-        (await saved.Songs.SingleAsync()).ReplayGainTrackGain.Should().Be(-4);
-        metadata.Received(1).WriteReplayGain("C:\\Music\\one.mp3", -4, 0.5);
+        var song = await saved.Songs.SingleAsync();
+        song.ReplayGainTrackGain.Should().Be(-4);
+        song.FileModifiedDate.Should().Be(original);
+        song.Tags.Should().Be("""{"MOOD":"Calm"}""");
+        metadata.Received(1).WriteReplayGain(@"C:\Music\one.mp3", original, -4, 0.5);
     }
 }
