@@ -250,7 +250,7 @@ internal sealed class SongImport(
 
     public ValueTask DisposeAsync() => context.DisposeAsync();
 
-    public async Task WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
+    public async Task<int> WriteBatchAsync<TMetadata>(IReadOnlyCollection<TMetadata> batch, CancellationToken cancellationToken,
         Action<Song, TMetadata, bool>? apply = null) where TMetadata : SongFileMetadata
     {
         var updatePaths = batch.Select(m => storedPath(m.FilePath)).OfType<string>().ToList();
@@ -307,6 +307,7 @@ internal sealed class SongImport(
         }
 
         context.ChangeTracker.Clear();
+        return additions.Count;
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]

@@ -659,6 +659,72 @@ public class LibraryFolderServiceTests : LibraryTestBase
         tracks[1].Tags.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_WhenTheDriveDisconnectsDuringTheScan_KeepsMissingSongs(bool forced)
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1);
+        var song = songs.Single();
+        var online = true;
+        _fileSystem.DirectoryExists(song.DirectoryPath).Returns(_ => online);
+        _fileSystem.ListFolder(song.DirectoryPath).Returns(_ =>
+        {
+            online = false;
+            return new FolderListing([], []);
+        });
+
+        if (forced)
+        {
+            var scan = () => _library.Folders.ForceRescanMetadataAsync();
+            await scan.Should().ThrowAsync<DirectoryNotFoundException>();
+        }
+        else
+            (await _library.Folders.RefreshFolderInBackgroundAsync(song.FolderId)).Should().BeFalse();
+
+        await using var context = _dbHelper.ContextFactory.CreateDbContext();
+        (await context.PlaylistSongs.SingleAsync()).SongId.Should().Be(song.Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rescan_OnlySuccessfulAdditionsAllowMassRemoval(bool additionsReadable)
+    {
+        var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        var songs = Enumerable.Range(1, 66).Select(i => new Song
+        {
+            Folder = folder,
+            FilePath = $@"C:\Music\{i}.mp3",
+            DirectoryPath = folder.Path
+        }).ToList();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        var updated = songs.Take(6).Select(s => s.FilePath).ToList();
+        var added = Enumerable.Range(1, 6).Select(i => $@"C:\Music\new{i}.mp3").ToList();
+        _fileSystem.DirectoryExists(folder.Path).Returns(true);
+        _fileSystem.ListFolder(folder.Path).Returns(new FolderListing(
+            updated.Concat(added).Select(path => (path, DateTime.UtcNow)).ToList(), []));
+        _metadataService.ExtractMetadataAsync(Arg.Any<string>(), folder.Path, true, Arg.Any<MediaFileFinder?>())
+            .Returns(call =>
+            {
+                var path = call.ArgAt<string>(0);
+                return !additionsReadable && added.Contains(path)
+                    ? new SongFileMetadata { FilePath = path, Failure = ExtractionFailure.AccessDenied }
+                    : Normalized(new() { FilePath = path, Title = "Updated" });
+            });
+
+        (await _library.Folders.RescanFolderForMusicAsync(folder.Id)).Should().BeTrue();
+
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        var expected = additionsReadable ? updated.Concat(added) : songs.Select(s => s.FilePath);
+        (await after.Songs.Select(s => s.FilePath).ToListAsync()).Should().BeEquivalentTo(expected);
+    }
+
     [Fact]
     public async Task RescanFolderForMusicAsync_KeepsTheSongsUnderADirectoryThatCouldNotBeListed()
     {
@@ -1696,13 +1762,30 @@ public class LibraryFolderServiceTests : LibraryTestBase
     }
 
     [Fact]
-    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_Throws()
+    public async Task ForceRescanMetadataAsync_WhenTheRootCannotBeListed_ReportsFailure()
+    {
+        var (_, songs) = await _dbHelper.SeedPlaylistAsync(1);
+        var song = songs.Single();
+        _fileSystem.DirectoryExists(song.DirectoryPath).Returns(true);
+        _fileSystem.ListFolder(song.DirectoryPath).Returns(new FolderListing([], [song.DirectoryPath]));
+
+        var act = () => _library.Folders.ForceRescanMetadataAsync();
+
+        await act.Should().ThrowAsync<IOException>();
+        await using var after = _dbHelper.ContextFactory.CreateDbContext();
+        (await after.PlaylistSongs.SingleAsync()).SongId.Should().Be(song.Id);
+    }
+
+    [Fact]
+    public async Task ForceRescanMetadataAsync_WhenSongsCannotBeWritten_ThrowsAndKeepsMissingSongs()
     {
         var folder = new Folder { Path = @"C:\Music", Name = "Music" };
+        var missing = new Song { Folder = folder, FilePath = @"C:\Music\missing.mp3", IsLoved = true };
         const string filePath = @"C:\Music\song.mp3";
         await using (var context = _dbHelper.ContextFactory.CreateDbContext())
         {
-            context.Folders.Add(folder);
+            context.PlaylistSongs.Add(new PlaylistSong { Playlist = new Playlist { Name = "Mix" }, Song = missing, Order = 3 });
+            context.ListenHistory.Add(new ListenHistory { Song = missing });
             await context.SaveChangesAsync();
             await context.Database.ExecuteSqlRawAsync(
                 "CREATE TRIGGER FailSongs BEFORE INSERT ON Songs BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
@@ -1717,7 +1800,11 @@ public class LibraryFolderServiceTests : LibraryTestBase
 
         (await act.Should().ThrowAsync<DbUpdateException>()).WithInnerException<SqliteException>().WithMessage("*disk full*");
         await using var after = _dbHelper.ContextFactory.CreateDbContext();
-        (await after.Songs.AnyAsync()).Should().BeFalse();
+        var remaining = await after.Songs.SingleAsync();
+        remaining.Id.Should().Be(missing.Id);
+        remaining.IsLoved.Should().BeTrue();
+        (await after.PlaylistSongs.SingleAsync()).SongId.Should().Be(missing.Id);
+        (await after.ListenHistory.SingleAsync()).SongId.Should().Be(missing.Id);
         (await after.Albums.AnyAsync()).Should().BeFalse();
         (await after.Artists.AnyAsync()).Should().BeFalse();
     }
