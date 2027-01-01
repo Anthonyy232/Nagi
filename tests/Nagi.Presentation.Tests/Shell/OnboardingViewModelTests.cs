@@ -20,14 +20,15 @@ public class OnboardingViewModelTests
     private readonly LibraryFakes _library = new();
     private readonly IMusicServerService _musicServers = Substitute.For<IMusicServerService>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly OnboardingViewModel _viewModel;
 
     public OnboardingViewModelTests()
     {
-        _ui.PickSingleFolderAsync().Returns(FolderPath);
+        _filePicker.PickSingleFolderAsync().Returns(FolderPath);
         _library.Folders.AddFolderAsync(FolderPath).Returns(new Folder { Name = "Music", Path = FolderPath });
-        _viewModel = new OnboardingViewModel(_library.Folders, _musicServers, _ui, _lifecycle,
+        _viewModel = new OnboardingViewModel(_library.Folders, _musicServers, _ui, _filePicker, _lifecycle,
             NullLogger<OnboardingViewModel>.Instance);
         _viewModel.GoNextCommand.Execute(null);
     }
@@ -60,7 +61,7 @@ public class OnboardingViewModelTests
     [Fact]
     public async Task LibraryStep_StaysUntilAFolderIsChosen()
     {
-        _ui.PickSingleFolderAsync().Returns((string?)null);
+        _filePicker.PickSingleFolderAsync().Returns((string?)null);
 
         _viewModel.GoNextCommand.CanExecute(null).Should().BeFalse();
         await _viewModel.ChooseFolderCommand.ExecuteAsync(null);

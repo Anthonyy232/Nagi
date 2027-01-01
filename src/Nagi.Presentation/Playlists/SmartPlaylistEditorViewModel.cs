@@ -25,7 +25,7 @@ public enum SmartPlaylistSaveResult
 public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposable
 {
     private readonly ISmartPlaylistService _smartPlaylistService;
-    private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
     private readonly IDispatcherService _dispatcherService;
     private readonly ILogger<SmartPlaylistEditorViewModel> _logger;
     private readonly Debouncer _matchCountDebouncer;
@@ -35,13 +35,13 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
 
     public SmartPlaylistEditorViewModel(
         ISmartPlaylistService smartPlaylistService,
-        IUIService uiService,
+        IFilePicker filePicker,
         IDispatcherService dispatcherService,
         ILogger<SmartPlaylistEditorViewModel> logger,
         TimeProvider? timeProvider = null)
     {
         _smartPlaylistService = smartPlaylistService;
-        _uiService = uiService;
+        _filePicker = filePicker;
         _dispatcherService = dispatcherService;
         _logger = logger;
         _matchCountDebouncer = new Debouncer(TimeSpan.FromMilliseconds(300), timeProvider);
@@ -133,7 +133,7 @@ public partial class SmartPlaylistEditorViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private async Task PickCoverImageAsync()
     {
-        var file = await _uiService.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
+        var file = await _filePicker.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
         if (file is not null) CoverImageUri = file;
     }
 

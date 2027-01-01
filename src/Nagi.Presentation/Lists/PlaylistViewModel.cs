@@ -89,12 +89,13 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
     private readonly IMusicPlaybackService _musicPlaybackService;
     private readonly IMusicNavigationService _navigationService;
     private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
     private int _busyCount;
 
     public PlaylistViewModel(ILibraryNotifier libraryNotifier, IPlaylistService playlistService,
         ISmartPlaylistService smartPlaylistService, IMusicPlaybackService musicPlaybackService,
-        IMusicNavigationService navigationService, IUIService uiService, SettingsService settingsService,
-        IDispatcherService dispatcherService, ILogger<PlaylistViewModel> logger)
+        IMusicNavigationService navigationService, IUIService uiService, IFilePicker filePicker,
+        SettingsService settingsService, IDispatcherService dispatcherService, ILogger<PlaylistViewModel> logger)
         : base(libraryNotifier, dispatcherService, logger)
     {
         _playlistService = playlistService;
@@ -102,6 +103,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
         _musicPlaybackService = musicPlaybackService;
         _navigationService = navigationService;
         _uiService = uiService;
+        _filePicker = filePicker;
         Sort = new SortOrderSelection<PlaylistSortOrder>(SortOrders, ListSettings.PlaylistsSortOrder, settingsService, () =>
         {
             ApplyFilter();
@@ -251,7 +253,7 @@ public partial class PlaylistViewModel : ClientFilteredListViewModelBase<Playlis
     {
         if (playlist is null || IsAnyOperationInProgress) return;
 
-        var newCoverImageUri = await _uiService.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
+        var newCoverImageUri = await _filePicker.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
         if (string.IsNullOrWhiteSpace(newCoverImageUri)) return;
 
         await SetPlaylistCoverAsync(playlist.Id, playlist.IsSmart, newCoverImageUri);

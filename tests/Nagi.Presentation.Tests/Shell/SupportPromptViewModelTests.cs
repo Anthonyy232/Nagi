@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
+using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Shell;
 using NSubstitute;
 using Xunit;
@@ -11,10 +12,10 @@ namespace Nagi.Presentation.Tests.Shell;
 public class SupportPromptViewModelTests
 {
     private readonly SettingsService _settings = TestSettings.Create();
-    private readonly IUIService _uiService = Substitute.For<IUIService>();
+    private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
     private readonly IAppPackage _package = Substitute.For<IAppPackage>();
 
-    private SupportPromptViewModel Launch() => new(_settings, _uiService, _package);
+    private SupportPromptViewModel Launch() => new(_settings, _launcher, _package);
 
     private SupportPromptViewModel LaunchUntilAsked()
     {
@@ -47,7 +48,7 @@ public class SupportPromptViewModelTests
         if (isStoreInstall) prompt.ActionText.Should().Be("Rate it");
         await prompt.OpenPageCommand.ExecuteAsync(null);
 
-        await _uiService.Received(1).OpenUriAsync(new Uri(page));
+        await _launcher.Received(1).OpenUriAsync(new Uri(page));
         Launch().IsOpen.Should().BeFalse();
     }
 }

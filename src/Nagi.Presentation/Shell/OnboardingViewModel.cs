@@ -37,14 +37,16 @@ public partial class OnboardingViewModel : ObservableObject
     private readonly IMusicServerService _musicServers;
     private readonly ILogger<OnboardingViewModel> _logger;
     private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
 
     public OnboardingViewModel(ILibraryFolderService libraryFolders,
-        IMusicServerService musicServers, IUIService uiService, IApplicationLifecycle applicationLifecycle,
-        ILogger<OnboardingViewModel> logger)
+        IMusicServerService musicServers, IUIService uiService, IFilePicker filePicker,
+        IApplicationLifecycle applicationLifecycle, ILogger<OnboardingViewModel> logger)
     {
         _libraryFolders = libraryFolders;
         _musicServers = musicServers;
         _uiService = uiService;
+        _filePicker = filePicker;
         _applicationLifecycle = applicationLifecycle;
         _logger = logger;
     }
@@ -108,7 +110,7 @@ public partial class OnboardingViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanChooseLibrary))]
     private async Task ChooseFolderAsync()
     {
-        var folderPath = await _uiService.PickSingleFolderAsync();
+        var folderPath = await _filePicker.PickSingleFolderAsync();
         if (folderPath is null) return;
 
         _logger.LogDebug("User selected folder '{FolderPath}' for onboarding", folderPath);

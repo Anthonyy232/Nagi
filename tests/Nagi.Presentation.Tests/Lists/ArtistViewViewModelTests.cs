@@ -73,16 +73,17 @@ public class ArtistViewViewModelTests
     public async Task ChangeArtistImage_CancelledPickerLeavesImageUntouched()
     {
         var library = new LibraryFakes();
-        var ui = Substitute.For<IUIService>();
-        ui.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns((string?)null);
-        using var viewModel = CreateViewModel(library, ui);
+        var filePicker = Substitute.For<IFilePicker>();
+        filePicker.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns((string?)null);
+        using var viewModel = CreateViewModel(library, filePicker);
 
         await viewModel.ChangeArtistImageCommand.ExecuteAsync(null);
 
         await library.Artwork.DidNotReceiveWithAnyArgs().UpdateArtistImageAsync(default, default!);
     }
 
-    private static ArtistViewViewModel CreateViewModel(LibraryFakes library, IUIService? ui = null, TimeProvider? time = null)
+    private static ArtistViewViewModel CreateViewModel(LibraryFakes library, IFilePicker? filePicker = null,
+        TimeProvider? time = null)
     {
         library.Reader.GetSongsAsync(Arg.Any<SongScope>(), Arg.Any<string?>(), Arg.Any<SongSortOrder>(),
             Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new PagedResult<Song>
@@ -94,6 +95,7 @@ public class ArtistViewViewModelTests
         var settings = TestSettings.Create();
         return new ArtistViewViewModel(library.Reader, library.Listening, library.Notifier, library.Artwork, library.Playlists,
             Substitute.For<IMusicPlaybackService>(), Substitute.For<IMusicNavigationService>(),
-            settings, new ImmediateDispatcher(), ui ?? Substitute.For<IUIService>(), NullLogger<ArtistViewViewModel>.Instance, time);
+            settings, new ImmediateDispatcher(), Substitute.For<IUIService>(), filePicker ?? Substitute.For<IFilePicker>(),
+            NullLogger<ArtistViewViewModel>.Instance, time);
     }
 }

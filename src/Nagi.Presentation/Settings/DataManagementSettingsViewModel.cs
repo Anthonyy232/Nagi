@@ -13,6 +13,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
 {
     private static readonly string[] BackupFileTypes = [".zip"];
     private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
     private readonly IPlaylistExportService _playlistExportService;
     private readonly IBackupRestoreService _backupRestoreService;
     private readonly IApplicationLifecycle _applicationLifecycle;
@@ -21,6 +22,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
 
     public DataManagementSettingsViewModel(
         IUIService uiService,
+        IFilePicker filePicker,
         IPlaylistExportService playlistExportService,
         IBackupRestoreService backupRestoreService,
         IApplicationLifecycle applicationLifecycle,
@@ -28,6 +30,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
         ILogger<DataManagementSettingsViewModel> logger)
     {
         _uiService = uiService;
+        _filePicker = filePicker;
         _playlistExportService = playlistExportService;
         _backupRestoreService = backupRestoreService;
         _applicationLifecycle = applicationLifecycle;
@@ -53,7 +56,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportAllPlaylistsAsync()
     {
-        var folderPath = await _uiService.PickSingleFolderAsync();
+        var folderPath = await _filePicker.PickSingleFolderAsync();
         if (folderPath is null) return;
 
         var result = await _playlistExportService.ExportAllPlaylistsAsync(folderPath);
@@ -72,7 +75,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task ImportMultiplePlaylistsAsync()
     {
-        var filePaths = await _uiService.PickMultipleFilesAsync([".m3u", ".m3u8"]);
+        var filePaths = await _filePicker.PickMultipleFilesAsync([".m3u", ".m3u8"]);
         if (filePaths.Count == 0) return;
 
         var result = await _playlistExportService.ImportMultiplePlaylistsAsync(filePaths);
@@ -96,7 +99,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task CreateBackupAsync()
     {
-        var folderPath = await _uiService.PickSingleFolderAsync();
+        var folderPath = await _filePicker.PickSingleFolderAsync();
         if (folderPath is null) return;
 
         var result = await _backupRestoreService.CreateBackupAsync(folderPath);
@@ -118,7 +121,7 @@ public partial class DataManagementSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task RestoreFromBackupAsync()
     {
-        var backupFilePath = await _uiService.PickSingleFileAsync(BackupFileTypes);
+        var backupFilePath = await _filePicker.PickSingleFileAsync(BackupFileTypes);
         if (string.IsNullOrEmpty(backupFilePath)) return;
 
         var isValid = await _backupRestoreService.ValidateBackupAsync(backupFilePath);

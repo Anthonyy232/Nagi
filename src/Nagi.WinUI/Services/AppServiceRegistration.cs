@@ -41,6 +41,8 @@ public static class AppServiceRegistration
 
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<IUIService, UIService>();
+        services.AddSingleton<IFilePicker, FilePicker>();
+        services.AddSingleton<IExternalLauncher, ExternalLauncher>();
         services.AddSingleton<IDispatcherService, DispatcherService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<ApplicationLifecycle>();

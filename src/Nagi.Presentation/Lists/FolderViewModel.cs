@@ -47,12 +47,13 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
     private readonly IMusicPlaybackService _musicPlaybackService;
     private readonly IMusicNavigationService _navigationService;
     private readonly IUIService _uiService;
+    private readonly IFilePicker _filePicker;
     private readonly GlobalOperationViewModel _globalOperation;
 
     public FolderViewModel(ILibraryReader libraryReader, ILibraryFolderService libraryFolders, ILibraryNotifier libraryNotifier,
         IMusicServerService musicServers, GlobalOperationViewModel globalOperation,
         IMusicPlaybackService musicPlaybackService, IMusicNavigationService navigationService, IUIService uiService,
-        IDispatcherService dispatcherService, ILogger<FolderViewModel> logger)
+        IFilePicker filePicker, IDispatcherService dispatcherService, ILogger<FolderViewModel> logger)
         : base(libraryNotifier, dispatcherService, logger)
     {
         _libraryReader = libraryReader;
@@ -62,6 +63,7 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
         _musicPlaybackService = musicPlaybackService;
         _navigationService = navigationService;
         _uiService = uiService;
+        _filePicker = filePicker;
 
         _globalOperation.PropertyChanged += OnGlobalOperationPropertyChanged;
     }
@@ -128,7 +130,7 @@ public partial class FolderViewModel : ClientFilteredListViewModelBase<FolderVie
     [RelayCommand(CanExecute = nameof(CanStartAction))]
     private async Task AddFolderAsync()
     {
-        var folderPath = await _uiService.PickSingleFolderAsync();
+        var folderPath = await _filePicker.PickSingleFolderAsync();
         if (folderPath is not null) await AddFolderAndScanAsync(folderPath);
     }
 
