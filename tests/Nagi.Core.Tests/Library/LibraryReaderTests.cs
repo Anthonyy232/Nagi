@@ -847,6 +847,35 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task BroadArtistSortedSearch_OnlyReturnsMatchingTracksWithinBoundaryArtists()
+    {
+        var folder = new Folder { Name = "Music", Path = @"C:\Music" };
+        var first = new Artist { Name = "Alice" };
+        var middle = new Artist { Name = "Mira" };
+        var last = new Artist { Name = "Zoe" };
+        var songs = Enumerable.Range(0, 5_003).Select(i => new Song
+        {
+            Folder = folder,
+            FilePath = $@"C:\Music\{i}.mp3",
+            Title = i is 4 or 4_998 ? "Other" : "Live",
+            TrackNumber = i,
+            SongArtists = [new() { Artist = i < 5 ? last : i > 4_997 ? first : middle }]
+        }).ToArray();
+        await using (var context = _dbHelper.ContextFactory.CreateDbContext())
+        {
+            context.Songs.AddRange(songs);
+            await context.SaveChangesAsync();
+        }
+
+        var start = await _libraryReader.GetSongsAsync(SongScope.Library, "Live", SongSortOrder.ArtistAsc, 1, 4);
+        var end = await _libraryReader.GetSongsAsync(SongScope.Library, "Live", SongSortOrder.ArtistAsc, 1_251, 4);
+
+        start.TotalCount.Should().Be(5_001);
+        start.Items.Select(song => song.TrackNumber).Should().Equal(4_999, 5_000, 5_001, 5_002);
+        end.Items.Select(song => song.TrackNumber).Should().Equal(3);
+    }
+
+    [Fact]
     public async Task LibrarySearch_PagesMatchPlayAllThroughTiesAndTheLastPartialPage()
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };

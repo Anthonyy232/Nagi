@@ -151,8 +151,9 @@ internal static class SongQuery
         var (pageNumber, skip, take) = page;
         var songs = Matching(context, source, searchTerm);
         var library = scope is null or SongScope.LibraryScope;
+        var hasSearch = !string.IsNullOrWhiteSpace(searchTerm);
         int totalCount;
-        if (library && !string.IsNullOrWhiteSpace(searchTerm))
+        if (library && hasSearch)
         {
             var pageById = scope is SongScope.LibraryScope && sortOrder switch
             {
@@ -169,7 +170,7 @@ internal static class SongQuery
                 songs = context.Songs.AsNoTracking().Where(song => matches.Ids.Contains(song.Id));
             if (pageById && skip < totalCount) skip = 0;
         }
-        else if (unfilteredCount.HasValue && string.IsNullOrWhiteSpace(searchTerm))
+        else if (unfilteredCount.HasValue && !hasSearch)
         {
             totalCount = unfilteredCount.Value;
         }
@@ -186,9 +187,14 @@ internal static class SongQuery
             var reverse = fromEnd < skip && sortOrder != SongSortOrder.Random;
             if (reverse) skip = fromEnd;
 
-            if (string.IsNullOrWhiteSpace(searchTerm))
+            if (library && totalCount > take)
             {
-                if (totalCount > take && (scope is SongScope.LibraryScope || scope is null && totalCount > Paging.MaxPageSize))
+                var narrowPage = hasSearch
+                    ? scope is SongScope.LibraryScope && skip == 0 &&
+                      sortOrder is SongSortOrder.ArtistAsc or SongSortOrder.ArtistDesc &&
+                      await PreferScanAsync(context, totalCount, token).ConfigureAwait(false)
+                    : scope is SongScope.LibraryScope || totalCount > Paging.MaxPageSize;
+                if (narrowPage)
                     (songs, skip) = await NarrowLibraryPageAsync(context, songs, sortOrder, ignoreArticles, reverse, skip, length, token)
                         .ConfigureAwait(false);
             }
