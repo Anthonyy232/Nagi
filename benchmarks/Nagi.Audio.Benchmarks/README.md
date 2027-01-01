@@ -10,7 +10,7 @@ python benchmarks/Nagi.Audio.Benchmarks/run.py --suite all --rounds 1 --libmpv C
 
 The runner builds a Release x64 console app and starts a fresh process per case. It plays quiet synthetic tones and noise through the default output, changes its own mixer session and captures that process's audio. Fixtures live in a temporary directory. Settings and the library stay in memory.
 
-Use `--libmpv` to compare a trusted, self-contained x64 DLL. The runner replaces only the temporary app's DLL and prints its size and SHA-256 before testing. The feature suite checks that the candidate can measure integrated loudness and peak as well as play the supported test formats.
+Use `--libmpv` to compare a trusted, self-contained x64 DLL from [Nagi.Native](https://github.com/Anthonyy232/Nagi.Native) or upstream mpv. The runner replaces only the temporary app's DLL and prints its size and SHA-256 before testing. The feature suite checks that the candidate can measure integrated loudness and peak as well as play the supported test formats. It also scans LATM AAC, QuickTime IMA in AIFF, G.726 in WAV and Wave64. These need separate demuxers or decoders from the common files with those extensions.
 
 - `quick` checks controls, mixer state, short audio, start and seek latency, Previous, and a two-track FLAC album.
 - `features` exercises formats, HTTP streams, errors, gain, EQ, speed, fades and transitions across sample rates.
@@ -40,3 +40,37 @@ The original engine comparison and raw measurements are preserved in Git at `9ea
 ```powershell
 git show 9ea2107e:benchmarks/Nagi.Audio.Benchmarks/REPORT.md
 ```
+
+## Windows build experiment
+
+These figures compare the original audio-only prototype against the upstream mpv 0.42.0 packages. The [production recipe](https://github.com/Anthonyy232/Nagi.Native) also includes additional decoders and HTTP proxy support.
+
+The optimized build keeps FFmpeg's CPU dispatch and assembly. It saves
+49.50 MiB per x64 package and 33.60 MiB per ARM64 package.
+
+| Size in MiB | Upstream x64 | Optimized x64 | Upstream ARM64 | Optimized ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| DLL on disk | 119.96 | 7.85 | 74.46 | 6.67 |
+| DLL inside MSIX | 53.16 | 3.72 | 37.03 | 3.47 |
+| Complete MSIX | 122.67 | 73.17 | 104.42 | 70.82 |
+
+For each architecture, MakeAppx packed the same release payload twice
+without signing. Only `libmpv-2.dll` changed in the input. The block map
+and content types were generated anew. Store downloads can differ.
+
+| Median x64 scan time | Upstream | Optimized | Smallest trial |
+| --- | ---: | ---: | ---: |
+| FLAC | 446 ms | 387 ms | 629 ms |
+| MP3 | 505 ms | 452 ms | 758 ms |
+
+Each build analyzed the same three-minute synthetic noise files six times,
+once in each ordering of the builds. Each process analyzed a short warm-up
+file first. Upstream and optimized loudness and peak values matched exactly.
+Timing ranges overlapped on this machine.
+
+The smallest trial used FFmpeg 8.1.4 with size optimization, x86 assembly
+disabled and no runtime CPU detection. Its DLLs reached 5.71 MiB on x64 and
+5.35 MiB on ARM64. The extra savings were only 0.82 and 0.68 MiB in MSIX.
+On x64 it added 768 frames across two M4A files and left an 8 ms gap.
+The optimized build reproduced FFmpeg's reference PCM byte for byte across
+FLAC, MP3, M4A and Opus transitions.

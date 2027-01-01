@@ -1,17 +1,17 @@
 <Project>
     <PropertyGroup>
-        <MpvVersion>v0.42.0</MpvVersion>
+        <MpvVersion>v0.42.0-1</MpvVersion>
         <MpvDirectory>$(BaseIntermediateOutputPath)libmpv\$(MpvVersion)\$(Platform)\</MpvDirectory>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Platform)' == 'x64'">
-        <MpvArchitecture>x86_64</MpvArchitecture>
-        <MpvArchiveHash>8E5F77430EFC53EF175804BA6618527E3AF0448A0DCABF04D3CC72659D1A6FCE</MpvArchiveHash>
-        <MpvLibraryHash>94FB87247732C59915CD59808BC582E843A71C22214B7B6C1E5563AA8149CEF4</MpvLibraryHash>
+        <MpvRid>win-x64</MpvRid>
+        <MpvArchiveHash>CDA31F2212EC543C1A6A4986D2892A49D8DD67DF086855801CE6636B4D8B07B8</MpvArchiveHash>
+        <MpvLibraryHash>DF4889164FC3C1AFF6FD22510771D60A4E83AF69828E34C87619250BFFF1F66D</MpvLibraryHash>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Platform)' == 'ARM64'">
-        <MpvArchitecture>aarch64</MpvArchitecture>
-        <MpvArchiveHash>E5092A8EC0878127FCAC2C33D15C566C569BD9DCF13CEE4829AE91A2770ABBCB</MpvArchiveHash>
-        <MpvLibraryHash>E2279BC2F05E1A7FB834159BA05527F1CF3D03F66646CBFDE50BD1742515A28A</MpvLibraryHash>
+        <MpvRid>win-arm64</MpvRid>
+        <MpvArchiveHash>123565BE677DB0401B5293E50F5B35D5E76DC0B52A199D260005695375C00A7D</MpvArchiveHash>
+        <MpvLibraryHash>F68AE05A4B87F0994EF6534A1B88ABA52AD56F4DDAD2720EAD630A2B779582EF</MpvLibraryHash>
     </PropertyGroup>
 
     <ItemGroup>
@@ -19,28 +19,29 @@
                  CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
         <Content Include="$(MpvDirectory)LICENSE.LGPL" Link="libmpv-LICENSE.LGPL"
                  CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
-        <Content Include="$(MSBuildThisFileDirectory)NOTICE.txt" Link="libmpv-NOTICE.txt"
+        <Content Include="$(MpvDirectory)NOTICE.txt" Link="libmpv-NOTICE.txt"
                  CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
     </ItemGroup>
 
     <PropertyGroup>
-        <MpvArchive>libmpv-$(MpvVersion)-$(MpvArchitecture)-w64-mingw32-lgpl.zip</MpvArchive>
+        <MpvArchive>libmpv-$(MpvRid).zip</MpvArchive>
     </PropertyGroup>
 
-    <Target Name="ExtractLibMpv" Condition="!Exists('$(MpvDirectory)libmpv-2.dll') Or !Exists('$(MpvDirectory)LICENSE.LGPL')">
-        <Error Condition="'$(MpvArchitecture)' == ''" Text="Select x64 or ARM64 for libmpv." />
+    <Target Name="ExtractLibMpv" Condition="!Exists('$(MpvDirectory)libmpv-2.dll') Or !Exists('$(MpvDirectory)LICENSE.LGPL') Or !Exists('$(MpvDirectory)NOTICE.txt')">
+        <Error Condition="'$(MpvRid)' == ''" Text="Select x64 or ARM64 for libmpv." />
         <DownloadFile Condition="!Exists('$(MpvDirectory)$(MpvArchive)')"
-                      SourceUrl="https://github.com/mpv-player/mpv/releases/download/$(MpvVersion)/$(MpvArchive)"
+                      SourceUrl="https://github.com/Anthonyy232/Nagi.Native/releases/download/$(MpvVersion)/$(MpvArchive)"
                       DestinationFolder="$(MpvDirectory)" DestinationFileName="$(MpvArchive)" />
         <VerifyFileHash File="$(MpvDirectory)$(MpvArchive)" Hash="$(MpvArchiveHash)" />
         <Unzip SourceFiles="$(MpvDirectory)$(MpvArchive)" DestinationFolder="$(MpvDirectory)"
-               Include="libmpv-2.dll;LICENSE.LGPL" SkipUnchangedFiles="false" />
+               Include="libmpv-2.dll;LICENSE.LGPL;NOTICE.txt" SkipUnchangedFiles="false" />
     </Target>
 
     <Target Name="PrepareLibMpv" BeforeTargets="BeforeBuild" DependsOnTargets="ExtractLibMpv"
             Condition="'$(DesignTimeBuild)' != 'true'">
         <VerifyFileHash File="$(MpvDirectory)libmpv-2.dll" Hash="$(MpvLibraryHash)" />
         <VerifyFileHash File="$(MpvDirectory)LICENSE.LGPL" Hash="72B672113D642CBB8EF5DCC76938DB801983C56E50B1400AB930F1A64D6DC8D9" />
+        <VerifyFileHash File="$(MpvDirectory)NOTICE.txt" Hash="BC484A0802CEBA71B4850B07AE74F61BE1300E3769A393CD334347FA23C03724" />
         <Delete Files="$(MpvDirectory)$(MpvArchive)" />
     </Target>
 </Project>

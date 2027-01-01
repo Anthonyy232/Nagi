@@ -14,6 +14,12 @@ from threading import Thread
 PROJECT = Path(__file__).resolve().parent
 ALBUM = ("one.flac", "two.flac")
 LOSSY = ("mp3", "m4a", "opus")
+SCAN_FORMATS = {
+    "latm.aac": "-c:a aac -f latm",
+    "ima.aiff": "-c:a adpcm_ima_qt",
+    "g726.wav": "-ar 8000 -c:a g726",
+    "wave64.wav": "-f w64",
+}
 FORMATS = {
     "aac": "aac -f adts",
     "aiff": "pcm_s16be",
@@ -78,6 +84,8 @@ def generate(directory, features, steady):
         tone("live.flac", seconds=16)
     if features:
         tone("reference.flac", hz=997, filters="volume=0dB")
+        for file, codec in SCAN_FORMATS.items():
+            ffmpeg("-f", "lavfi", "-i", "sine=f=997:r=48000:d=3", *codec.split(), directory / file)
         tone("short.mp3", seconds=1)
         tone("long.aac", seconds=6, filters="volume=-50dB")
         tone("padded.flac", filters="volume=-59dB,adelay=200:all=1,apad=pad_dur=0.2")
@@ -204,6 +212,8 @@ def experiment(options, directory, results):
         measure("repeat", "repeat", *ALBUM)
     if features:
         measure("normalization", "normalize", "reference.flac")
+        for file in SCAN_FORMATS:
+            measure(f"normalization/{file}", "normalize", file)
         for extension in FORMATS:
             measure(f"format/{extension}", "tone", f"sample.{extension}", "flat")
         for file in ("short.mp3", "long.aac", "padded.flac", "hires.flac", "surround.flac", "mono.mp3"):
@@ -248,6 +258,8 @@ def unexpected(case, row):
         return True
     if case == "normalization":
         return abs(row["loudnessLufs"] + 21.1) > 0.2 or abs(row["peak"] - 0.0884) > 0.001
+    if case.startswith("normalization/"):
+        return abs(row["loudnessLufs"] + 21.1) > 1
     if case in ("corrupt", "http/missing"):
         return row["outcome"] != "error" or row["signalMs"] > 0
     if "outcome" in row and row["outcome"] != "eof":
