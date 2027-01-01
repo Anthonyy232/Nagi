@@ -216,6 +216,26 @@ public partial class MusicPlaybackServiceTests
     }
 
     [Fact]
+    public async Task InvalidatedTransition_DuringEmptyPlaylistLookup_PlaysTheUpdatedSuccessor()
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        await PrepareNextTrackAsync();
+        var playlist = Guid.NewGuid();
+        var lookup = new TaskCompletionSource<List<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _smartPlaylists.GetMatchingSongIdsAsync(playlist, token: Arg.Any<CancellationToken>()).Returns(lookup.Task);
+        var selecting = _service.PlaySmartPlaylistAsync(playlist);
+
+        await _service.PlayNextAsync([_testSongs[3].Id]);
+        StartPreparedTrack(_testSongs[1]);
+        lookup.SetResult([]);
+        await selecting;
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(_testSongs[3]);
+        await _audioPlayer.Received(1).LoadAsync(_testSongs[3]);
+    }
+
+    [Fact]
     public async Task NextTrackFailed_AfterTheQueueChanges_FollowsTheUpdatedOrder()
     {
         await _service.PlayAsync(Ids(_testSongs));

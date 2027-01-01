@@ -42,6 +42,31 @@ public class AudioPlayerTests
     }
 
     [Fact]
+    public async Task SeekQueuedBeforeATrackChangeIsReported_DoesNotMoveTheIncomingSong()
+    {
+        await using var player = CreatePlayer();
+        var song = new Song { FilePath = Path.Combine(Path.GetTempPath(), "same.flac") };
+        await player.LoadAsync(song, new Uri("file:///C:/invalid.flac"));
+        Task? reload = null;
+        Task? seek = null;
+        player.ErrorOccurred += () =>
+        {
+            reload = player.LoadAsync(song);
+            seek = player.SeekAsync(TimeSpan.FromSeconds(90));
+        };
+        _dispatcher.TryEnqueue(Arg.Any<Action>()).Returns(call =>
+        {
+            call.Arg<Action>()();
+            return true;
+        });
+
+        await player.PlayAsync();
+        await Task.WhenAll(reload!, seek!);
+
+        player.CurrentPosition.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
     public async Task MissingFile_ReportsFailureWithoutNaturalEnd()
     {
         var failure = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

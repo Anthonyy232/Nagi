@@ -24,8 +24,9 @@ public partial class MusicPlaybackService
     {
         if (!IsRequestPending) return true;
         var track = _trackVersion;
+        var listen = _listen;
         while (IsRequestPending) await Task.WhenAny(_request);
-        return !_isDisposed && track == _trackVersion && !PlayRequested;
+        return !_isDisposed && track == _trackVersion && listen == _listen;
     }
 
     private void OnAudioPlayerStateChanged()
