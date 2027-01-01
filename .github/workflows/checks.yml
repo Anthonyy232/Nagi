@@ -54,6 +54,12 @@ jobs:
       - name: Test native paths and media lookups
         run: >-
           dotnet test --project tests/Nagi.Core.Tests/Nagi.Core.Tests.csproj -c Release
+          --filter-class Nagi.Core.Tests.Data.DatabaseMigrationTests
+          --filter-class Nagi.Core.Tests.Library.LibraryPathIdentityTests
+          --filter-class Nagi.Core.Tests.Library.LibraryReaderTests
+          --filter-class Nagi.Core.Tests.MusicServers.ServerLibrarySyncTests
+          --filter-class Nagi.Core.Tests.Scanning.LibraryFolderServiceTests
+          --filter-class Nagi.Core.Tests.Playlists.SmartPlaylistServiceTests
           --filter-class Nagi.Core.Tests.Platform.PathCanonicalizerTests
           --filter-class Nagi.Core.Tests.Scanning.LibraryFolderWatcherTests
           --filter-class Nagi.Core.Tests.Metadata.MediaFileFinderTests
