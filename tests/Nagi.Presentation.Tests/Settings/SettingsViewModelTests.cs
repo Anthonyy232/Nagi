@@ -35,6 +35,7 @@ public class SettingsViewModelTests : IDisposable
     private readonly IAudioPlayer _audioPlayer = Substitute.For<IAudioPlayer>();
     private readonly IAppPackage _package = Substitute.For<IAppPackage>();
     private readonly IUIService _ui = Substitute.For<IUIService>();
+    private readonly IFilePicker _filePicker = Substitute.For<IFilePicker>();
     private readonly IApplicationLifecycle _lifecycle = Substitute.For<IApplicationLifecycle>();
     private readonly IAutoLaunchService _autoLaunch = Substitute.For<IAutoLaunchService>();
     private readonly IBackupRestoreService _backup = Substitute.For<IBackupRestoreService>();
@@ -63,7 +64,7 @@ public class SettingsViewModelTests : IDisposable
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
-            new DataManagementSettingsViewModel(_ui, _playlists,
+            new DataManagementSettingsViewModel(_ui, _filePicker, _playlists,
                 _backup, _lifecycle, _appDataReset,
                 NullLogger<DataManagementSettingsViewModel>.Instance),
             NullLogger<SettingsViewModel>.Instance, _timeProvider);
@@ -210,7 +211,7 @@ public class SettingsViewModelTests : IDisposable
     public async Task ImportPlaylists_WhenNoSongsMatch_ReportsMissingSongs()
     {
         string[] paths = ["mix.m3u"];
-        _ui.PickMultipleFilesAsync(Arg.Any<IEnumerable<string>>()).Returns(paths);
+        _filePicker.PickMultipleFilesAsync(Arg.Any<IEnumerable<string>>()).Returns(paths);
         _playlists.ImportMultiplePlaylistsAsync(paths).Returns(new BatchImportResult(0, 0, 12, 1));
 
         await _viewModel.DataManagement.ImportMultiplePlaylistsCommand.ExecuteAsync(null);
@@ -224,7 +225,7 @@ public class SettingsViewModelTests : IDisposable
     [InlineData(false)]
     public async Task RestoreFromBackup_RestartsOnlyAfterASuccessfulRestore(bool success)
     {
-        _ui.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns("backup.zip");
+        _filePicker.PickSingleFileAsync(Arg.Any<IEnumerable<string>>()).Returns("backup.zip");
         _backup.ValidateBackupAsync("backup.zip").Returns(true);
         _ui.ShowConfirmationDialogAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
             Arg.Any<bool>()).Returns(true);

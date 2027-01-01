@@ -6,7 +6,7 @@ using Nagi.Presentation.Resources;
 
 namespace Nagi.Presentation.Playlists;
 
-public sealed partial class PlaylistNameDialogViewModel(IUIService uiService, string? currentName = null) : ObservableObject
+public sealed partial class PlaylistNameDialogViewModel(IFilePicker filePicker, string? currentName = null) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAccept))]
@@ -29,7 +29,7 @@ public sealed partial class PlaylistNameDialogViewModel(IUIService uiService, st
     [RelayCommand]
     private async Task PickCoverImageAsync()
     {
-        var file = await uiService.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
+        var file = await filePicker.PickSingleFileAsync(FileExtensions.ImageFileExtensions);
         if (!string.IsNullOrWhiteSpace(file)) CoverImagePath = file;
     }
 }

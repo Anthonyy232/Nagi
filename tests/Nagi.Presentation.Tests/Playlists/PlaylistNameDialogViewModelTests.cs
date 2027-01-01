@@ -13,5 +13,5 @@ public class PlaylistNameDialogViewModelTests
     [InlineData(" Mix ", false)]
     [InlineData("   ", false)]
     public void Rename_RequiresANewNonBlankName(string newName, bool expected) =>
-        new PlaylistNameDialogViewModel(Substitute.For<IUIService>(), "Mix") { Name = newName }.CanAccept.Should().Be(expected);
+        new PlaylistNameDialogViewModel(Substitute.For<IFilePicker>(), "Mix") { Name = newName }.CanAccept.Should().Be(expected);
 }

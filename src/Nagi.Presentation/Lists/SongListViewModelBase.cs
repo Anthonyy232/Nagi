@@ -415,8 +415,8 @@ public abstract partial class SongListViewModelBase : PagedListViewModelBase<Son
     [RelayCommand(CanExecute = nameof(CanShowInFolder))]
     private async Task ShowInFolderAsync(Song? song)
     {
-        if ((song ?? SelectedSongs.FirstOrDefault()) is { IsFromServer: false } targetSong)
-            await _uiService.ShowInFolderAsync(targetSong.FilePath);
+        if ((song ?? SelectedSongs.FirstOrDefault()) is { } targetSong)
+            await _musicNavigationService.ShowInFolderAsync(targetSong);
     }
 
     private bool CanShowInFolder(Song? song) =>
