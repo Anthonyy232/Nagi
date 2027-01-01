@@ -73,6 +73,9 @@ public static class ProviderCatalog
     public static readonly ProviderPolicy ListenBrainz = Policy(ServiceProviderIds.ListenBrainz,
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
 
+    public static readonly ProviderPolicy LastFm = Policy("lastfm",
+        new ChannelPolicy { PermitsPerWindow = 4, MaxConcurrent = 2, MaxRetries = 0 });
+
     public static readonly ProviderPolicy NagiApi = Policy("nagi-api",
         new ChannelPolicy { PermitsPerWindow = 5, MaxConcurrent = 4 });
 
@@ -85,7 +88,7 @@ public static class ProviderCatalog
     ];
 
     internal static IEnumerable<ProviderPolicy> Policies =>
-        All.Select(provider => provider.Policy).Append(ListenBrainz).Append(NagiApi).Append(ImageDownload);
+        All.Select(provider => provider.Policy).Append(LastFm).Append(ListenBrainz).Append(NagiApi).Append(ImageDownload);
 
     public static bool Can(string providerId, ProviderCapabilities capabilities) =>
         All.Any(provider => provider.Id == providerId && provider.Can(capabilities));

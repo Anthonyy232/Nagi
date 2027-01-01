@@ -4,5 +4,5 @@ public interface IExternalLauncher
 {
     Task ShowInFolderAsync(string filePath);
 
-    Task OpenUriAsync(Uri uri);
+    Task<bool> OpenUriAsync(Uri uri);
 }

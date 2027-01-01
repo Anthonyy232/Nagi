@@ -880,6 +880,36 @@
 
                     <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="{x:Bind resources:Strings.SettingsPage_Section_Integrations, Mode=OneTime}" />
 
+                    <controls:SettingsExpander Description="{x:Bind resources:Strings.LastFm_Description}" Header="{x:Bind resources:Strings.LastFm_Header}">
+                        <controls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE90B;" />
+                        </controls:SettingsExpander.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Command="{x:Bind ViewModel.Scrobbling.ConnectLastFmCommand}"
+                                    Content="{x:Bind resources:Strings.LastFm_SignIn}"
+                                    Visibility="{x:Bind ViewModel.Scrobbling.LastFmIsConnected, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.Scrobbling.LastFmUserName, Mode=OneWay}" />
+                            <Button Command="{x:Bind ViewModel.Scrobbling.DisconnectLastFmCommand}"
+                                    Content="{x:Bind resources:Strings.Generic_Disconnect}"
+                                    Visibility="{x:Bind ViewModel.Scrobbling.LastFmIsConnected, Mode=OneWay}" />
+                        </StackPanel>
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard Header="{x:Bind resources:Strings.SettingsPage_ListenBrainz_ScrobblingToggle, Mode=OneTime}">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE81C;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ToggleSwitch IsEnabled="{x:Bind ViewModel.Scrobbling.LastFmIsConnected, Mode=OneWay}" IsOn="{x:Bind ViewModel.Scrobbling.LastFmScrobblingEnabled, Mode=TwoWay}" />
+                            </controls:SettingsCard>
+
+                            <controls:SettingsCard Header="{x:Bind resources:Strings.SettingsPage_ListenBrainz_NowPlayingToggle, Mode=OneTime}">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE768;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ToggleSwitch IsEnabled="{x:Bind ViewModel.Scrobbling.LastFmIsConnected, Mode=OneWay}" IsOn="{x:Bind ViewModel.Scrobbling.LastFmNowPlayingEnabled, Mode=TwoWay}" />
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
+
                     <controls:SettingsExpander Description="{x:Bind resources:Strings.SettingsPage_ListenBrainz_Description, Mode=OneTime}" Header="{x:Bind resources:Strings.SettingsPage_ListenBrainz_Header, Mode=OneTime}">
                         <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE90B;" />

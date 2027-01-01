@@ -35,7 +35,7 @@ public class DatabaseMigrationTests
             "IX_Songs_FolderId_DirectoryPathKey", "IX_Songs_FilePathKey", "IX_Songs_TitleSearch", "IX_Songs_PlayCount_IsLoved",
             "IX_Songs_Title_PrimaryArtistName_Id_DurationTicks", "IX_Songs_ServerSongs",
             "IX_Songs_PendingFavorites", "IX_ListenHistory_ContextStats", "IX_ListenHistory_SongStats",
-            "IX_ListenHistory_PendingListenBrainz", "IX_ListenHistory_PendingServer"]);
+            "IX_ListenHistory_PendingLastFm", "IX_ListenHistory_PendingListenBrainz", "IX_ListenHistory_PendingServer"]);
         indexes.Should().NotContain(["IX_AlbumArtists_AlbumId_Order", "IX_SongArtists_SongId_Order",
             "IX_ListenHistory_ListenTimestampUtc_SongId", "IX_ListenHistory_SongId"]);
         (await context.Songs.AsNoTracking().SingleAsync()).FilePath.Should().Be(song.FilePath);
@@ -68,6 +68,31 @@ public class DatabaseMigrationTests
         await MusicDbContext.ApplyPendingMigrationsAsync(contextFactory);
 
         log.Should().NotContain(line => line.Contains("__EFMigrationsLock"));
+    }
+
+    [Fact]
+    public async Task AddingLastFm_PreservesHistoryAndExistingSubmissionState()
+    {
+        await using var context = new MusicDbContext(
+            new DbContextOptionsBuilder<MusicDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await context.Database.OpenConnectionAsync();
+        await context.GetService<IMigrator>().MigrateAsync("20270101184057_LibraryPathKeys");
+        var song = new Song { Title = "Song", FilePath = @"C:\Music\song.mp3", FolderId = await AddFolderAsync(context) };
+        context.Songs.Add(song);
+        await context.SaveChangesAsync();
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO ListenHistory (SongId, ListenTimestampUtc, ContextType, EndReason, ListenDurationTicks,
+                                       IsEligibleForScrobbling, IsSubmittedToListenBrainz, IsSubmittedToServer)
+            VALUES ({song.Id}, {DateTime.UnixEpoch}, 'Library', 'Finished', 123, 1, 1, 0)
+            """);
+
+        await context.Database.MigrateAsync();
+
+        var listen = await context.ListenHistory.SingleAsync();
+        listen.SongId.Should().Be(song.Id);
+        listen.IsSubmittedToListenBrainz.Should().BeTrue();
+        listen.IsSubmittedToServer.Should().BeFalse();
+        listen.IsSubmittedToLastFm.Should().BeFalse();
     }
 
     [Fact]

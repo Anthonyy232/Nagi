@@ -13,6 +13,7 @@ using Nagi.Core.Scrobbling;
 using Nagi.Core.Settings;
 using Nagi.Presentation.Common;
 using Nagi.Presentation.Lists;
+using Nagi.Presentation.Navigation;
 using Nagi.Presentation.Player;
 using Nagi.Presentation.Resources;
 using Nagi.Presentation.Settings;
@@ -27,7 +28,9 @@ namespace Nagi.Presentation.Tests.Settings;
 
 public class SettingsViewModelTests : IDisposable
 {
-    private readonly ICredentialLockerService _credentials = TestSettings.ListenBrainzCredentials();
+    private readonly ILastFmAccount _lastFm = Substitute.For<ILastFmAccount>();
+    private readonly IExternalLauncher _launcher = Substitute.For<IExternalLauncher>();
+    private readonly ICredentialLockerService _credentials = TestSettings.CredentialLocker("ListenBrainz");
     private readonly SettingsService _settings;
     private readonly ListenBrainzAccount _listenBrainzAccount;
     private readonly IAppDataReset _appDataReset = Substitute.For<IAppDataReset>();
@@ -60,7 +63,7 @@ public class SettingsViewModelTests : IDisposable
                 NullLogger<AudioSettingsViewModel>.Instance, _timeProvider),
             new LibrarySettingsViewModel(_settings, _ui, _library.Folders, Substitute.For<IMusicServerService>(), _operation, _dispatcher,
                 NullLogger<LibrarySettingsViewModel>.Instance, _timeProvider),
-            new ScrobblingSettingsViewModel(_settings, _ui, _listenBrainz, _listenBrainzAccount, _dispatcher,
+            new ScrobblingSettingsViewModel(_settings, _ui, _lastFm, _launcher, _listenBrainz, _listenBrainzAccount, _dispatcher,
                 NullLogger<ScrobblingSettingsViewModel>.Instance),
             new RomanizationPacksSettingsViewModel(Substitute.For<IRomanizationPackManager>(),
                 NullLogger<RomanizationPacksSettingsViewModel>.Instance),
@@ -373,6 +376,25 @@ public class SettingsViewModelTests : IDisposable
         _viewModel.Scrobbling.ListenBrainzIsConnected.Should().BeFalse();
         _viewModel.Scrobbling.ListenBrainzConnectionStatus.Should().Contain(CoreStrings.ListenBrainz_Unreachable);
         _credentials.DidNotReceive().SaveCredential(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task LastFm_ReenablingSharingStartsANewQueueWithoutChangingOtherDestinations()
+    {
+        _lastFm.UserName.Returns("Listener");
+        _settings.Set(ScrobblingSettings.LastFmEnabledSinceUtc, DateTime.UnixEpoch);
+        await _viewModel.LoadSettingsAsync();
+        var section = _viewModel.Scrobbling;
+        section.LastFmIsConnected.Should().BeTrue();
+
+        section.LastFmScrobblingEnabled = false;
+        _settings.Get(ScrobblingSettings.LastFmEnabledSinceUtc).Should().BeNull();
+        var before = DateTime.UtcNow;
+        section.LastFmScrobblingEnabled = true;
+
+        _settings.Get(ScrobblingSettings.LastFmEnabledSinceUtc).Should().BeOnOrAfter(before);
+        section.LastFmNowPlayingEnabled.Should().BeFalse();
+        section.ListenBrainzScrobblingEnabled.Should().BeFalse();
     }
 
     [Fact]

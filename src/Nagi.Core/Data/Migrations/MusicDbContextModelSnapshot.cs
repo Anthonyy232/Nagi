@@ -13,7 +13,7 @@ namespace Nagi.Core.Data.Migrations;
 partial class MusicDbContextModelSnapshot : ModelSnapshot
 {
     // Resolve conflicting migration IDs by regenerating one branch's migrations on top of the other.
-    public override string LastMigrationId => "20270101184057_LibraryPathKeys";
+    public override string LastMigrationId => "20270101215035_LastFmSubmissions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -269,6 +269,11 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsEligibleForScrobbling")
                     .HasColumnType("INTEGER");
 
+                b.Property<bool>("IsSubmittedToLastFm")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(false);
+
                 b.Property<bool>("IsSubmittedToListenBrainz")
                     .HasColumnType("INTEGER");
 
@@ -293,6 +298,9 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SongId", "IsEligibleForScrobbling", "EndReason", "ListenDurationTicks")
                     .HasDatabaseName("IX_ListenHistory_SongStats");
+
+                b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingLastFm")
+                    .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToLastFm\"");
 
                 b.HasIndex(new[] { "ListenTimestampUtc" }, "IX_ListenHistory_PendingListenBrainz")
                     .HasFilter("\"IsEligibleForScrobbling\" AND NOT \"IsSubmittedToListenBrainz\"");

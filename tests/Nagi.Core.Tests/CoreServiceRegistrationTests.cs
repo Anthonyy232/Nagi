@@ -50,13 +50,15 @@ public class CoreServiceRegistrationTests
         await using var provider = BuildProvider();
 
         var submitters = provider.GetServices<IListenSubmitter>().ToList();
-        submitters.Should().HaveCount(2);
+        submitters.Should().HaveCount(3);
+        submitters.Should().ContainSingle(s => s is LastFmScrobbler);
         submitters.Should().Contain(provider.GetRequiredService<ListenBrainzScrobblerService>());
         submitters.Should().Contain(provider.GetRequiredService<MusicServerService>());
     }
 
     [Theory]
     [InlineData("")]
+    [InlineData(LastFmClient.HttpClientName)]
     [InlineData(ArtworkService.ImageHttpClientName)]
     [InlineData(MusicServerService.HttpClientName)]
     public async Task AddNagiCore_IdentifiesNagiOnceOnEveryHttpClient(string clientName)

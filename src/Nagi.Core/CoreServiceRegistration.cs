@@ -86,6 +86,10 @@ public static class CoreServiceRegistration
         services.AddSingleton<IAppleMusicService, AppleMusicService>();
         services.AddSingleton<IArtistMetadataService, ArtistMetadataService>();
         services.AddSingleton<IAlbumCoverService, AlbumCoverService>();
+        services.AddSingleton<LastFmClient>();
+        services.AddSingleton<LastFmAccount>();
+        services.AddSingleton<ILastFmAccount>(sp => sp.GetRequiredService<LastFmAccount>());
+        services.AddSingleton<IListenSubmitter, LastFmScrobbler>();
         services.AddSingleton<ListenBrainzScrobblerService>();
         services.AddSingleton<IListenBrainzScrobblerService>(sp => sp.GetRequiredService<ListenBrainzScrobblerService>());
         services.AddSingleton<IListenBrainzAccount, ListenBrainzAccount>();
@@ -136,14 +140,14 @@ public static class CoreServiceRegistration
                 return handler;
             });
 
+        services.AddHttpClient(LastFmClient.HttpClientName)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(CreateScrobblingHandler)
+            .RemoveAllLoggers();
+
         services.AddHttpClient(ListenBrainzScrobblerService.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(20))
-            .ConfigurePrimaryHttpMessageHandler(() =>
-            {
-                var handler = CreateHandler();
-                handler.AllowAutoRedirect = false;
-                return handler;
-            });
+            .ConfigurePrimaryHttpMessageHandler(CreateScrobblingHandler);
 
         services.AddHttpClient(MusicServerService.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
@@ -153,6 +157,13 @@ public static class CoreServiceRegistration
         services.AddHttpClient(ArtworkService.ImageHttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(CreateHandler);
+    }
+
+    private static SocketsHttpHandler CreateScrobblingHandler()
+    {
+        var handler = CreateHandler();
+        handler.AllowAutoRedirect = false;
+        return handler;
     }
 
     // Clients live as long as the app, so pooled connections are recycled to pick up DNS changes.

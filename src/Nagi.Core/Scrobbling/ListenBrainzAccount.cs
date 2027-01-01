@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Nagi.Core.Platform;
 using Nagi.Core.Settings;
@@ -34,16 +33,10 @@ public sealed class ListenBrainzAccount : IListenBrainzAccount
         }
     }
 
-    private ListenBrainzConnection? ReadConnection(string baseUrl)
-    {
-        if (_credentials.RetrieveCredential(TokenResource) is not { UserName: { } name, Password: { Length: > 0 } token } ||
-            name.Split('|', 2) is not [var timestamp, var destination] || destination != baseUrl ||
-            !long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ||
-            ticks <= 0 || ticks > DateTime.MaxValue.Ticks)
-            return null;
-
-        return new ListenBrainzConnection(baseUrl, token, new DateTime(ticks, DateTimeKind.Utc));
-    }
+    private ListenBrainzConnection? ReadConnection(string baseUrl) =>
+        ScrobblingCredential.Read(_credentials, TokenResource) is { } saved && saved.Identity == baseUrl
+            ? new ListenBrainzConnection(baseUrl, saved.Secret, saved.SinceUtc)
+            : null;
 
     public static string? NormalizeBaseUrl(string? url)
     {
@@ -59,8 +52,8 @@ public sealed class ListenBrainzAccount : IListenBrainzAccount
     {
         if (NormalizeBaseUrl(serverUrl) is not { } baseUrl || string.IsNullOrWhiteSpace(token)) return false;
         var since = ReadConnection(baseUrl)?.SinceUtc ?? _timeProvider.GetUtcNow().UtcDateTime;
-        var name = FormattableString.Invariant($"{since.Ticks}|{baseUrl}");
-        if (!_credentials.SaveCredential(TokenResource, name, token))
+        var credential = new ScrobblingCredential(baseUrl, token, since);
+        if (!credential.Save(_credentials, TokenResource))
         {
             _logger.LogWarning("The credential store refused the sign-in for {Resource}.", TokenResource);
             return false;
