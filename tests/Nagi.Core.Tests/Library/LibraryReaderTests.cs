@@ -847,7 +847,7 @@ public class LibraryReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task LibrarySearch_TitlePagesMatchPlayAllThroughTiesAndTheLastPartialPage()
+    public async Task LibrarySearch_PagesMatchPlayAllThroughTiesAndTheLastPartialPage()
     {
         var folder = new Folder { Name = "Music", Path = @"C:\Music" };
         var album = new Album { Title = "1999" };
@@ -866,7 +866,11 @@ public class LibraryReaderTests : IDisposable
             await context.SaveChangesAsync();
         }
 
-        foreach (var order in new[] { SongSortOrder.TitleAsc, SongSortOrder.TitleDesc })
+        foreach (var order in new[]
+                 {
+                     SongSortOrder.TitleAsc, SongSortOrder.TitleDesc,
+                     SongSortOrder.AlbumAsc, SongSortOrder.TrackNumberDesc
+                 })
         {
             var ids = await _libraryReader.GetSongIdsAsync(SongScope.Library, "1999", order);
             ids.Should().BeEquivalentTo(songs.Take(7).Select(s => s.Id));

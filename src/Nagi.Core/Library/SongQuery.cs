@@ -154,14 +154,20 @@ internal static class SongQuery
         int totalCount;
         if (library && !string.IsNullOrWhiteSpace(searchTerm))
         {
-            var byTitle = scope is SongScope.LibraryScope && ignoreArticles && sortOrder is SongSortOrder.TitleAsc or SongSortOrder.TitleDesc;
-            var candidates = byTitle ? Sort(songs, sortOrder, ignoreArticles) : songs;
-            var matches = await ReadIdsAndCountAsync(context, candidates.Select(song => song.Id), take, token, byTitle ? skip : 0)
+            var pageById = scope is SongScope.LibraryScope && sortOrder switch
+            {
+                SongSortOrder.TitleAsc or SongSortOrder.TitleDesc => ignoreArticles,
+                SongSortOrder.AlbumAsc or SongSortOrder.AlbumDesc => true,
+                SongSortOrder.TrackNumberAsc or SongSortOrder.TrackNumberDesc => true,
+                _ => false
+            };
+            var candidates = pageById ? Sort(songs, sortOrder, ignoreArticles) : songs;
+            var matches = await ReadIdsAndCountAsync(context, candidates.Select(song => song.Id), take, token, pageById ? skip : 0)
                 .ConfigureAwait(false);
             totalCount = matches.Total;
-            if (byTitle || totalCount == matches.Ids.Count)
+            if (pageById || totalCount == matches.Ids.Count)
                 songs = context.Songs.AsNoTracking().Where(song => matches.Ids.Contains(song.Id));
-            if (byTitle && skip < totalCount) skip = 0;
+            if (pageById && skip < totalCount) skip = 0;
         }
         else if (unfilteredCount.HasValue && string.IsNullOrWhiteSpace(searchTerm))
         {
