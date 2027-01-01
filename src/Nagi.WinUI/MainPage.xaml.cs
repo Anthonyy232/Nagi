@@ -293,6 +293,7 @@ public sealed partial class MainPage : UserControl, ICustomTitleBarProvider, IDi
             // SQLite executes queries synchronously, so keep this one off the UI thread.
             var playlists = await Task.Run(_smartPlaylistService.GetPinnedSmartPlaylistsAsync);
             if (_isUnloaded || version != _pinnedPlaylistsLoadVersion) return;
+            if (playlists.Count == 0 && _pinnedPlaylists.Count == 0) return;
             _pinnedPlaylists = playlists;
             PopulateNavigation();
         }

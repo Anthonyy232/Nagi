@@ -93,10 +93,25 @@ public sealed class LaunchCoordinator
     {
         _windowBehavior.ShowWhileLoading();
 
-        await StartServicesAsync(databaseReady, restoreSession: _queuedFiles.IsEmpty);
+        var restoreSession = _queuedFiles.IsEmpty;
+        _discordPresenceService.Start();
+        _trayIconViewModel.Initialize();
+        var equalizerTask = _equalizerService.InitializeAsync();
+
+        await databaseReady;
+        var hasFolders = Task.Run(() => _libraryReader.HasAnyFolderAsync());
+        _scrobbleCoordinator.Start();
+        _ = Task.Run(_libraryFolderWatcher.Start);
+        _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
+        var playbackTask = _playbackService.InitializeAsync(restoreSession);
+
+        await Task.WhenAll(equalizerTask, playbackTask, hasFolders);
         if (_windowService.IsExiting) return;
 
-        await ShowMainContentAsync();
+        _logger.LogInformation("Showing the main content.");
+        if (await hasFolders) _applicationLifecycle.ShowMainShell();
+        else _applicationLifecycle.ShowOnboarding();
+
         if (_windowService.IsExiting) return;
         _themeCoordinator.Start();
         _musicServerPrompts.Start();
@@ -125,35 +140,6 @@ public sealed class LaunchCoordinator
         }
 
         await _playbackService.DisposeAsync();
-    }
-
-    private async Task StartServicesAsync(Task databaseReady, bool restoreSession)
-    {
-        _logger.LogDebug("Starting core services initialization.");
-
-        _discordPresenceService.Start();
-        _trayIconViewModel.Initialize();
-        var equalizerTask = _equalizerService.InitializeAsync();
-
-        await databaseReady;
-        _scrobbleCoordinator.Start();
-        _ = Task.Run(_libraryFolderWatcher.Start);
-        _ = Task.Run(_libraryFolderService.RefreshOnStartupAsync);
-        var playbackTask = _playbackService.InitializeAsync(restoreSession);
-
-        await Task.WhenAll(equalizerTask, playbackTask);
-
-        _logger.LogInformation("Core services initialized successfully.");
-    }
-
-    private async Task ShowMainContentAsync()
-    {
-        _logger.LogInformation("Showing the main content.");
-        var hasFolders = await _libraryReader.HasAnyFolderAsync();
-        if (_windowService.IsExiting) return;
-
-        if (hasFolders) _applicationLifecycle.ShowMainShell();
-        else _applicationLifecycle.ShowOnboarding();
     }
 
     private async Task RunPendingCommandAsync()

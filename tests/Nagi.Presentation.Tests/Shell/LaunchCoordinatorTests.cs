@@ -114,42 +114,49 @@ public class LaunchCoordinatorTests : IDisposable
         await _equalizer.Received().InitializeAsync();
         _scrobblePlayback.DidNotReceive().ScrobbleEligibilityReached += Arg.Any<Action>();
         await _playback.DidNotReceiveWithAnyArgs().InitializeAsync(default);
+        await _library.Reader.DidNotReceiveWithAnyArgs().HasAnyFolderAsync(default);
         await _watcherReader.DidNotReceiveWithAnyArgs().GetRootFoldersOnDiskAsync(default);
         await _library.Folders.DidNotReceive().RefreshOnStartupAsync();
 
         databaseReady.SetResult();
         await start;
 
+        _lifecycle.Received().ShowOnboarding();
         _scrobblePlayback.Received().ScrobbleEligibilityReached += Arg.Any<Action>();
         await _playback.Received().InitializeAsync(true);
         await Task.WhenAll(_watcherStarted.Task, _foldersRefreshed.Task).WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    [Fact]
-    public async Task Start_ShowsTheMainContentOnceTheServicesAreUp_ThenThemesAndSyncsServersAndPrompts()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Start_WaitsForBothPlaybackAndTheFolderCheckBeforeShowingTheShell(bool playbackFinishesFirst)
     {
         var playbackReady = new TaskCompletionSource();
         _playback.InitializeAsync(Arg.Any<bool>()).Returns(playbackReady.Task);
-        var mainContentRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var folderCheckStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var hasFolders = new TaskCompletionSource<bool>();
         _library.Reader.HasAnyFolderAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
-            mainContentRequested.TrySetResult();
+            folderCheckStarted.TrySetResult();
             return hasFolders.Task;
         });
 
         var start = _launch.StartAsync(Task.CompletedTask);
 
-        await _library.Reader.DidNotReceiveWithAnyArgs().HasAnyFolderAsync(default);
-        playbackReady.SetResult();
-        await mainContentRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await folderCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (playbackFinishesFirst) playbackReady.SetResult();
+        else hasFolders.SetResult(true);
+
         _lifecycle.DidNotReceive().ShowMainShell();
+        _lifecycle.DidNotReceive().ShowOnboarding();
         _theme.DidNotReceiveWithAnyArgs().SetTheme(default);
         _musicServers.DidNotReceive().StartPeriodicSync();
         _playback.ServerSongFailed += Raise.Event<Action<Song>>(new Song { Title = "Song" });
         await _musicServers.DidNotReceiveWithAnyArgs().CheckSongAsync(default!);
 
-        hasFolders.SetResult(true);
+        if (playbackFinishesFirst) hasFolders.SetResult(true);
+        else playbackReady.SetResult();
         await start;
 
         _lifecycle.Received().ShowMainShell();
