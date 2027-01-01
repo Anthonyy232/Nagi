@@ -300,7 +300,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
     }
 
     public Task NextAsync() =>
-        RunPlaybackRequest(request => PlayAdjacentAsync(forward: true, request));
+        RunPlaybackRequest(request => PlayAdjacentAsync(Navigation.Forward, request));
 
     public Task PreviousAsync() =>
         RunPlaybackRequest(PreviousInternalAsync);
@@ -317,23 +317,34 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             return;
         }
 
-        await PlayAdjacentAsync(forward: false, request);
+        await PlayAdjacentAsync(Navigation.Backward, request);
     }
 
     private bool IsOffQueuePosition => CurrentTrack?.Id != _queue.CurrentId;
 
     private Guid? AdjacentId(bool forward) => IsOffQueuePosition ? _queue.CurrentId : _queue.GetAdjacent(forward, Wraps);
 
-    private async Task PlayAdjacentAsync(bool forward, CancellationToken request)
+    private enum Navigation { Forward, Backward, Automatic }
+
+    private async Task PlayAdjacentAsync(Navigation navigation, CancellationToken request)
     {
-        if (AdjacentId(forward) is { } id) await PlayQueueItemInternalAsync(id, request, forward: forward);
+        if (AdjacentId(navigation == Navigation.Forward) is { } id)
+            await PlayQueueItemInternalAsync(id, request, navigation: navigation);
         else if (CurrentTrack != null) await StopInternalAsync(request);
     }
 
     private async Task AdvanceAfterTrackEndAsync(CancellationToken request)
     {
-        if (NaturalSuccessor() is { } id) await PlayQueueItemInternalAsync(id, request);
-        else await StopInternalAsync(request);
+        var endedTrack = _trackVersion;
+        while (!request.IsCancellationRequested && endedTrack == _trackVersion)
+        {
+            if (NaturalSuccessor() is not { } id)
+            {
+                await StopInternalAsync(request);
+                return;
+            }
+            await PlayQueueItemInternalAsync(id, request, navigation: Navigation.Automatic);
+        }
     }
 
     public async Task SeekAsync(TimeSpan position)
@@ -423,7 +434,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         RunPlaybackRequest(request => PlayQueueItemInternalAsync(songId, request));
 
     private async Task PlayQueueItemInternalAsync(Guid songId, CancellationToken request,
-        QueueReplacement? replacement = null, PlaybackContext? context = null, bool forward = true)
+        QueueReplacement? replacement = null, PlaybackContext? context = null, Navigation navigation = Navigation.Forward)
     {
         var queue = replacement?.Queue ?? _queue;
         const int maxSkipAttempts = 20;
@@ -432,6 +443,16 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         var skipCount = 0;
         Song? song = null;
         QueueSelection? selection = null;
+        var automatic = navigation == Navigation.Automatic;
+        var originalOrder = (_queueId, AutomaticRepeatMode);
+
+        bool Superseded()
+        {
+            if (request.IsCancellationRequested) return true;
+            if (!automatic) return false;
+            if (NaturalSuccessor() != songId) return true;
+            return skipCount > 0 && originalOrder != (_queueId, AutomaticRepeatMode);
+        }
 
         while (skipCount < maxSkipAttempts && candidate is { } id)
         {
@@ -440,14 +461,15 @@ public partial class MusicPlaybackService : IMusicPlaybackService
             var prepared = replacement == null && _successor?.Id == id ? _successor : null;
             if (prepared != null) selection = prepared.Selection = new QueueSelection(request);
             song = prepared?.Song ?? _transientTracks.GetValueOrDefault(id) ?? await _libraryReader.GetSongByIdAsync(id);
-            if (request.IsCancellationRequested || selection?.Started == true) return;
+            if (Superseded() || selection?.Started == true) return;
             if (song != null) break;
             if (selection != null) InvalidateSuccessor();
 
             _logger.LogWarning("Skipping song {SongId} with missing metadata. (Skip {SkipCount}/{MaxSkip})",
                 id, skipCount + 1, maxSkipAttempts);
             skipCount++;
-            candidate = queue.GetAdjacent(forward, Wraps, from: id);
+            candidate = automatic ? NaturalSuccessor(afterMissing: id)
+                : queue.GetAdjacent(navigation == Navigation.Forward, Wraps, from: id);
         }
 
         if (song == null)
@@ -458,7 +480,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         }
 
         var streamUri = await _musicServers.GetStreamUriAsync(song);
-        if (request.IsCancellationRequested || selection?.Started == true) return;
+        if (Superseded() || selection?.Started == true) return;
         if (song.IsFromServer && streamUri is null)
         {
             await StopAtAsync(song.Id, replacement, request);
@@ -470,7 +492,7 @@ public partial class MusicPlaybackService : IMusicPlaybackService
         if (selection != null) selection.Listen = listen;
         var listenId = await listen;
         if (selection?.Started == true) return;
-        if (request.IsCancellationRequested || !queue.Contains(song.Id))
+        if (Superseded() || !queue.Contains(song.Id))
         {
             await AbandonListenAsync(listenId);
             return;

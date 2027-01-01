@@ -39,12 +39,7 @@ internal sealed class PlaybackQueue
             if (id != Guid.Empty && _positions.TryAdd(id, _order.Count)) _order.Add(id);
         if (startId is { } requested && !Contains(requested)) startId = _order.FirstOrDefault();
         if (startId == Guid.Empty) startId = null;
-        _shuffled = shuffle ? CreateShuffledOrder(_order, shuffledOrder) : null;
-        if (_shuffled is not null && startId is { } first)
-        {
-            _shuffled.Remove(first);
-            _shuffled.Insert(0, first);
-        }
+        _shuffled = shuffle ? CreateShuffledOrder(startId, shuffledOrder) : null;
         CurrentId = _shuffled is not null ? _shuffled.FirstOrDefault() : startId ?? _order.FirstOrDefault();
         if (CurrentId == Guid.Empty) CurrentId = null;
         if (shuffle) IndexRange(0, Count);
@@ -69,7 +64,7 @@ internal sealed class PlaybackQueue
 
     public void SetShuffled(bool shuffle)
     {
-        _shuffled = shuffle ? CreateShuffledOrder(_order) : null;
+        _shuffled = shuffle ? CreateShuffledOrder(CurrentId) : null;
         IndexRange(0, Count);
     }
 
@@ -291,11 +286,16 @@ internal sealed class PlaybackQueue
 
     private static int InitialCapacity(int count) => count + Math.Min(256, count / 128);
 
-    private static List<Guid> CreateShuffledOrder(IReadOnlyList<Guid> order, IReadOnlyList<Guid>? existing = null)
+    private List<Guid> CreateShuffledOrder(Guid? startId, IReadOnlyList<Guid>? existing = null)
     {
-        var shuffled = new List<Guid>(InitialCapacity(order.Count));
-        shuffled.AddRange(existing ?? order);
+        var shuffled = new List<Guid>(InitialCapacity(Count));
+        shuffled.AddRange(existing ?? _order);
         if (existing is null) Random.Shared.Shuffle(CollectionsMarshal.AsSpan(shuffled));
+        if (startId is { } first)
+        {
+            shuffled.Remove(first);
+            shuffled.Insert(0, first);
+        }
         return shuffled;
     }
 

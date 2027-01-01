@@ -466,6 +466,47 @@ public partial class MusicPlaybackServiceTests
         _service.CurrentTrack.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StopAtQueueEnd_DoesNotWrapWhenTheLastSongIsMissing(bool scheduleDuringLookup)
+    {
+        await _service.PlayAsync(Ids(_testSongs.Take(2)));
+        await _service.SetRepeatModeAsync(RepeatMode.RepeatAll);
+        _library.Reader.GetSongByIdAsync(_testSongs[1].Id).Returns((Song?)null);
+        var lookup = new TaskCompletionSource<Song?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Reader.GetSongByIdAsync(_testSongs[0].Id).Returns(lookup.Task);
+
+        if (!scheduleDuringLookup) _service.ScheduleStop(PlaybackStopMode.EndOfQueue);
+        _audioPlayer.PlaybackEnded += Raise.Event<Action>();
+        if (scheduleDuringLookup) _service.ScheduleStop(PlaybackStopMode.EndOfQueue);
+        lookup.SetResult(_testSongs[0]);
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeNull();
+        _service.CurrentRepeatMode.Should().Be(RepeatMode.RepeatAll);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlaybackEnded_WhileStartingAListen_FollowsTheEditedQueue(bool remove)
+    {
+        await _service.PlayAsync(Ids(_testSongs));
+        var pending = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _library.Listening.StartListenSessionAsync(_testSongs[1].Id, Arg.Any<PlaybackContext>()).Returns(pending.Task);
+
+        _audioPlayer.PlaybackEnded += Raise.Event<Action>();
+        if (remove) await _service.RemoveFromQueueAsync(_testSongs[1].Id);
+        else await _service.PlayNextAsync([_testSongs[2].Id]);
+        pending.SetResult(202L);
+        await _service.AwaitPendingOperationsAsync();
+
+        _service.CurrentTrack.Should().BeSameAs(_testSongs[2]);
+        await _audioPlayer.DidNotReceive().LoadAsync(_testSongs[1]);
+        await _library.Listening.Received(1).FinalizeListenSessionAsync(202L, TimeSpan.Zero, PlaybackEndReason.PausedAndAbandoned);
+    }
+
     [Fact]
     public async Task ServerSongFollowingALocalTrack_UsesTheStreamWhenTheLocalTrackEnds()
     {

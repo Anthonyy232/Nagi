@@ -39,6 +39,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private bool _followingPlayback;
     private bool _trayPopupVisible;
     private bool _updatingPosition;
+    private bool _trackChangedDuringDrag;
     private int _lastDisplayedSecond = -1;
     private const double PositionThrottleSeconds = 0.1;
     private static readonly TimeSpan PositionRefreshInterval = TimeSpan.FromMilliseconds(250);
@@ -495,7 +496,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     partial void OnIsUserDraggingSliderChanged(bool value)
     {
         SchedulePositionRefresh();
-        if (!value) SeekIfMoved();
+        if (value) _trackChangedDuringDrag = false;
+        else if (_trackChangedDuringDrag) ShowPosition(_playbackService.CurrentPosition.TotalSeconds);
+        else SeekIfMoved();
     }
 
     private void SeekIfMoved()
@@ -631,6 +634,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         RunOnUIThread(() =>
         {
+            if (IsUserDraggingSlider) _trackChangedDuringDrag = true;
             _lastDisplayedSecond = -1;
             ShowPosition(0);
             UpdateTrackDetails(_playbackService.CurrentTrack);

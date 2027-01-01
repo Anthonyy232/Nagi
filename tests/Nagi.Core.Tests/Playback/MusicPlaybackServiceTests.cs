@@ -1259,21 +1259,25 @@ public partial class MusicPlaybackServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task SetShuffleAsync_WhenEnabled_GeneratesShuffledQueue()
+    public async Task SetShuffleAsync_KeepsTheCurrentSongFirstAndEveryOtherSongReachable()
     {
         await _service.InitializeAsync();
-        await _service.PlayAsync(Ids(_testSongs));
+        await _service.PlayAsync(Ids(_testSongs), startIndex: 2);
         var eventTracker = new EventTracker(_service);
 
         await _service.SetShuffleAsync(true);
 
         _service.IsShuffleEnabled.Should().BeTrue();
-        _service.CurrentTrack.Should().Be(_testSongs[0]);
-        _service.PlayOrder.Should().BeEquivalentTo(_testSongs.Select(s => s.Id));
+        _service.CurrentTrack.Should().Be(_testSongs[2]);
+        _service.PlayOrder[0].Should().Be(_testSongs[2].Id);
+        _service.UpcomingQueue.Should().BeEquivalentTo(Ids(_testSongs));
         _settingsService.Get(PlaybackSettings.IsShuffleEnabled).Should().BeTrue();
         eventTracker.ShuffleModeChangedCount.Should().Be(1);
-
         eventTracker.QueueChangedCount.Should().Be(1);
+
+        await _service.SetShuffleAsync(false);
+        _service.PlayOrder.Should().Equal(Ids(_testSongs));
+        _service.UpcomingQueue.Should().Equal(Ids(_testSongs.Skip(2)));
     }
 
     [Fact]
