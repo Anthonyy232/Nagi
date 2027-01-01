@@ -1,0 +1,205 @@
+{
+  "packages": {
+    "x64/vlc": {"packageBytes": 88811630, "nativeBytes": 32339456, "extractedBytes": 216605867},
+    "x64/mpv": {"packageBytes": 129053441, "nativeBytes": 125790720, "extractedBytes": 309978833},
+    "ARM64/vlc": {"packageBytes": 85097632, "nativeBytes": 26617344, "extractedBytes": 231749040},
+    "ARM64/mpv": {"packageBytes": 109907802, "nativeBytes": 78071808, "extractedBytes": 283065982}
+  },
+  "mpvExportCheck": {
+    "x64": {"machine": "0x8664", "exportNames": ["mpv_client_api_version", "mpv_command_ret", "mpv_create", "mpv_error_string", "mpv_free_node_contents", "mpv_get_property", "mpv_initialize", "mpv_observe_property", "mpv_set_property_string", "mpv_terminate_destroy", "mpv_wait_event", "mpv_wakeup"]},
+    "arm64": {"machine": "0xaa64", "exportNames": ["mpv_client_api_version", "mpv_command_ret", "mpv_create", "mpv_error_string", "mpv_free_node_contents", "mpv_get_property", "mpv_initialize", "mpv_observe_property", "mpv_set_property_string", "mpv_terminate_destroy", "mpv_wait_event", "mpv_wakeup"]}
+  },
+  "vlcFileCaching100ms": {
+    "latency": [
+      {"initMs": 46.98579999804497, "startMs": 139.35596665740013, "progressMs": 1298.0582999885082, "seekMs": 40.31143334507942, "seekProgressMs": 1082.704899996519, "stopMs": 10.51690000295639},
+      {"initMs": 48.25850000977516, "startMs": 139.46836665272713, "progressMs": 1297.9235000014305, "seekMs": 40.573433339595795, "seekProgressMs": 1081.9652000069618, "stopMs": 10.275799989700317},
+      {"initMs": 47.26129999756813, "startMs": 142.036566644907, "progressMs": 1301.4993999898434, "seekMs": 39.659733325242996, "seekProgressMs": 1082.9113000035286, "stopMs": 10.597599983215332},
+      {"initMs": 48.17190000414848, "startMs": 139.4033666551113, "progressMs": 1297.8501000106335, "seekMs": 41.56933334469795, "seekProgressMs": 1082.258200019598, "stopMs": 10.447499990463257},
+      {"initMs": 48.550900012254715, "startMs": 138.9721666276455, "progressMs": 1297.856199979782, "seekMs": 40.24753335118294, "seekProgressMs": 1082.62009999156, "stopMs": 10.878600001335144},
+      {"initMs": 47.519499987363815, "startMs": 139.54686665534973, "progressMs": 1298.282399982214, "seekMs": 40.151733338832855, "seekProgressMs": 1337.3055999875069, "stopMs": 10.985100001096725},
+      {"initMs": 49.51579999923706, "startMs": 139.49216663837433, "progressMs": 1297.087300002575, "seekMs": 40.6519333422184, "seekProgressMs": 1082.1022000014782, "stopMs": 10.770500004291534},
+      {"initMs": 48.67740002274513, "startMs": 139.09296664595604, "progressMs": 1297.7995999753475, "seekMs": 39.64983335137367, "seekProgressMs": 1338.1132999956608, "stopMs": 10.519300013780594}
+    ],
+    "gap": [
+      {"gapMs": 204.30829999844232, "spanMs": 6203.412466704845, "signalMs": 5999.104166706403, "changeMs": 3076.2554333508015, "leadMs": null},
+      {"gapMs": 202.8958999911944, "spanMs": 6202.0000666975975, "signalMs": 5999.104166706403, "changeMs": 3075.103733330965, "leadMs": null},
+      {"gapMs": 195.4201999704043, "spanMs": 6194.524366676807, "signalMs": 5999.104166706403, "changeMs": 3067.5768333375454, "leadMs": null},
+      {"gapMs": 193.09279997150102, "spanMs": 6192.196966677904, "signalMs": 5999.104166706403, "changeMs": 3065.5812333524227, "leadMs": null},
+      {"gapMs": 203.46019996205965, "spanMs": 6202.564366668463, "signalMs": 5999.104166706403, "changeMs": 3075.713333338499, "leadMs": null},
+      {"gapMs": 204.4181999961535, "spanMs": 6203.522366702557, "signalMs": 5999.104166706403, "changeMs": 3076.319333344698, "leadMs": null},
+      {"gapMs": 195.79689998428026, "spanMs": 6194.901066690683, "signalMs": 5999.104166706403, "changeMs": 3067.9539333581924, "leadMs": null},
+      {"gapMs": 195.7834999958674, "spanMs": 6194.8876667022705, "signalMs": 5999.104166706403, "changeMs": 3067.5805333554745, "leadMs": null}
+    ],
+    "live": [
+      {"boostMs": 360, "cutMs": 360, "boostRatio": 1.9952623384964316, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 360, "cutMs": 360, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 360, "cutMs": 360, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 360, "cutMs": 360, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649}
+    ]
+  },
+  "mpvUnstagedWeak": [
+    {"gapMs": 63.10396666328112, "spanMs": 5920.3747999966145, "signalMs": 5857.270833333333, "changeMs": 2941.967433333397, "leadMs": null},
+    {"gapMs": 62.652066657940544, "spanMs": 5919.922899991274, "signalMs": 5857.270833333333, "changeMs": 2941.959233343601, "leadMs": null},
+    {"gapMs": 53.18846664826075, "spanMs": 5920.459299981594, "signalMs": 5867.270833333333, "changeMs": 2942.2443333268166, "leadMs": null}
+  ],
+  "mpvFilterReplacement": {
+    "vlc": [
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.9952623384964316, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.9952623384964316, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.9952623384964316, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.9952623384964316, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649},
+      {"boostMs": 1260, "cutMs": 1260, "boostGapMs": 0.020833323399225872, "cutGapMs": 0.020833323399225872, "boostRatio": 1.995262338496432, "muteRatio": 0, "unmuteRatio": 0.5011872427659649, "selectedRatio": 0.5011872427659649, "resetRatio": 0.5011872427659649}
+    ],
+    "mpv": [
+      {"boostMs": 100, "cutMs": 80, "boostGapMs": 76.35496665040652, "cutGapMs": 80.03956667582194, "boostRatio": 1.9952582778246561, "muteRatio": 0, "unmuteRatio": 0.5011872372593916, "selectedRatio": 0.5011872372593915, "resetRatio": 0.5011872372593916},
+      {"boostMs": 80, "cutMs": 80, "boostGapMs": 79.6257333556811, "cutGapMs": 80.98653335372607, "boostRatio": 1.9952582778246564, "muteRatio": 0, "unmuteRatio": 0.5011872372593917, "selectedRatio": 0.5011872372593917, "resetRatio": 0.5011872372593917},
+      {"boostMs": 80, "cutMs": 100, "boostGapMs": 71.91923336187999, "cutGapMs": 80.77546666065852, "boostRatio": 1.9952582778246561, "muteRatio": 0, "unmuteRatio": 0.5011872372593917, "selectedRatio": 0.5011872372593916, "resetRatio": 0.5011872372593915},
+      {"boostMs": 80, "cutMs": 80, "boostGapMs": 79.61453334490459, "cutGapMs": 80.69003335634868, "boostRatio": 1.995258277824656, "muteRatio": 0, "unmuteRatio": 0.5011872372593916, "selectedRatio": 0.5011872372593915, "resetRatio": 0.5011872372593915},
+      {"boostMs": 100, "cutMs": 100, "boostGapMs": 69.98646668593089, "cutGapMs": 80.32256666819255, "boostRatio": 1.9952582778246557, "muteRatio": 0, "unmuteRatio": 0.5011872372593915, "selectedRatio": 0.5011872372593916, "resetRatio": 0.5011872372593915},
+      {"boostMs": 80, "cutMs": 80, "boostGapMs": 79.83563334743182, "cutGapMs": 70.80363337198894, "boostRatio": 1.995258277824656, "muteRatio": 0, "unmuteRatio": 0.5011872372593915, "selectedRatio": 0.5011872372593915, "resetRatio": 0.5011872372593915},
+      {"boostMs": 80, "cutMs": 80, "boostGapMs": 80.05863336722057, "cutGapMs": 80.70693335930507, "boostRatio": 1.9952582778246557, "muteRatio": 0, "unmuteRatio": 0.5011872372593915, "selectedRatio": 0.5011872372593915, "resetRatio": 0.5011872372593915},
+      {"boostMs": 100, "cutMs": 80, "boostGapMs": 80.99173335234325, "cutGapMs": 80.66723335782687, "boostRatio": 1.995258277824656, "muteRatio": 0, "unmuteRatio": 0.5011872372593915, "selectedRatio": 0.5011872372593915, "resetRatio": 0.5011872372593915}
+    ]
+  },
+  "positionPolling": {
+    "vlc": [
+      {"startRead": 1118.4193999767303, "startEvent": 1308.6854999959469, "seekRead": 1064.0006999969482, "seekEvent": 1304.2264000177383, "resetRead": 95.42759999632835, "resetEvent": 256.39469999074936},
+      {"startRead": 1121.5113999843597, "startEvent": 1296.7999999821186, "seekRead": 1066.5214000046253, "seekEvent": 1275.163899987936, "resetRead": 95.17530000209808, "resetEvent": 254.93639999628067},
+      {"startRead": 1120.377799987793, "startEvent": 1277.5672000050545, "seekRead": 1065.5961999893188, "seekEvent": 1065.6543000042439, "resetRead": 95.27370002865791, "resetEvent": 253.5847000181675},
+      {"startRead": 1107.299899995327, "startEvent": 1298.0963000059128, "seekRead": 1066.9085000157356, "seekEvent": 1276.883100003004, "resetRead": 95.20129999518394, "resetEvent": 254.658999979496}
+    ],
+    "mpv": [
+      {"startRead": 116.83830001950264, "startEvent": 110.83610001206398, "seekRead": 0.35370001196861267, "seekEvent": 49.010399997234344, "resetRead": 0.0706000030040741, "resetEvent": 24.033000022172928},
+      {"startRead": 114.92750000953674, "startEvent": 110.3730000257492, "seekRead": 0.3517000079154968, "seekEvent": 50.361200004816055, "resetRead": 0.09569999575614929, "resetEvent": 49.53429999947548},
+      {"startRead": 117.25299999117851, "startEvent": 111.2078999876976, "seekRead": 0.3522000014781952, "seekEvent": 49.735600024461746, "resetRead": 0.09589999914169312, "resetEvent": 50.01960000395775},
+      {"startRead": 116.17599999904633, "startEvent": 111.12999999523163, "seekRead": 0.3531000018119812, "seekEvent": 50.331800013780594, "resetRead": 0.09850001335144043, "resetEvent": 49.98750001192093}
+    ]
+  },
+  "mpvEqualizerPrecision": {
+    "automatic": {
+      "wav": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3042.339300006628, "rms": 0.00011792938034985663, "attackRms": 0.00012696601823101701, "hz": 1000, "peak": 0.00021713637, "startMs": 102.31196665763855, "signalMs": 2938.625},
+      "aiff": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3021.560600012541, "rms": 0.00011792033102085935, "attackRms": 0.00012696601823101701, "hz": 1000, "peak": 0.00021713637, "startMs": 81.70806667208672, "signalMs": 2928.625},
+      "mpg": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3017.1448000073433, "rms": 9.306076491826068e-05, "attackRms": 8.507003184051828e-05, "hz": 1576, "peak": 0.0002653889, "startMs": 77.87416663765907, "signalMs": 2928},
+      "steady": {"cpuMs": 109.375, "elapsedMs": 10000.148200005293, "corePercent": 1.0937337908646405, "workingSetMiB": 54.7265625, "privateMiB": 29.9453125, "threads": 40, "updatesPerSecond": 17.199745099768517}
+    },
+    "float": {
+      "wav": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3041.1890000104904, "rms": 0.0001553445280007506, "attackRms": 0.00015534444520282892, "hz": 1000, "peak": 0.00021720343, "startMs": 101.25846666097641, "signalMs": 2928.625},
+      "aiff": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3016.9648000001907, "rms": 0.0001553445280007506, "attackRms": 0.00015534444520282892, "hz": 1000, "peak": 0.00021720343, "startMs": 76.93476665019989, "signalMs": 2928.625},
+      "mpg": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3020.8995000123978, "rms": 0.00015736809054959705, "attackRms": 0.00014159112314368597, "hz": 1000, "peak": 0.0002897215, "startMs": 81.73496666550636, "signalMs": 2938},
+      "steady": {"cpuMs": 187.5, "elapsedMs": 10000.07460001111, "corePercent": 1.8749860126022628, "workingSetMiB": 54.75390625, "privateMiB": 29.9765625, "threads": 40, "updatesPerSecond": 17.099872434932635}
+    },
+    "floatSingle": {
+      "wav": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3038.8163999915123, "rms": 0.0001553445280007506, "attackRms": 0.00015534444520282892, "hz": 1000, "peak": 0.00021720343, "startMs": 99.23286664485931, "signalMs": 2928.625},
+      "aiff": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3015.47389999032, "rms": 0.0001553445280007506, "attackRms": 0.00015534444520282892, "hz": 1000, "peak": 0.00021720343, "startMs": 75.82636666297913, "signalMs": 2928.625},
+      "mpg": {"outcome": "eof", "duration": 3, "accepted": 0, "elapsed": 3014.8714999854565, "rms": 0.00015737870987372958, "attackRms": 0.00014159112314368597, "hz": 1000, "peak": 0.0002897215, "startMs": 75.7729666531086, "signalMs": 2928},
+      "steady": {"cpuMs": 46.875, "elapsedMs": 9999.977800011635, "corePercent": 0.4687510406267648, "workingSetMiB": 54.140625, "privateMiB": 29.26171875, "threads": 28, "updatesPerSecond": 17.000037740064002}
+    }
+  },
+  "mpvClock": [
+    {"pair": "flac", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.5350666642189, "timePosMinusBoundaryMs": -250.05866664648056, "audioPtsMinusBoundaryMs": -2.9234666526317596},
+    {"pair": "flac", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.477366656065, "timePosMinusBoundaryMs": -251.13086664676666, "audioPtsMinusBoundaryMs": -3.6898666620254517},
+    {"pair": "flac", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.59776666760445, "timePosMinusBoundaryMs": -251.3383666574955, "audioPtsMinusBoundaryMs": -2.8663666546344757},
+    {"pair": "flac", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.45886665582657, "timePosMinusBoundaryMs": -251.09596663713455, "audioPtsMinusBoundaryMs": -2.9422666430473328},
+    {"pair": "flac", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.474066644907, "timePosMinusBoundaryMs": -251.13716664910316, "audioPtsMinusBoundaryMs": -2.9431666433811188},
+    {"pair": "mp3", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 271.8829333484173, "timePosMinusBoundaryMs": -270.51663333177567, "audioPtsMinusBoundaryMs": -12.392133325338364},
+    {"pair": "m4a", "audioBufferSeconds": null, "gapMs": 0.02083335320154826, "boundaryAfterEndMs": 248.96513333916664, "timePosMinusBoundaryMs": -247.63773334026337, "audioPtsMinusBoundaryMs": -2.9279333353042603},
+    {"pair": "opus", "audioBufferSeconds": null, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 252.35276663303375, "timePosMinusBoundaryMs": -250.98106664419174, "audioPtsMinusBoundaryMs": 37.04733335971832},
+    {"pair": "flac", "audioBufferSeconds": 0.05, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 102.57346665859222, "timePosMinusBoundaryMs": -101.1979666352272, "audioPtsMinusBoundaryMs": -3.001866638660431},
+    {"pair": "flac", "audioBufferSeconds": 0.5, "gapMs": 0.020833323399225872, "boundaryAfterEndMs": 552.5603666603565, "timePosMinusBoundaryMs": -551.0639666616917, "audioPtsMinusBoundaryMs": 16.993633329868317}
+  ],
+  "sessionLevels": {
+    "vlc": [
+      {"source": "player", "requested": 1, "session": 1, "reported": 1, "relativeDb": 0.0},
+      {"source": "player", "requested": 0.75, "session": 0.7535709, "reported": 0.75, "relativeDb": -4.915034938517558},
+      {"source": "player", "requested": 0.5, "session": 0.4930389, "reported": 0.5, "relativeDb": -12.284752940470439},
+      {"source": "player", "requested": 0.25, "session": 0.250047, "reported": 0.25, "relativeDb": -24.07913417575166},
+      {"source": "player", "requested": 0.1, "session": 0.09733599, "reported": 0.10000000149011612, "relativeDb": -40.469062536498384},
+      {"source": "player", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15},
+      {"source": "mixer", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15},
+      {"source": "mixer", "requested": 0.75, "session": 0.75, "reported": 0.7535710000000001, "relativeDb": -4.99754951417902},
+      {"source": "mixer", "requested": 0.5, "session": 0.5, "reported": 0.49303900000000006, "relativeDb": -12.041199826559247},
+      {"source": "mixer", "requested": 0.25, "session": 0.25, "reported": 0.250047, "relativeDb": -24.082399653118497},
+      {"source": "mixer", "requested": 0.1, "session": 0.1, "reported": 0.097336, "relativeDb": -39.99999976534136},
+      {"source": "mixer", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15}
+    ],
+    "mpv": [
+      {"source": "player", "requested": 1, "session": 1, "reported": 1, "relativeDb": 0.0},
+      {"source": "player", "requested": 0.75, "session": 0.75, "reported": 0.75, "relativeDb": -4.997549409681948},
+      {"source": "player", "requested": 0.5, "session": 0.5, "reported": 0.5, "relativeDb": -12.041199826559247},
+      {"source": "player", "requested": 0.25, "session": 0.25, "reported": 0.25, "relativeDb": -24.082399653118497},
+      {"source": "player", "requested": 0.1, "session": 0.1, "reported": 0.10000000149011612, "relativeDb": -39.99999970529813},
+      {"source": "player", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15},
+      {"source": "mixer", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15},
+      {"source": "mixer", "requested": 0.75, "session": 0.75, "reported": 0.75, "relativeDb": -4.997549409681948},
+      {"source": "mixer", "requested": 0.5, "session": 0.5, "reported": 0.5, "relativeDb": -12.041199826559247},
+      {"source": "mixer", "requested": 0.25, "session": 0.25, "reported": 0.25, "relativeDb": -24.082399653118497},
+      {"source": "mixer", "requested": 0.1, "session": 0.1, "reported": 0.1, "relativeDb": -39.99999970529813},
+      {"source": "mixer", "requested": 1, "session": 1, "reported": 1, "relativeDb": 1.928654933106574e-15}
+    ]
+  },
+  "mpvQueuedGain": [
+    {"mode": "control", "gapMs": 0.020833323399225872, "spanMs": 5928.625, "leadMs": 252.7840666770935, "positionMs": -251.78376665711403, "audioPtsMs": 56.80113333463669, "beforeDb": 1.928654933106572e-14, "firstDb": 7.132833798007767e-05, "at100Db": 7.132833798007767e-05, "at400Db": 7.132833798007767e-05, "at1sDb": 7.132833798007767e-05, "firstCutMs": null},
+    {"mode": "file", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 258.28726664185524, "positionMs": -256.9701666533947, "audioPtsMs": -18.90316665172577, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "end", "gapMs": 0.020833323399225872, "spanMs": 5928.625, "leadMs": 257.0862666666508, "positionMs": -255.71936666965485, "audioPtsMs": -16.4662666618824, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "pts", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 257.7999666631222, "positionMs": -256.8011666536331, "audioPtsMs": -17.911466658115387, "beforeDb": 1.928654933106572e-14, "firstDb": 7.132833798007767e-05, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 42},
+    {"mode": "pts", "gapMs": 0.020833323399225872, "spanMs": 5948.625, "leadMs": 252.64876666665077, "positionMs": -251.707066655159, "audioPtsMs": -13.166366666555405, "beforeDb": 1.928654933106572e-14, "firstDb": 7.132833798007767e-05, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 42},
+    {"mode": "end", "gapMs": 0.020833323399225872, "spanMs": 5878.625, "leadMs": 254.0360666513443, "positionMs": -252.6721666753292, "audioPtsMs": -4.712566673755646, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "file", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 258.2834666669369, "positionMs": -257.15826666355133, "audioPtsMs": -8.737966656684875, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "file", "gapMs": 0.020833323399225872, "spanMs": 5928.625, "leadMs": 252.00496664643288, "positionMs": -250.8969666659832, "audioPtsMs": -2.4553666412830353, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "end", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 260.3116666674614, "positionMs": -259.26916667819023, "audioPtsMs": -20.875266671180725, "beforeDb": -6.000000404304856, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": -198},
+    {"mode": "pts", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 257.9530666768551, "positionMs": -256.6455666720867, "audioPtsMs": -18.56856667995453, "beforeDb": 1.928654933106572e-14, "firstDb": 7.132833798007767e-05, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 42}
+  ],
+  "mpvQueuedFilters": [
+    {"mode": "filter", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 259.49886667728424, "positionMs": -258.48726665973663, "audioPtsMs": -20.219966679811478, "beforeDb": 1.928654933106572e-14, "firstDb": -5.999929174682757, "at100Db": -5.999929174682757, "at400Db": -5.999929174682757, "at1sDb": -5.999929174682757, "firstCutMs": 0},
+    {"mode": "append-filter", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 259.42186665534973, "positionMs": -258.3399666547775, "audioPtsMs": -19.988666653633118, "beforeDb": 1.928654933106572e-14, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 0},
+    {"mode": "append-filter", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 255.8175666630268, "positionMs": -254.77516666054726, "audioPtsMs": -15.878566652536392, "beforeDb": 1.928654933106572e-14, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 0},
+    {"mode": "filter", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 255.28976666927338, "positionMs": -254.252566665411, "audioPtsMs": -7.523866683244705, "beforeDb": 1.928654933106572e-14, "firstDb": -5.999929174682757, "at100Db": -5.999929174682757, "at400Db": -5.999929174682757, "at1sDb": -5.999929174682757, "firstCutMs": 0},
+    {"mode": "append-filter", "gapMs": 0.020833323399225872, "spanMs": 5928.625, "leadMs": 252.32406666874886, "positionMs": -250.82696667313576, "audioPtsMs": 37.12103334069252, "beforeDb": 1.928654933106572e-14, "firstDb": -5.99992915232983, "at100Db": -5.99992915232983, "at400Db": -5.99992915232983, "at1sDb": -5.99992915232983, "firstCutMs": 0},
+    {"mode": "filter", "gapMs": 0.020833323399225872, "spanMs": 5938.625, "leadMs": 256.6931666433811, "positionMs": -255.8800666630268, "audioPtsMs": -7.045366644859314, "beforeDb": 1.928654933106572e-14, "firstDb": -5.999929174682757, "at100Db": -5.999929174682757, "at400Db": -5.999929174682757, "at1sDb": -5.999929174682757, "firstCutMs": 0}
+  ],
+  "mpvAdapterPcm": {
+    "one.flac": {
+      "source": {"frames": 144000, "trailingSilentFrames": 0},
+      "rendered": {"frames": 144000, "trailingSilentFrames": 0}
+    },
+    "short.flac": {
+      "source": {"frames": 48000, "trailingSilentFrames": 0},
+      "rendered": {"frames": 48000, "trailingSilentFrames": 0}
+    },
+    "sample.mp3": {
+      "source": {"frames": 144000, "trailingSilentFrames": 0},
+      "rendered": {"frames": 144000, "trailingSilentFrames": 0}
+    },
+    "sample.wav": {
+      "source": {"frames": 144000, "trailingSilentFrames": 0},
+      "rendered": {"frames": 144000, "trailingSilentFrames": 0}
+    },
+    "sample.mpg": {
+      "source": {"frames": 144000, "trailingSilentFrames": 0},
+      "rendered": {"frames": 144000, "trailingSilentFrames": 0}
+    }
+  },
+  "mpvOutputTail": [
+    {"mode": "default", "restartMs": 27.031499981880188, "startMs": 60.861866652965546, "signalMs": 2938.625, "endAfterStartMs": 2947.997733324766, "peak": 9.918213e-05},
+    {"mode": "silent", "restartMs": 30.004799991846085, "startMs": 85.8456666469574, "signalMs": 2946.625, "endAfterStartMs": 2949.2293333411217, "peak": 9.918213e-05},
+    {"mode": "weak", "restartMs": 72.4016999900341, "startMs": 108.11206665635109, "signalMs": 2938.625, "endAfterStartMs": 2744.591233342886, "peak": 9.918213e-05},
+    {"mode": "hold", "restartMs": 25.059300005435944, "startMs": 59.39416667819023, "signalMs": 2979.9583333432674, "endAfterStartMs": null, "peak": 9.918213e-05},
+    {"mode": "hold-nopause", "restartMs": 27.157499998807907, "startMs": 60.8582666516304, "signalMs": 2979.9583333432674, "endAfterStartMs": null, "peak": 9.918213e-05},
+    {"mode": "hold-silent", "restartMs": 36.27699998021126, "startMs": 92.41096663475037, "signalMs": 2999.9583333432674, "endAfterStartMs": null, "peak": 9.918213e-05},
+    {"mode": "hold-silent-nopause", "restartMs": 53.2359000146389, "startMs": 106.23366665840149, "signalMs": 2999.9583333432674, "endAfterStartMs": null, "peak": 9.918213e-05},
+    {"mode": "weak-hold-nopause", "restartMs": 34.771100014448166, "startMs": 67.02576667070389, "signalMs": 2999.9583333432674, "endAfterStartMs": null, "peak": 9.918213e-05},
+    {"mode": "pad", "restartMs": 36.86860001087189, "startMs": 69.52566665410995, "signalMs": 2999.9583333432674, "endAfterStartMs": 3039.717433333397, "peak": 9.918213e-05}
+  ],
+  "seekOnCommand": [
+    {"before": 0.3000752, "immediate": 90, "after": 90, "changes": 0, "playing": true, "errors": 0}
+  ],
+  "seekOnEvent": [
+    {"before": 0.2700767, "immediate": 90, "after": 1.710235, "changes": 27, "playing": true, "errors": 0}
+  ],
+  "pauseWhileOpening": [
+    {"opening": true, "active": false, "paused": true, "errors": 0, "signalAfterResumeMs": 41.2320000231266}
+  ]
+}
