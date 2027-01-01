@@ -8,6 +8,7 @@ namespace Nagi.Core.Metadata;
 public class SongFileMetadata
 {
     public string FilePath { get; set; } = string.Empty;
+    internal string? LocalFileId { get; set; }
     public string Title { get; set; } = string.Empty;
     public IReadOnlyList<string> Artists { get; set; } = [];
     public string? Album { get; set; } = string.Empty;

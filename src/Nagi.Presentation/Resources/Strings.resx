@@ -2356,7 +2356,8 @@ Player controls stay visible while you navigate them with the keyboard.</value>
 Previous now skips deleted tracks without jumping forward.
 Turning on shuffle no longer skips part of the queue.
 Server sync preserves changes you make to favorites while it runs.
-If a scan can’t save new songs, Nagi keeps your existing tracks and listening history.</value>
+If a scan can’t save new songs, Nagi keeps your existing tracks and listening history.
+Nagi keeps your favorites, playlists and listening history when it recognizes a renamed or moved local file.</value>
   </data>
   <data name="OnboardingPage_PreviousLibrary" xml:space="preserve">
     <value>Moving from Nagi 2? Your music files are safe. Playlists and history stay in your old profile. Add your folders again and reconnect your servers, then import your M3U playlists in Settings.</value>

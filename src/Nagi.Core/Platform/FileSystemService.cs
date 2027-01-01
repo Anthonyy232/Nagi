@@ -35,6 +35,9 @@ public class FileSystemService : IFileSystemService
         return SafeFileEnumerator.ListFolder(path);
     }
 
+    public string? GetLocalFileId(string path) =>
+        OperatingSystem.IsWindows() ? WindowsFileIdentity.Read(path) : null;
+
     public IEnumerable<string> EnumerateFiles(string path, string searchPattern) =>
         Directory.EnumerateFiles(path, searchPattern);
 

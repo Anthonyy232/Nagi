@@ -284,7 +284,13 @@ internal sealed class SongImport(
         var additions = new List<Song>(batch.Count - existingSongs.Count);
         foreach (var metadata in batch)
         {
-            existingSongs.TryGetValue(metadata.FilePath, out var existingSong);
+            var existingSong = existingSongs.Count > 0 && storedPath(metadata.FilePath) is { } path
+                ? existingSongs.GetValueOrDefault(path)
+                : null;
+            if (existingSong?.LocalFileId is { } fileId && fileId != metadata.LocalFileId &&
+                !string.Equals(existingSong.FilePath, metadata.FilePath, StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"The moved file changed during the scan: {metadata.FilePath}");
+
             var previousArt = existingSong?.AlbumArtUriFromTrack;
             var previousLyrics = existingSong?.LrcFilePath;
             var song = MapSong(metadata, artistLookup, albumLookup, genreLookup, existingSong);
@@ -555,6 +561,7 @@ internal sealed class SongImport(
         var song = existingSong ?? new Song();
 
         song.FilePath = metadata.FilePath;
+        song.LocalFileId = metadata.LocalFileId;
         song.DirectoryPath = Path.GetDirectoryName(metadata.FilePath) ?? string.Empty;
         song.Title = metadata.Title;
         song.TaggedSortTitle = SortKey(metadata.SortTitle);

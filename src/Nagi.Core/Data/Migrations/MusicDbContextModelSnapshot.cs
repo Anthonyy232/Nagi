@@ -13,7 +13,7 @@ namespace Nagi.Core.Data.Migrations;
 partial class MusicDbContextModelSnapshot : ModelSnapshot
 {
     // Resolve conflicting migration IDs by regenerating one branch's migrations on top of the other.
-    public override string LastMigrationId => "20261219181136_Nagi3";
+    public override string LastMigrationId => "20270101180251_LocalFileId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -577,6 +577,9 @@ partial class MusicDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("LightSwatchId")
                     .HasMaxLength(50)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LocalFileId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("LrcFilePath")

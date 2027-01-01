@@ -644,7 +644,9 @@ public class BackupRestoreServiceTests : IDisposable
     [Theory]
     [InlineData("DROP TABLE Songs")]
     [InlineData("ALTER TABLE Songs RENAME COLUMN Title TO MissingTitle")]
-    public async Task Restore_WithCurrentMigrationsButMissingSchema_PreservesLibrary(string sql)
+    [InlineData("INSERT INTO __EFMigrationsHistory VALUES ('99990101000000_Future', '12.0.0')")]
+    [InlineData("DELETE FROM __EFMigrationsHistory WHERE MigrationId = '20261219181136_Nagi3'")]
+    public async Task Restore_WithIncompleteSchemaOrUnknownMigrationHistory_PreservesLibrary(string sql)
     {
         var path = Path.Combine(CreateTempDir(), "nagi.db");
         using (var database = OpenTestDatabase(path, "Backup"))
@@ -743,6 +745,32 @@ public class BackupRestoreServiceTests : IDisposable
         }
 
         return path;
+    }
+
+    [Fact]
+    public async Task Restore_UpgradesAnEarlierNagi3LibraryWithoutLosingSongs()
+    {
+        var source = Path.Combine(CreateTempDir(), "nagi.db");
+        using (var database = OpenTestDatabase(source, "Original"))
+        using (var command = database.CreateCommand())
+        {
+            command.CommandText = """
+                ALTER TABLE Songs DROP COLUMN LocalFileId;
+                DELETE FROM __EFMigrationsHistory WHERE MigrationId > '20261219181136_Nagi3';
+                """;
+            command.ExecuteNonQuery();
+        }
+        var zipPath = CreateTempZip();
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update))
+            archive.CreateEntryFromFile(source, "Nagi3/nagi.db");
+        _pathConfig.AppDataRoot.Returns(CreateTempDir());
+
+        var result = await _service.RestoreFromBackupAsync(zipPath);
+
+        result.Success.Should().BeTrue();
+        await using var restored = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>()
+            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = _pathConfig.DatabasePath, Pooling = false }.ToString()).Options);
+        (await restored.Songs.SingleAsync()).Title.Should().Be("Original");
     }
 
     private string CreateDatabaseBackup(string title, params (string name, string content)[] files)

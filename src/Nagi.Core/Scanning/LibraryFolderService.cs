@@ -320,7 +320,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             }
         }
 
-        var mediaTask = UpdateMediaFilesAsync(changes, mediaFiles, token);
+        var mediaTask = ApplyFileUpdatesAsync(changes, mediaFiles, token);
         var artistImageTask = _libraryArtwork.UpdateMissingArtistImagesFromFoldersAsync(folder, mediaFiles, token);
         var folderTask = EnsureSubFoldersExistAsync(folderId, folder.Path, import.Directories, token);
         await Task.WhenAll(mediaTask, artistImageTask, folderTask).ConfigureAwait(false);
@@ -413,16 +413,38 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return await context.Folders.OnDisk().AnyAsync(f => f.Id == folderId, cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed class FolderChanges
+    private sealed class FolderChanges(bool isNetworkFolder)
     {
+        private readonly Dictionary<string, string?> _missingById = [];
+
+        public bool IsNetworkFolder => isNetworkFolder;
         public List<string> Added { get; } = [];
         public Dictionary<string, string> Updated { get; } = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> KeepMediaAssets { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public List<string> Removed { get; } = [];
+        public HashSet<string> Removed { get; } = [];
+        public List<(Guid SongId, string FileId)> IdentityBackfill { get; } = [];
         public List<(Guid Id, string? Previous, string Path)> Sidecars { get; } = [];
         public Dictionary<string, List<Guid>> Covers { get; } = new(StringComparer.OrdinalIgnoreCase);
         public int ExistingCount { get; set; }
         public int ReadCount => Added.Count + Updated.Count;
+
+        public void RecordMissing(string path, string? fileId)
+        {
+            Removed.Add(path);
+            if (fileId is { Length: > 0 } && !_missingById.TryAdd(fileId, path))
+                _missingById[fileId] = null;
+        }
+
+        public void RecordNewPath(string path, IFileSystemService fileSystem)
+        {
+            if (!IsNetworkFolder && _missingById.Count > 0 && fileSystem.GetLocalFileId(path) is { } id &&
+                _missingById.Remove(id, out var previous) && previous is not null)
+            {
+                Removed.Remove(previous);
+                Updated.Add(path, previous);
+            }
+            else Added.Add(path);
+        }
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Data.EfCoreTrimming.QueryExpressionsAreKept)]
@@ -442,7 +464,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             files.TryAdd(path, FileExtensions.IsMusicFile(path) ? i : notAudio);
         }
 
-        var changes = new FolderChanges();
+        var changes = new FolderChanges(_fileSystem.IsNetworkPath(folderPath));
         var covers = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var cacheRoot = _pathConfig.LrcCachePath;
         var paths = files.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -452,7 +474,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             ? context.Songs.FromSqlRaw("SELECT * FROM Songs NOT INDEXED")
             : context.Songs;
         var songs = source.Where(s => s.FolderId == folderId)
-            .Select(s => new { s.FilePath, s.FileModifiedDate, s.AlbumArtUriFromTrack, s.LrcFilePath, s.Id });
+            .Select(s => new { s.FilePath, s.FileModifiedDate, s.AlbumArtUriFromTrack, s.LrcFilePath, s.Id, s.LocalFileId });
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = songs.CreateDbCommand();
         await using var reader = (SqliteDataReader)await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -463,8 +485,8 @@ public sealed class LibraryFolderService : ILibraryFolderService
             if (!paths.TryGetValue(storedPath, out var path, out var index) || index == notAudio)
             {
                 var missing = storedPath.ToString();
-                if (!listing.UnlistedDirectories.Any(dir => PathCanonicalizer.IsSameOrInside(missing, dir)))
-                    changes.Removed.Add(missing);
+                if (listing.UnlistedDirectories.Any(dir => PathCanonicalizer.IsSameOrInside(missing, dir))) continue;
+                changes.RecordMissing(missing, reader.IsDBNull(5) ? null : reader.GetString(5));
                 continue;
             }
 
@@ -484,6 +506,9 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 if (needsAssets) continue;
                 changes.KeepMediaAssets.Add(path);
             }
+            else if (!changes.IsNetworkFolder && reader.IsDBNull(5) && _fileSystem.GetLocalFileId(path) is { Length: > 0 } fileId)
+                changes.IdentityBackfill.Add((reader.ReadGuid(4), fileId));
+
             if (mediaFiles.MayHaveLyrics && (lyrics is null || cachedLyrics && !LrcCache.IsOverride(lyrics)) &&
                 mediaFiles.FindSidecarLyrics(path) is { } sidecar)
                 changes.Sidecars.Add((reader.ReadGuid(4), lyrics, sidecar));
@@ -495,7 +520,11 @@ public sealed class LibraryFolderService : ILibraryFolderService
         }
 
         foreach (var index in files.Values)
-            if (index >= 0) changes.Added.Add(listing.Files[index].Path);
+        {
+            if (index < 0) continue;
+            cancellationToken.ThrowIfCancellationRequested();
+            changes.RecordNewPath(listing.Files[index].Path, _fileSystem);
+        }
         return changes;
 
         bool CoverExists(ReadOnlySpan<char> path)
@@ -540,13 +569,12 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
         var totalSaved = 0;
         var addedCount = 0;
-        var isNetworkFolder = _fileSystem.IsNetworkPath(baseFolderPath);
         var failureSummary = new ConcurrentDictionary<ExtractionFailure, int>();
         var producerTask = Task.Run(async () =>
         {
             try
             {
-                var degreeOfParallelism = isNetworkFolder
+                var degreeOfParallelism = changes.IsNetworkFolder
                     ? Math.Min(4, Environment.ProcessorCount)
                     : Environment.ProcessorCount;
 
@@ -574,6 +602,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
 
                             if (metadata.Failure is not { } failure)
                             {
+                                if (!changes.IsNetworkFolder) metadata.LocalFileId = _fileSystem.GetLocalFileId(filePath);
                                 await channel.Writer.WriteAsync(metadata, ct).ConfigureAwait(false);
                             }
                             else
@@ -610,7 +639,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
         {
             try
             {
-                var batchSize = isNetworkFolder || changes.Updated.Count > 0 ? SongImport.BatchSize : SongImport.InsertBatchSize;
+                var batchSize = changes.IsNetworkFolder || changes.Updated.Count > 0 ? SongImport.BatchSize : SongImport.InsertBatchSize;
                 await foreach (var batch in channel.Reader.ReadAllAsync(pipelineToken).Chunk(batchSize).ConfigureAwait(false))
                 {
                     foreach (var metadata in batch)
@@ -894,10 +923,10 @@ public sealed class LibraryFolderService : ILibraryFolderService
         return await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
-    private async Task<(int Lyrics, int Covers)> UpdateMediaFilesAsync(FolderChanges changes,
+    private async Task<(int Lyrics, int Covers)> ApplyFileUpdatesAsync(FolderChanges changes,
         MediaFileFinder mediaFiles, CancellationToken token)
     {
-        if (changes.Sidecars.Count == 0 && changes.Covers.Count == 0) return default;
+        if (changes.Sidecars.Count == 0 && changes.Covers.Count == 0 && changes.IdentityBackfill.Count == 0) return default;
 
         var covers = new List<(List<Guid> Tracks, string Uri, string? Light, string? Dark)>();
         foreach (var (path, tracks) in changes.Covers)
@@ -915,6 +944,16 @@ public sealed class LibraryFolderService : ILibraryFolderService
         using var command = connection.CreateCommand();
         command.Transaction = (SqliteTransaction)transaction.GetDbTransaction();
         var id = command.Parameters.Add("$id", SqliteType.Text);
+        command.CommandText = "UPDATE Songs SET LocalFileId = $fileId WHERE Id = $id AND LocalFileId IS NULL";
+        var fileId = command.Parameters.Add("$fileId", SqliteType.Text);
+        foreach (var identity in changes.IdentityBackfill)
+        {
+            token.ThrowIfCancellationRequested();
+            id.Value = identity.SongId;
+            fileId.Value = identity.FileId;
+            command.ExecuteNonQuery();
+        }
+        command.Parameters.Remove(fileId);
         var pathValue = command.Parameters.Add("$path", SqliteType.Text);
         var previous = command.Parameters.Add("$previous", SqliteType.Text);
         command.CommandText = "UPDATE Songs SET LrcFilePath = $path WHERE Id = $id AND LrcFilePath IS $previous";

@@ -134,7 +134,7 @@ public class BackupRestoreService : IBackupRestoreService
                     using var database = new SqliteConnection(new SqliteConnectionStringBuilder
                     {
                         DataSource = incomingDatabase,
-                        Mode = SqliteOpenMode.ReadOnly,
+                        Mode = SqliteOpenMode.ReadWrite,
                         Pooling = false
                     }.ToString());
                     database.Open();
@@ -143,8 +143,13 @@ public class BackupRestoreService : IBackupRestoreService
                     if (check.ExecuteScalar() is not "ok")
                         throw new InvalidDataException("The backup database failed SQLite's integrity check.");
                     using var context = new MusicDbContext(new DbContextOptionsBuilder<MusicDbContext>().UseSqlite(database).Options);
-                    if (!context.Database.GetAppliedMigrations().SequenceEqual(context.Database.GetMigrations()) ||
-                        !HasRequiredSchema(context, database))
+                    var applied = context.Database.GetAppliedMigrations().ToArray();
+                    var known = context.Database.GetMigrations().ToArray();
+                    if (applied.Length == 0 || !known.Take(applied.Length).SequenceEqual(applied))
+                        return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
+
+                    if (applied.Length < known.Length) await context.Database.MigrateAsync().ConfigureAwait(false);
+                    if (!HasRequiredSchema(context, database))
                         return new RestoreResult(false, Resources.Strings.Backup_InvalidFile);
                 }
 
