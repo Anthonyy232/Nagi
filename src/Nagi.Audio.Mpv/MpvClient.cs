@@ -14,8 +14,6 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
     private const int PropertyUnavailable = -10;
     private const int PropertyError = -11;
     private const int CommandError = -12;
-    private const string WasapiPrefix = "wasapi/";
-    private const string RenderDevicePrefix = "{0.0.0.00000000}.";
 
     internal MpvClient() : base(true)
     {
@@ -26,13 +24,12 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         if (IsInvalid) throw new InvalidOperationException("mpv_create failed.");
     }
 
-    internal void Initialize(string userAgent, bool exclusive)
+    internal void Initialize(string userAgent)
     {
         Set("user-agent", userAgent);
         Set("tls-verify", "yes");
         Set("audio-client-name", "Nagi");
         Set("volume-gain-max", EqualizerSettings.MaxGainDb);
-        Set("audio-exclusive", exclusive ? "yes" : "no");
         Set("gapless-audio", "no");
         Set("prefetch-playlist", "yes");
         Set("keep-open-pause", "no");
@@ -118,7 +115,7 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
         return true;
     }
 
-    internal IReadOnlyList<AudioOutputDeviceInfo> Devices()
+    internal IReadOnlyList<AudioOutputDeviceInfo> Devices(MpvOutput output)
     {
         Node list;
         Check(GetProperty(this, "audio-device-list", Format.Node, &list), "audio-device-list");
@@ -127,11 +124,8 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
             var devices = new List<AudioOutputDeviceInfo>();
             foreach (var item in list.Array)
             {
-                var id = item.Field("name").Text;
-                if (!id.StartsWith(WasapiPrefix, StringComparison.Ordinal)) continue;
-                var endpoint = id[WasapiPrefix.Length..];
-                if (Guid.TryParse(endpoint, out _)) endpoint = RenderDevicePrefix + endpoint;
-                devices.Add(new AudioOutputDeviceInfo(endpoint, item.Field("description").Text));
+                var id = output.DeviceId(item.Field("name").Text);
+                if (id != null) devices.Add(new AudioOutputDeviceInfo(id, item.Field("description").Text));
             }
 
             return devices;
@@ -141,8 +135,6 @@ internal sealed unsafe partial class MpvClient : SafeHandleZeroOrMinusOneIsInval
             FreeNode(&list);
         }
     }
-
-    internal void SelectDevice(string id) => Set("audio-device", id.Length == 0 ? "auto" : WasapiPrefix + id);
 
     internal bool TrySetFilterGain(string filter, string target, float gain)
     {

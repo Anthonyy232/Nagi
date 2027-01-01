@@ -93,9 +93,7 @@ public sealed partial class MpvAudioPlayer(
 
     private void ConfigureTransition(MpvClient client, bool hasNext)
     {
-        // Shared WASAPI already uses the Windows mix rate. Exclusive output must renegotiate on format changes.
-        var gapless = _exclusive ? "weak" : "yes";
-        client.Set("gapless-audio", hasNext ? gapless : "no");
+        client.Set("gapless-audio", hasNext ? _output.GaplessMode : "no");
         client.Set("keep-open", hasNext ? "no" : "yes");
     }
 
@@ -191,7 +189,7 @@ public sealed partial class MpvAudioPlayer(
 
     private void Open(MpvClient client, Track track)
     {
-        // Bind the Windows session with the saved volume and mute before playing the first sample.
+        // Apply the saved volume and mute before playing the first sample.
         client.Set("pause", "yes");
         ConfigureTransition(client, false);
         track.EntryId = client.LoadFile(track.Source!, options: FileOptions(_replayGain, track.Position));
@@ -213,7 +211,7 @@ public sealed partial class MpvAudioPlayer(
 
         if (message.Property == Property.Devices)
         {
-            if (AudioOutputDeviceId.Length > 0 && !client.Devices().Any(device => device.Id == AudioOutputDeviceId))
+            if (AudioOutputDeviceId.Length > 0 && !client.Devices(_output).Any(device => device.Id == AudioOutputDeviceId))
             {
                 logger.LogWarning("Selected audio output disconnected. Using the system default.");
                 SelectDevice(client, string.Empty);

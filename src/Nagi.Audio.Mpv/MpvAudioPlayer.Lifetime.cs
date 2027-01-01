@@ -39,8 +39,8 @@ public sealed partial class MpvAudioPlayer
         {
             client = new MpvClient();
             var version = appInfo.GetAppVersion();
-            _exclusive = settings.Get(PlaybackSettings.WasapiExclusiveMode);
-            client.Initialize(string.IsNullOrWhiteSpace(version) ? "Nagi" : $"Nagi/{version.Trim()}", _exclusive);
+            _output = MpvOutput.Configure(client, settings);
+            client.Initialize(string.IsNullOrWhiteSpace(version) ? "Nagi" : $"Nagi/{version.Trim()}");
             var saved = settings.Get(PlaybackSettings.AudioOutputDeviceId);
             if (saved.Length > 0 && !SelectDevice(client, saved))
                 logger.LogWarning("Saved audio output is unavailable. Using the system default.");

@@ -15,7 +15,7 @@ public sealed partial class MpvAudioPlayer
 
     private readonly float[] _gains = new float[EqualizerSettings.Frequencies.Count];
     private double _replayGain;
-    private bool _exclusive;
+    private MpvOutput _output;
     private bool _session;
     private long _lastMixerRead;
     private Fade? _fade;
@@ -26,19 +26,19 @@ public sealed partial class MpvAudioPlayer
     public string AudioOutputDeviceId { get; private set; } = string.Empty;
 
     public Task<IReadOnlyList<AudioOutputDeviceInfo>> GetAudioOutputDevicesAsync() =>
-        RunAsync(client => client.Devices(), Array.Empty<AudioOutputDeviceInfo>());
+        RunAsync(client => client.Devices(_output), Array.Empty<AudioOutputDeviceInfo>());
 
     public Task<bool> SetAudioOutputDeviceAsync(string deviceId) =>
         RunAsync(client => SelectDevice(client, deviceId));
 
     private bool SelectDevice(MpvClient client, string id)
     {
-        if (id.Length > 0 && !client.Devices().Any(device => device.Id == id)) return false;
+        if (id.Length > 0 && !client.Devices(_output).Any(device => device.Id == id)) return false;
         if (id == AudioOutputDeviceId) return true;
         if (_session) ReadMixer(client);
         ConfigureEqualizer(client);
         if (IsMuted) client.Set("mute", "yes");
-        client.SelectDevice(id);
+        client.Set("audio-device", _output.DeviceName(id));
         _session = false;
         AudioOutputDeviceId = id;
         return true;
@@ -123,9 +123,8 @@ public sealed partial class MpvAudioPlayer
 
     private void BindOutput(MpvClient client)
     {
-        // In exclusive mode ao-volume and ao-mute control the hardware endpoint for all applications.
         if (_session && ReadMixer(client)) return;
-        _session = !_exclusive && client.GetSessionVolume() != null && client.GetSessionMute() != null;
+        _session = _output.UseSessionMixer && client.GetSessionVolume() != null && client.GetSessionMute() != null;
         ApplyMute(client);
         ApplyVolume(client);
     }
@@ -167,8 +166,7 @@ public sealed partial class MpvAudioPlayer
 
     private void UpdateOutput(MpvClient client)
     {
-        // WASAPI may still have the final block queued when mpv reports EOF.
-        if (_track is { DrainingSince: { } start } track && Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 100)
+        if (_track is { DrainingSince: { } start } track && Stopwatch.GetElapsedTime(start) >= _output.DrainDelay)
         {
             track.DrainingSince = null;
             client.Set("keep-open", "no");

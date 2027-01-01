@@ -316,7 +316,7 @@ async Task GapAsync(string firstFile, string secondFile, bool repeat)
 void RenderPcm(string firstFile, string secondFile)
 {
     using var mpv = new MpvClient();
-    mpv.Initialize(host.GetAppName(), exclusive: false);
+    mpv.Initialize(host.GetAppName());
     mpv.Set("ao", "pcm");
     mpv.Set("ao-pcm-file", Path.Combine(directory, "joined.wav"));
     mpv.Set("gapless-audio", "weak");
